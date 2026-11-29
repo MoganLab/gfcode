@@ -207,8 +207,9 @@
     ;; （不做 cwd 编码、不追加 sessions/<encoded-cwd> 子目录）；
     ;; opt-env 为可选的显式环境表（(("NAME" . "value") ...)），缺省读真实环境
     (define (resolve-session-dir parsed cfg cwd . opt-env)
-      (let* ((cli-dir (%non-empty-session-path (pi-args-ref parsed 'session-dir)))
-             (env-dir (%non-empty-session-path (lookup-env-var "PI_CODING_AGENT_SESSION_DIR" opt-env))
+      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+             (cli-dir (%non-empty-session-path (pi-args-ref parsed 'session-dir)))
+             (env-dir (%non-empty-session-path (lookup-env-var "PI_CODING_AGENT_SESSION_DIR" env))
              ) ;env-dir
              (settings (pi-cfg-ref cfg 'settings))
              (settings-dir

@@ -5,7 +5,12 @@
 ;;
 
 (define-library (liii pi ai template)
-  (import (scheme base) (scheme process-context) (liii string) (liii error))
+  (import (scheme base)
+    (scheme process-context)
+    (liii string)
+    (liii error)
+    (liii alist)
+  ) ;import
   (export pi-resolve-config-value lookup-env-var)
   (begin
 
@@ -26,14 +31,28 @@
       ) ;let
     ) ;define
 
-    (define (lookup-env-var name custom-env)
-      (if (pair? custom-env)
-        (let ((pair (assoc name (car custom-env))))
-          (and pair (cdr pair))
-        ) ;let
-        (get-environment-variable name)
-      ) ;if
-    ) ;define
+    ;; custom-env 为裸 alist：'(("NAME" . "value") ...)；缺省 #f 时读进程环境。
+    ;; 校验：custom-env 非 #f 时必须是合法 alist；命中项的值必须是 string。
+    (define* (lookup-env-var name (custom-env #f))
+      (cond ((not custom-env) (get-environment-variable name))
+            ((not (alist? custom-env))
+             (type-error "lookup-env-var: custom-env must be an alist" custom-env)
+            ) ;
+            (else
+              (let ((pair (assoc name custom-env)))
+                (cond ((not pair) #f)
+                      ((not (string? (cdr pair)))
+                       (value-error "lookup-env-var: env value for ~A must be a string"
+                         name
+                         (cdr pair)
+                       ) ;value-error
+                      ) ;
+                      (else (cdr pair))
+                ) ;cond
+              ) ;let
+            ) ;else
+      ) ;cond
+    ) ;define*
 
     (define (extract-env-var-name str start len)
       (let loop
@@ -116,7 +135,11 @@
       ) ;when
       (if (string-starts? str "!")
         (error 'pi-config-error "command syntax not supported in config value" str)
-        (%loop-template-parts str (string-length str) custom-env)
+        ;; custom-env 为可选的 rest list (env-alist)；取出裸 alist 透传给下游。
+        ;; 调用方不传时为 ()，回退进程环境（#f）。
+        (let ((env (if (pair? custom-env) (car custom-env) #f)))
+          (%loop-template-parts str (string-length str) env)
+        ) ;let
       ) ;if
     ) ;define
 

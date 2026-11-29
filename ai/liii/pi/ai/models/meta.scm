@@ -60,12 +60,13 @@
     (define (%apply-meta-env-overrides base-url context-window max-tokens
               opt-env provider ds-anthropic?
             ) ;%apply-meta-env-overrides
-      (let* ((env-url
+      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+             (env-url
                (or
                  (and (string? provider)
                    (string=? provider "deepseek")
-                   (or (lookup-env-var "DEEPSEEK_BASE_URL" opt-env)
-                     (let ((ant-url (lookup-env-var "ANTHROPIC_BASE_URL" opt-env)))
+                   (or (lookup-env-var "DEEPSEEK_BASE_URL" env)
+                     (let ((ant-url (lookup-env-var "ANTHROPIC_BASE_URL" env)))
                        (and ds-anthropic?
                          (string? ant-url)
                          (string-contains? ant-url "deepseek")
@@ -76,25 +77,25 @@
                  ) ;and
                  (and (string? provider)
                    (or (string=? provider "zai-coding-cn") (string=? provider "zai"))
-                   (lookup-env-var "ANTHROPIC_BASE_URL" opt-env)
+                   (lookup-env-var "ANTHROPIC_BASE_URL" env)
                  ) ;and
                  (and (string? provider)
                    (string=? provider "minimax-cn")
-                   (or (lookup-env-var "MINIMAX_CN_BASE_URL" opt-env)
-                     (lookup-env-var "MINIMAX_BASE_URL" opt-env)
+                   (or (lookup-env-var "MINIMAX_CN_BASE_URL" env)
+                     (lookup-env-var "MINIMAX_BASE_URL" env)
                    ) ;or
                  ) ;and
                  (and (string? provider)
                    (or (string=? provider "opencode") (string=? provider "opencode-go"))
-                   (or (lookup-env-var "OPENCODE_BASE_URL" opt-env)
-                     (lookup-env-var "OPENCODE_GO_BASE_URL" opt-env)
+                   (or (lookup-env-var "OPENCODE_BASE_URL" env)
+                     (lookup-env-var "OPENCODE_GO_BASE_URL" env)
                    ) ;or
                  ) ;and
-                 (lookup-env-var "GF_PI_BASE_URL" opt-env)
+                 (lookup-env-var "GF_PI_BASE_URL" env)
                ) ;or
              ) ;env-url
-             (env-cw (lookup-env-var "GF_PI_CONTEXT_WINDOW" opt-env))
-             (env-mt (lookup-env-var "GF_PI_MAX_TOKENS" opt-env))
+             (env-cw (lookup-env-var "GF_PI_CONTEXT_WINDOW" env))
+             (env-mt (lookup-env-var "GF_PI_MAX_TOKENS" env))
              (final-url
                (if (and (string? env-url) (not (string-null? env-url))) env-url base-url)
              ) ;final-url

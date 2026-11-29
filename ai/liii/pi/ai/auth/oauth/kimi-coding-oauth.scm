@@ -84,10 +84,9 @@
       ) ;let*
     ) ;define
 
-    ;; opt-env 是 variadic 参数列表；调用方给出 env-alist 时，保留完整
-    ;; alist 并包成 lookup-env-var 需要的 (env-alist) 形态。
+    ;; opt-env 为 variadic 参数列表；取出裸 alist 传给 lookup-env-var。
     (define (%non-empty-env name opt-env)
-      (let ((v (lookup-env-var name (if (pair? opt-env) (list (car opt-env)) '()))))
+      (let ((v (lookup-env-var name (if (pair? opt-env) (car opt-env) #f))))
         (and (string? v) (not (string-null? (string-trim-both v))) (string-trim-both v))
       ) ;let
     ) ;define
