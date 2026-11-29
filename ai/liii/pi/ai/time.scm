@@ -11,12 +11,8 @@
   ) ;export
   (begin
 
-    (define (%pad-two-digits n)
-      (string-pad (number->string n) 2 #\0)
-    ) ;define
-
-    (define (%pad-three-digits n)
-      (string-pad (number->string n) 3 #\0)
+    (define (%pad-digits n width)
+      (string-pad (number->string n) width #\0)
     ) ;define
 
     ;; 当前 UTC 的 POSIX 时间（精确有理数，含小数秒）
@@ -28,15 +24,16 @@
       (let* ((ts (current-utc-timestamp))
              (posix (timestamp->utc-posix-time ts))
              (year (number->string (timestamp-year ts)))
-             (month (%pad-two-digits (timestamp-month ts)))
-             (day (%pad-two-digits (timestamp-day ts)))
-             (hour (%pad-two-digits (timestamp-hour ts)))
-             (minute (%pad-two-digits (timestamp-minute ts)))
-             (second (%pad-two-digits (floor (timestamp-second ts))))
+             (month (%pad-digits (timestamp-month ts) 2))
+             (day (%pad-digits (timestamp-day ts) 2))
+             (hour (%pad-digits (timestamp-hour ts) 2))
+             (minute (%pad-digits (timestamp-minute ts) 2))
+             (second (%pad-digits (floor (timestamp-second ts)) 2))
              (millis
-               (%pad-three-digits
+               (%pad-digits
                  (floor (* 1000 (- posix (floor posix))))
-               ) ;%pad-three-digits
+                 3
+               ) ;%pad-digits
              ) ;millis
             ) ;
         (string-append year "-" month "-" day "T" hour ":" minute ":" second "."
