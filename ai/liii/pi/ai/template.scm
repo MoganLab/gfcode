@@ -10,21 +10,18 @@
   (begin
 
     (define (env-name-start-char? ch)
-      (or (and (char>=? ch #\a) (char<=? ch #\z))
-        (and (char>=? ch #\A) (char<=? ch #\Z))
-        (char=? ch #\_)
-      ) ;or
+      (or (char<=? #\a ch #\z) (char<=? #\A ch #\Z) (char=? ch #\_))
     ) ;define
 
     (define (env-name-body-char? ch)
-      (or (env-name-start-char? ch) (and (char>=? ch #\0) (char<=? ch #\9)))
+      (or (env-name-start-char? ch) (char<=? #\0 ch #\9))
     ) ;define
 
     (define (valid-env-name? str)
       (let ((len (string-length str)))
         (and (> len 0)
           (env-name-start-char? (string-ref str 0))
-          (string-every env-name-body-char? (substring str 1))
+          (string-every env-name-body-char? str 1 len)
         ) ;and
       ) ;let
     ) ;define
@@ -32,7 +29,7 @@
     (define (lookup-env-var name custom-env)
       (if (pair? custom-env)
         (let ((pair (assoc name (car custom-env))))
-          (if pair (cdr pair) #f)
+          (and pair (cdr pair))
         ) ;let
         (get-environment-variable name)
       ) ;if
@@ -98,9 +95,7 @@
                 (let ((dollar-pos (string-index str #\$ i)))
                   (if (not dollar-pos)
                     (apply string-append (reverse (cons (substring str i len) parts)))
-                    (let* ((prefix (substring str i dollar-pos))
-                           (parts1 (if (> (string-length prefix) 0) (cons prefix parts) parts))
-                          ) ;
+                    (let* ((prefix (substring str i dollar-pos)) (parts1 (cons prefix parts)))
                       (let-values (((next-i next-parts) (%advance-dollar str dollar-pos len custom-env parts1)))
                         (cond ((= next-i -1) #f)
                               ((= next-i -2) (apply string-append (reverse next-parts)))
