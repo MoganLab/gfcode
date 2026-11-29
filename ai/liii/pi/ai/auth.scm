@@ -157,13 +157,14 @@
     ) ;define
 
     (define (%env-var-non-empty name opt-env)
-      (let ((v (lookup-env-var name opt-env)))
+      (let* ((env (if (pair? opt-env) (car opt-env) #f)) (v (lookup-env-var name env)))
         (and (string? v) (not (string-null? (string-trim-both v))) v)
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define (%resolve-deepseek-fallback opt-env)
-      (let* ((home (or (lookup-env-var "HOME" opt-env) ""))
+      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+             (home (or (lookup-env-var "HOME" env) ""))
              (claude-k (%find-claude-deepseek-token home))
             ) ;
         (if claude-k

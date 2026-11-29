@@ -111,10 +111,11 @@
 
     ;; 全局代理链：--proxy > HTTPS_PROXY > ALL_PROXY > settings.json httpProxy
     (define (pi-resolve-proxy-url cli-proxy settings . opt-env)
-      (let ((env-https (lookup-env-var "HTTPS_PROXY" opt-env))
-            (env-all (lookup-env-var "ALL_PROXY" opt-env))
-            (sp (and (pi-settings? settings) (pi-settings-http-proxy settings)))
-           ) ;
+      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+             (env-https (lookup-env-var "HTTPS_PROXY" env))
+             (env-all (lookup-env-var "ALL_PROXY" env))
+             (sp (and (pi-settings? settings) (pi-settings-http-proxy settings)))
+            ) ;
         (cond
          ((and (string? cli-proxy) (not (string-null? (string-trim-both cli-proxy))))
           cli-proxy
@@ -128,7 +129,7 @@
          ((and (string? sp) (not (string-null? (string-trim-both sp)))) sp)
          (else #f)
         ) ;cond
-      ) ;let
+      ) ;let*
     ) ;define
 
     ;; 有效默认基础集 = 内置默认 + 注册表中声明 :default-active? 的扩展工具
@@ -245,7 +246,8 @@
     ) ;define
 
     (define (resolve-pi-config parsed-args . opt-env)
-      (let* ((env-agent-dir (lookup-env-var "PI_CODING_AGENT_DIR" opt-env))
+      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+             (env-agent-dir (lookup-env-var "PI_CODING_AGENT_DIR" env))
              (agent-dir (pi-get-session-agent-dir env-agent-dir))
              ;; JSON 配置文件目录：固定 ~/.gf/agent（不再回退 ~/.pi/agent）
              (config-dir (gf-get-config-dir env-agent-dir))
@@ -254,7 +256,7 @@
              (settings (pi-load-settings config-dir))
              (cli-p (pi-args-ref parsed-args 'provider))
              (cli-m (pi-args-ref parsed-args 'model))
-             (env-gf-m (lookup-env-var "GF_PI_MODEL" opt-env))
+             (env-gf-m (lookup-env-var "GF_PI_MODEL" env))
              (explicit?
                (or
                  (and (string? cli-p) (not (string-null? (string-trim-both cli-p))))
