@@ -18,18 +18,15 @@
 ;; string?
 ;; 格式化后的简要错误文本。
 
-(import (liii check)
-  (liii string)
-  (liii path)
-  (liii tempfile)
-  (liii pi ai log)
-) ;import
+(import (liii check) (liii string) (liii path) (liii tempfile) (liii pi ai log))
 
 (check-set-mode! 'report-failed)
 
 (define *base* (make-temp-dir "gf-pi-log-cli-error-" ""))
+
 (define *dir* (path-join (path *base*) "logs"))
 (pi-log-init! *dir*)
+
 (define *log-file* (pi-log-file-path))
 
 ;; 1. 返回格式化后的简要错误文本

@@ -235,13 +235,24 @@
     ;; CLI 未捕获异常日志：提取发生位置、报错代码与堆栈并落盘，返回格式化后的简要错误文本。
     (define (pi-log-cli-error! tag info)
       (let* ((env (catch #t (lambda () (owlet)) (lambda _ #f)))
-             (file (and env (catch #t (lambda () (env 'error-file)) (lambda _ #f))))
-             (line (and env (catch #t (lambda () (env 'error-line)) (lambda _ #f))))
-             (code (and env (catch #t (lambda () (env 'error-code)) (lambda _ #f))))
+             (file
+               (and env (catch #t (lambda () (env 'error-file)) (lambda _ #f)))
+             ) ;file
+             (line
+               (and env (catch #t (lambda () (env 'error-line)) (lambda _ #f)))
+             ) ;line
+             (code
+               (and env (catch #t (lambda () (env 'error-code)) (lambda _ #f)))
+             ) ;code
              (msg (catch-error->string tag info))
-             (loc (if (and file line) (string-append " at " (object->string file) ":" (object->string line)) ""))
+             (loc (if (and file line)
+                    (string-append " at " (object->string file) ":" (object->string line))
+                    ""
+                  ) ;if
+             ) ;loc
              (code-str (if code (string-append "\n  in: " (object->string code)) ""))
-             (full-msg (string-append "cli-error: " msg loc code-str "\nStack trace:\n" (stacktrace)))
+             (full-msg (string-append "cli-error: " msg loc code-str "\nStack trace:\n" (stacktrace))
+             ) ;full-msg
             ) ;
         (catch #t (lambda () (pi-log-error! full-msg)) (lambda _ #f))
         msg

@@ -426,7 +426,8 @@
           (let ((msg (pi-log-cli-error! err-type info)))
             (%display-cli-error msg)
             (when (pi-log-enabled?)
-              (display-stderr (string-append "[WARN] error log: " (path->string (pi-log-file-path)) "\n"))
+              (display-stderr (string-append "[WARN] error log: " (path->string (pi-log-file-path)) "\n")
+              ) ;display-stderr
             ) ;when
             1
           ) ;let
