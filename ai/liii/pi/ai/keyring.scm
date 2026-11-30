@@ -21,26 +21,22 @@
   ) ;export
 
   (begin
-    (define (%config-ref config key)
-      (pi-cfg-ref config key)
-    ) ;define
-
     ;; 每次请求开始时取本次使用的 key：
     ;; 无钩子时回退 config 的 api-key（auth.json 单 key 路径）。
     (define (pi-request-api-key config)
-      (let ((hook (%config-ref config 'request-key))
-            (oauth-hook (%config-ref config 'request-oauth-key))
+      (let ((hook (pi-cfg-ref config 'request-key))
+            (oauth-hook (pi-cfg-ref config 'request-oauth-key))
            ) ;
-        (if (procedure? hook)
-          (hook config)
-          (if (procedure? oauth-hook) (oauth-hook config) (%config-ref config 'api-key))
-        ) ;if
+        (cond ((procedure? hook) (hook config))
+              ((procedure? oauth-hook) (oauth-hook config))
+              (else (pi-cfg-ref config 'api-key))
+        ) ;cond
       ) ;let
     ) ;define
 
     ;; 是否启用 429/403 自动换 key：由扩展是否注入 rotate-key 钩子决定。
     (define (pi-key-rotation? config)
-      (procedure? (%config-ref config 'rotate-key))
+      (procedure? (pi-cfg-ref config 'rotate-key))
     ) ;define
 
     ;; 429/403 后请求换 key：
@@ -48,7 +44,7 @@
     ;; 无钩子时返回 #f（调用方走既有重试/报错路径）；
     ;; 可选 port 仅在提供时作为第 4 参转发（兼容 3 参钩子）。
     (define* (pi-rotate-api-key! config current-key status (opt-port #f))
-      (let ((hook (%config-ref config 'rotate-key)))
+      (let ((hook (pi-cfg-ref config 'rotate-key)))
         (cond ((not (procedure? hook)) #f)
               (opt-port (hook config current-key status opt-port))
               (else (hook config current-key status))
@@ -59,7 +55,7 @@
     ;; 1404：是否启用 401 后 oauth 强制刷新：由配置是否注入
     ;; refresh-oauth-key 钩子决定（仅 oauth provider 注入）。
     (define (pi-oauth-refresh-enabled? config)
-      (procedure? (%config-ref config 'refresh-oauth-key))
+      (procedure? (pi-cfg-ref config 'refresh-oauth-key))
     ) ;define
 
     ;; 1404：401 后强制刷新 oauth 凭据：
@@ -69,7 +65,7 @@
     ;;   #f       - 非 oauth/无凭据/不适用，调用方按现状 401 报错
     ;; 无钩子时返回 #f（调用方走既有 401 报错路径）。
     (define (pi-refresh-oauth-key! config current-key)
-      (let ((hook (%config-ref config 'refresh-oauth-key)))
+      (let ((hook (pi-cfg-ref config 'refresh-oauth-key)))
         (if (procedure? hook) (hook config current-key) #f)
       ) ;let
     ) ;define
