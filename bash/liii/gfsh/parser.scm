@@ -96,7 +96,7 @@
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
          ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
-         ((STRING WORD WHILE)
+         ((STRING WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
           (let ((elems (parse-word-elements val)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
@@ -377,9 +377,9 @@
         ((cur tokens) (words '()) (redirs '()))
         (if
           (or (null? cur)
-            (memq (token-type (car cur))
-              '(SEMI NEWLINE AND OR PIPE AMP RPAREN THEN ELSE FI DO DONE)
-            ) ;memq
+            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN))
+            (and (null? words) (memq (token-type (car cur)) '(THEN ELSE FI DO
+                                                               DONE)))
           ) ;or
           (let ((base-ast (build-command-ast (reverse words))))
             (values (apply-redirs (reverse redirs) base-ast) cur)

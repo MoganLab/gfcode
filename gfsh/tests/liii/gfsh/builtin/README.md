@@ -19,7 +19,12 @@
 ;; 示例2：内建 echo
 (eval-echo '("hello" "world"))   ; 输出 "hello world\n"，返回 0
 
-;; 示例3：带重定向执行内建命令
+;; 示例3：内建 type 查询命令类型
+(eval-type '("cd"))              ; 输出 "cd is a shell builtin\n"，返回 0
+(eval-type '("-t" "for"))        ; 输出 "keyword\n"，返回 0
+(eval-type '("-p" "ls"))         ; 输出文件路径，返回 0
+
+;; 示例4：带重定向执行内建命令
 (eval-builtin-with-opts
   (lambda () (eval-echo '("hi")))
   (list :stdout "out.txt"))      ; 输出写入 out.txt
@@ -31,6 +36,7 @@
 
 - `eval-cd` - 切换工作目录，失败返回 1
 - `eval-echo` - 参数以空格连接输出并换行
+- `eval-type` - 显示命令的类型与执行路径信息
 
 ### 二、重定向与错误输出
 
