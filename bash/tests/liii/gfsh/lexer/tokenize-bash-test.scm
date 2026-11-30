@@ -64,4 +64,17 @@
   '((WORD "echo") (WORD "a") (NEWLINE "\n") (WORD "echo") (WORD "b"))
 ) ;check
 
+;; while 关键字识别
+(check (tokenize-bash "while true; do echo 1; done")
+  =>
+  '((WHILE "while")
+    (WORD "true")
+    (SEMI ";")
+    (DO "do")
+    (WORD "echo")
+    (WORD "1")
+    (SEMI ";")
+    (DONE "done"))
+) ;check
+
 (check-report)

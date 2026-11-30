@@ -87,6 +87,7 @@
                     ("else" . ELSE)
                     ("fi" . FI)
                     ("for" . FOR)
+                    ("while" . WHILE)
                     ("in" . IN)
                     ("do" . DO)
                     ("done" . DONE)

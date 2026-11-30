@@ -19,6 +19,9 @@ on:
       - 'tests/**'
       - 'app/**'
       - 'web-search/**'
+      - 'bash/**'
+      - 'gfsh/**'
+      - 'tools/sh/**'
       - 'gfproject.json'
       - 'gf_check.json'
       - 'gf_fmt.json'
@@ -34,6 +37,9 @@ on:
       - 'tests/**'
       - 'app/**'
       - 'web-search/**'
+      - 'bash/**'
+      - 'gfsh/**'
+      - 'tools/sh/**'
       - 'gfproject.json'
       - 'gf_check.json'
       - 'gf_fmt.json'
@@ -83,6 +89,9 @@ jobs:
           gf fmt --check app
           gf fmt --check web-search
           gf fmt --check tests
+          gf fmt --check bash
+          gf fmt --check gfsh
+          gf fmt --check tools/sh
 
       - name: Run code metrics check
         run: gf check
