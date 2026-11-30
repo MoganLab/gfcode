@@ -312,6 +312,8 @@
     ) ;let
   ) ;define
   (git-ok? '("init"))
+  (git-ok? '("config" "user.email" "test@gf.local"))
+  (git-ok? '("config" "user.name" "gf-test"))
   (git-ok? '("add" "-A"))
   (git-ok? '("commit" "-m" "init"))
   (git-ok? (list "clone" "--bare" work-dir-str bare-dir-str))
