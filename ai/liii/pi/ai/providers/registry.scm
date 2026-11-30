@@ -8,6 +8,7 @@
   (import (scheme base)
     (scheme char)
     (liii string)
+    (liii alist)
     (liii pi ai providers all-in-one)
     (liii pi ai providers anthropic)
     (liii pi ai providers deepseek)
@@ -72,45 +73,32 @@
       (if (symbol? provider) (symbol->string provider) provider)
     ) ;define
 
-    (define (%field record key default-val)
-      (let ((pair (assoc key record)))
-        (if pair (cdr pair) default-val)
-      ) ;let
-    ) ;define
-
     ;; 按 id 查 provider 配置，未注册返回 #f
     (define (pi-provider-record provider)
-      (let ((pair (assoc (%p-str provider) PI_PROVIDERS)))
-        (and pair (cdr pair))
-      ) ;let
+      (alist-ref/default PI_PROVIDERS (%p-str provider) #f equal?)
     ) ;define
 
     ;; provider 使用的协议实现标识：anthropic-messages / google-generative-ai /
     ;; openai-completions；未注册 provider 默认走 google-generative-ai
     (define (pi-provider-api provider)
-      (let ((record (pi-provider-record provider)))
-        (if record (%field record 'api "google-generative-ai") "google-generative-ai")
-      ) ;let
+      (alist-ref/default (or (pi-provider-record provider) '())
+        'api
+        "google-generative-ai"
+      ) ;alist-ref/default
     ) ;define
 
     (define (pi-provider-base-url provider)
-      (let ((record (pi-provider-record provider)))
-        (and record (%field record 'baseUrl #f))
-      ) ;let
+      (alist-ref/default (or (pi-provider-record provider) '()) 'baseUrl #f)
     ) ;define
 
     (define (pi-provider-env-keys provider)
-      (let ((record (pi-provider-record provider)))
-        (if record (%field record 'envKeys '()) '())
-      ) ;let
+      (alist-ref/default (or (pi-provider-record provider) '()) 'envKeys '())
     ) ;define
 
     ;; provider 登记的订阅 OAuth 登录方式标识（如 "kimi-code"）；
     ;; 未登记返回 #f，/login 选择器据此展示二级选择
     (define (pi-provider-oauth provider)
-      (let ((record (pi-provider-record provider)))
-        (and record (%field record 'oauth #f))
-      ) ;let
+      (alist-ref/default (or (pi-provider-record provider) '()) 'oauth #f)
     ) ;define
 
     ;; 各 provider 注册的「额度耗尽」识别函数（解析错误码与响应 JSON）
@@ -151,9 +139,7 @@
     ) ;define*
 
     (define (pi-provider-builtin-models provider)
-      (let ((pair (assoc (%p-str provider) PI_PROVIDER_BUILTIN_MODELS)))
-        (if pair (cdr pair) '())
-      ) ;let
+      (alist-ref/default PI_PROVIDER_BUILTIN_MODELS (%p-str provider) '() equal?)
     ) ;define
 
   ) ;begin
