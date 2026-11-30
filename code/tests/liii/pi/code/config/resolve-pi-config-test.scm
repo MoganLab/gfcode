@@ -173,7 +173,7 @@
        (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
-  (check (pi-cfg-ref cfg 'tools) => '("read" "web_search"))
+  (check (pi-cfg-ref cfg 'tools) => '("read" "questionnaire" "web_search"))
 ) ;let*
 
 ;; 8.4 resolve-pi-config 端到端 no-tools 验证

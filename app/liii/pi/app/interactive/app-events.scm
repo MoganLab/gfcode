@@ -1,9 +1,5 @@
-;;
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
-;;
 ;; Licensed under the MIT License
-;;
-
 ;; 消息卡片、队列调度与后台事件处理
 (define-library (liii pi app interactive app-events)
   (export pi-app-chat pi-app-add-user-message! pi-app-add-tool-result!
@@ -22,6 +18,7 @@
     (liii pi agent queue)
     (liii pi app interactive state)
     (liii pi app interactive extension-ui)
+    (liii pi app interactive questionnaire)
     (liii pi app interactive render)
     (liii pi app interactive views)
     (only (liii pi app interactive views assistant) %assistant-finalize!)
@@ -312,6 +309,8 @@
 
     (define (%pi-app-handle-event! app ev)
       (case (car ev)
+            ((questionnaire) (apply handle-questionnaire! app (cdr ev)))
+            ((questionnaire_end) (dismiss-questionnaire! app (cadr ev)))
             ((extension_ui) (apply handle-extension-ui! app (cdr ev)))
             ((bash_complete) (%pi-app-handle-bash-complete! app ev))
             ((session_name_changed session_name_error) (pi-app-handle-name-event! app ev))

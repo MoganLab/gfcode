@@ -18,6 +18,7 @@
     (liii tui clipboard)
     (liii pi agent queue)
     (liii pi app interactive state)
+    (liii pi app interactive questionnaire)
     (liii pi app interactive selection)
     (liii pi app interactive app)
     (liii pi app interactive worker-spawn)
@@ -326,6 +327,7 @@
             ;; 退出清理（顺序重要）：
             ;; 1. 先中止在途 agent 任务：worker 线程阻塞在 LLM HTTP 请求上，
             ;;    进程退出会 join go 线程池，不中止就会等到 provider 超时才退出
+            (dismiss-questionnaire! app #f)
             (chan-close! (%pi-app-display-jobs app))
             (let ((settled (pi-app-abort-inflight! app)))
               ;; 2. 关闭鼠标事件上报（与进入时对称），
