@@ -62,6 +62,27 @@
       ) ;cond
     ) ;define
 
+    ;; Extensions may return Scheme alists/lists rather than parsed JSON.
+    ;; Unlike message fields, keys inside details are opaque to the host.
+    (define (details->json x)
+      (define (entry? p)
+        (and (pair? p) (or (symbol? (car p)) (string? (car p))))
+      ) ;define
+      (define (entry p)
+        (cons (if (symbol? (car p)) (symbol->string (car p)) (car p))
+          (details->json (cdr p))
+        ) ;cons
+      ) ;define
+      (cond ((null? x) #())
+            ((equal? x '(())) x)
+            ((vector? x) (vector-map details->json x))
+            ((and (pair? x) (every entry? x)) (map entry x))
+            ((pair? x) (list->vector (map details->json x)))
+            ((boolean? x) (if x 'true 'false))
+            (else x)
+      ) ;cond
+    ) ;define
+
     (define (pi-message->json msg)
       (unless (pi-message? msg)
         (type-error "pi-message->json: expected pi-message" msg)
@@ -123,7 +144,7 @@
                ) ;res
               ) ;
           (append res
-            (if details (list (cons "details" details)) '())
+            (if details (list (cons "details" (details->json details))) '())
             (if ts (list (cons "timestamp" ts)) '())
           ) ;append
         ) ;let*
