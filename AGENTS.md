@@ -50,3 +50,9 @@ gf fmt --check                # check without modifying files
 ```
 
 Scheme (`.scm`/`.sld`), C++, and stem sources are supported.
+
+## Code style & refactoring
+
+- **保持 `cond` 的可读性优势**：`cond` 擅长平铺分支规则、状态机/循环基线分流以及按参数个数重载分流，结构直观类似决策表。**不要为了缩减代码行数而机械地将清晰的 `cond` 改写为复杂的布尔表达式（`and`/`or`）或增加嵌套 `if`/`let`**。
+- **小 PR 原则**：重构 PR 尽量聚焦单文件或单一职责，保证改动自包含且独立可验证，避免跨文件大范围混杂改动。
+
