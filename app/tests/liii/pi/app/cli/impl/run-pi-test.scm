@@ -15,7 +15,13 @@
 ;; integer?
 ;; 进程退出码：成功为 0，错误为 1。
 
-(import (liii check) (liii string) (liii pi app cli impl))
+(import (liii check)
+  (liii string)
+  (liii path)
+  (liii os)
+  (liii shutil)
+  (liii pi app cli impl)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -64,5 +70,130 @@
     (check status => 1)
   ) ;let
 ) ;let
+
+;; 4. install 缺少文件参数时返回 1
+(let ((status #f))
+  (let ((p (open-output-string)))
+    (let ((orig *stderr*))
+      (dynamic-wind (lambda () (set! *stderr* p))
+        (lambda () (set! status (run-pi '("gf" "pi" "install"))))
+        (lambda () (set! *stderr* orig))
+      ) ;dynamic-wind
+    ) ;let
+  ) ;let
+  (check status => 1)
+) ;let
+
+;; 5. uninstall 缺少名称参数时返回 1
+(let ((status #f))
+  (let ((p (open-output-string)))
+    (let ((orig *stderr*))
+      (dynamic-wind (lambda () (set! *stderr* p))
+        (lambda () (set! status (run-pi '("gf" "pi" "uninstall"))))
+        (lambda () (set! *stderr* orig))
+      ) ;dynamic-wind
+    ) ;let
+  ) ;let
+  (check status => 1)
+) ;let
+
+;; 6. install -l 与 uninstall -l 完整流程
+(let* ((temp-dir
+         (path-join (path-temp-dir)
+           (string-append "gf-cli-install-uninstall-" (number->string (getpid)))
+         ) ;path-join
+       ) ;temp-dir
+       (orig-cwd (getcwd))
+      ) ;
+  (when (path-exists? temp-dir)
+    (rmtree (path->string temp-dir) #t)
+  ) ;when
+  (path-mkdir temp-dir :parents #t :exist-ok #t)
+  (path-write-text (path-join temp-dir "tps.scm")
+    "(define-library (gfcode tps) (import (scheme base)) (export extension) (begin (define (extension api) \"tps\")))\n"
+  ) ;path-write-text
+
+  (chdir (path->string temp-dir))
+  (dynamic-wind (lambda () #f)
+    (lambda ()
+      ;; 首次局部安装成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "install" "-l"
+                                                    "tps.scm"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Installed extension to "))
+          (check-true (path-exists? (path-join temp-dir ".gf" "gfcode" "tps.scm")))
+        ) ;let
+      ) ;let
+
+      ;; 未带 -f 重复安装失败 (1)
+      (let ((status #f))
+        (let ((p (open-output-string)))
+          (let ((orig *stderr*))
+            (dynamic-wind (lambda () (set! *stderr* p))
+              (lambda () (set! status (run-pi '("gf" "pi" "install" "-l"
+                                                "tps.scm"))))
+              (lambda () (set! *stderr* orig))
+            ) ;dynamic-wind
+          ) ;let
+        ) ;let
+        (check status => 1)
+      ) ;let
+
+      ;; 携带 -f 覆盖安装成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "install" "-l"
+                                                    "-f" "tps.scm"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Installed extension to "))
+        ) ;let
+      ) ;let
+
+      ;; 局部卸载成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "uninstall" "-l"
+                                                    "tps"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Uninstalled extension from "))
+          (check-false (path-exists? (path-join temp-dir ".gf" "gfcode" "tps.scm")))
+        ) ;let
+      ) ;let
+
+      ;; 再次局部卸载失败 (1)
+      (let ((status #f))
+        (let ((p (open-output-string)))
+          (let ((orig *stderr*))
+            (dynamic-wind (lambda () (set! *stderr* p))
+              (lambda () (set! status (run-pi '("gf" "pi" "uninstall" "-l" "tps"))))
+              (lambda () (set! *stderr* orig))
+            ) ;dynamic-wind
+          ) ;let
+        ) ;let
+        (check status => 1)
+      ) ;let
+    ) ;lambda
+    (lambda ()
+      (chdir orig-cwd)
+      (when (path-exists? temp-dir)
+        (rmtree (path->string temp-dir) #t)
+      ) ;when
+    ) ;lambda
+  ) ;dynamic-wind
+) ;let*
 
 (check-report)

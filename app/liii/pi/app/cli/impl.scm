@@ -25,7 +25,6 @@
     (liii pi code core session-manager)
     (liii pi app cli help)
     (liii pi ai models)
-
     (liii pi app interactive)
     (liii pi app interactive app-history)
     (liii pi app interactive resume)
@@ -307,77 +306,80 @@
       (default-extension-registry)
     ) ;define
 
-    (define (%handle-install-command args)
+    (define (%parse-extension-subcmd-args args subcmd param-desc usage-syntax allow-force?)
       (let loop
-        ((rem args) (local? #f) (url #f))
+        ((rem args) (local? #f) (force? #f) (target #f))
         (cond
          ((null? rem)
-          (if (not url)
-            (begin
-              (display-stderr "Error: pi install requires a git URL\nUsage: gf pi install [--local|-l] <git-url>\n"
-              ) ;display-stderr
-              1
-            ) ;begin
-            (begin
-              (let ((installed (pi-install-extension url :local? local?)))
-                (display (string-append "Installed extension to " installed "\n"))
-                0
-              ) ;let
-            ) ;begin
-          ) ;if
+          (cond ((not target)
+                 (display-stderr (string-append "Error: pi " subcmd " requires "
+                                   param-desc "\nUsage: " usage-syntax "\n"
+                                 ) ;string-append
+                 ) ;display-stderr
+                 #f
+                ) ;
+                (else (list local? force? target))
+          ) ;cond
          ) ;
          ((or (string=? (car rem) "--local") (string=? (car rem) "-l"))
-          (loop (cdr rem) #t url)
+          (loop (cdr rem) #t force? target)
+         ) ;
+         ((and allow-force? (or (string=? (car rem) "--force") (string=? (car rem) "-f")))
+          (loop (cdr rem) local? #t target)
          ) ;
          ((string-starts? (car rem) "-")
-          (display-stderr (string-append "Error: unknown install option: " (car rem) "\n")
+          (display-stderr (string-append "Error: unknown " subcmd " option: " (car rem) "\n")
           ) ;display-stderr
-          1
+          #f
          ) ;
-         ((not url) (loop (cdr rem) local? (car rem)))
+         ((not target) (loop (cdr rem) local? force? (car rem)))
          (else (display-stderr (string-append "Error: unexpected extra argument: " (car rem) "\n")
                ) ;display-stderr
-           1
+           #f
          ) ;else
         ) ;cond
       ) ;let
     ) ;define
 
+    (define (%exec-subcmd parsed runner msg-prefix)
+      (if (not parsed)
+        1
+        (begin
+          (display (string-append msg-prefix (runner parsed) "\n"))
+          0
+        ) ;begin
+      ) ;if
+    ) ;define
+
+    (define (%handle-install-command args)
+      (%exec-subcmd (%parse-extension-subcmd-args args "install" "a .scm file"
+                      "gf pi install [--local|-l] [--force|-f] <file.scm>" #t
+                    ) ;%parse-extension-subcmd-args
+        (lambda (p) (pi-install-extension (caddr p) :local? (car p) :force? (cadr p)))
+        "Installed extension to "
+      ) ;%exec-subcmd
+    ) ;define
+
+    (define (%handle-uninstall-command args)
+      (%exec-subcmd (%parse-extension-subcmd-args args "uninstall"
+                      "an extension name" "gf pi uninstall [--local|-l] <name>"
+                      #f
+                    ) ;%parse-extension-subcmd-args
+        (lambda (p) (pi-uninstall-extension (caddr p) :local? (car p)))
+        "Uninstalled extension from "
+      ) ;%exec-subcmd
+    ) ;define
+
     ;; gf pi link [--local|-l] <本地扩展目录>：把本地扩展源码目录链接到
     ;; 用户级 ~/.gf/gfcode/<name> 或项目级 .gf/gfcode/<name>，供开发联调。
     (define (%handle-link-command args)
-      (let loop
-        ((rem args) (local? #f) (dir #f))
-        (cond
-         ((null? rem)
-          (if (not dir)
-            (begin
-              (display-stderr "Error: pi link requires a local extension directory\nUsage: gf pi link [--local|-l] <dir>\n"
-              ) ;display-stderr
-              1
-            ) ;begin
-            (begin
-              (let ((target (pi-link-extension dir :local? local?)))
-                (display (string-append "Linked extension to " target "\n"))
-                0
-              ) ;let
-            ) ;begin
-          ) ;if
-         ) ;
-         ((or (string=? (car rem) "--local") (string=? (car rem) "-l"))
-          (loop (cdr rem) #t dir)
-         ) ;
-         ((string-starts? (car rem) "-")
-          (display-stderr (string-append "Error: unknown link option: " (car rem) "\n"))
-          1
-         ) ;
-         ((not dir) (loop (cdr rem) local? (car rem)))
-         (else (display-stderr (string-append "Error: unexpected extra argument: " (car rem) "\n")
-               ) ;display-stderr
-           1
-         ) ;else
-        ) ;cond
-      ) ;let
+      (%exec-subcmd (%parse-extension-subcmd-args args "link"
+                      "a local extension directory"
+                      "gf pi link [--local|-l] <dir>" #f
+                    ) ;%parse-extension-subcmd-args
+        (lambda (p) (pi-link-extension (caddr p) :local? (car p)))
+        "Linked extension to "
+      ) ;%exec-subcmd
     ) ;define
 
     ;; gf pi config：ranger 风格三列配置 TUI。
@@ -401,6 +403,9 @@
             (cond
              ((and (pair? stripped) (string=? (car stripped) "install"))
               (%handle-install-command (cdr stripped))
+             ) ;
+             ((and (pair? stripped) (string=? (car stripped) "uninstall"))
+              (%handle-uninstall-command (cdr stripped))
              ) ;
              ((and (pair? stripped) (string=? (car stripped) "link"))
               (%handle-link-command (cdr stripped))
