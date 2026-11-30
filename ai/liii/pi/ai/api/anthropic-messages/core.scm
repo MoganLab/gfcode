@@ -192,14 +192,14 @@
             (list (cons "type" "tool_result")
               (cons "tool_use_id" call-id)
               (cons "content" (list->vector final-blks))
-              (cons "is_error" (if is-err? #t #f))
+              (cons "is_error" (and is-err? #t))
             ) ;list
           ) ;let*
           (let ((text (%tool-result-text raw-c)))
             (list (cons "type" "tool_result")
               (cons "tool_use_id" call-id)
               (cons "content" text)
-              (cons "is_error" (if is-err? #t #f))
+              (cons "is_error" (and is-err? #t))
             ) ;list
           ) ;let
         ) ;if
@@ -290,7 +290,7 @@
                ) ;if
              ) ;b
             ) ;
-        (if (and (pair? tool-decls) (> (length tool-decls) 0))
+        (if (pair? tool-decls)
           (append b
             (list (cons "tools"
                     (list->vector (anthropic-tool-decls-add-cache-control tool-decls))
