@@ -37,6 +37,8 @@ gf test -V tests/liii/json/   # full output for failures
 
 Test files must end with `-test.scm`.
 
+**测试策略**：不要轻易在本地运行全量测试（`gf test`）。开发和调试时只运行与当前改动相关的针对性测试（如单个测试文件或目录）。策略是先 `gh pr` 提交到 GitHub 触发 CI，然后在等待 CI 的过程中再去运行全量测试。
+
 ## Formatting
 
 Run `gf fmt` before committing.

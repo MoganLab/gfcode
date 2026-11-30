@@ -22,6 +22,7 @@
   (check-true (string-contains? out "Usage:"))
   (check-true (string-contains? out "--help"))
   (check-true (string-contains? out "--list-models"))
+  (check-false (string-contains? out "--auto-review"))
 ) ;let
 
 (check-report)
