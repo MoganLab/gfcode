@@ -96,19 +96,13 @@
              ) ;env-url
              (env-cw (lookup-env-var "GF_PI_CONTEXT_WINDOW" env))
              (env-mt (lookup-env-var "GF_PI_MAX_TOKENS" env))
+             (parsed-cw (and (string? env-cw) (string->number env-cw)))
+             (parsed-mt (and (string? env-mt) (string->number env-mt)))
              (final-url
                (if (and (string? env-url) (not (string-null? env-url))) env-url base-url)
              ) ;final-url
-             (final-cw (if (and (string? env-cw) (string->number env-cw))
-                         (string->number env-cw)
-                         context-window
-                       ) ;if
-             ) ;final-cw
-             (final-mt (if (and (string? env-mt) (string->number env-mt))
-                         (string->number env-mt)
-                         max-tokens
-                       ) ;if
-             ) ;final-mt
+             (final-cw (or parsed-cw context-window))
+             (final-mt (or parsed-mt max-tokens))
             ) ;
         (values final-url final-cw final-mt)
       ) ;let*
@@ -118,7 +112,6 @@
       (let* ((p-str (if (symbol? provider) (symbol->string provider) provider))
              (is-ant? (string=? p-str "anthropic"))
              (is-kimi? (string=? p-str "kimi-coding"))
-             (is-glm? #f)
              (is-ds? (string=? p-str "deepseek"))
              (is-mm? (string=? p-str "minimax-cn"))
              (is-zai? (or (string=? p-str "zai-coding-cn") (string=? p-str "zai")))
@@ -127,7 +120,6 @@
              (is-aio? (string=? p-str "all-in-one"))
              (def-url (cond (is-ant? "https://api.anthropic.com")
                             (is-kimi? "https://api.kimi.com/coding/v1")
-                            (is-glm? "https://open.bigmodel.cn/api/anthropic")
                             (is-ds? "https://api.deepseek.com/anthropic")
                             (is-mm? "https://api.minimaxi.com/anthropic")
                             (is-zai? "https://open.bigmodel.cn/api/coding/paas/v4")
@@ -178,7 +170,6 @@
              (def-mt (cond (is-aio? 65536)
                            (is-ant? 64000)
                            (is-kimi? 8192)
-                           (is-glm? 8192)
                            (is-ds? 8192)
                            (is-mm? 512000)
                            (is-zai? 131072)
@@ -200,7 +191,7 @@
             f-url
             f-cw
             f-mt
-            (if m #t #f)
+            (and m #t)
           ) ;pi-model-metadata
         ) ;let-values
       ) ;let*
