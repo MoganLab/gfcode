@@ -256,4 +256,28 @@
   (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
 ) ;check-catch
 
+;; 内建 type：执行、输出重定向与命令替换
+(check (sh-stem-eval '(sh-out "gfsh_type_out.txt" (type "cd"))) => 0)
+(when (file-exists? "gfsh_type_out.txt")
+  (call-with-input-file "gfsh_type_out.txt"
+    (lambda (p) (check (read-line p) => "cd is a shell builtin"))
+  ) ;call-with-input-file
+  (delete-file "gfsh_type_out.txt")
+) ;when
+
+(check
+  (sh-stem-eval
+    '(sh-out "gfsh_type_subst.txt"
+       (printf (sh-concat (sh-cmd (type "-t" "echo")) "\n")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_type_subst.txt")
+  (call-with-input-file "gfsh_type_subst.txt"
+    (lambda (p) (check (read-line p) => "builtin"))
+  ) ;call-with-input-file
+  (delete-file "gfsh_type_subst.txt")
+) ;when
+
 (check-report)

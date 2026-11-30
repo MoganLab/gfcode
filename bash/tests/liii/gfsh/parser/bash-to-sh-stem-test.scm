@@ -218,4 +218,16 @@
 (check (bash->sh-stem "echo while") => '(echo "while"))
 (check (bash->sh-stem "grep while file.txt") => '(grep "while" "file.txt"))
 
+;; type 命令与关键字作为参数解析
+(check (bash->sh-stem "type cd") => '(type "cd"))
+(check (bash->sh-stem "type -t echo") => '(type "-t" "echo"))
+(check (bash->sh-stem "type -a python") => '(type "-a" "python"))
+(check (bash->sh-stem "type if") => '(type "if"))
+(check (bash->sh-stem "type for") => '(type "for"))
+(check (bash->sh-stem "type while") => '(type "while"))
+(check (bash->sh-stem "type export") => '(type "export"))
+(check (bash->sh-stem "type in") => '(type "in"))
+(check (bash->sh-stem "type do") => '(type "do"))
+(check (bash->sh-stem "type done") => '(type "done"))
+
 (check-report)

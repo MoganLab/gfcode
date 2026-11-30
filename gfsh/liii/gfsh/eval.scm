@@ -60,7 +60,7 @@
     (define (eval-cmd-for-output cmd)
       ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
       (string-trim-right
-        (if (and (pair? cmd) (memq (car cmd) '(cd echo true false noop)))
+        (if (and (pair? cmd) (memq (car cmd) '(cd echo type true false noop)))
           (with-output-to-string (lambda () (sh-stem-eval cmd)))
           (let* ((full-cmd
                    (if (pair? cmd)
@@ -160,6 +160,7 @@
         (case cmd-sym
          ((cd) (eval-cd expanded-args))
          ((echo) (eval-builtin-with-opts (lambda () (eval-echo expanded-args)) opts))
+         ((type) (eval-builtin-with-opts (lambda () (eval-type expanded-args)) opts))
          ((true noop) 0)
          ((false) 1)
          (else (eval-external-command (cons (symbol->string cmd-sym) expanded-args) opts)
