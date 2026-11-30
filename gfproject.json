@@ -18,7 +18,7 @@
     "code": {
       "root": "code/",
       "depends-on": [
-        "agent", "ai"
+        "agent", "ai", "bash", "gfsh"
       ],
       "mode": "r7rs"
     },

@@ -202,6 +202,7 @@
              ) ;if
             ) ;
             ((string=? arg "--no-skills") (values 'no-skills #t 1))
+            ((string=? arg "--gfsh") (values 'gfsh #t 1))
             (else (%match-extension-flag reg arg next-arg))
       ) ;cond
     ) ;define

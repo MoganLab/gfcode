@@ -31,16 +31,24 @@
   (export gfsh-main run-gfsh-cli main)
   (begin
 
-    ;; 跳过命令行里的 "sh" / "sh.exe" 子命令前缀，
+    ;; 跳过命令行里的 "sh" / "sh.exe" 子命令前缀（或 gf run liii.gfsh.tool），
     ;; 返回真正的 gf sh 参数列表。
     (define (strip-sh-prefix args)
-      (if
-        (and (pair? args)
+      (cond
+       ((and (pair? args)
           (or (string=? (car args) "sh") (string=? (car args) "sh.exe"))
         ) ;and
         (cdr args)
-        args
-      ) ;if
+       ) ;
+       ((and (pair? args)
+          (string=? (car args) "run")
+          (pair? (cdr args))
+          (string=? (cadr args) "liii.gfsh.tool")
+        ) ;and
+        (cddr args)
+       ) ;
+       (else args)
+      ) ;cond
     ) ;define
 
     (define (ast->string ast)

@@ -24,7 +24,13 @@
   (check-true (pi-cli-args? res))
   (check (pi-args-ref res 'provider) => #f)
   (check (pi-args-ref res 'print) => #f)
+  (check (pi-args-ref res 'gfsh) => #f)
   (check (pi-args-ref res 'skill-paths) => '())
+) ;let
+
+;; 支持 --gfsh 选项
+(let ((res (parse-pi-args '("--gfsh"))))
+  (check (pi-args-ref res 'gfsh) => #t)
 ) ;let
 
 ;; 基本标志与带值参数

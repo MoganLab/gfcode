@@ -62,4 +62,42 @@
   ) ;check
 ) ;let*
 
+;; 3. 当 cfg 开启 gfsh 且调用 bash 工具时，向执行器注入 :gfsh? #t
+(let* ((captured-opts #f)
+       (mock-exec (lambda (name args . opts)
+                    (set! captured-opts opts)
+                    (pi-tool-result "bash-gfsh-ok" #f)
+                  ) ;lambda
+       ) ;mock-exec
+       (cfg (list (cons 'execute-tool-call mock-exec) (cons 'gfsh #t)))
+       (calls
+         (list '((id . "c1")
+                 (name . "bash")
+                 (arguments ("command" . "echo hi"))))
+       ) ;calls
+       (msgs (pi-execute-tool-calls calls #f 10 cfg))
+      ) ;
+  (check (length msgs) => 1)
+  (check-true (pair? (member :gfsh? captured-opts)))
+) ;let*
+
+;; 4. 当 cfg 未开启 gfsh 时，执行器 opts 不包含 :gfsh?
+(let* ((captured-opts #f)
+       (mock-exec (lambda (name args . opts)
+                    (set! captured-opts opts)
+                    (pi-tool-result "bash-normal-ok" #f)
+                  ) ;lambda
+       ) ;mock-exec
+       (cfg (list (cons 'execute-tool-call mock-exec)))
+       (calls
+         (list '((id . "c1")
+                 (name . "bash")
+                 (arguments ("command" . "echo hi"))))
+       ) ;calls
+       (msgs (pi-execute-tool-calls calls #f 10 cfg))
+      ) ;
+  (check (length msgs) => 1)
+  (check-false (member :gfsh? captured-opts))
+) ;let*
+
 (check-report)

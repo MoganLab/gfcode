@@ -174,13 +174,17 @@
                  ) ;when
                ) ;lambda
              ) ;on-update
-             (exec-opts (append (list :timeout timeout)
-                          (if (equal? name "bash")
-                            (list :on-update on-update :check-abort pi-aborted?)
-                            '()
-                          ) ;if
-                          (if (pair? opt-config) (list :config opt-config) '())
-                        ) ;append
+             (gfsh? (and opt-config (pi-cfg-ref opt-config 'gfsh #f)))
+             (exec-opts
+               (append (list :timeout timeout)
+                 (if (equal? name "bash")
+                   (append (list :on-update on-update :check-abort pi-aborted?)
+                     (if gfsh? (list :gfsh? #t) '())
+                   ) ;append
+                   '()
+                 ) ;if
+                 (if (pair? opt-config) (list :config opt-config) '())
+               ) ;append
              ) ;exec-opts
              (started-at (current-jiffy))
              (raw-res (apply exec name effective-args exec-opts))
