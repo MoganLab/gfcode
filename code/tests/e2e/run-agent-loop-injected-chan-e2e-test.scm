@@ -18,6 +18,10 @@
 ;; ----
 ;; list?，执行完成后的消息列表。
 
+(set! *load-path*
+  (append '("../app" "../highlight" "app" "highlight") *load-path*)
+) ;set!
+
 (import (scheme base)
   (liii go)
   (liii list)
