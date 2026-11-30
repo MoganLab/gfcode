@@ -87,11 +87,25 @@
                        ) ;if
                      ) ;m
                     ) ;
-                 (pi-cfg-set c5 'model-meta m)
+                 (pi-cfg-set c5h 'model-meta m)
                ) ;let
              ) ;c6
             ) ;
         c6
+      ) ;let*
+    ) ;define
+
+    (define (%prepare-dispatch provider config msgs tools)
+      (let* ((cfg-p (pi-cfg-ref config 'provider))
+             (eff-provider (or provider cfg-p "google"))
+             (eff-p-str (if (symbol? eff-provider) (symbol->string eff-provider) eff-provider)
+             ) ;eff-p-str
+             (cfg-api (pi-cfg-ref config 'provider-api))
+             (api (or cfg-api (pi-provider-api eff-p-str)))
+             (eff-config (%normalize-config config eff-p-str api tools))
+             (norm-msgs (pi-normalize-transcript msgs eff-config))
+            ) ;
+        (values api eff-config norm-msgs)
       ) ;let*
     ) ;define
 
@@ -110,15 +124,7 @@
                timeout
                (opt-retry #f)
              ) ;pi-request-provider
-      (let* ((cfg-p (pi-cfg-ref config 'provider))
-             (eff-provider (or provider cfg-p "google"))
-             (eff-p-str (if (symbol? eff-provider) (symbol->string eff-provider) eff-provider)
-             ) ;eff-p-str
-             (cfg-api (pi-cfg-ref config 'provider-api))
-             (api (or cfg-api (pi-provider-api eff-p-str)))
-             (eff-config (%normalize-config config eff-p-str api tools))
-             (norm-msgs (pi-normalize-transcript msgs eff-config))
-            ) ;
+      (let-values (((api eff-config norm-msgs) (%prepare-dispatch provider config msgs tools)))
         (cond ((string=? api "anthropic-messages")
                (anthropic-request eff-config norm-msgs sys-prompt tools timeout opt-retry)
               ) ;
@@ -130,22 +136,11 @@
               ) ;
               (else (gemini-request eff-config norm-msgs sys-prompt tools timeout opt-retry))
         ) ;cond
-      ) ;let*
+      ) ;let-values
     ) ;define*
 
     (define (pi-request-provider-stream provider config msgs sys-prompt tools on-ev timeout)
-      (let* ((cfg-p (pi-cfg-ref config 'provider))
-             (eff-provider (or provider cfg-p "google"))
-             (eff-p-str (if (symbol? eff-provider) (symbol->string eff-provider) eff-provider)
-             ) ;eff-p-str
-             (cfg-api (pi-cfg-ref config 'provider-api))
-             (api (or cfg-api (pi-provider-api eff-p-str)))
-             (eff-config (%normalize-config config eff-p-str api tools))
-             ;; 请求前转录规范化（对齐上游 transformMessages）：跳过 error/aborted
-             ;; 消息、跨模型过滤异构思维链与签名剥离、补孤儿 toolCall 的合成结果、按需归一化 toolCallId，保证请求
-             ;; 前缀跨轮稳定。仅作用于请求构建，不改会话持久化。
-             (norm-msgs (pi-normalize-transcript msgs eff-config))
-            ) ;
+      (let-values (((api eff-config norm-msgs) (%prepare-dispatch provider config msgs tools)))
         (cond ((string=? api "anthropic-messages")
                (anthropic-request-stream eff-config norm-msgs sys-prompt tools on-ev timeout)
               ) ;
@@ -158,7 +153,7 @@
               (else (gemini-request-stream eff-config norm-msgs sys-prompt tools on-ev timeout)
               ) ;else
         ) ;cond
-      ) ;let*
+      ) ;let-values
     ) ;define
   ) ;begin
 ) ;define-library
