@@ -8,6 +8,7 @@
   (import (scheme base)
     (liii base)
     (liii string)
+    (liii list)
     (liii json)
     (liii sse)
     (liii pi ai message)
@@ -307,25 +308,16 @@
     ;; 映射后的 usage 是否携带有效 token 计数（四项之和 > 0）
     (define (%usage-has-tokens? usage)
       (and (pair? usage)
-        (>
-          (let loop
-            ((rest usage) (sum 0))
-            (if (null? rest)
-              sum
-              (loop (cdr rest)
-                (+ sum
-                  (if (and (memq (caar rest) '(input output cacheRead cacheWrite))
-                        (number? (cdar rest))
-                      ) ;and
-                    (cdar rest)
-                    0
-                  ) ;if
-                ) ;+
-              ) ;loop
-            ) ;if
-          ) ;let
-          0
-        ) ;>
+        (any
+          (lambda (p)
+            (and (pair? p)
+              (memq (car p) '(input output cacheRead cacheWrite))
+              (number? (cdr p))
+              (> (cdr p) 0)
+            ) ;and
+          ) ;lambda
+          usage
+        ) ;any
       ) ;and
     ) ;define
 
