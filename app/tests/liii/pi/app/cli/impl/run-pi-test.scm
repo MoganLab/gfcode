@@ -20,6 +20,9 @@
   (liii path)
   (liii os)
   (liii shutil)
+  (liii subprocess)
+  (liii either)
+  (liii pi code core failure)
   (liii pi app cli impl)
 ) ;import
 
@@ -258,6 +261,120 @@
           (check-true (string-contains? out "Uninstalled extension from "))
           (check-false (path-exists? (path-join temp-dir ".gf" "gfcode" "simplify")))
         ) ;let
+      ) ;let
+    ) ;lambda
+    (lambda ()
+      (chdir orig-cwd)
+      (when (path-exists? temp-dir)
+        (rmtree (path->string temp-dir) #t)
+      ) ;when
+    ) ;lambda
+  ) ;dynamic-wind
+) ;let*
+
+;; 8. install -l 远程仓库完整流程（本地裸仓库模拟远程 URL）
+(let* ((temp-dir
+         (path-join (path-temp-dir)
+           (string-append "gf-cli-install-remote-" (number->string (getpid)))
+         ) ;path-join
+       ) ;temp-dir
+       (work-dir (path-join temp-dir "work"))
+       (work-dir-str (path->string work-dir))
+       (bare-dir-str (path->string (path-join temp-dir "remote.git")))
+       (remote-url (string-append "file://" bare-dir-str))
+       (bad-url (string-append "file://" (path->string (path-join temp-dir "no-such.git")))
+       ) ;bad-url
+       (pkg-dir (path-join work-dir "gfcode" "simplify"))
+       (orig-cwd (getcwd))
+      ) ;
+  (when (path-exists? temp-dir)
+    (rmtree (path->string temp-dir) #t)
+  ) ;when
+  (path-mkdir pkg-dir :parents #t :exist-ok #t)
+  (path-write-text (path-join pkg-dir "index.scm")
+    "(define-library (gfcode simplify index) (import (scheme base)) (export extension) (begin (define (extension api) 'simplify)))\n"
+  ) ;path-write-text
+  (define (git-ok? args)
+    (let ((res (run-either (cons "git" args)
+                 :cwd     work-dir-str
+                 :timeout 30
+                 :stdout  'capture
+                 :stderr  'capture
+               ) ;run-either
+          ) ;res
+         ) ;
+      (if (either-right? res)
+        #t
+        (error 'test-setup
+          (string-append "git setup failed: " (pi-command-failure-detail (to-left res)))
+        ) ;error
+      ) ;if
+    ) ;let
+  ) ;define
+  (git-ok? '("init"))
+  (git-ok? '("config" "user.email" "test@gf.local"))
+  (git-ok? '("config" "user.name" "gf-test"))
+  (git-ok? '("add" "-A"))
+  (git-ok? '("commit" "-m" "init"))
+  (git-ok? (list "clone" "--bare" work-dir-str bare-dir-str))
+
+  (chdir work-dir-str)
+  (dynamic-wind (lambda () #f)
+    (lambda ()
+      ;; 首次局部远程仓库安装成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi (list "gf" "pi" "install" "-l" remote-url))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Installed extension to "))
+          (check-true (path-exists? (path-join work-dir ".gf" "gfcode" "simplify" "index.scm"))
+          ) ;check-true
+        ) ;let
+      ) ;let
+
+      ;; 未带 -f 重复安装失败 (1)
+      (let ((status #f))
+        (let ((p (open-output-string)))
+          (let ((orig *stderr*))
+            (dynamic-wind (lambda () (set! *stderr* p))
+              (lambda () (set! status (run-pi (list "gf" "pi" "install" "-l" remote-url))))
+              (lambda () (set! *stderr* orig))
+            ) ;dynamic-wind
+          ) ;let
+        ) ;let
+        (check status => 1)
+      ) ;let
+
+      ;; 局部卸载目录成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "uninstall" "-l"
+                                                    "simplify"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Uninstalled extension from "))
+          (check-false (path-exists? (path-join work-dir ".gf" "gfcode" "simplify")))
+        ) ;let
+      ) ;let
+
+      ;; 克隆失败退出码 1
+      (let ((status #f))
+        (let ((p (open-output-string)))
+          (let ((orig *stderr*))
+            (dynamic-wind (lambda () (set! *stderr* p))
+              (lambda () (set! status (run-pi (list "gf" "pi" "install" "-l" bad-url))))
+              (lambda () (set! *stderr* orig))
+            ) ;dynamic-wind
+          ) ;let
+        ) ;let
+        (check status => 1)
       ) ;let
     ) ;lambda
     (lambda ()
