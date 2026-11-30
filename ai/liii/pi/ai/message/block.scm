@@ -177,7 +177,7 @@
                   (m2 (json-ref obj "mimeType"))
                  ) ;
               (pi-image-block (json-ref-string obj "data" "")
-                (if (string? m2) (if (string=? m2 "") m m2) m)
+                (if (and (string? m2) (not (string=? m2 ""))) m2 m)
               ) ;pi-image-block
             ) ;let
            ) ;
