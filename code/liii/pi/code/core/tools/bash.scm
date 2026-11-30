@@ -14,6 +14,7 @@
     (liii string)
     (liii list)
     (liii os)
+    (liii sys)
     (liii path)
     (liii either)
     (liii subprocess)
@@ -21,52 +22,42 @@
     (liii pi code utils shell)
     (liii pi code core tools read)
     (liii pi code core tools truncate)
+    (liii pi code core tools bash gfsh)
   ) ;import
   (export pi-bash-schema pi-execute-bash pi-find-bash-path pi-find-grep-path
     pi-truncate-bash-output pi-bash-clean-output PI_MAX_TIMEOUT_SECONDS
   ) ;export
   (begin
-
     (define (%find-windows-bash)
-      (let* ((pf (getenv "ProgramFiles"))
-             (local-app (getenv "LOCALAPPDATA"))
-             (pf86 (getenv "ProgramFiles(x86)"))
-             (candidates
-               (append (list "C:\\Program Files\\Git\\bin\\bash.exe"
-                         "C:\\Program Files\\Git\\usr\\bin\\bash.exe"
-                       ) ;list
-                 (if (and pf (not (string-null? pf)))
-                   (list (string-append pf "\\Git\\bin\\bash.exe")
-                     (string-append pf "\\Git\\usr\\bin\\bash.exe")
-                   ) ;list
-                   '()
-                 ) ;if
-                 (if (and local-app (not (string-null? local-app)))
-                   (list (string-append local-app "\\Programs\\Git\\bin\\bash.exe")
-                     (string-append local-app "\\Programs\\Git\\usr\\bin\\bash.exe")
-                   ) ;list
-                   '()
-                 ) ;if
-                 (list "C:\\Program Files (x86)\\Git\\bin\\bash.exe"
-                   "C:\\Program Files (x86)\\Git\\usr\\bin\\bash.exe"
+      (let* ((bases
+               (filter
+                 (lambda (d) (and (string? d) (not (string-null? d))))
+                 (list (getenv "ProgramFiles")
+                   (getenv "LOCALAPPDATA")
+                   (getenv "ProgramFiles(x86)")
+                   "C:\\Program Files"
+                   "C:\\Program Files (x86)"
                  ) ;list
-                 (if (and pf86 (not (string-null? pf86)))
-                   (list (string-append pf86 "\\Git\\bin\\bash.exe")
-                     (string-append pf86 "\\Git\\usr\\bin\\bash.exe")
-                   ) ;list
+               ) ;filter
+             ) ;bases
+             (candidates
+               (append
+                 (fold-right
+                   (lambda (d acc)
+                     (cons (string-append d "\\Git\\bin\\bash.exe")
+                       (cons (string-append d "\\Git\\usr\\bin\\bash.exe") acc)
+                     ) ;cons
+                   ) ;lambda
                    '()
-                 ) ;if
+                   bases
+                 ) ;fold-right
                  (list "bash.exe" "bash")
                ) ;append
              ) ;candidates
             ) ;
         (or
-          (find (lambda (candidate)
-                  (or (string=? candidate "bash")
-                    (string=? candidate "bash.exe")
-                    (file-exists? candidate)
-                  ) ;or
-                ) ;lambda
+          (find
+            (lambda (c) (or (member c '("bash" "bash.exe")) (file-exists? c)))
             candidates
           ) ;find
           "bash"
@@ -82,30 +73,28 @@
     ) ;define
 
     (define (pi-find-bash-path . maybe-os)
-      (let ((os (if (null? maybe-os) (if (os-windows?) 'windows 'posix) (car maybe-os))))
-        (case os
-         ((windows) (%find-windows-bash))
-         (else (%find-posix-bash))
-        ) ;case
-      ) ;let
+      (if
+        (eq? (if (null? maybe-os) (if (os-windows?) 'windows 'posix) (car maybe-os))
+          'windows
+        ) ;eq?
+        (%find-windows-bash)
+        (%find-posix-bash)
+      ) ;if
     ) ;define
 
     (define (pi-find-grep-path)
-      (if (os-windows?)
+      (if (not (os-windows?))
+        "grep"
         (let ((bash (pi-find-bash-path)))
-          (if (string-contains? bash "Git")
-            (let* ((git-dir
-                     (path-parent (if (string-contains? bash "usr") (path-parent (path bash)) (path bash))
-                     ) ;path-parent
-                   ) ;git-dir
-                   (grep-p (path-join git-dir "usr" "bin" "grep.exe"))
+          (if (not (string-contains? bash "Git"))
+            "grep"
+            (let* ((p (if (string-contains? bash "usr") (path-parent (path bash)) (path bash)))
+                   (grep-p (path-join (path-parent p) "usr" "bin" "grep.exe"))
                   ) ;
               (if (path-file? grep-p) (path->string grep-p) "grep")
             ) ;let*
-            "grep"
           ) ;if
         ) ;let
-        "grep"
       ) ;if
     ) ;define
 
@@ -155,50 +144,35 @@
       ) ;let
     ) ;define
 
-    (define (%format-tail-notice trunc)
-      (let* ((by (pi-trunc-result-truncated-by trunc))
-             (total (pi-trunc-result-total-lines trunc))
-             (out-lines (pi-trunc-result-output-lines trunc))
-             (out-bytes (pi-trunc-result-output-bytes trunc))
-             (start-line (+ (- total out-lines) 1))
-             (end-line total)
-            ) ;
-        (cond ((pi-trunc-result-last-line-partial? trunc)
-               (string-append "\n\n[Showing last "
-                 (pi-format-size out-bytes)
-                 " of line "
-                 (number->string end-line)
-                 ".]"
-               ) ;string-append
-              ) ;
-              ((eq? by 'lines)
-               (string-append "\n\n[Showing lines "
-                 (number->string start-line)
-                 "-"
-                 (number->string end-line)
-                 " of "
-                 (number->string total)
-                 ".]"
-               ) ;string-append
-              ) ;
-              (else (string-append "\n\n[Showing lines "
-                      (number->string start-line)
-                      "-"
-                      (number->string end-line)
-                      " of "
-                      (number->string total)
-                      " (50.0KB limit).]"
-                    ) ;string-append
-              ) ;else
-        ) ;cond
-      ) ;let*
-    ) ;define
-
     (define (pi-truncate-bash-output text)
       (let ((trunc (pi-truncate-tail text)))
-        (if (pi-trunc-result-truncated trunc)
-          (string-append (pi-trunc-result-content trunc) (%format-tail-notice trunc))
+        (if (not (pi-trunc-result-truncated trunc))
           text
+          (let* ((total (pi-trunc-result-total-lines trunc))
+                 (out-lines (pi-trunc-result-output-lines trunc))
+                 (start (+ (- total out-lines) 1))
+                 (tail (if (eq? (pi-trunc-result-truncated-by trunc) 'lines) ".]" " (50.0KB limit).]")
+                 ) ;tail
+                ) ;
+            (string-append (pi-trunc-result-content trunc)
+              (if (pi-trunc-result-last-line-partial? trunc)
+                (string-append "\n\n[Showing last "
+                  (pi-format-size (pi-trunc-result-output-bytes trunc))
+                  " of line "
+                  (number->string total)
+                  ".]"
+                ) ;string-append
+                (string-append "\n\n[Showing lines "
+                  (number->string start)
+                  "-"
+                  (number->string total)
+                  " of "
+                  (number->string total)
+                  tail
+                ) ;string-append
+              ) ;if
+            ) ;string-append
+          ) ;let*
         ) ;if
       ) ;let
     ) ;define
@@ -227,7 +201,7 @@
     ;; 否则大输出流式时 CPU 会飕升）；每次对累计全文重新清理，
     ;; 跨块不完整转义序列在下一帧自愈（等效上游 splitIncompleteAnsiSuffix）；
     ;; 结算路径只做一次全量清理（clean 同时用于最终帧与返回值）
-    (define (%run-bash-streaming command cwd timeout on-update check-abort)
+    (define (%run-bash-streaming exec-argv cwd timeout on-update check-abort)
       (let* ((text "") (last-update 0) (last-raw ""))
         (define (send-update! force?)
           (let ((now (%bash-now-ms)))
@@ -247,7 +221,7 @@
             (send-update! #f)
           ) ;when
         ) ;define
-        (let* ((ret (run-streaming-chunks (list (pi-find-bash-path) "-c" command)
+        (let* ((ret (run-streaming-chunks exec-argv
                       :cwd           cwd
                       :on-chunk      append-chunk!
                       :timeout       timeout
@@ -274,30 +248,88 @@
     ;; 结算格式化：输入为已清理文本（各执行路径自行完成唯一一次全量清理，
     ;; 流式路径在 %run-bash-streaming、捕获路径在调用点），此处只做
     ;; 截断与错误状态拼装，不再重复清理
-    (define (%format-bash-result clean-text exit-code timeout)
-      (let* ((text (pi-truncate-bash-output clean-text))
-             (trimmed-text (string-trim-both text))
-            ) ;
-        (cond ((= exit-code 0) (values text #f))
-              ((= exit-code -2)
-               (let ((msg "Command aborted"))
-                 (values (if (string-null? trimmed-text) msg (string-append text "\n\n" msg)) #t)
-               ) ;let
-              ) ;
-              ((= exit-code -1)
-               (let ((msg (string-append "Command timed out after " (number->string timeout) " seconds")
-                     ) ;msg
-                    ) ;
-                 (values (if (string-null? trimmed-text) msg (string-append text "\n\n" msg)) #t)
-               ) ;let
-              ) ;
-              (else
-                (let ((msg (string-append "Command exited with code " (number->string exit-code))))
-                  (values (if (string-null? trimmed-text) msg (string-append text "\n\n" msg)) #t)
-                ) ;let
-              ) ;else
-        ) ;cond
+    (define (%format-bash-result clean-text exit-code timeout is-gfsh?)
+      (let* ((text (pi-truncate-bash-output clean-text)) (trimmed (string-trim-both text)))
+        (if (= exit-code 0)
+          (values text #f)
+          (let ((msg
+                  (cond ((= exit-code -2) "Command aborted")
+                        ((= exit-code -1)
+                         (string-append (if is-gfsh?
+                                          "gfsh execution error: Command timed out after "
+                                          "Command timed out after "
+                                        ) ;if
+                           (number->string timeout)
+                           " seconds"
+                         ) ;string-append
+                        ) ;
+                        (else (string-append (if is-gfsh?
+                                               "gfsh execution error: Command exited with code "
+                                               "Command exited with code "
+                                             ) ;if
+                                (number->string exit-code)
+                              ) ;string-append
+                        ) ;else
+                  ) ;cond
+                ) ;msg
+               ) ;
+            (values (if (string-null? trimmed) msg (string-append text "\n\n" msg)) #t)
+          ) ;let
+        ) ;if
       ) ;let*
+    ) ;define
+
+    (define (%run-and-format-bash exec-argv cwd timeout on-update check-abort is-gfsh?)
+      (if (or on-update check-abort)
+        (let-values (((text code)
+                      (%run-bash-streaming exec-argv
+                        cwd
+                        timeout
+                        (or on-update (lambda (text) #f))
+                        check-abort
+                      ) ;%run-bash-streaming
+                     ) ;
+                    ) ;
+          (%format-bash-result text code timeout is-gfsh?)
+        ) ;let-values
+        (let ((res (run-either exec-argv
+                     :cwd     cwd
+                     :stdin   'null
+                     :stdout  'capture
+                     :stderr  'stdout
+                     :timeout timeout
+                   ) ;run-either
+              ) ;res
+             ) ;
+          (if (either-right? res)
+            (%format-bash-result (pi-bash-clean-output (to-right res)) 0 timeout is-gfsh?)
+            (let ((err (to-left res)))
+              (%format-bash-result (pi-bash-clean-output (process-error-stdout err))
+                (process-error-code err)
+                timeout
+                is-gfsh?
+              ) ;%format-bash-result
+            ) ;let
+          ) ;if
+        ) ;let
+      ) ;if
+    ) ;define
+
+    (define (%validate-timeout raw-arg)
+      (cond
+       ((or (not (finite? raw-arg)) (<= raw-arg 0))
+        (error 'error "Invalid timeout: must be a finite number of seconds")
+       ) ;
+       ((> raw-arg PI_MAX_TIMEOUT_SECONDS)
+        (error 'error
+          (string-append "Invalid timeout: maximum is "
+            (number->string PI_MAX_TIMEOUT_SECONDS)
+            " seconds"
+          ) ;string-append
+        ) ;error
+       ) ;
+       (else raw-arg)
+      ) ;cond
     ) ;define
 
     (define (pi-execute-bash args . opts)
@@ -306,35 +338,18 @@
              (raw-def (%keyword-value :timeout opts 600))
              (def-timeout (if (and (number? raw-def) (> raw-def 0)) raw-def 600))
              (has-timeout? (or (assoc "timeout" args) (assoc 'timeout args)))
-             (timeout
-               (if has-timeout?
-                 (let ((raw-arg (cdr has-timeout?)))
-                   (cond
-                    ((or (not (finite? raw-arg)) (<= raw-arg 0))
-                     (error 'error "Invalid timeout: must be a finite number of seconds")
-                    ) ;
-                    ((> raw-arg PI_MAX_TIMEOUT_SECONDS)
-                     (error 'error
-                       (string-append "Invalid timeout: maximum is "
-                         (number->string PI_MAX_TIMEOUT_SECONDS)
-                         " seconds"
-                       ) ;string-append
-                     ) ;error
-                    ) ;
-                    (else raw-arg)
-                   ) ;cond
-                 ) ;let
-                 def-timeout
-               ) ;if
-             ) ;timeout
+             (timeout (if has-timeout? (%validate-timeout (cdr has-timeout?)) def-timeout))
              (command (pi-arg-ref args "command"))
              (on-update (%keyword-value :on-update opts #f))
              (check-abort (%keyword-value :check-abort opts #f))
+             (gfsh? (or (%keyword-value :gfsh? opts #f) (current-pi-bash-gfsh)))
             ) ;
         (if timed-out?
-          (values (string-append "Command timed out after " (number->string timeout) " seconds")
-            #t
-          ) ;values
+          (let ((msg (string-append "Command timed out after " (number->string timeout) " seconds")
+                ) ;msg
+               ) ;
+            (values (if gfsh? (string-append "gfsh execution error: " msg) msg) #t)
+          ) ;let
           (begin
             (unless (string? command)
               (error 'error "command must be a string")
@@ -345,37 +360,30 @@
             (when (and check-abort (not (procedure? check-abort)))
               (error 'type-error "check-abort must be a procedure")
             ) ;when
-            (if (or on-update check-abort)
-              (let-values (((text code)
-                            (%run-bash-streaming command
+            (if gfsh?
+              (let ((check-res (pi-gfsh-parse-and-check-safety command)))
+                (case (car check-res)
+                      ((parse-error) (values (string-append "gfsh parse error: " (cdr check-res)) #t))
+                      ((exec-error)
+                       (values (string-append "gfsh execution error: " (cdr check-res)) #t)
+                      ) ;
+                      (else (%run-and-format-bash (pi-make-gfsh-exec-argv command)
                               cwd
                               timeout
-                              (or on-update (lambda (text) #f))
+                              on-update
                               check-abort
-                            ) ;%run-bash-streaming
-                           ) ;
-                          ) ;
-                (%format-bash-result text code timeout)
-              ) ;let-values
-              (let ((res (run-either (list (pi-find-bash-path) "-c" command)
-                           :cwd     cwd
-                           :stdin   'null
-                           :stdout  'capture
-                           :stderr  'stdout
-                           :timeout timeout
-                         ) ;run-either
-                    ) ;res
-                   ) ;
-                (if (either-right? res)
-                  (%format-bash-result (pi-bash-clean-output (to-right res)) 0 timeout)
-                  (let ((err (to-left res)))
-                    (%format-bash-result (pi-bash-clean-output (process-error-stdout err))
-                      (process-error-code err)
-                      timeout
-                    ) ;%format-bash-result
-                  ) ;let
-                ) ;if
+                              #t
+                            ) ;%run-and-format-bash
+                      ) ;else
+                ) ;case
               ) ;let
+              (%run-and-format-bash (list (pi-find-bash-path) "-c" command)
+                cwd
+                timeout
+                on-update
+                check-abort
+                #f
+              ) ;%run-and-format-bash
             ) ;if
           ) ;begin
         ) ;if

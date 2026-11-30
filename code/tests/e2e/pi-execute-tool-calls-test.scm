@@ -80,4 +80,35 @@
   ) ;let
 ) ;let*
 
+;; 3. 开启 gfsh 时，大模型返回的 bash 工具调用经由 gfsh 执行并区分解析错误与运行错误
+(let* ((gfsh-cfg (list (cons 'execute-tool-call execute-tool-call) (cons 'gfsh #t)))
+       ;; 语法解析错误调用
+       (parse-err-call
+         (list (cons 'id "call_p")
+           (cons 'name "bash")
+           (cons 'arguments (list (cons "command" "for")))
+         ) ;list
+       ) ;parse-err-call
+       ;; 运行错误调用（非 0 退出码）
+       (exec-err-call
+         (list (cons 'id "call_e")
+           (cons 'name "bash")
+           (cons 'arguments (list (cons "command" "false")))
+         ) ;list
+       ) ;exec-err-call
+       (res (pi-execute-tool-calls (list parse-err-call exec-err-call) #f 10 gfsh-cfg))
+      ) ;
+  (check (length res) => 2)
+  (let* ((p-msg (car res))
+         (e-msg (cadr res))
+         (p-text (pi-text-block-text (car (pi-tool-result-message-content p-msg))))
+         (e-text (pi-text-block-text (car (pi-tool-result-message-content e-msg))))
+        ) ;
+    (check-true (pi-tool-result-message-is-error p-msg))
+    (check-true (string-contains? p-text "gfsh parse error:"))
+    (check-true (pi-tool-result-message-is-error e-msg))
+    (check-true (string-contains? e-text "gfsh execution error:"))
+  ) ;let*
+) ;let*
+
 (check-report)

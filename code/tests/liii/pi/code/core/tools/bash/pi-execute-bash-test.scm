@@ -13,10 +13,13 @@
 ;; ------
 ;; record?，工具结果
 
-(import (liii check)
+(import (scheme base)
+  (liii check)
+  (liii os)
   (liii pi agent tools)
   (liii pi code core tools)
-  (liii pi agent tools)
+  (liii pi code core tools bash)
+  (liii pi code core tools bash gfsh)
   (liii string)
   (liii go)
   (liii time)
@@ -324,5 +327,71 @@
 (check-catch 'type-error
   (pi-execute-bash '(("command" . "echo x")) :check-abort "not-a-proc")
 ) ;check-catch
+
+;; ---------------------------------------------------------------------------
+;; gfsh 选项支持与错误区分测试
+;; ---------------------------------------------------------------------------
+
+;; gfsh 模式正常命令执行成功
+(let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'gfsh ok'")) :gfsh? #t)))
+  (check is-err => #f)
+  (check-true (string-contains? out "gfsh ok"))
+) ;let-values
+
+;; gfsh 模式语法解析出错：明确标明 gfsh parse error
+(let-values (((out is-err) (pi-execute-bash '(("command" . "for")) :gfsh? #t)))
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh parse error:"))
+  (check-true (string-contains? out "缺少循环变量"))
+) ;let-values
+
+;; gfsh 模式安全沙箱拦截：明确标明 gfsh execution error
+(let-values (((out is-err) (pi-execute-bash '(("command" . "rm -rf /test")) :gfsh? #t)))
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh execution error:"))
+  (check-true (string-contains? out "strictly prohibited"))
+) ;let-values
+
+;; gfsh 模式运行出错（非 0 退出码）：明确标明 gfsh execution error
+(let-values (((out is-err) (pi-execute-bash '(("command" . "false")) :gfsh? #t)))
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh execution error: Command exited with code 1")
+  ) ;check-true
+) ;let-values
+
+;; gfsh 模式超时出错：明确标明 gfsh execution error
+(let-values (((out is-err)
+              (pi-execute-bash '(("command" . "echo test"))
+                :gfsh?      #t
+                :timed-out? #t
+                :timeout    3
+              ) ;pi-execute-bash
+             ) ;
+            ) ;
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh execution error: Command timed out after 3 seconds")
+  ) ;check-true
+) ;let-values
+
+;; 支持通过 current-pi-bash-gfsh 动态参数开启 gfsh
+(parameterize ((current-pi-bash-gfsh #t))
+  (let-values (((out is-err) (pi-execute-bash '(("command" . "echo ((")))))
+    (check is-err => #t)
+    (check-true (string-contains? out "gfsh parse error:"))
+  ) ;let-values
+) ;parameterize
+
+;; 经由 execute-tool-call 调用时带 :gfsh? 选项
+(let ((res (execute-tool-call "bash" '(("command" . "for")) :gfsh? #t)))
+  (check-true (pi-tool-result-is-error res))
+  (check-true (string-contains? (pi-extract-tool-result-text res) "gfsh parse error:")
+  ) ;check-true
+) ;let
+
+(let ((res (execute-tool-call "bash" '(("command" . "false")) :gfsh? #t)))
+  (check-true (pi-tool-result-is-error res))
+  (check-true (string-contains? (pi-extract-tool-result-text res) "gfsh execution error:")
+  ) ;check-true
+) ;let
 
 (check-report)
