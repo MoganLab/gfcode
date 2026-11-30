@@ -8,12 +8,6 @@
 
 (define-library (liii pi ai models)
   (import (scheme base)
-    (srfi srfi-1)
-    (liii list)
-    (liii string)
-    (liii path)
-    (liii json)
-
     (liii pi ai models list)
     (liii pi ai models builtin)
     (liii pi ai models route)
@@ -29,31 +23,4 @@
     pi-catalog-merge-provider-models pi-fuzzy-match-model?
     pi-split-search-tokens pi-usable-models pi-provider-model-entry
   ) ;export
-  (begin
-
-    (define (%dict-ref obj key default-val)
-      (if (not (pair? obj))
-        default-val
-        (let* ((str-key (if (symbol? key) (symbol->string key) key))
-               (sym-key (if (string? key) (string->symbol key) key))
-               (pair (or (assoc str-key obj) (assoc sym-key obj)))
-              ) ;
-          (if pair (cdr pair) default-val)
-        ) ;let*
-      ) ;if
-    ) ;define
-
-    (define (%read-json-file filepath)
-      (and (path-exists? filepath)
-        (catch #t (lambda () (string->json (path-read-text filepath))) (lambda args #f))
-      ) ;and
-    ) ;define
-
-    (define (%models-as-list raw)
-      (cond ((vector? raw) (vector->list raw))
-            ((list? raw) raw)
-            (else '())
-      ) ;cond
-    ) ;define
-  ) ;begin
 ) ;define-library
