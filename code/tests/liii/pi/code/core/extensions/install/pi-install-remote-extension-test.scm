@@ -59,8 +59,7 @@
     (path-mkdir pkg-dir :parents #t :exist-ok #t)
     (path-write-text (path-join pkg-dir "index.scm")
       (string-append "(define-library (gfcode simplify index)\n"
-        "  (import (scheme base))\n"
-        "  (export extension)\n"
+        "  (import (scheme base))\n" "  (export extension)\n"
         "  (begin (define (extension api . opt) 'simplify))\n"
         ") ;define-library\n"
       ) ;string-append
@@ -70,13 +69,19 @@
   ;; git init / add / commit，然后克隆为裸仓库作为 "远程"
   (define (git-ok? args)
     (let ((res (run-either (cons "git" args)
-                :cwd work-dir-str :timeout 30 :stdout 'capture :stderr 'capture)
+                 :cwd     work-dir-str
+                 :timeout 30
+                 :stdout  'capture
+                 :stderr  'capture
+               ) ;run-either
           ) ;res
          ) ;
-      (if (either-right? res) #t
-        (error 'test-setup (string-append "git setup failed: "
-                          (pi-command-failure-detail (to-left res))))
-        ) ;if
+      (if (either-right? res)
+        #t
+        (error 'test-setup
+          (string-append "git setup failed: " (pi-command-failure-detail (to-left res)))
+        ) ;error
+      ) ;if
     ) ;let
   ) ;define
   (git-ok? '("init"))
