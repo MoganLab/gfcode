@@ -13,6 +13,10 @@
 ;; ------
 ;; 见各断言场景：按被测函数实际返回值断言。
 
+(set! *load-path*
+  (append '("../app" "../highlight" "app" "highlight") *load-path*)
+) ;set!
+
 (import (scheme base)
   (scheme process-context)
   (liii check)

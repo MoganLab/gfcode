@@ -1,24 +1,19 @@
 {
   "domains": {
-    "agent": {
-      "root": "../../../../agent/",
-      "depends-on": [],
-      "mode": "r7rs"
-    },
-    "code": {
-      "root": "../../../../code/",
-      "depends-on": [
-        "agent"
-      ],
-      "mode": "r7rs"
-    }
+    "ai": {"root": "../../../../ai/", "mode": "r7rs"},
+    "bash": {"root": "../../../../bash/", "mode": "r7rs"},
+    "gfsh": {"root": "../../../../gfsh/", "depends-on": ["bash"], "mode": "r7rs"},
+    "highlight": {"root": "../../../../highlight/", "mode": "r7rs"},
+    "agent": {"root": "../../../../agent/", "depends-on": ["ai"], "mode": "r7rs"},
+    "code": {"root": "../../../../code/", "depends-on": ["agent", "ai", "bash", "gfsh"], "mode": "r7rs"},
+    "app": {"root": "../../../../app/", "depends-on": ["code", "agent", "ai", "highlight"], "mode": "r7rs"}
   },
   "tools": {
     "pi": {
       "tools_dir": "../../../..",
-      "tool": "code",
+      "tool": "app",
       "organization": "liii",
-      "module": "pi/code/cli"
+      "module": "pi/app/cli"
     }
   }
 }

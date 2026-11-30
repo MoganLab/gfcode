@@ -141,7 +141,19 @@
 
     ;; 只替换 message 的 content，其余字段（role / stopReason / usage / timestamp）保持不变；
     ;; 返回新条目，不就地修改
+    ;; custom 是扩展状态，不是消息；仅 custom_message 的顶层 content 可编辑。
+    (define (%editable-type? type)
+      (or (equal? type "message") (equal? type "custom_message"))
+    ) ;define
+
     (define (%replace-entry-content entry replacement)
+      (if (equal? (%ref entry "type") "custom_message")
+        (%alist-set entry "content" (%replacement-content replacement))
+        (%replace-message-content entry replacement)
+      ) ;if
+    ) ;define
+
+    (define (%replace-message-content entry replacement)
       (let* ((msg (%ref entry "message"))
              (role (and (pair? msg) (%ref msg "role")))
              (content (%replacement->content role replacement))
@@ -157,7 +169,7 @@
 
     ;; 在裁剪结果上应用编辑：删除的目标条目移出上下文，替换的目标只换 content；
     ;; 条目顺序由原裁剪结果决定，编辑自身不产生条目；
-    ;; 无法应用的编辑（目标不在裁剪结果内、目标不是 message、replacement 类型不合法）
+    ;; 无法应用的编辑（目标不在裁剪结果内、目标不是可编辑消息）
     ;; 保持条目原样，由 %ignored-edit-ids 统一计入诊断
     (define (%apply-context-edits context-entries edits)
       (let loop
@@ -176,12 +188,11 @@
             (cond
               ;; 编辑条目自身不进入上下文
               ((equal? type "context_edit") (loop (cdr rest) acc))
-              ;; 删除：目标整体移出上下文（只对 message 生效，compaction 等非消息条目不动）
-              ((and edit (equal? type "message") (%delete-edit? replacement))
+              ;; 删除目标消息，保留 compaction 等非消息条目。
+              ((and edit (%editable-type? type) (%delete-edit? replacement))
                (loop (cdr rest) acc)
               ) ;
-              ;; 替换：仅 message 条目且 replacement 可规范化
-              ((and edit (equal? type "message") (%applicable-replacement? replacement))
+              ((and edit (%editable-type? type) (%applicable-replacement? replacement))
                (loop (cdr rest) (cons (%replace-entry-content entry replacement) acc))
               ) ;
               (else (loop (cdr rest) (cons entry acc)))
@@ -192,7 +203,7 @@
     ) ;define
 
     ;; 无法应用的编辑目标 id（去重，保持路径顺序）：
-    ;; 目标不在裁剪结果内、目标不是 message、replacement 类型不可规范化
+    ;; 目标不在裁剪结果内、目标不是可编辑消息、replacement 类型不可规范化
     (define (%ignored-edit-ids context-entries edits)
       (let loop
         ((rest (reverse edits)) (acc '()))
@@ -204,7 +215,7 @@
                  (entry (%entry-by-id context-entries id))
                  (ignored
                    (or (not entry)
-                     (not (equal? (%ref entry "type") "message"))
+                     (not (%editable-type? (%ref entry "type")))
                      (and (not (%delete-edit? replacement))
                        (not (%applicable-replacement? replacement))
                      ) ;and
