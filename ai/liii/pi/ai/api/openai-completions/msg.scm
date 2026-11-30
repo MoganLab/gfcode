@@ -360,7 +360,7 @@
       (if (and (string? base-url)
             (string-contains? base-url "api.openai.com")
             (string? session-id)
-            (> (string-length session-id) 0)
+            (not (string-null? session-id))
           ) ;and
         (openai-clamp-prompt-cache-key session-id)
         #f
@@ -384,25 +384,18 @@
                    ;; 不在流末 chunk 携带 usage，导致上下文占比/费用统计全零
                    (and stream? (cons "stream_options" '(("include_usage" . #t))))
                    (and (integer? max-tokens) (> max-tokens 0) (cons "max_tokens" max-tokens))
-                   (and (pair? tool-decls)
-                     (> (length tool-decls) 0)
-                     (cons "tools" (list->vector tool-decls))
-                   ) ;and
+                   (and (pair? tool-decls) (cons "tools" (list->vector tool-decls)))
                    (and (string? prompt-cache-key)
-                     (> (string-length prompt-cache-key) 0)
+                     (not (string-null? prompt-cache-key))
                      (cons "prompt_cache_key" prompt-cache-key)
                    ) ;and
                  ) ;list
                ) ;append
              ) ;pairs
             ) ;
-        (let loop
-          ((rest pairs) (acc (list (cons "model" model-id) (cons "messages" messages))))
-          (cond ((null? rest) acc)
-                ((car rest) (loop (cdr rest) (append acc (list (car rest)))))
-                (else (loop (cdr rest) acc))
-          ) ;cond
-        ) ;let
+        (append (list (cons "model" model-id) (cons "messages" messages))
+          (filter (lambda (p) p) pairs)
+        ) ;append
       ) ;let*
     ) ;define*
 
