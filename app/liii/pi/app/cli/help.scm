@@ -163,10 +163,6 @@
     ;; 完整帮助文本：首行含版本号与开发者模式标记。
     (define PI_HELP_TEXT (%pi-help-text))
 
-    ;; 扩展注册项帮助段：从 registry 动态生成，扩展/外部插件注册的
-    ;; flags / commands 自动出现在 --help 中。
-    (define %documented-flags '())
-
     (define (%pad-right s width)
       (let ((len (string-length s)))
         (if (>= len width) s (string-append s (make-string (- width len) #\space)))
@@ -195,12 +191,7 @@
     ) ;define
 
     (define (%extension-help-lines reg)
-      (let* ((flags
-               (filter
-                 (lambda (f) (not (member (extension-flag-def-flag f) %documented-flags)))
-                 (extension-registry-flags-list reg)
-               ) ;filter
-             ) ;flags
+      (let* ((flags (extension-registry-flags-list reg))
              ;; 同一命令可能以 "/name" 与 "name" 双名注册，按展示名去重。
              (cmds (%dedup-commands (extension-registry-commands-list reg)))
             ) ;
