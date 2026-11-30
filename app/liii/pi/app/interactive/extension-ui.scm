@@ -5,6 +5,9 @@
     (liii list)
     (liii tui)
     (liii tui component)
+    (liii unicode)
+    (only (liii tui text-width) wrap-text)
+    (liii pi app interactive views theme)
     (liii pi app interactive state)
   ) ;import
   (begin
@@ -23,13 +26,38 @@
       ) ;list
     ) ;define
 
-    (define (choice-lines options index)
-      (let ((selected (and (pair? options) (list-ref options index))))
-        (map
-          (lambda (v) (string-append (if (equal? v selected) "> " "  ") v))
-          options
-        ) ;map
-      ) ;let
+    (define (choice-lines title options index width)
+      (let* ((w (max 1 width))
+             (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+             (start
+               (max 0 (min (- index 5) (- (length options) 10)))
+             ) ;start
+             (visible (min 10 (length options)))
+            ) ;
+        (define (styled color text)
+          (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
+        ) ;define
+        (define (row option i)
+          (if (= i index)
+            (styled %fg-accent (string-append " → " option))
+            (styled %fg-user (string-append "   " option))
+          ) ;if
+        ) ;define
+        (append (list border "")
+          (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
+          '("")
+          (apply append
+            (map row (take (drop options start) visible) (iota visible start))
+          ) ;apply
+          (if (> (length options) visible)
+            (styled %fg-dim (format #f "  (~D/~D)" (+ index 1) (length options)))
+            '()
+          ) ;if
+          '("")
+          (styled %fg-output " ↑↓ navigate  Enter select  Esc cancel")
+          (list "" border)
+        ) ;append
+      ) ;let*
     ) ;define
 
     (define (move-index key index size)
@@ -64,7 +92,10 @@
                   (ed (and (not select?) (make-text-input value :multiline #t :focused #t)))
                  ) ;
              (define (render comp width)
-               (cons title (if select? (choice-lines value index) (component-render ed width)))
+               (if select?
+                 (choice-lines title value index width)
+                 (cons title (component-render ed width))
+               ) ;if
              ) ;define
              (define (input comp k)
                (case k

@@ -318,6 +318,8 @@
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
                    ) ;
+        ;; Session flows dispatch agent_end after persisting the assistant reply.
+        (define run-cfg (pi-cfg-set cfg 'defer-agent-end? #t))
         (for-each display-stderr warnings)
         (let ((prompts (append (if (string-null? initial-msg) '() (list initial-msg)) rest-msgs)
               ) ;prompts
@@ -329,11 +331,12 @@
                 (timeout (pi-resolve-timeout parsed cfg))
                ) ;
             (let loop
-              ((remaining prompts) (current-msgs context))
-              (let* ((queued ((pi-cfg-ref cfg 'take-extension-initial) (pair? remaining)))
+              ((remaining prompts) (current-msgs context) (follow? #f))
+              (let* ((queued ((pi-cfg-ref cfg 'take-extension-initial) (and (not follow?) (pair? remaining)))
+                     ) ;queued
                      (current-msgs (append current-msgs queued))
                      (next-msgs
-                       (if (pair? remaining)
+                       (if (and (not follow?) (pair? remaining))
                          (append current-msgs (list (pi-user-message (car remaining))))
                          current-msgs
                        ) ;if
@@ -345,7 +348,7 @@
                 (vector-set! state 0 next-msgs)
                 (vector-set! state 1 (length next-msgs))
                 (let* ((compaction (pi-make-compaction-option parsed cfg sfile state timeout emit))
-                       (res-msgs (run-agent-loop-with-timeout cfg
+                       (res-msgs (run-agent-loop-with-timeout run-cfg
                                    next-msgs
                                    (%system-prompt-for cfg parsed skills)
                                    emit
@@ -358,14 +361,16 @@
                        ) ;res-msgs
                       ) ;
                   (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
-                  (if (and (pair? remaining) (pair? (cdr remaining)))
-                    (begin
-                      (vector-set! state 0 res-msgs)
-                      (vector-set! state 1 (length res-msgs))
-                      (loop (cdr remaining) res-msgs)
-                    ) ;begin
-                    (on-finish res-msgs)
-                  ) ;if
+                  ((pi-cfg-ref cfg 'emit-extension-event)
+                   'agent_end
+                   (list (cons 'messages res-msgs))
+                  ) ;
+                  (let ((rest (if (and (not follow?) (pair? remaining)) (cdr remaining) remaining)))
+                    (cond (((pi-cfg-ref cfg 'extension-trigger-pending?)) (loop rest res-msgs #t))
+                          ((pair? rest) (loop rest res-msgs #f))
+                          (else (on-finish res-msgs))
+                    ) ;cond
+                  ) ;let
                 ) ;let*
               ) ;let*
             ) ;let

@@ -181,7 +181,7 @@
       ) ;when
       ;; 同步桥接到扩展事件系统：payload 携带 final-msgs 供扩展统计 usage
       (let ((ext-emit (%ext-emit config)))
-        (when ext-emit
+        (when (and ext-emit (not (pi-cfg-ref config 'defer-agent-end?)))
           (ext-emit 'agent_end (list (cons 'messages final-msgs)))
         ) ;when
       ) ;let

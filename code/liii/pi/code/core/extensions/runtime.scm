@@ -31,6 +31,7 @@
              (pending '())
              (delivered '())
              (busy? #f)
+             (ending? #f)
              (scheduled? #f)
              (trigger (pi-cfg-ref cfg 'trigger-extension-turn))
              (reg (or (pi-cfg-ref cfg 'registry)
@@ -84,23 +85,35 @@
           (append-entry (lambda (id parent ts) (pi-session-custom-entry id parent ts type data))
           ) ;append-entry
         ) ;define
-        (define (send type text display mode trigger?)
+        (define (enqueue build text mode trigger?)
           (unless (memq mode '(follow-up next-turn))
             (error 'value-error "unknown delivery mode" mode)
           ) ;unless
-          (let ((id (append-entry (lambda (id parent ts)
-                                    (pi-session-custom-message-entry id parent ts type text display)
-                                  ) ;lambda
-                    ) ;append-entry
-                ) ;id
-                (msg (pi-user-message text))
-               ) ;
+          (let ((id (append-entry build)) (msg (pi-user-message text)))
             (set! pending (append pending (list (list mode id msg))))
-            (when (and (eq? mode 'follow-up) trigger? trigger (not busy?) (not scheduled?))
-              (set! scheduled? (trigger))
+            (when (and (eq? mode 'follow-up) trigger? (not busy?) (not scheduled?))
+              (set! scheduled? (or ending? (and trigger (trigger))))
             ) ;when
             id
           ) ;let
+        ) ;define
+        (define (send type text display mode trigger?)
+          (enqueue (lambda (id parent ts)
+                     (pi-session-custom-message-entry id parent ts type text display)
+                   ) ;lambda
+            text
+            mode
+            trigger?
+          ) ;enqueue
+        ) ;define
+        (define (send-user text mode trigger?)
+          (enqueue (lambda (id parent ts)
+                     (pi-session-message-entry id parent ts (pi-user-message text))
+                   ) ;lambda
+            text
+            mode
+            trigger?
+          ) ;enqueue
         ) ;define
         (define (take user-prompt?)
           (define (ready? entry)
@@ -130,6 +143,7 @@
                         (cons 'branch-entries entries)
                         (cons 'append-state! append-state)
                         (cons 'send-message! send)
+                        (cons 'send-user-message! send-user)
                         (cons 'ui call-ui)
                       ) ;list
                ) ;extra
@@ -150,10 +164,12 @@
                    (when (eq? name 'agent_start)
                      (set! busy? #t)
                    ) ;when
+                   (set! ending? (eq? name 'agent_end))
+                   (when ending?
+                     (set! busy? #f)
+                   ) ;when
                    (let ((result (pi-emit! ctx name payload)))
-                     (when (eq? name 'agent_end)
-                       (set! busy? #f)
-                     ) ;when
+                     (set! ending? #f)
                      result
                    ) ;let
                  ) ;lambda
