@@ -36,7 +36,7 @@
   ) ;pi-execute-one-tool-call
 ) ;define
 (check-true (pi-tool-definition? (get-tool-definition "questionnaire")))
-(check-true (pair? (member "questionnaire" PI_DEFAULT_TOOL_NAMES)))
+(check-true (pair? (member "questionnaire" PI_ALL_TOOL_NAMES)))
 (let* ((msg (ask qs (lambda (questions timeout) #(0 "  hello  "))))
        (d (pi-tool-result-message-details msg))
       ) ;

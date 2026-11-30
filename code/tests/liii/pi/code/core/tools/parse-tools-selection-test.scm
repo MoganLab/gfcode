@@ -21,24 +21,18 @@
 ;; 说明
 ;; ----
 ;; (parse-tools-selection "+grep,-edit")
-;; => '("read" "bash" "write" "questionnaire" "grep")
+;; => '("read" "bash" "write" "grep")
 
 (import (liii check) (liii pi code core tools))
 
 (check-set-mode! 'report-failed)
 
-(check (parse-tools-selection #f)
-  =>
-  '("read" "bash" "edit" "write" "questionnaire")
-) ;check
+(check (parse-tools-selection #f) => '("read" "bash" "edit" "write"))
 (check (parse-tools-selection "read,grep") => '("read" "grep"))
-(check (parse-tools-selection "+grep,-edit")
-  =>
-  '("read" "bash" "write" "questionnaire" "grep")
-) ;check
+(check (parse-tools-selection "+grep,-edit") => '("read" "bash" "write" "grep"))
 (check (parse-tools-selection "+web_search")
   =>
-  '("read" "bash" "edit" "write" "questionnaire" "web_search")
+  '("read" "bash" "edit" "write" "web_search")
 ) ;check
 (check (parse-tools-selection "-questionnaire")
   =>

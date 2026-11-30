@@ -18,7 +18,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 默认集不含扩展工具，扩展 default-active 由注册表声明
-(check PI_DEFAULT_TOOL_NAMES => '("read" "bash" "edit" "write" "questionnaire"))
+(check PI_DEFAULT_TOOL_NAMES => '("read" "bash" "edit" "write"))
 (check-true (not (member "web_search" PI_ALL_TOOL_NAMES)))
 
 (check-report)

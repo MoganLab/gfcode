@@ -49,7 +49,7 @@
     ;; 内置默认工具集；扩展工具可通过 register-tool! 声明 :default-active? #t
     ;; 并入默认集（见 config.scm 的 resolve-active-tools 与 registry 的
     ;; extension-registry-default-tool-names）——核心不写死扩展工具名
-    (define PI_DEFAULT_TOOL_NAMES '("read" "bash" "edit" "write" "questionnaire"))
+    (define PI_DEFAULT_TOOL_NAMES '("read" "bash" "edit" "write"))
     (define PI_ALL_TOOL_NAMES
       '("read" "bash" "edit" "write" "grep" "find" "ls" "questionnaire")
     ) ;define

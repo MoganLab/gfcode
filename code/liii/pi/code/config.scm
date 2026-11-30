@@ -134,25 +134,25 @@
 
     ;; 有效默认基础集 = 内置默认 + 注册表中声明 :default-active? 的扩展工具
     ;; （去重、保持顺序；reg 缺省动态取当前/默认注册表，传 #f 同样动态取）
-    (define (%effective-base-tools reg)
+    (define (%effective-base-tools reg tui?)
       (let* ((r (or reg (current-extension-registry) (default-extension-registry)))
              (ext-names (if r (extension-registry-default-tool-names r) '()))
             ) ;
         (fold-right (lambda (name acc) (if (member name acc) acc (cons name acc)))
           '()
-          (append PI_DEFAULT_TOOL_NAMES ext-names)
+          (append PI_DEFAULT_TOOL_NAMES (if tui? '("questionnaire") '()) ext-names)
         ) ;fold-right
       ) ;let*
     ) ;define
 
-    (define* (resolve-active-tools parsed-args settings (reg #f))
+    (define* (resolve-active-tools parsed-args settings (reg #f) (tui? #f))
       (if (pi-args-ref parsed-args 'no-tools)
         '()
         (let* ((cli-tools (pi-args-ref parsed-args 'tools))
                (cli-exclude (pi-args-ref parsed-args 'exclude-tools))
                (settings-tools (and (pi-settings? settings) (pi-settings-default-tools settings))
                ) ;settings-tools
-               (base-tools (%effective-base-tools reg))
+               (base-tools (%effective-base-tools reg tui?))
                (base-tools
                  (cond
                   ((and (string? cli-tools) (not (string-null? (string-trim-both cli-tools))))
@@ -245,8 +245,8 @@
       ) ;let*
     ) ;define
 
-    (define (resolve-pi-config parsed-args . opt-env)
-      (let* ((env (if (pair? opt-env) (car opt-env) #f))
+    (define* (resolve-pi-config parsed-args (env #f) (tui? #f))
+      (let* ((opt-env (if env (list env) '()))
              (env-agent-dir (lookup-env-var "PI_CODING_AGENT_DIR" env))
              (agent-dir (pi-get-session-agent-dir env-agent-dir))
              ;; JSON 配置文件目录：固定 ~/.gf/agent（不再回退 ~/.pi/agent）
@@ -283,7 +283,7 @@
              ;; provider 与模型文件，白名单外的 provider/模型不可用
              (models-store (pi-build-user-catalog config-dir-str))
              (cli-proxy (pi-args-ref parsed-args 'proxy))
-             (tools (resolve-active-tools parsed-args settings))
+             (tools (resolve-active-tools parsed-args settings #f tui?))
             ) ;
         (let-values (((provider model-id)
                       (pi-route-provider-and-model (pi-args-ref parsed-args 'provider)
@@ -403,7 +403,7 @@
           ) ;let*
         ) ;let-values
       ) ;let*
-    ) ;define
+    ) ;define*
 
     (define resolve-goldpi-config resolve-pi-config)
 
