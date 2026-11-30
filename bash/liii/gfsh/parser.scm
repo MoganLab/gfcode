@@ -1,0 +1,525 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the Apache License, Version 2.0 (the "License");
+;; you may not use this file except in compliance with the License.
+;; You may obtain a copy of the License at
+;;
+;; http://www.apache.org/licenses/LICENSE-2.0
+;;
+;; Unless required by applicable law or agreed to in writing, software
+;; distributed under the License is distributed on an "AS IS" BASIS,
+;; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+;; See the License for the specific language governing permissions and limitations
+;; under the License.
+;;
+
+(define-library (liii gfsh parser)
+  (import (scheme base) (scheme char) (liii string) (liii gfsh lexer))
+  (export bash->sh-stem)
+  (begin
+
+    (define (var-char? c)
+      (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_))
+    ) ;define
+
+    (define (find-subshell-paren str start len)
+      (let loop
+        ((p start) (depth 1))
+        (cond ((>= p len) (error "unclosed $(" str))
+              ((char=? (string-ref str p) #\() (loop (+ p 1) (+ depth 1)))
+              ((char=? (string-ref str p) #\)) (if (= depth 1) p (loop (+ p 1) (- depth 1))))
+              (else (loop (+ p 1) depth))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (find-var-end str start len)
+      (let loop
+        ((p start))
+        (if (and (< p len) (var-char? (string-ref str p))) (loop (+ p 1)) p)
+      ) ;let
+    ) ;define
+
+    (define (find-lit-end str start len)
+      (let loop
+        ((p start))
+        (if (or (>= p len) (char=? (string-ref str p) #\$)) p (loop (+ p 1)))
+      ) ;let
+    ) ;define
+
+    (define (parse-word-elements str)
+      (let ((len (string-length str)))
+        (let loop
+          ((pos 0) (acc '()))
+          (cond ((>= pos len) (reverse acc))
+                ((and (char=? (string-ref str pos) #\$)
+                   (< (+ pos 1) len)
+                   (char=? (string-ref str (+ pos 1)) #\()
+                 ) ;and
+                 (let* ((end-p (find-subshell-paren str (+ pos 2) len))
+                        (inner (substring str (+ pos 2) end-p))
+                        (cmd-ast (bash->sh-stem inner))
+                       ) ;
+                   (loop (+ end-p 1) (cons (list 'sh-cmd cmd-ast) acc))
+                 ) ;let*
+                ) ;
+                ((char=? (string-ref str pos) #\$)
+                 (let* ((end-p (find-var-end str (+ pos 1) len))
+                        (var-name (substring str (+ pos 1) end-p))
+                       ) ;
+                   (if (string=? var-name "")
+                     (loop (+ pos 1) (cons "$" acc))
+                     (loop end-p (cons (list 'sh-ref var-name) acc))
+                   ) ;if
+                 ) ;let*
+                ) ;
+                (else
+                  (let* ((end-p (find-lit-end str pos len)) (lit (substring str pos end-p)))
+                    (loop end-p (cons lit acc))
+                  ) ;let*
+                ) ;else
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (token-type tok)
+      (if (null? tok) #f (car tok))
+    ) ;define
+
+    (define (token-val tok)
+      (if (null? tok) #f (cadr tok))
+    ) ;define
+
+    (define (parse-word-or-string tok)
+      (let ((type (token-type tok)) (val (token-val tok)))
+        (case type
+         ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
+         ((STRING WORD)
+          (let ((elems (parse-word-elements val)))
+            (cond ((null? elems) "")
+                  ((null? (cdr elems)) (car elems))
+                  (else (cons 'sh-concat elems))
+            ) ;cond
+          ) ;let
+         ) ;
+         ((SQUOTE) val)
+         (else (error "expected word or string token" tok))
+        ) ;case
+      ) ;let
+    ) ;define
+
+    (define (block-terminator? type)
+      (memq type '(THEN ELSE FI DO DONE RPAREN))
+    ) ;define
+
+    (define (parse-tokens tokens)
+      (let-values (((ast rem) (parse-seq tokens)))
+        (unless (null? rem)
+          (error "unexpected trailing tokens" rem)
+        ) ;unless
+        ast
+      ) ;let-values
+    ) ;define
+
+    ;; & 、; 与换行同为命令分隔符：A & B 中 A 后台执行、B 继续解析。
+    ;; 末尾/块终止符前的 & 仅把左侧包成 sh-bg。
+    (define (parse-seq tokens)
+      (let-values (((first rem) (parse-and-or (skip-semi tokens))))
+        (let loop
+          ((cur first) (toks rem) (seq (list first)))
+          (let ((sep
+                  (and (not (null? toks)) (memq (token-type (car toks)) '(SEMI AMP
+                                                                           NEWLINE)))
+                ) ;sep
+               ) ;
+            (cond
+              (sep
+                (let* ((bg? (eq? (token-type (car toks)) 'AMP))
+                       ;; 分隔符后的 ;/换行一并跳过，避免残留 trailing tokens
+                       (next-toks (skip-semi (cdr toks)))
+                       (seq2 (cons (if bg? (list 'sh-bg cur) cur) (cdr seq)))
+                      ) ;
+                  (if
+                    (or (null? next-toks) (block-terminator? (token-type (car next-toks))))
+                    (values (if (= (length seq2) 1) (car seq2) (cons 'sh-seq (reverse seq2)))
+                      next-toks
+                    ) ;values
+                    ;; 连续分隔符（; 后接换行等）不产生空命令
+                    (let-values (((next rem2) (parse-and-or (skip-semi next-toks))))
+                      (loop next rem2 (cons next seq2))
+                    ) ;let-values
+                  ) ;if
+                ) ;let*
+              ) ;sep
+              (else
+                (values (if (= (length seq) 1) cur (cons 'sh-seq (reverse seq))) toks)
+              ) ;else
+            ) ;cond
+          ) ;let
+        ) ;let
+      ) ;let-values
+    ) ;define
+
+    (define (combine-node tag cur next)
+      (if (and (pair? cur) (eq? (car cur) tag))
+        (append cur (list next))
+        (list tag cur next)
+      ) ;if
+    ) ;define
+
+    (define (parse-and-or tokens)
+      (let-values (((first rem) (parse-pipe tokens)))
+        (let loop
+          ((cur first) (toks rem))
+          (if (null? toks)
+            (values cur toks)
+            (case (token-type (car toks))
+                  ((AND)
+                   (let-values (((next rem2) (parse-pipe (cdr toks))))
+                     (loop (combine-node 'sh-and cur next) rem2)
+                   ) ;let-values
+                  ) ;
+                  ((OR)
+                   (let-values (((next rem2) (parse-pipe (cdr toks))))
+                     (loop (combine-node 'sh-or cur next) rem2)
+                   ) ;let-values
+                  ) ;
+                  ;; AMP 留给 parse-seq 处理（& 与 ; 同为命令分隔符）
+                  (else (values cur toks))
+            ) ;case
+          ) ;if
+        ) ;let
+      ) ;let-values
+    ) ;define
+
+    (define (parse-pipe tokens)
+      (let-values (((first rem) (parse-unary tokens)))
+        (let loop
+          ((cur first) (toks rem))
+          (if
+            (and (not (null? toks)) (eq? (token-type (car toks)) 'PIPE))
+            (let-values (((next rem2) (parse-unary (cdr toks))))
+              (loop (combine-node 'sh-pipe cur next) rem2)
+            ) ;let-values
+            (values cur toks)
+          ) ;if
+        ) ;let
+      ) ;let-values
+    ) ;define
+
+    (define (parse-unary tokens)
+      (if
+        (and (not (null? tokens)) (eq? (token-type (car tokens)) 'BANG))
+        (let-values (((inner rem) (parse-unary (cdr tokens))))
+          (values (list 'sh-not inner) rem)
+        ) ;let-values
+        (parse-primary tokens)
+      ) ;if
+    ) ;define
+
+    (define (parse-primary tokens)
+      (if (null? tokens)
+        (error "unexpected end of input")
+        (let ((tok (car tokens)))
+          (case (token-type tok)
+                ((IF) (parse-if tokens))
+                ((FOR) (parse-for tokens))
+                ((LPAREN) (parse-subshell tokens))
+                (else (parse-simple-or-env tokens))
+          ) ;case
+        ) ;let
+      ) ;if
+    ) ;define
+
+    ;; 跳过命令分隔符（; 与换行），块边界前可能连续多个
+    (define (skip-semi toks)
+      (if
+        (and (not (null? toks)) (memq (token-type (car toks)) '(SEMI NEWLINE)))
+        (skip-semi (cdr toks))
+        toks
+      ) ;if
+    ) ;define
+
+    (define (parse-if-else cond-ast then-ast toks)
+      (cond
+       ((and (not (null? toks)) (eq? (token-type (car toks)) 'ELSE))
+        (let-values (((else-ast t5) (parse-seq (cdr toks))))
+          (let ((t6 (skip-semi t5)))
+            (unless
+              (and (not (null? t6)) (eq? (token-type (car t6)) 'FI))
+              (error "expected 'fi' after else body" t6)
+            ) ;unless
+            (values (list 'sh-if cond-ast then-ast else-ast) (cdr t6))
+          ) ;let
+        ) ;let-values
+       ) ;
+       ((and (not (null? toks)) (eq? (token-type (car toks)) 'FI))
+        (values (list 'sh-if cond-ast then-ast '(noop)) (cdr toks))
+       ) ;
+       (else (error "expected 'else' or 'fi' in if expression" toks))
+      ) ;cond
+    ) ;define
+
+    (define (parse-if tokens)
+      (let*-values (((cond-ast t1) (parse-seq (cdr tokens))))
+        (let ((t2 (skip-semi t1)))
+          (unless
+            (and (not (null? t2)) (eq? (token-type (car t2)) 'THEN))
+            (error "expected 'then' after if condition" t2)
+          ) ;unless
+          (let-values (((then-ast t3) (parse-seq (cdr t2))))
+            (parse-if-else cond-ast then-ast (skip-semi t3))
+          ) ;let-values
+        ) ;let
+      ) ;let*-values
+    ) ;define
+
+    (define (parse-for-body var-name items toks)
+      (unless
+        (and (not (null? toks)) (eq? (token-type (car toks)) 'DO))
+        (error "expected 'do' in for loop" toks)
+      ) ;unless
+      (let-values (((body rem) (parse-seq (cdr toks))))
+        (let ((rem2 (skip-semi rem)))
+          (unless
+            (and (not (null? rem2)) (eq? (token-type (car rem2)) 'DONE))
+            (error "expected 'done' in for loop" rem2)
+          ) ;unless
+          (values (list 'sh-for var-name (cons 'sh-list (reverse items)) body) (cdr rem2))
+        ) ;let
+      ) ;let-values
+    ) ;define
+
+    (define (parse-for tokens)
+      (when (null? (cdr tokens))
+        (error 'value-error "gfsh: for 后缺少循环变量")
+      ) ;when
+      (let* ((toks (cdr tokens))
+             (var-tok (car toks))
+             (var-name (token-val var-tok))
+             (toks2 (cdr toks))
+            ) ;
+        (unless (eq? (token-type var-tok) 'WORD)
+          (error 'value-error "gfsh: for 循环变量必须是普通词" var-tok)
+        ) ;unless
+        (unless
+          (and (not (null? toks2)) (eq? (token-type (car toks2)) 'IN))
+          (error "expected 'in' after for variable" toks2)
+        ) ;unless
+        (let collect
+          ((cur (cdr toks2)) (items '()))
+          (cond ((null? cur) (error "unexpected end of for loop"))
+                ((memq (token-type (car cur)) '(SEMI NEWLINE DO))
+                 (parse-for-body var-name items (skip-semi cur))
+                ) ;
+                (else
+                  (collect (cdr cur) (cons (parse-word-or-string (car cur)) items))
+                ) ;else
+          ) ;cond
+        ) ;let
+      ) ;let*
+    ) ;define
+
+    (define (parse-subshell tokens)
+      (let loop
+        ((cur (cdr tokens)) (cmds '()))
+        (cond ((null? cur) (error "unclosed subshell ("))
+              ((eq? (token-type (car cur)) 'RPAREN)
+               (values (cons 'gf (cons "sh" (reverse cmds))) (cdr cur))
+              ) ;
+              ((memq (token-type (car cur)) '(SEMI NEWLINE)) (loop (cdr cur) cmds))
+              (else
+                (let-values (((cmd rem) (parse-and-or cur)))
+                  (loop rem (cons cmd cmds))
+                ) ;let-values
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (assignment-str? str)
+      (let ((eq-idx (string-index str #\=)))
+        (and eq-idx (> eq-idx 0))
+      ) ;let
+    ) ;define
+
+    ;; 取重定向目标 token：必须存在且为 WORD/STRING/SQUOTE，
+    ;; 否则抛可读 value-error，而非 cadr/cddr 原生类型错误。
+    (define (redirect-target-tok cur op-str)
+      (when (null? (cdr cur))
+        (error 'value-error
+          (string-append "gfsh: '" op-str "' 后缺少目标文件名")
+          (token-val (car cur))
+        ) ;error
+      ) ;when
+      (let ((tok (cadr cur)))
+        (unless (memq (token-type tok) '(WORD STRING SQUOTE))
+          (error 'value-error
+            (string-append "gfsh: '" op-str "' 后必须是文件名")
+            tok
+          ) ;error
+        ) ;unless
+        tok
+      ) ;let
+    ) ;define
+
+    (define (parse-simple-or-env tokens)
+      (let loop
+        ((cur tokens) (words '()) (redirs '()))
+        (if
+          (or (null? cur)
+            (memq (token-type (car cur))
+              '(SEMI NEWLINE AND OR PIPE AMP RPAREN THEN ELSE FI DO DONE)
+            ) ;memq
+          ) ;or
+          (let ((base-ast (build-command-ast (reverse words))))
+            (values (apply-redirs (reverse redirs) base-ast) cur)
+          ) ;let
+          (case (token-type (car cur))
+                ((GT)
+                 (let ((tok (redirect-target-tok cur ">")))
+                   (loop (cddr cur) words (cons (list 'sh-out (token-val tok)) redirs))
+                 ) ;let
+                ) ;
+                ((GTGT)
+                 (let ((tok (redirect-target-tok cur ">>")))
+                   (loop (cddr cur) words (cons (list 'sh-append (token-val tok)) redirs))
+                 ) ;let
+                ) ;
+                ((ERR_GT)
+                 (let ((tok (redirect-target-tok cur "2>")))
+                   (loop (cddr cur) words (cons (list 'sh-err (token-val tok)) redirs))
+                 ) ;let
+                ) ;
+                ((ERR_STDOUT)
+                 (loop (cdr cur) words (cons (list 'sh-err (list 'quote 'stdout)) redirs))
+                ) ;
+                ((LT)
+                 (let ((tok (redirect-target-tok cur "<")))
+                   (loop (cddr cur) words (cons (list 'sh-in (token-val tok)) redirs))
+                 ) ;let
+                ) ;
+                ((HEREDOC)
+                 (loop (cdr cur)
+                   words
+                   (cons
+                     (list 'sh-in (list 'sh-heredoc (token-val (car cur))))
+                     redirs
+                   ) ;cons
+                 ) ;loop
+                ) ;
+                (else (loop (cdr cur) (cons (car cur) words) redirs))
+          ) ;case
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 每个重定向项形如 (sh-out target)，这里还原为 (sh-out target base-ast)，
+    ;; 四种重定向结构相同，统一构造即可。
+    (define (apply-redirs redirs base-ast)
+      (if (null? redirs)
+        base-ast
+        (let ((r (car redirs)))
+          (apply-redirs (cdr redirs) (list (car r) (cadr r) base-ast))
+        ) ;let
+      ) ;if
+    ) ;define
+
+    ;; 把 WORD 前缀赋值 token 与其后紧邻的 STRING/SQUOTE 合并为值：
+    ;; bash 中 MSG="hello world" 是一个词，lexer 却拆成 WORD("MSG=") +
+    ;; STRING("hello world")，不合并会把无 = 的值送进 build-assign 崩溃。
+    ;; 返回合并后的赋值字符串列表与剩余 tokens。
+    (define (collect-assignments tokens)
+      (let loop
+        ((cur tokens) (acc '()))
+        (if
+          (and (not (null? cur))
+            (eq? (token-type (car cur)) 'WORD)
+            (assignment-str? (token-val (car cur)))
+          ) ;and
+          (let* ((head (token-val (car cur)))
+                 (rest (cdr cur))
+                 (quoted
+                   (and (not (null? rest)) (memq (token-type (car rest)) '(STRING SQUOTE)))
+                 ) ;quoted
+                ) ;
+            (if quoted
+              (loop (cdr rest) (cons (string-append head (token-val (car rest))) acc))
+              (loop rest (cons head acc))
+            ) ;if
+          ) ;let*
+          (values (reverse acc) cur)
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (build-assign str)
+      (let ((eq-idx (string-index str #\=)))
+        (unless eq-idx
+          (error 'value-error "gfsh: 赋值缺少 '='" str)
+        ) ;unless
+        (let ((var (substring str 0 eq-idx))
+              (val (substring str (+ eq-idx 1) (string-length str)))
+             ) ;
+          (list 'sh-set var val)
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (assigns->stem assigns)
+      (if (= (length assigns) 1)
+        (build-assign (car assigns))
+        (cons 'sh-seq (map build-assign assigns))
+      ) ;if
+    ) ;define
+
+    (define (build-assigns-or-env words)
+      (let-values (((assigns rest) (collect-assignments words)))
+        (if (null? rest)
+          (assigns->stem assigns)
+          (cons 'env (append assigns (map parse-word-or-string rest)))
+        ) ;if
+      ) ;let-values
+    ) ;define
+
+    (define (build-command-ast words)
+      (if (null? words)
+        '(noop)
+        (let ((first-tok (car words)))
+          (cond
+           ((eq? (token-type first-tok) 'EXPORT)
+            (let-values (((assigns rest) (collect-assignments (cdr words))))
+              (unless (and (not (null? assigns)) (null? rest))
+                (error 'value-error "gfsh: export 后必须是 KEY=VALUE 赋值" words)
+              ) ;unless
+              (assigns->stem assigns)
+            ) ;let-values
+           ) ;
+           ((and (eq? (token-type first-tok) 'WORD) (assignment-str? (token-val first-tok)))
+            (build-assigns-or-env words)
+           ) ;
+           ((and (eq? (token-type first-tok) 'WORD) (string=? (token-val first-tok) "env"))
+            (cons 'env (map parse-word-or-string (cdr words)))
+           ) ;
+           (else
+             (let ((cmd-sym (string->symbol (token-val first-tok)))
+                   (args (map parse-word-or-string (cdr words)))
+                  ) ;
+               (cons cmd-sym args)
+             ) ;let
+           ) ;else
+          ) ;cond
+        ) ;let
+      ) ;if
+    ) ;define
+
+    (define (bash->sh-stem text)
+      (let ((tokens (tokenize-bash text)))
+        (if (null? tokens) '(noop) (parse-tokens tokens))
+      ) ;let
+    ) ;define
+
+  ) ;begin
+) ;define-library

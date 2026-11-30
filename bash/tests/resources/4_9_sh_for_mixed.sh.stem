@@ -1,0 +1,1 @@
+(sh-for "x" (sh-list "a" "b" (sh-cmd (seq "1" "3"))) (echo (sh-ref "x")))

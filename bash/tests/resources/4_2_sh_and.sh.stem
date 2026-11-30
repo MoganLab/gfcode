@@ -1,0 +1,1 @@
+(sh-and (git "add" ".") (git "commit" "-m" "x"))

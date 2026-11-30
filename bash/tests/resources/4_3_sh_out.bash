@@ -1,0 +1,1 @@
+git status > out.txt

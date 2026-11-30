@@ -1,0 +1,1 @@
+(echo (sh-concat (sh-ref "A") "-" (sh-ref "B")))

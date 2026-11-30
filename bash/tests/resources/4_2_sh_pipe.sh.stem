@@ -1,0 +1,1 @@
+(sh-pipe (ls) (grep "foo"))

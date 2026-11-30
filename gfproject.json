@@ -54,6 +54,26 @@
       "root": "highlight/",
       "depends-on": [],
       "mode": "r7rs"
+    },
+    "bash": {
+      "root": "bash/",
+      "depends-on": [],
+      "mode": "r7rs"
+    },
+    "gfsh": {
+      "root": "gfsh/",
+      "depends-on": [
+        "bash"
+      ],
+      "mode": "r7rs"
+    },
+    "sh": {
+      "root": "tools/sh/",
+      "depends-on": [
+        "bash",
+        "gfsh"
+      ],
+      "mode": "r7rs"
     }
   },
   "tools": {
@@ -65,6 +85,16 @@
       "description": {
         "en_US": "gf pi subcommand",
         "zh_CN": "gf pi 子命令"
+      }
+    },
+    "sh": {
+      "tools_dir": ".",
+      "tool": "tools/sh",
+      "organization": "liii",
+      "module": "gfsh/tool",
+      "description": {
+        "en_US": "Goldfish Shell: Bash syntax, S-exp core execution backend for coding agents",
+        "zh_CN": "Goldfish Shell：Bash 外表，S-exp 内核的 Coding Agent 执行后端"
       }
     }
   }

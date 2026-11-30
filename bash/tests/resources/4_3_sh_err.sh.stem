@@ -1,0 +1,1 @@
+(sh-err "err.txt" (make))
