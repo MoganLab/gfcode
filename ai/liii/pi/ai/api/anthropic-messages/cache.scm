@@ -49,9 +49,7 @@
     ) ;define
 
     ;; system 提示词转为挂断点的 content block 数组
-    (define (anthropic-system-blocks system-prompt)
-      (%string-content->blocks system-prompt)
-    ) ;define
+    (define anthropic-system-blocks %string-content->blocks)
 
     ;; 仅最后一个工具声明挂断点，其余保持原样
     (define (anthropic-tool-decls-add-cache-control tool-decls)
@@ -72,30 +70,21 @@
     ) ;define
 
     (define (%vector-map-last vec fn)
-      (if (= (vector-length vec) 0)
-        vec
-        (let ((len (vector-length vec)) (out (make-vector (vector-length vec))))
-          (let loop
-            ((i 0))
-            (if (= i len)
-              out
-              (begin
-                (vector-set! out
-                  i
-                  (if (= i (- len 1)) (fn (vector-ref vec i)) (vector-ref vec i))
-                ) ;vector-set!
-                (loop (+ i 1))
-              ) ;begin
-            ) ;if
+      (let ((len (vector-length vec)))
+        (if (zero? len)
+          vec
+          (let ((out (vector-copy vec)))
+            (vector-set! out (- len 1) (fn (vector-ref vec (- len 1))))
+            out
           ) ;let
-        ) ;let
-      ) ;if
+        ) ;if
+      ) ;let
     ) ;define
 
     ;; 最后一条消息若是 user，给末尾 content 块挂断点：
     ;; content 为字符串时转为带断点的 text 块数组
     (define (anthropic-messages-add-cache-control messages)
-      (if (or (not (vector? messages)) (= (vector-length messages) 0))
+      (if (or (not (vector? messages)) (zero? (vector-length messages)))
         messages
         (let* ((last-idx (- (vector-length messages) 1))
                (last-msg (vector-ref messages last-idx))
@@ -115,17 +104,9 @@
                  ) ;if
                ) ;new-msg
               ) ;
-          (let ((out (make-vector (vector-length messages))))
-            (let loop
-              ((i 0))
-              (if (= i (vector-length messages))
-                out
-                (begin
-                  (vector-set! out i (if (= i last-idx) new-msg (vector-ref messages i)))
-                  (loop (+ i 1))
-                ) ;begin
-              ) ;if
-            ) ;let
+          (let ((out (vector-copy messages)))
+            (vector-set! out last-idx new-msg)
+            out
           ) ;let
         ) ;let*
       ) ;if
