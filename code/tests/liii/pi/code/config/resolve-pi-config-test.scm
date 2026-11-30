@@ -3,14 +3,14 @@
 ;;
 ;; 语法
 ;; ----
-;; (resolve-pi-config parsed-args . opt-env)
+;; (resolve-pi-config parsed-args [env] [:tui? #t])
 ;;
 ;; 参数
 ;; ----
 ;; parsed-args : alist
 ;; parse-pi-args 生成的命令行参数。
-;; opt-env : alist
-;; 可选的环境变量表。
+;; env : alist，可选的环境变量表。
+;; tui? : boolean，实际进入 TUI 时为 #t；默认 #f。
 ;;
 ;; 返回值
 ;; ----
@@ -173,7 +173,7 @@
        (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
-  (check (pi-cfg-ref cfg 'tools) => '("read" "questionnaire" "web_search"))
+  (check (pi-cfg-ref cfg 'tools) => '("read" "web_search"))
 ) ;let*
 
 ;; 8.4 resolve-pi-config 端到端 no-tools 验证

@@ -412,7 +412,7 @@
              ) ;pi-tui-agent-worker
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
-             (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables))
+             (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
                     parsed
                   ) ;augment-pi-config
              ) ;cfg

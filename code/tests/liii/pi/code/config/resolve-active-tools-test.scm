@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (resolve-active-tools parsed-args settings . opt-registry)
+;; (resolve-active-tools parsed-args settings [registry] [tui?])
 ;;
 ;; 参数
 ;; ----
@@ -11,6 +11,7 @@
 ;; parse-pi-args 生成的命令行参数。
 ;; settings : alist
 ;; 包含 default-tools 的配置。
+;; tui? : 是否正在启动交互式 TUI，默认 #f。仅影响基础工具集合。
 ;; opt-registry : extension-registry | extension-api | #f
 ;; 可选扩展注册表；缺省时使用当前或默认注册表。
 ;;
@@ -74,11 +75,11 @@
       ) ;
   (check (resolve-active-tools args-empty settings-with-delta api-ws)
     =>
-    '("read" "bash" "edit" "questionnaire" "web_search" "grep")
+    '("read" "bash" "edit" "web_search" "grep")
   ) ;check
   (check (resolve-active-tools args-empty settings-with-delta api-empty)
     =>
-    '("read" "bash" "edit" "questionnaire" "grep")
+    '("read" "bash" "edit" "grep")
   ) ;check
   (check (resolve-active-tools args-override settings-with-delta api-ws)
     =>
@@ -125,6 +126,28 @@
   (check (resolve-active-tools args-override-builtin settings) => '())
   (check (resolve-active-tools args-override-exclude settings) => '())
   (check (resolve-active-tools args-override-all settings) => '())
+) ;let
+
+(let ((reg (make-extension-api)))
+  (define (active argv tui?)
+    (resolve-active-tools (parse-pi-args argv) #f reg tui?)
+  ) ;define
+  (check (active '("initial prompt") #t)
+    =>
+    '("read" "bash" "edit" "write" "questionnaire")
+  ) ;check
+  (check (active '("-p") #f) => '("read" "bash" "edit" "write"))
+  (check (active '("--mode" "json" "--tools" "+questionnaire") #f)
+    =>
+    '("read" "bash" "edit" "write" "questionnaire")
+  ) ;check
+  (check (active '("--tools" "questionnaire") #f) => '("questionnaire"))
+  (check (active '("--exclude-tools" "questionnaire") #t)
+    =>
+    '("read" "bash" "edit" "write")
+  ) ;check
+  (check (active '("--no-tools") #t) => '())
+  (check (active '("--tools" "read") #t) => '("read"))
 ) ;let
 
 (check-report)

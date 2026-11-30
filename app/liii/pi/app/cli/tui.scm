@@ -78,7 +78,7 @@
     (define (pi-tui-footer-info parsed)
       (catch #t
         (lambda ()
-          (let* ((cfg (resolve-pi-config parsed (get-environment-variables)))
+          (let* ((cfg (resolve-pi-config parsed (get-environment-variables) :tui? #t))
                  (session-state (pi-load-session-state parsed cfg))
                 ) ;
             ;; 恢复会话时页脚与后台请求使用同一份合并结果（警告由 flow 在首轮请求前输出）
