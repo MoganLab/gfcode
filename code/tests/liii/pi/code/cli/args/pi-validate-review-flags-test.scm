@@ -19,7 +19,7 @@
   (append (list "../review" "../web-search" "review" "web-search") *load-path*)
 ) ;set!
 
-(import (liii check) (liii pi code cli args))
+(import (liii check) (liii pi code cli args) (liii pi code cli args query))
 
 (check-set-mode! 'report-failed)
 
@@ -41,6 +41,24 @@
 ) ;check-catch
 (check-catch 'pi-arg-error
   (pi-validate-review-flags (parse-pi-args '("--ref=main")))
+) ;check-catch
+
+;; simplify 互斥与组合
+(check
+  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--ref=main")) 'simplify #t)
+  ) ;pi-validate-review-flags
+  =>
+  #t
+) ;check
+(check
+  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--staged")) 'simplify #t)
+  ) ;pi-validate-review-flags
+  =>
+  #t
+) ;check
+(check-catch 'pi-arg-error
+  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--code-review")) 'simplify #t)
+  ) ;pi-validate-review-flags
 ) ;check-catch
 
 (check-report)

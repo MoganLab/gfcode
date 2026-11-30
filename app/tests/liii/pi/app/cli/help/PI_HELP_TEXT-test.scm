@@ -24,5 +24,7 @@
 (check-true (string-contains? PI_HELP_TEXT "--model"))
 (check-true (string-contains? PI_HELP_TEXT "--thinking"))
 (check-false (string-contains? PI_HELP_TEXT "--auto-review"))
+(check-false (string-contains? PI_HELP_TEXT "--code-review"))
+(check-false (string-contains? PI_HELP_TEXT "--staged"))
 
 (check-report)

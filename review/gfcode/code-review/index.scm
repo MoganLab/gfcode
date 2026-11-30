@@ -20,14 +20,17 @@
       (define tracker (make-pi-review-edit-tracker))
       ;; 1. 注册 flags
       (register-flag! api
-        (make-extension-flag-def "--code-review" "Review diff" :key 'code-review)
+        (make-extension-flag-def "--code-review"
+          "Review uncommitted changes and print a report"
+          :key 'code-review
+        ) ;make-extension-flag-def
       ) ;register-flag!
       (register-flag! api
-        (make-extension-flag-def "--staged" "Review staged diff" :key 'staged)
+        (make-extension-flag-def "--staged" "Review staged changes" :key 'staged)
       ) ;register-flag!
       (register-flag! api
         (make-extension-flag-def "--ref"
-          "Review git ref"
+          "Diff against the given ref"
           :key        'review-ref
           :takes-arg? #t
         ) ;make-extension-flag-def
@@ -50,14 +53,18 @@
       (register-validator! api
         (lambda (parsed . extra)
           (let ((code-review (pi-args-ref parsed 'code-review))
+                (simplify (pi-args-ref parsed 'simplify))
                 (staged (pi-args-ref parsed 'staged))
                 (ref (pi-args-ref parsed 'review-ref))
                ) ;
-            (when (and staged (not code-review))
-              (error 'pi-arg-error "--staged requires --code-review")
+            (when (and code-review simplify)
+              (error 'pi-arg-error "--code-review and --simplify cannot be used together")
             ) ;when
-            (when (and ref (not code-review))
-              (error 'pi-arg-error "--ref requires --code-review")
+            (when (and staged (not (or code-review simplify)))
+              (error 'pi-arg-error "--staged requires --code-review or --simplify")
+            ) ;when
+            (when (and ref (not (or code-review simplify)))
+              (error 'pi-arg-error "--ref requires --code-review or --simplify")
             ) ;when
           ) ;let
         ) ;lambda

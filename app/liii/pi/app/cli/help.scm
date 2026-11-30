@@ -143,9 +143,6 @@
         "      --session-dir <dir>        Directory for session storage and lookup\n"
         "                                 (overrides PI_CODING_AGENT_SESSION_DIR\n"
         "                                 and sessionDir in settings.json)\n"
-        "      --code-review              Review uncommitted changes and print a report\n"
-        "      --staged                   With --code-review, review only staged changes\n"
-        "      --ref <ref>                With --code-review, diff against the given ref\n"
         "      --system-prompt <text>     Override system prompt\n"
         "      --append-system-prompt <text>\n"
         "                                 Append system prompt section\n"
@@ -166,10 +163,9 @@
     ;; 完整帮助文本：首行含版本号与开发者模式标记。
     (define PI_HELP_TEXT (%pi-help-text))
 
-    ;; 扩展注册项帮助段：从 registry 动态生成，外部插件（如 simplify）
-    ;; 注册的 flags / commands 自动出现在 --help 中。
-    ;; 硬编码在基础帮助里的 flag（如 --code-review）不重复展示。
-    (define %documented-flags '("--code-review" "--staged" "--ref"))
+    ;; 扩展注册项帮助段：从 registry 动态生成，扩展/外部插件注册的
+    ;; flags / commands 自动出现在 --help 中。
+    (define %documented-flags '())
 
     (define (%pad-right s width)
       (let ((len (string-length s)))
