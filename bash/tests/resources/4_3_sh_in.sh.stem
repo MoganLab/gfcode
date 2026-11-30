@@ -1,0 +1,1 @@
+(sh-in "in.txt" (wc "-l"))

@@ -1,0 +1,1 @@
+(sh-for "x" (sh-list (sh-cmd (date))) (echo (sh-concat "x" (sh-ref "x"))))

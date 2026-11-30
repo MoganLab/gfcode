@@ -1,0 +1,308 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the Apache License, Version 2.0 (the "License");
+;; you may not use this file except in compliance with the License.
+;; You may obtain a copy of the License at
+;;
+;; http://www.apache.org/licenses/LICENSE-2.0
+;;
+;; Unless required by applicable law or agreed to in writing, software
+;; distributed under the License is distributed on an "AS IS" BASIS,
+;; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+;; See the License for the specific language governing permissions and limitations
+;; under the License.
+;;
+
+(define-library (liii gfsh lexer)
+  (import (scheme base) (scheme char))
+  (export tokenize-bash)
+  (begin
+
+    (define (special-char? c)
+      (or (char-whitespace? c)
+        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\! #\" #\' #\`))
+      ) ;or
+    ) ;define
+
+    (define (heredoc-find-eol text cur len)
+      (let loop
+        ((end cur))
+        (if (or (= end len) (char=? (string-ref text end) #\newline))
+          end
+          (loop (+ end 1))
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (heredoc-read-body text p len marker)
+      (let loop
+        ((cur p) (acc '()))
+        (if (>= cur len)
+          (cons (apply string-append (reverse acc)) cur)
+          (let* ((end (heredoc-find-eol text cur len))
+                 (line (substring text cur end))
+                 (next-p (if (= end len) end (+ end 1)))
+                ) ;
+            (if (string=? line marker)
+              (cons (apply string-append (reverse acc)) next-p)
+              (loop next-p (cons (if (= end len) line (string-append line "\n")) acc))
+            ) ;if
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (read-heredoc-content text pos marker)
+      (let ((len (string-length text)))
+        (let loop
+          ((p pos))
+          (cond ((>= p len) (cons "" p))
+                ((char=? (string-ref text p) #\newline)
+                 (heredoc-read-body text (+ p 1) len marker)
+                ) ;
+                (else (loop (+ p 1)))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (skip-subshell-in-word text pos len)
+      (let loop
+        ((p (+ pos 2)) (depth 1))
+        (cond ((>= p len) p)
+              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
+              ((char=? (string-ref text p) #\))
+               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
+              ) ;
+              (else (loop (+ p 1) depth))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (classify-word w)
+      (let ((kw (assoc w
+                  '(("if" . IF)
+                    ("then" . THEN)
+                    ("else" . ELSE)
+                    ("fi" . FI)
+                    ("for" . FOR)
+                    ("in" . IN)
+                    ("do" . DO)
+                    ("done" . DONE)
+                    ("export" . EXPORT))
+                ) ;assoc
+            ) ;kw
+           ) ;
+        (if kw (list (cdr kw) w) (list 'WORD w))
+      ) ;let
+    ) ;define
+
+    (define (read-double-quote text pos len)
+      (let loop
+        ((p (+ pos 1)) (acc '()))
+        (cond ((>= p len) (error "unterminated double quote" text))
+              ((char=? (string-ref text p) #\\)
+               (if (< (+ p 1) len)
+                 (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc))
+                 (error "trailing backslash" text)
+               ) ;if
+              ) ;
+              ((char=? (string-ref text p) #\")
+               (values (list 'STRING (apply string-append (reverse acc))) (+ p 1))
+              ) ;
+              (else
+                (loop (+ p 1) (cons (string (string-ref text p)) acc))
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (read-delimited text pos len close-char token-tag err-msg)
+      (let loop
+        ((p (+ pos 1)))
+        (cond ((>= p len) (error err-msg text))
+              ((char=? (string-ref text p) close-char)
+               (values (list token-tag (substring text (+ pos 1) p)) (+ p 1))
+              ) ;
+              (else (loop (+ p 1)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (read-single-quote text pos len)
+      (read-delimited text pos len #\' 'SQUOTE "unterminated single quote")
+    ) ;define
+
+    (define (read-backtick text pos len)
+      (read-delimited text pos len #\` 'BACKTICK "unterminated backtick")
+    ) ;define
+
+    (define (read-word text pos len)
+      (let loop
+        ((p pos))
+        (cond
+         ((>= p len) (values (classify-word (substring text pos p)) p))
+         ((and (char=? (string-ref text p) #\$)
+            (< (+ p 1) len)
+            (char=? (string-ref text (+ p 1)) #\()
+          ) ;and
+          (loop (skip-subshell-in-word text p len))
+         ) ;
+         ((special-char? (string-ref text p))
+          (values (classify-word (substring text pos p)) p)
+         ) ;
+         (else (loop (+ p 1)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; here-string <<< "s"：内容来自随后的引号串/词（附尾部换行，
+    ;; 与 bash 一致），而非多行 heredoc 正文。不区分 <<< 会把第三个 <
+    ;; 当 marker、内容静默丢成空串。
+    (define (read-herestring text pos len)
+      (let ((p2
+              (let skip-sp
+                ((cur (+ pos 3)))
+                (if (and (< cur len) (memv (string-ref text cur) '(#\space
+                                                                   #\tab)))
+                  (skip-sp (+ cur 1))
+                  cur
+                ) ;if
+              ) ;let
+            ) ;p2
+           ) ;
+        (when (>= p2 len)
+          (error 'value-error "gfsh: '<<<' 后缺少内容")
+        ) ;when
+        (let-values (((tok next-p)
+                      (case (string-ref text p2)
+                            ((#\") (read-double-quote text p2 len))
+                            ((#\') (read-single-quote text p2 len))
+                            (else (read-word text p2 len))
+                      ) ;case
+                     ) ;
+                    ) ;
+          (values (list 'HEREDOC (string-append (cadr tok) "\n")) next-p)
+        ) ;let-values
+      ) ;let
+    ) ;define
+
+    (define (read-heredoc text pos len)
+      (let* ((p (+ pos 2))
+             (p2
+               (let skip-sp
+                 ((cur p))
+                 (if (and (< cur len) (char=? (string-ref text cur) #\space))
+                   (skip-sp (+ cur 1))
+                   cur
+                 ) ;if
+               ) ;let
+             ) ;p2
+             (p-end
+               (let find-marker
+                 ((cur p2))
+                 (if (or (>= cur len) (char-whitespace? (string-ref text cur)))
+                   cur
+                   (find-marker (+ cur 1))
+                 ) ;if
+               ) ;let
+             ) ;p-end
+             (marker (substring text p2 p-end))
+             (res (read-heredoc-content text p-end marker))
+            ) ;
+        (values (list 'HEREDOC (car res)) (cdr res))
+      ) ;let*
+    ) ;define
+
+    (define (skip-comment text pos len)
+      (let loop
+        ((p pos))
+        (if (or (>= p len) (char=? (string-ref text p) #\newline)) p (loop (+ p 1)))
+      ) ;let
+    ) ;define
+
+    (define (scan-token text pos len)
+      (let ((c (string-ref text pos)))
+        (case c
+          ;; 换行是命令分隔符（heredoc 内容由 read-heredoc 整体消费，
+          ;; 不会进入这里），否则多行脚本后续命令会被当作前条参数
+          ((#\newline) (values (list 'NEWLINE "\n") (+ pos 1)))
+          ((#\#) (values #f (skip-comment text pos len)))
+          ((#\&)
+           (if
+             (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\&))
+             (values (list 'AND "&&") (+ pos 2))
+             (values (list 'AMP "&") (+ pos 1))
+           ) ;if
+          ) ;
+          ((#\|)
+           (if
+             (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\|))
+             (values (list 'OR "||") (+ pos 2))
+             (values (list 'PIPE "|") (+ pos 1))
+           ) ;if
+          ) ;
+          ((#\;) (values (list 'SEMI ";") (+ pos 1)))
+          ((#\() (values (list 'LPAREN "(") (+ pos 1)))
+          ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
+          ((#\!) (values (list 'BANG "!") (+ pos 1)))
+          ((#\>)
+           (if
+             (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\>))
+             (values (list 'GTGT ">>") (+ pos 2))
+             (values (list 'GT ">") (+ pos 1))
+           ) ;if
+          ) ;
+          ((#\<)
+           (cond
+            ((and (< (+ pos 2) len)
+               (char=? (string-ref text (+ pos 1)) #\<)
+               (char=? (string-ref text (+ pos 2)) #\<)
+             ) ;and
+             (read-herestring text pos len)
+            ) ;
+            ((and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\<))
+             (read-heredoc text pos len)
+            ) ;
+            (else (values (list 'LT "<") (+ pos 1)))
+           ) ;cond
+          ) ;
+          ((#\") (read-double-quote text pos len))
+          ((#\') (read-single-quote text pos len))
+          ((#\`) (read-backtick text pos len))
+          ((#\2)
+           (if
+             (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\>))
+             (if
+               (and (< (+ pos 3) len)
+                 (char=? (string-ref text (+ pos 2)) #\&)
+                 (char=? (string-ref text (+ pos 3)) #\1)
+               ) ;and
+               (values (list 'ERR_STDOUT "2>&1") (+ pos 4))
+               (values (list 'ERR_GT "2>") (+ pos 2))
+             ) ;if
+             (read-word text pos len)
+           ) ;if
+          ) ;
+          (else (if (char-whitespace? c) (values #f (+ pos 1)) (read-word text pos len)))
+        ) ;case
+      ) ;let
+    ) ;define
+
+    (define (tokenize-bash text)
+      (let ((len (string-length text)))
+        (let loop
+          ((pos 0) (tokens '()))
+          (if (>= pos len)
+            (reverse tokens)
+            (let-values (((tok next-p) (scan-token text pos len)))
+              (if tok (loop next-p (cons tok tokens)) (loop next-p tokens))
+            ) ;let-values
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
+  ) ;begin
+) ;define-library

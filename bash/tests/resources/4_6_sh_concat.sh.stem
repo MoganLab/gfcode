@@ -1,0 +1,1 @@
+(ls (sh-concat (sh-ref "DIR") "/" (sh-ref "SUB")))

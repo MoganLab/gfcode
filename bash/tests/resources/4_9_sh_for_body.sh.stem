@@ -1,0 +1,4 @@
+(sh-for "f"
+  (sh-list "a" "b")
+  (sh-seq (echo (sh-ref "f")) (touch (sh-concat (sh-ref "f") ".txt")))
+) ;sh-for

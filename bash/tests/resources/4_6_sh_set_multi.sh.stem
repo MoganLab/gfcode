@@ -1,0 +1,1 @@
+(sh-seq (sh-set "FOO" "bar") (sh-set "BAZ" "qux"))

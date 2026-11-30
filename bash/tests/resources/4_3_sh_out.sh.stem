@@ -1,0 +1,1 @@
+(sh-out "out.txt" (git "status"))

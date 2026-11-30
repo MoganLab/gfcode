@@ -1,0 +1,1 @@
+(sh-in (sh-heredoc "line1\nline2\n") (cat))
