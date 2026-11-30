@@ -23,12 +23,10 @@
     ) ;define
 
     (define (valid-env-name? str)
-      (let ((len (string-length str)))
-        (and (> len 0)
-          (env-name-start-char? (string-ref str 0))
-          (string-every env-name-body-char? str 1 len)
-        ) ;and
-      ) ;let
+      (and (not (string-null? str))
+        (env-name-start-char? (string-ref str 0))
+        (string-every env-name-body-char? str 1 (string-length str))
+      ) ;and
     ) ;define
 
     ;; custom-env 为裸 alist：'(("NAME" . "value") ...)；缺省 #f 时读进程环境。
@@ -130,9 +128,9 @@
     ) ;define
 
     (define (pi-resolve-config-value str . custom-env)
-      (when (not (string? str))
+      (unless (string? str)
         (type-error "pi-resolve-config-value: expected string")
-      ) ;when
+      ) ;unless
       (if (string-starts? str "!")
         (error 'pi-config-error "command syntax not supported in config value" str)
         ;; custom-env 为可选的 rest list (env-alist)；取出裸 alist 透传给下游。
