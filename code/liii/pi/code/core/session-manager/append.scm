@@ -88,21 +88,19 @@
     ) ;define
 
     ;; The header identifies the file, not a node in the Pi entry tree.
-    (define (%leaf-in-session? lines leaf)
-      (let loop
-        ((rest lines))
-        (and (pair? rest)
-          (let ((obj (catch #t (lambda () (string->json (car rest))) (lambda _ #f))))
-            (or
-              (and (json-object? obj)
-                (equal? (json-ref-string obj "id" "") leaf)
-                (not (equal? (json-ref-string obj "type" "") "session"))
-              ) ;and
-              (loop (cdr rest))
-            ) ;or
-          ) ;let
+    (define (%leaf-entry-line? line leaf)
+      (let ((obj (catch #t (lambda () (string->json line)) (lambda _ #f))))
+        (and (json-object? obj)
+          (equal? (json-ref-string obj "id" "") leaf)
+          (not (equal? (json-ref-string obj "type" "") "session"))
         ) ;and
       ) ;let
+    ) ;define
+
+    (define (%leaf-in-session? lines leaf)
+      (and (pair? lines)
+        (or (%leaf-entry-line? (car lines) leaf) (%leaf-in-session? (cdr lines) leaf))
+      ) ;and
     ) ;define
 
     (define (append-session-entry-at-leaf! file leaf make-entry)
