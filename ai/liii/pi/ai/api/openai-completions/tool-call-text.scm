@@ -202,9 +202,7 @@
     (define (parse-openai-text-tool-call text)
       (if (not (string? text))
         #f
-        (let ((xml-call (parse-openai-xml-tool-call text)))
-          (if xml-call xml-call (%parse-json-tool-call text))
-        ) ;let
+        (or (parse-openai-xml-tool-call text) (%parse-json-tool-call text))
       ) ;if
     ) ;define
 
