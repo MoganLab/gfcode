@@ -34,7 +34,7 @@
                   ) ;string-append
             ) ;base
            ) ;
-        (if (and (number? exit-code) (not (= exit-code 0)))
+        (if (and (number? exit-code) (not (zero? exit-code)))
           (string-append base "\n\nCommand exited with code " (number->string exit-code))
           base
         ) ;if
