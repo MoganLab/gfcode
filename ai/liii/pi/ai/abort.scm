@@ -44,10 +44,8 @@
     ;; 探测中止状态：非阻塞拉取 chan 中的 abort 信号；
     ;; 一旦取到信号即置位缓存，之后所有调用恒返回 #t
     (define (pi-aborted?)
-      (when (and (not *aborted?*) *abort-chan*)
-        (when (chan-try-recv! *abort-chan* #f)
-          (set! *aborted?* #t)
-        ) ;when
+      (when (and (not *aborted?*) *abort-chan* (chan-try-recv! *abort-chan* #f))
+        (set! *aborted?* #t)
       ) ;when
       *aborted?*
     ) ;define
