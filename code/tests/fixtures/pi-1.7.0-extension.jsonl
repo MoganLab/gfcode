@@ -1,0 +1,4 @@
+{"type":"session","version":3,"id":"01a22a96-b012-7175-bbf8-b115da20dd53","timestamp":"2026-11-30T03:54:08.275Z","cwd":"/project"}
+{"type":"message","id":"53459536","parentId":null,"timestamp":"2026-11-30T03:54:08.277Z","message":{"role":"user","content":"start","timestamp":1}}
+{"type":"custom","customType":"plan.state","data":{"phase":"draft"},"id":"acf95541","parentId":"53459536","timestamp":"2026-11-30T03:54:08.277Z"}
+{"type":"custom_message","customType":"plan.note","content":"from Pi","display":false,"details":{"n":1},"id":"a9c653e2","parentId":"acf95541","timestamp":"2026-11-30T03:54:08.277Z"}

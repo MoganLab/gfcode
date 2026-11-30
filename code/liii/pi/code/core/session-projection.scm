@@ -240,6 +240,8 @@
           (or (equal? t "message")
             (equal? t "compaction")
             (equal? t "session")
+            (equal? t "custom")
+            (equal? t "custom_message")
             (equal? t "context_edit")
             (equal? t "model_change")
             (equal? t "thinking_level_change")
