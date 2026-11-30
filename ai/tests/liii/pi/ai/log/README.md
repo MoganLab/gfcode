@@ -28,3 +28,4 @@ gf doc pi-log-dir
 ### 日志写入
 - `pi-log-error!` - 以 ERROR 级别写一条日志
 - `pi-log-http-error!` - 记录异常 HTTP 请求及其响应原文
+- `pi-log-cli-error!` - 记录 CLI 未捕获异常并返回简要错误文本

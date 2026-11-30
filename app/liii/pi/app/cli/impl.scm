@@ -35,6 +35,7 @@
     (liii pi code core extensions install)
     (liii pi code core skills)
     (liii pi code config settings)
+    (liii pi ai log)
   ) ;import
   (export main display-pi-help read-all-stdin run-goldpi run-pi)
   (begin
@@ -422,8 +423,14 @@
           ) ;let
         ) ;lambda
         (lambda (err-type . info)
-          (%display-cli-error (catch-error->string err-type info))
-          1
+          (let ((msg (pi-log-cli-error! err-type info)))
+            (%display-cli-error msg)
+            (when (pi-log-enabled?)
+              (display-stderr (string-append "[WARN] error log: " (path->string (pi-log-file-path)) "\n")
+              ) ;display-stderr
+            ) ;when
+            1
+          ) ;let
         ) ;lambda
       ) ;catch
     ) ;define
