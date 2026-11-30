@@ -33,15 +33,14 @@
     ;; 同样报 400），仅当本来就没有有效签名时才补哨兵。
     (define GEMINI-SKIP-THOUGHT-SIGNATURE "skip_thought_signature_validator")
 
-    ;; 提取字符串起始连续数字构成的数值，未匹配返回 #f
-    (define (%extract-leading-digits s)
-      (let dl
-        ((i 0))
-        (cond
-         ((and (< i (string-length s)) (char-numeric? (string-ref s i))) (dl (+ i 1)))
-         ((> i 0) (string->number (substring s 0 i)))
-         (else #f)
-        ) ;cond
+    ;; 从模型前缀之后读取连续数字；无数字时返回 #f。
+    (define (%extract-leading-digits s start)
+      (let loop
+        ((end start))
+        (if (and (< end (string-length s)) (char-numeric? (string-ref s end)))
+          (loop (+ end 1))
+          (and (> end start) (string->number (substring s start end)))
+        ) ;if
       ) ;let
     ) ;define
 
@@ -54,9 +53,7 @@
           ((ps prefices))
           (cond ((null? ps) #f)
                 ((string-starts? s (car ps))
-                 (let ((rest (substring s (string-length (car ps)) (string-length s))))
-                   (%extract-leading-digits rest)
-                 ) ;let
+                 (%extract-leading-digits s (string-length (car ps)))
                 ) ;
                 (else (loop (cdr ps)))
           ) ;cond

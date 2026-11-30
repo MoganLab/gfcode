@@ -17,9 +17,8 @@
     (liii pi ai time)
     (liii pi code core session-entry)
   ) ;import
-  (export append-session-entry!
-    find-last-session-message-id
-    append-session-state-entry!
+  (export append-session-entry! append-session-entry-at-leaf!
+    find-last-session-message-id append-session-state-entry!
   ) ;export
   (begin
     (define (%extract-id-from-line line)
@@ -86,6 +85,48 @@
       (let ((p-str (if (string? file-path) file-path (path->string file-path))))
         (%append-entry-safe! p-str entry-json-str)
       ) ;let
+    ) ;define
+
+    ;; The header identifies the file, not a node in the Pi entry tree.
+    (define (%leaf-entry-line? line leaf)
+      (let ((obj (catch #t (lambda () (string->json line)) (lambda _ #f))))
+        (and (json-object? obj)
+          (equal? (json-ref-string obj "id" "") leaf)
+          (not (equal? (json-ref-string obj "type" "") "session"))
+        ) ;and
+      ) ;let
+    ) ;define
+
+    (define (%leaf-in-session? lines leaf)
+      (and (pair? lines)
+        (or (%leaf-entry-line? (car lines) leaf) (%leaf-in-session? (cdr lines) leaf))
+      ) ;and
+    ) ;define
+
+    (define (append-session-entry-at-leaf! file leaf make-entry)
+      (and file
+        (let* ((lines (path-read-lines file)) (id (uuid4)))
+          (unless
+            (and (pair? lines)
+              (or (not leaf)
+                (and (string? leaf) (not (string-null? leaf)) (%leaf-in-session? lines leaf))
+              ) ;or
+            ) ;and
+            (error 'value-error "invalid session leaf" leaf)
+          ) ;unless
+          (let* ((entry (make-entry id leaf (pi-iso-8601-utc-now)))
+                 (obj (pi-session-entry->json entry))
+                ) ;
+            (unless (and (equal? (json-ref obj "id") id)
+                      (equal? (json-ref obj "parentId") (or leaf 'null))
+                    ) ;and
+              (error 'value-error "constructor changed entry linkage")
+            ) ;unless
+            (append-session-entry! file (json->string obj))
+            id
+          ) ;let*
+        ) ;let*
+      ) ;and
     ) ;define
 
     ;; 将状态条目（model_change / thinking_level_change 等）追加到会话文件：

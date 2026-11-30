@@ -39,11 +39,37 @@
     pi-session-state-entry? pi-session-state-entry-type
     pi-session-state-entry-id pi-session-state-entry-parent-id
     pi-session-state-entry-timestamp pi-session-state-entry-fields
-    pi-session-entry? pi-session-entry-type pi-session-entry-id
-    pi-session-entry-parent-id pi-session-entry-timestamp pi-session-entry->json
-    json->pi-session-entry
+    pi-session-custom-entry pi-session-custom-message-entry pi-session-entry?
+    pi-session-entry-type pi-session-entry-id pi-session-entry-parent-id
+    pi-session-entry-timestamp pi-session-entry->json json->pi-session-entry
   ) ;export
   (begin
+
+    ;; 扩展条目复用 state 的通用外壳，解析时原样保留业务字段。
+    (define (pi-session-custom-entry id parent-id ts custom-type data)
+      (pi-session-state-entry "custom"
+        id
+        parent-id
+        ts
+        (list (cons "customType" custom-type) (cons "data" data))
+      ) ;pi-session-state-entry
+    ) ;define
+
+    (define (pi-session-custom-message-entry id parent-id ts custom-type content
+             display . details
+            ) ;
+      (pi-session-state-entry "custom_message"
+        id
+        parent-id
+        ts
+        (append (list (cons "customType" custom-type)
+                  (cons "content" content)
+                  (cons "display" display)
+                ) ;list
+          (if (pair? details) (list (cons "details" (car details))) '())
+        ) ;append
+      ) ;pi-session-state-entry
+    ) ;define
 
     (define (pi-session-entry? x)
       (or (pi-session-header-entry? x)
@@ -138,12 +164,14 @@
       ) ;unless
       (cond
        ((pi-session-header-entry? e)
-        (list (cons "type" "session")
-          (cons "version" (pi-session-header-entry-version e))
-          (cons "id" (pi-session-header-entry-id e))
-          (cons "timestamp" (pi-session-header-entry-timestamp e))
-          (cons "cwd" (pi-session-header-entry-cwd e))
-        ) ;list
+        (append (list (cons "type" "session")
+                  (cons "version" (pi-session-header-entry-version e))
+                  (cons "id" (pi-session-header-entry-id e))
+                  (cons "timestamp" (pi-session-header-entry-timestamp e))
+                  (cons "cwd" (pi-session-header-entry-cwd e))
+                ) ;list
+          (pi-session-header-entry-fields e)
+        ) ;append
        ) ;
        ((pi-session-message-entry? e)
         (append (%base-json-fields "message"
@@ -214,12 +242,12 @@
       ) ;if
     ) ;define
 
-    (define (%extra-state-fields obj)
+    (define (%extra-fields obj excluded)
       (filter
         (lambda (p)
           (and (pair? p)
             (let ((k (if (symbol? (car p)) (symbol->string (car p)) (car p))))
-              (not (member k '("type" "id" "parentId" "timestamp")))
+              (not (member k excluded))
             ) ;let
           ) ;and
         ) ;lambda
@@ -253,6 +281,8 @@
                        ts
                        (json-ref-string obj "cwd" "")
                        (json-ref-number obj "version" 3)
+                       (%extra-fields obj '("type" "id" "timestamp" "version"
+                                            "cwd"))
                      ) ;pi-session-header-entry
                     ) ;
                     ((equal? etype "message")
@@ -278,7 +308,14 @@
                        (%json-opt-field obj "replacement" #f)
                      ) ;pi-session-context-edit-entry
                     ) ;
-                    (else (pi-session-state-entry etype id pid ts (%extra-state-fields obj)))
+                    (else (pi-session-state-entry etype
+                            id
+                            pid
+                            ts
+                            (%extra-fields obj '("type" "id" "parentId"
+                                                 "timestamp"))
+                          ) ;pi-session-state-entry
+                    ) ;else
               ) ;cond
             ) ;let
           ) ;if

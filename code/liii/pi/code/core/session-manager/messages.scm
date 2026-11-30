@@ -58,10 +58,21 @@
       ) ;cond
     ) ;define
 
+    (define (%extension-context se)
+      (if (equal? (pi-session-entry-type se) "custom_message")
+        (let* ((fields (pi-session-state-entry-fields se))
+               (content (%lax-content "user" (%to-list-content (%entry-ref fields "content"))))
+              ) ;
+          (list (json->pi-message (list (cons "role" "user") (cons "content" content))))
+        ) ;let*
+        '()
+      ) ;if
+    ) ;define
+
     (define (pi-entry-to-context-messages entry)
-      (let ((se (or (json->pi-session-entry entry) entry)))
+      (let ((se (json->pi-session-entry entry)))
         (if (not (pi-session-message-entry? se))
-          '()
+          (%extension-context se)
           (let* ((raw-msg (pi-session-message-entry-message se))
                  (msg (if (pi-message? raw-msg) raw-msg (pi-normalize-session-msg raw-msg)))
                 ) ;

@@ -31,10 +31,10 @@
   ) ;import
   (export encode-cwd-to-session-dirname get-session-dir get-sessions-root
     make-session-file-path resolve-session-dir read-session-history
-    append-session-entry! find-latest-session-file save-session-header!
-    save-session-message! setup-session-file setup-initial-messages
-    persist-new-messages! find-last-session-message-id pi-normalize-session-msg
-    append-bash-execution! append-session-state-entry!
+    append-session-entry! append-session-entry-at-leaf! find-latest-session-file
+    save-session-header! save-session-message! setup-session-file
+    setup-initial-messages persist-new-messages! find-last-session-message-id
+    pi-normalize-session-msg append-bash-execution! append-session-state-entry!
     resolve-resume-session-file assoc pi-entry-to-context-messages
   ) ;export
   (begin
