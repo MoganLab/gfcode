@@ -14,58 +14,14 @@
     (liii subprocess)
     (liii error)
     (liii either)
-    (liii shutil)
     (liii pi code core tools read)
     (liii pi code core failure)
   ) ;import
-  (export pi-parse-git-extension-name pi-valid-extension-name?
-    pi-resolve-install-target pi-git-clone-extension pi-install-extension
-    pi-resolve-link-source pi-link-extension
+  (export pi-valid-extension-name? pi-resolve-install-target
+    pi-install-extension pi-uninstall-extension pi-resolve-link-source
+    pi-link-extension
   ) ;export
   (begin
-
-    (define (%trim-git-trailing-separator trimmed)
-      (let ((len (string-length trimmed)))
-        (if
-          (and (> len 1)
-            (or (char=? (string-ref trimmed (- len 1)) #\/)
-              (char=? (string-ref trimmed (- len 1)) #\\)
-            ) ;or
-          ) ;and
-          (substring trimmed 0 (- len 1))
-          trimmed
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (%git-last-segment text)
-      (let ((idx
-              (string-index-right text
-                (lambda (ch) (or (char=? ch #\/) (char=? ch #\\) (char=? ch #\:)))
-              ) ;string-index-right
-            ) ;idx
-           ) ;
-        (if idx (string-drop text (+ idx 1)) text)
-      ) ;let
-    ) ;define
-
-    (define (%strip-git-suffix name)
-      (if (and (> (string-length name) 4) (string-ends? (string-downcase name) ".git"))
-        (substring name 0 (- (string-length name) 4))
-        name
-      ) ;if
-    ) ;define
-
-    (define (pi-parse-git-extension-name url)
-      (if (not (string? url))
-        #f
-        (let* ((trimmed (string-trim-both url))
-               (last-seg (%git-last-segment (%trim-git-trailing-separator trimmed)))
-              ) ;
-          (if (string-null? last-seg) #f (%strip-git-suffix last-seg))
-        ) ;let*
-      ) ;if
-    ) ;define
 
     (define (pi-valid-extension-name? name)
       (and (string? name)
@@ -221,98 +177,58 @@
       ) ;let*
     ) ;define
 
-    ;; 注意：不可手写递归 rmdir 清理——Windows 下会穿透 junction/symlink
-    ;; 删除链接目标的真实文件。rmtree 对链接只删链接本身。
-    (define (%rmdir-rec d)
-      (let ((p (if (path? d) d (path d))))
-        (when (path-exists? p)
-          (if (path-dir? p) (rmtree (path->string p) #t) (remove (path->string p)))
-        ) ;when
+    (define (pi-install-extension src-path . opts)
+      (unless (string? src-path)
+        (type-error "pi-install-extension: path must be a string")
+      ) ;unless
+      (unless (string-ends? src-path ".scm")
+        (value-error (string-append "Source extension must be a .scm file: " src-path))
+      ) ;unless
+      (let ((src-p (path src-path)))
+        (unless (and (path-exists? src-p) (path-file? src-p))
+          (value-error (string-append "Source file not found: " src-path))
+        ) ;unless
+        (let* ((name (path-stem src-p))
+               (target (apply pi-resolve-install-target name opts))
+               (target-p (path target))
+               (force? (pi-keyword-value :force? opts #f))
+              ) ;
+          (when (string=? (path->string (path-resolve src-p))
+                  (path->string (path-resolve target-p))
+                ) ;string=?
+            (value-error (string-append "Source and target are the same file: " target))
+          ) ;when
+          (when (and (path-exists? target-p) (not force?))
+            (value-error (string-append "Extension already exists: "
+                           target
+                           " (use --force to overwrite)"
+                         ) ;string-append
+            ) ;value-error
+          ) ;when
+          (unless (path-exists? (path-parent target-p))
+            (path-mkdir (path-parent target-p) :parents #t :exist-ok #t)
+          ) ;unless
+          (unless (path-copy src-p target-p)
+            (error 'install-error (string-append "Failed to copy extension to " target))
+          ) ;unless
+          target
+        ) ;let*
       ) ;let
     ) ;define
 
-    (define (pi-git-clone-extension url dest-dir-str . opts)
-      (let* ((timeout (pi-keyword-value :timeout opts 120))
-             (dest-path (path dest-dir-str))
-             (parent-dir (path-parent dest-path))
+    (define (pi-uninstall-extension name-or-path . opts)
+      (unless (string? name-or-path)
+        (type-error "pi-uninstall-extension: name must be a string")
+      ) ;unless
+      (let* ((stem (path-stem (path name-or-path)))
+             (target (apply pi-resolve-install-target stem opts))
+             (target-p (path target))
             ) ;
-        (when (path-exists? dest-path)
-          (value-error (string-append "Target extension directory already exists: " dest-dir-str)
-          ) ;value-error
-        ) ;when
-        ;; 确保父级 extensions 目录存在
-        (unless (path-exists? parent-dir)
-          (path-mkdir parent-dir :parents #t :exist-ok #t)
+        (unless (and (path-exists? target-p) (path-file? target-p))
+          (value-error (string-append "Extension is not installed: " target))
         ) ;unless
-        (let ((res (run-either (list "git" "clone" url dest-dir-str)
-                     :timeout timeout
-                     :stdout  'capture
-                     :stderr  'capture
-                   ) ;run-either
-              ) ;res
-             ) ;
-          (if (either-right? res)
-            #t
-            (let ((err-info (to-left res)))
-              ;; 失败时清理半成品
-              (when (path-exists? dest-path)
-                (catch #t
-                  (lambda ()
-                    (if (path-dir? dest-path) (%rmdir-rec dest-path) (remove dest-dir-str))
-                  ) ;lambda
-                  (lambda args #f)
-                ) ;catch
-              ) ;when
-              (error 'install-error
-                (string-append "Failed to clone extension from "
-                  url
-                  ": "
-                  (pi-command-failure-detail err-info)
-                ) ;string-append
-              ) ;error
-            ) ;let
-          ) ;if
-        ) ;let
-      ) ;let*
-    ) ;define
-
-    (define (pi-install-extension url . opts)
-      (let* ((ext-name (pi-parse-git-extension-name url)))
-        (unless (and ext-name (pi-valid-extension-name? ext-name))
-          (value-error (string-append "Cannot infer valid extension name from URL: "
-                         (object->string url)
-                       ) ;string-append
-          ) ;value-error
-        ) ;unless
-        (let* ((target-dir (apply pi-resolve-install-target ext-name opts))
-               (timeout (pi-keyword-value :timeout opts 120))
-              ) ;
-          (let ((clone-dir (string-append target-dir ".clone")))
-            (catch #t
-              (lambda ()
-                (pi-git-clone-extension url clone-dir :timeout timeout)
-                (let ((source (path-join (path clone-dir) (string-append ext-name ".scm"))))
-                  (unless (and (path-exists? source) (path-file? source))
-                    (value-error (string-append "Extension repository must contain " ext-name ".scm")
-                    ) ;value-error
-                  ) ;unless
-                  (unless (path-exists? (path-parent (path target-dir)))
-                    (path-mkdir (path-parent (path target-dir)) :parents #t :exist-ok #t)
-                  ) ;unless
-                  (path-write-text (path target-dir) (path-read-text source))
-                ) ;let
-                (%rmdir-rec clone-dir)
-                target-dir
-              ) ;lambda
-              (lambda args
-                (when (path-exists? (path clone-dir))
-                  (%rmdir-rec clone-dir)
-                ) ;when
-                (apply error args)
-              ) ;lambda
-            ) ;catch
-          ) ;let
-        ) ;let*
+        (path-unlink target-p)
+        target
       ) ;let*
     ) ;define
 
