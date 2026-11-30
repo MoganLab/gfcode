@@ -81,8 +81,27 @@
       ) ;let
     ) ;define
 
+    ;; 纯词法绝对路径规范化：解析为绝对路径并折叠 . 和 .. 段，
+    ;; 统一为 Posix 斜杠风格。不调用 path-resolve（realpath），
+    ;; 以便保留软链接结构（如 ~/.gf/gfcode/<name> 指向外部开发源码），
+    ;; 保证其相对前缀与扩展库名推导正常工作。
     (define (%normalize-path p)
-      (string-replace (path->string (path-resolve (path p))) "\\" "/")
+      (let* ((abs-p (path-absolute (path p))) (parts (vector->list (path-parts abs-p))))
+        (let loop
+          ((rest parts) (acc '()))
+          (cond
+           ((null? rest) (path-as-posix (path-from-parts (list->vector (reverse acc)))))
+           ((or (string=? (car rest) ".") (string-null? (car rest))) (loop (cdr rest) acc))
+           ((string=? (car rest) "..")
+            (if (or (null? acc) (<= (length acc) 1))
+              (loop (cdr rest) acc)
+              (loop (cdr rest) (cdr acc))
+            ) ;if
+           ) ;
+           (else (loop (cdr rest) (cons (car rest) acc)))
+          ) ;cond
+        ) ;let
+      ) ;let*
     ) ;define
 
     (define (%path-relative-to root target)

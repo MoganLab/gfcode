@@ -24,6 +24,7 @@
   (liii path)
   (liii os)
   (liii shutil)
+  (liii subprocess)
   (liii pi code core extensions discovery)
 ) ;import
 
@@ -259,6 +260,60 @@
     (check-true (list? result))
     (check-true (every pair? result))
   ) ;let
+  (if saved-home (putenv "HOME" saved-home) (unsetenv "HOME"))
+  (if saved-profile (putenv "USERPROFILE" saved-profile) (unsetenv "USERPROFILE"))
+  (if saved-gf (putenv "GF_CONFIG_DIR" saved-gf) (unsetenv "GF_CONFIG_DIR"))
+  (if saved-pi
+    (putenv "PI_CODING_AGENT_DIR" saved-pi)
+    (unsetenv "PI_CODING_AGENT_DIR")
+  ) ;if
+  (rmtree (path->string sandbox) #t)
+) ;let*
+
+;; 7. 软链接到用户级扩展目录的扩展包被正确发现
+(let* ((sandbox (path-join (path-temp-dir) "pi-discover-link-sandbox"))
+       (home (path-join sandbox "home"))
+       (gfcode-dir (path-join home ".gf" "gfcode"))
+       (ext-src (path-join sandbox "sources" "linked-plugin"))
+       (link-target (path-join gfcode-dir "linked-plugin"))
+       (saved-home (get-environment-variable "HOME"))
+       (saved-profile (get-environment-variable "USERPROFILE"))
+       (saved-gf (get-environment-variable "GF_CONFIG_DIR"))
+       (saved-pi (get-environment-variable "PI_CODING_AGENT_DIR"))
+      ) ;
+  (path-mkdir gfcode-dir :parents #t :exist-ok #t)
+  (path-mkdir ext-src :parents #t :exist-ok #t)
+  (path-write-text (path-join ext-src "index.scm")
+    (%probe-source "linked-plugin")
+  ) ;path-write-text
+  (catch #t
+    (lambda ()
+      (when (not (os-windows?))
+        (run (list "ln" "-s" (path->string ext-src) (path->string link-target)))
+      ) ;when
+    ) ;lambda
+    (lambda _ #f)
+  ) ;catch
+  (putenv "HOME" (path->string home))
+  (when (os-windows?)
+    (putenv "USERPROFILE" (path->string home))
+  ) ;when
+  (putenv "GF_CONFIG_DIR" (path->string (path-join home ".gf" "agent")))
+  (putenv "PI_CODING_AGENT_DIR" (path->string (path-join home ".gf" "agent")))
+  (when (path-exists? link-target)
+    (let* ((result (pi-discover-extensions :cwd (path->string (path-temp-dir)) :builtin-dir %FIX)
+           ) ;result
+           (found
+             (find (lambda (e) (equal? (%entry-name e) '(gfcode linked-plugin
+                                                          index)))
+               result
+             ) ;find
+           ) ;found
+          ) ;
+      (check-true (pair? found))
+      (check (cdr (assq 'name found)) => '(gfcode linked-plugin index))
+    ) ;let*
+  ) ;when
   (if saved-home (putenv "HOME" saved-home) (unsetenv "HOME"))
   (if saved-profile (putenv "USERPROFILE" saved-profile) (unsetenv "USERPROFILE"))
   (if saved-gf (putenv "GF_CONFIG_DIR" saved-gf) (unsetenv "GF_CONFIG_DIR"))
