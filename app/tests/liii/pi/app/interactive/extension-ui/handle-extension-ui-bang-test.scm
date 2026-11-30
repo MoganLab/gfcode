@@ -16,6 +16,8 @@
   (liii check)
   (liii go)
   (liii tui)
+  (liii tui component)
+  (liii pi app interactive views theme)
   (liii pi app interactive app)
   (liii pi app interactive state)
   (liii pi app interactive extension-ui)
@@ -25,8 +27,16 @@
        (state (%pi-app-extension-ui app))
        (answers (vector-ref state 0))
       ) ;
+  (define (highlighted? label)
+    (let ((line (string-append %fg-accent " → " label %ansi-reset)))
+      (if (member line (component-render (pi-app-active-selector app) 80)) #t #f)
+    ) ;let
+  ) ;define
   (handle-extension-ui! app 'select "choose" '("one" "two"))
+  (check (highlighted? "one") => #t)
   (pi-app-handle-input! app 'down)
+  (check (highlighted? "one") => #f)
+  (check (highlighted? "two") => #t)
   (pi-app-handle-input! app 'enter)
   (check (chan-try-recv! answers 'missing) => "two")
   (handle-extension-ui! app 'editor "edit" "")
