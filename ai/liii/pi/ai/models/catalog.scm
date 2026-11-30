@@ -8,8 +8,6 @@
   (import (scheme base)
     (liii string)
     (liii list)
-    (liii path)
-    (liii json)
     (liii sort)
     (liii pi ai models builtin)
   ) ;import
@@ -29,12 +27,6 @@
           (if pair (cdr pair) default-val)
         ) ;let*
       ) ;if
-    ) ;define
-
-    (define (%read-json-file filepath)
-      (and (path-exists? filepath)
-        (catch #t (lambda () (string->json (path-read-text filepath))) (lambda args #f))
-      ) ;and
     ) ;define
 
     (define (%models-as-list raw)
@@ -109,21 +101,7 @@
     ) ;define
 
     ;; 返回 catalog 中全部 provider 名称列表（字符串、字典序排序）
-    (define (pi-catalog-provider-names catalog)
-      (%unique-sorted-names catalog)
-    ) ;define
-
-    (define (%extract-providers-alist data)
-      (cond ((not (pair? data)) '())
-            (else
-              (let ((sub (%dict-ref data "providers" #f)))
-                (cond ((pair? sub) sub)
-                      (else data)
-                ) ;cond
-              ) ;let
-            ) ;else
-      ) ;cond
-    ) ;define
+    (define pi-catalog-provider-names %unique-sorted-names)
 
   ) ;begin
 ) ;define-library
