@@ -123,13 +123,10 @@
         (if (not (pair? b))
           b
           (let ((btype (%val "type" b "")))
-            (cond
-             ((equal? btype "thinking")
-              (if (not same-model?) #f (if (%keep-thinking? b) b #f))
-             ) ;
-             ((equal? btype "text") (if same-model? b (%strip-text-signature b)))
-             ((equal? btype "toolCall") (if same-model? b (%strip-thought-signature b)))
-             (else b)
+            (cond ((equal? btype "thinking") (and same-model? (%keep-thinking? b) b))
+                  ((equal? btype "text") (if same-model? b (%strip-text-signature b)))
+                  ((equal? btype "toolCall") (if same-model? b (%strip-thought-signature b)))
+                  (else b)
             ) ;cond
           ) ;let
         ) ;if
