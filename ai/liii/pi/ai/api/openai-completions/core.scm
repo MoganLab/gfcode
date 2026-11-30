@@ -179,7 +179,7 @@
     (define* (openai-is-retriable-error? status-code response-body-str (provider #f))
       (if (pi-usage-limit-error? status-code response-body-str provider)
         #f
-        (if (memv status-code '(0 408 409 429 500 502 503 504 529)) #t #f)
+        (and (memv status-code '(0 408 409 429 500 502 503 504 529)) #t)
       ) ;if
     ) ;define*
 
