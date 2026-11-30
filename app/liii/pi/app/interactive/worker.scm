@@ -1,6 +1,4 @@
-;;
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
-;;
 ;; Licensed under the MIT License
 (define-library (liii pi app interactive worker)
   ;; worker 线程通过重新 import 库并求值 procedure-source 执行，调用链内部函数须全部导出
@@ -39,6 +37,7 @@
     (liii pi app interactive worker-emit)
     (liii pi app interactive worker-extension-command)
     (liii pi app interactive extension-ui)
+    (liii pi app interactive questionnaire)
     (liii pi app interactive worker-model)
     (liii pi code modes flow)
     (liii pi code modes output)
@@ -422,6 +421,7 @@
                     cfg
                   ) ;if
              ) ;cfg
+             (cfg (pi-cfg-set cfg 'questionnaire-port (make-questionnaire-port event-chan)))
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))
             ) ;

@@ -103,6 +103,8 @@
                     (%to-list-content (pi-tool-result-message-content msg))
                   ) ;%lax-content
                   (pi-tool-result-message-is-error msg)
+                  :timestamp (pi-tool-result-message-timestamp msg)
+                  :details   (pi-tool-result-message-details msg)
                 ) ;pi-tool-result-message
               ) ;list
              ) ;
@@ -130,6 +132,7 @@
                   (or (%entry-ref msg "toolName") "")
                   (%lax-content "toolResult" (%to-list-content (%entry-ref msg "content")))
                   (%json-true? (%entry-ref msg "isError"))
+                  :details (%entry-ref msg "details")
                 ) ;pi-tool-result-message
               ) ;list
              ) ;

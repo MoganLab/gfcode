@@ -10,6 +10,7 @@
     pi-tool-result-message-role pi-tool-result-message-tool-call-id
     pi-tool-result-message-tool-name pi-tool-result-message-content
     pi-tool-result-message-is-error pi-tool-result-message-timestamp
+    pi-tool-result-message-details
   ) ;export
   (begin
 
@@ -19,6 +20,7 @@
         content
         (is-error #f)
         (timestamp (pi-current-time-millis))
+        (details #f)
       ) ;pi-tool-result-message
       pi-tool-result-message?
       (tool-call-id pi-tool-result-message-tool-call-id)
@@ -26,6 +28,7 @@
       (content pi-tool-result-message-content)
       (is-error pi-tool-result-message-is-error)
       (timestamp pi-tool-result-message-timestamp)
+      (details pi-tool-result-message-details)
     ) ;define*-record-type
 
     (define (pi-tool-result-message-role msg)

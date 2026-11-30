@@ -64,7 +64,7 @@
       ) ;%to-block-list
     ) ;define
 
-    (define (pi-make-tool-result-msg id name content is-err)
+    (define* (pi-make-tool-result-msg id name content is-err (details #f))
       (pi-tool-result-message id
         name
         (if
@@ -76,8 +76,9 @@
           (%to-block-list content)
         ) ;if
         is-err
+        :details details
       ) ;pi-tool-result-message
-    ) ;define
+    ) ;define*
 
     ;; 从 config 取工具执行器（由上层注入；缺失时返回占位错误结果）
     (define (%tool-executor opt-config)
@@ -183,7 +184,10 @@
                    ) ;append
                    '()
                  ) ;if
-                 (if (pair? opt-config) (list :config opt-config) '())
+                 (if (or (pair? opt-config) (pi-config? opt-config))
+                   (list :config opt-config)
+                   '()
+                 ) ;if
                ) ;append
              ) ;exec-opts
              (started-at (current-jiffy))
@@ -204,6 +208,7 @@
                          name
                          (%extract-tool-result-content-blocks raw-res)
                          is-err?
+                         (and (pair? raw-res) (pi-agent-assoc-val 'details "details" raw-res #f))
                        ) ;pi-make-tool-result-msg
              ) ;tool-msg
             ) ;
@@ -408,6 +413,11 @@
                 (if (r? m)
                   (pi-tool-result-message-is-error m)
                   (pi-agent-assoc-val 'isError "isError" m #f)
+                ) ;if
+                :details
+                (if (r? m)
+                  (pi-tool-result-message-details m)
+                  (pi-agent-assoc-val 'details "details" m #f)
                 ) ;if
               ) ;pi-tool-result-message
             ) ;let

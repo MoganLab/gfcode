@@ -74,11 +74,11 @@
       ) ;
   (check (resolve-active-tools args-empty settings-with-delta api-ws)
     =>
-    '("read" "bash" "edit" "web_search" "grep")
+    '("read" "bash" "edit" "questionnaire" "web_search" "grep")
   ) ;check
   (check (resolve-active-tools args-empty settings-with-delta api-empty)
     =>
-    '("read" "bash" "edit" "grep")
+    '("read" "bash" "edit" "questionnaire" "grep")
   ) ;check
   (check (resolve-active-tools args-override settings-with-delta api-ws)
     =>

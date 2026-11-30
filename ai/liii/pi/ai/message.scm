@@ -34,14 +34,14 @@
     pi-tool-result-message-role pi-tool-result-message-tool-call-id
     pi-tool-result-message-tool-name pi-tool-result-message-content
     pi-tool-result-message-is-error pi-tool-result-message-timestamp
-    pi-text-block pi-text-block? pi-text-block-type pi-text-block-text
-    pi-text-block-signature pi-thinking-block pi-thinking-block?
-    pi-thinking-block-type pi-thinking-block-thinking
-    pi-thinking-block-thinking-signature pi-tool-call-block pi-tool-call-block?
-    pi-tool-call-block-type pi-tool-call-block-id pi-tool-call-block-name
-    pi-tool-call-block-arguments pi-tool-call-block-thought-signature
-    pi-image-block pi-image-block? pi-image-block-type pi-image-block-data
-    pi-image-block-mime-type
+    pi-tool-result-message-details pi-text-block pi-text-block?
+    pi-text-block-type pi-text-block-text pi-text-block-signature
+    pi-thinking-block pi-thinking-block? pi-thinking-block-type
+    pi-thinking-block-thinking pi-thinking-block-thinking-signature
+    pi-tool-call-block pi-tool-call-block? pi-tool-call-block-type
+    pi-tool-call-block-id pi-tool-call-block-name pi-tool-call-block-arguments
+    pi-tool-call-block-thought-signature pi-image-block pi-image-block?
+    pi-image-block-type pi-image-block-data pi-image-block-mime-type
   ) ;export
   (begin
 
@@ -112,6 +112,7 @@
        ((pi-tool-result-message? msg)
         (let* ((c (%normalize-json-value (pi-tool-result-message-content msg)))
                (ts (pi-tool-result-message-timestamp msg))
+               (details (pi-tool-result-message-details msg))
                (res
                  (list (cons "role" "toolResult")
                    (cons "toolCallId" (pi-tool-result-message-tool-call-id msg))
@@ -121,7 +122,10 @@
                  ) ;list
                ) ;res
               ) ;
-          (if ts (append res (list (cons "timestamp" ts))) res)
+          (append res
+            (if details (list (cons "details" details)) '())
+            (if ts (list (cons "timestamp" ts)) '())
+          ) ;append
         ) ;let*
        ) ;
       ) ;cond
@@ -167,7 +171,11 @@
               (pi-tool-result-message (json-ref-string obj "toolCallId" "")
                 (json-ref-string obj "toolName" "")
                 (%convert-message-content (if (null? raw-content) #() raw-content))
-                :is-error  (json-ref-boolean obj "isError" #f)
+                :is-error (json-ref-boolean obj "isError" #f)
+                :details
+                (cond ((assoc "details" obj) => cdr)
+                      (else #f)
+                ) ;cond
                 :timestamp (if (null? raw-ts) (pi-current-time-millis) raw-ts)
               ) ;pi-tool-result-message
             ) ;let

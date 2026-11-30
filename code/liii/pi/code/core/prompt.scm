@@ -13,6 +13,7 @@
     (liii path)
     (liii os)
     (liii list)
+    (only (liii pi code core tools) PI_DEFAULT_TOOL_NAMES)
     (liii pi code core tools read)
     (liii pi code core prompt context)
     (liii pi code core skills format)
@@ -28,6 +29,7 @@
         ("write" . "Create or overwrite files")
         ("edit"
          . "Make precise file edits with exact text replacement, including multiple disjoint edits in one call")
+        ("questionnaire" . "Ask the user one or more questions")
         ("ls" . "List directory contents")
         ("find" . "Find files by glob pattern (respects .gitignore)")
         ("grep" . "Search file contents for patterns (respects .gitignore)"))
@@ -160,7 +162,7 @@
       ) ;let*
     ) ;define
 
-    (define* (pi-build-system-prompt (tools '("read" "bash" "edit" "write"))
+    (define* (pi-build-system-prompt (tools PI_DEFAULT_TOOL_NAMES)
                (cwd ".")
                (project-context #f)
                (system-prompt-override #f)
