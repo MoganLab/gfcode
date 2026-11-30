@@ -65,16 +65,17 @@
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (events (make-chan 3))
        (finished (make-chan 1))
-       (job (go-call run-fake events finished))
-       (request (chan-recv! events 15000 #f))
       ) ;
-  (check (and request (car request)) => 'questionnaire)
-  (when request
-    (apply handle-questionnaire! app (cdr request))
-    (pi-app-handle-input! app 'enter)
-  ) ;when
-  (check (chan-recv! finished 15000 #f) => '(2 "ask-1" "v"))
-  (check (pi-app-active-selector app) => #f)
+  (go-call run-fake events finished)
+  (let ((request (chan-recv! events 15000 #f)))
+    (check (and request (car request)) => 'questionnaire)
+    (when request
+      (apply handle-questionnaire! app (cdr request))
+      (pi-app-handle-input! app 'enter)
+    ) ;when
+    (check (chan-recv! finished 15000 #f) => '(2 "ask-1" "v"))
+    (check (pi-app-active-selector app) => #f)
+  ) ;let
 ) ;let*
 
 (check-report)
