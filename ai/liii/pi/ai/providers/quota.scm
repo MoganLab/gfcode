@@ -98,10 +98,12 @@
                  (codes
                    (let loop
                      ((rest raw-candidates) (acc '()))
-                     (cond ((null? rest) (reverse acc))
-                           ((%as-code (car rest)) (loop (cdr rest) (cons (%as-code (car rest)) acc)))
-                           (else (loop (cdr rest) acc))
-                     ) ;cond
+                     (if (null? rest)
+                       (reverse acc)
+                       (let ((c (%as-code (car rest))))
+                         (if c (loop (cdr rest) (cons c acc)) (loop (cdr rest) acc))
+                       ) ;let
+                     ) ;if
                    ) ;let
                  ) ;codes
                  (msg
@@ -143,7 +145,7 @@
         #f
         (let* ((trimmed (string-trim-both message)) (len (string-length trimmed)))
           (if
-            (or (= len 0) (not (char=? (string-ref trimmed (- len 1)) #\))))
+            (or (zero? len) (not (char=? (string-ref trimmed (- len 1)) #\))))
             #f
             (let loop
               ((i (- len 2)) (acc '()))
