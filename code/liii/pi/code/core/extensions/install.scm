@@ -14,6 +14,7 @@
     (liii subprocess)
     (liii error)
     (liii either)
+    (liii shutil)
     (liii pi code core tools read)
     (liii pi code core failure)
   ) ;import
@@ -114,6 +115,21 @@
       ) ;and
     ) ;define
 
+    ;; 严格解析扩展包源目录：只认 gfcode/<name>/index.scm 结构，
+    ;; 不 fallback 到单文件。返回 (cons name src-dir-string)，
+    ;; 不符合包结构时返回 #f。
+    (define (%resolve-package-source src-path)
+      (let* ((p (path src-path))
+             (pkg-root (path-join p "gfcode"))
+             (pkg-name (%find-package-name pkg-root))
+            ) ;
+        (if pkg-name
+          (cons pkg-name (path->string (path-resolve (path-join pkg-root pkg-name))))
+          #f
+        ) ;if
+      ) ;let*
+    ) ;define
+
     (define (%find-single-file p)
       (let loop
         ((names (vector->list (path-list p))))
@@ -177,42 +193,106 @@
       ) ;let*
     ) ;define
 
+    ;; 递归拷贝目录树 src -> dst（src/dst 均为 path）。逐层 mkdir，
+    ;; 文件用 path-copy。不含符号链接穿透处理：扩展源码一般为普通文件。
+    (define (%copytree-rec src dst)
+      (path-mkdir dst :parents #t :exist-ok #t)
+      (for-each
+        (lambda (name)
+          (let ((src-child (path-join src name)) (dst-child (path-join dst name)))
+            (if (path-dir? src-child)
+              (%copytree-rec src-child dst-child)
+              (path-copy src-child dst-child)
+            ) ;if
+          ) ;let
+        ) ;lambda
+        (vector->list (path-list src))
+      ) ;for-each
+    ) ;define
+
     (define (pi-install-extension src-path . opts)
       (unless (string? src-path)
         (type-error "pi-install-extension: path must be a string")
       ) ;unless
-      (unless (string-ends? src-path ".scm")
-        (value-error (string-append "Source extension must be a .scm file: " src-path))
-      ) ;unless
       (let ((src-p (path src-path)))
-        (unless (and (path-exists? src-p) (path-file? src-p))
-          (value-error (string-append "Source file not found: " src-path))
+        (unless (path-exists? src-p)
+          (value-error (string-append "Source not found: " src-path))
         ) ;unless
-        (let* ((name (path-stem src-p))
-               (target (apply pi-resolve-install-target name opts))
-               (target-p (path target))
-               (force? (pi-keyword-value :force? opts #f))
-              ) ;
-          (when (string=? (path->string (path-resolve src-p))
-                  (path->string (path-resolve target-p))
-                ) ;string=?
-            (value-error (string-append "Source and target are the same file: " target))
-          ) ;when
-          (when (and (path-exists? target-p) (not force?))
-            (value-error (string-append "Extension already exists: "
-                           target
-                           " (use --force to overwrite)"
-                         ) ;string-append
-            ) ;value-error
-          ) ;when
-          (unless (path-exists? (path-parent target-p))
-            (path-mkdir (path-parent target-p) :parents #t :exist-ok #t)
-          ) ;unless
-          (unless (path-copy src-p target-p)
-            (error 'install-error (string-append "Failed to copy extension to " target))
-          ) ;unless
-          target
-        ) ;let*
+        (cond
+          ;; 单文件扩展：源须为 .scm 文件
+          ((path-file? src-p)
+           (unless (string-ends? src-path ".scm")
+             (value-error (string-append "Source extension must be a .scm file: " src-path))
+           ) ;unless
+           (let* ((name (path-stem src-p))
+                  (target (apply pi-resolve-install-target name opts))
+                  (target-p (path target))
+                  (force? (pi-keyword-value :force? opts #f))
+                 ) ;
+             (when (string=? (path->string (path-resolve src-p))
+                     (path->string (path-resolve target-p))
+                   ) ;string=?
+               (value-error (string-append "Source and target are the same file: " target))
+             ) ;when
+             (when (and (path-exists? target-p) (not force?))
+               (value-error (string-append "Extension already exists: "
+                              target
+                              " (use --force to overwrite)"
+                            ) ;string-append
+               ) ;value-error
+             ) ;when
+             (unless (path-exists? (path-parent target-p))
+               (path-mkdir (path-parent target-p) :parents #t :exist-ok #t)
+             ) ;unless
+             (unless (path-copy src-p target-p)
+               (error 'install-error (string-append "Failed to copy extension to " target))
+             ) ;unless
+             target
+           ) ;let*
+          ) ;
+          ;; 多文件包扩展：源目录须含 gfcode/<name>/index.scm
+          ((path-dir? src-p)
+           (let ((resolved (%resolve-package-source src-path)))
+             (unless resolved
+               (value-error (string-append "Source package directory has no gfcode/<name>/index.scm: "
+                              src-path
+                            ) ;string-append
+               ) ;value-error
+             ) ;unless
+             (let* ((name (car resolved))
+                    (src-dir (path (cdr resolved)))
+                    (target (%link-target name opts))
+                    (target-p (path target))
+                    (force? (pi-keyword-value :force? opts #f))
+                   ) ;
+               (when (string=? (path->string (path-resolve src-dir))
+                       (path->string (path-resolve target-p))
+                     ) ;string=?
+                 (value-error (string-append "Source and target are the same directory: " target)
+                 ) ;value-error
+               ) ;when
+               (when (and (path-exists? target-p) (not force?))
+                 (value-error (string-append "Extension already exists: "
+                                target
+                                " (use --force to overwrite)"
+                              ) ;string-append
+                 ) ;value-error
+               ) ;when
+               (when (and force? (path-exists? target-p))
+                 (rmtree (path->string target-p) #t)
+               ) ;when
+               (unless (path-exists? (path-parent target-p))
+                 (path-mkdir (path-parent target-p) :parents #t :exist-ok #t)
+               ) ;unless
+               (%copytree-rec src-dir target-p)
+               target
+             ) ;let*
+           ) ;let
+          ) ;
+          (else (value-error (string-append "Source is neither a file nor a directory: " src-path)
+                ) ;value-error
+          ) ;else
+        ) ;cond
       ) ;let
     ) ;define
 
@@ -221,14 +301,22 @@
         (type-error "pi-uninstall-extension: name must be a string")
       ) ;unless
       (let* ((stem (path-stem (path name-or-path)))
-             (target (apply pi-resolve-install-target stem opts))
-             (target-p (path target))
+             (file-target (apply pi-resolve-install-target stem opts))
+             (dir-target (%link-target stem opts))
             ) ;
-        (unless (and (path-exists? target-p) (path-file? target-p))
-          (value-error (string-append "Extension is not installed: " target))
-        ) ;unless
-        (path-unlink target-p)
-        target
+        (cond
+          ;; 单文件扩展
+          ((and (path-exists? (path file-target)) (path-file? (path file-target)))
+           (path-unlink (path file-target))
+           file-target
+          ) ;
+          ;; 多文件包扩展（目录）
+          ((and (path-exists? (path dir-target)) (path-dir? (path dir-target)))
+           (rmtree (path->string (path dir-target)) #t)
+           dir-target
+          ) ;
+          (else (value-error (string-append "Extension is not installed: " file-target)))
+        ) ;cond
       ) ;let*
     ) ;define
 
