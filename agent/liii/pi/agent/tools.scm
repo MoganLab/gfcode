@@ -264,8 +264,19 @@
               ) ;when
             ) ;let
           ) ;when
-          (if (eq? action 'block)
-            (%handle-blocked-tool-call id name args emit-res reg-emit emit)
+          (if
+            (or (eq? action 'block)
+              (let ((active (pi-cfg-ref opt-config 'get-active-tools)))
+                (and active (not (member name (active))))
+              ) ;let
+            ) ;or
+            (%handle-blocked-tool-call id
+              name
+              args
+              (if (eq? action 'block) emit-res '((reason . "Tool is not active")))
+              reg-emit
+              emit
+            ) ;%handle-blocked-tool-call
             (%run-tool-call id
               name
               args

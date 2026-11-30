@@ -118,7 +118,10 @@
 
     (define* (pi-step-agent-turn config msgs system-prompt emit timeout request-fn)
       (let* ((eff-cfg (%resolve-effective-cfg config))
-             (active-tools (pi-cfg-ref eff-cfg 'tools '()))
+             (context (%extension-field (%ext-emit config) 'context 'messages msgs list?))
+             (active (pi-cfg-ref config 'get-active-tools))
+             (active-tools (if active (active) (pi-cfg-ref eff-cfg 'tools '())))
+             (eff-cfg (pi-cfg-set eff-cfg 'tools active-tools))
              (provider (pi-cfg-ref eff-cfg 'provider "google"))
              (on-stream-ev
                (if (procedure? emit)
@@ -130,7 +133,7 @@
                  #f
                ) ;if
              ) ;on-stream-ev
-             (raw-resp (request-fn provider eff-cfg msgs system-prompt
+             (raw-resp (request-fn provider eff-cfg context system-prompt
                          active-tools on-stream-ev timeout
                        ) ;request-fn
              ) ;raw-resp
@@ -179,7 +182,6 @@
       ;; 同步桥接到扩展事件系统：payload 携带 final-msgs 供扩展统计 usage
       (let ((ext-emit (%ext-emit config)))
         (when ext-emit
-          (ext-emit 'turn_end (list (cons 'turn (pi-cfg-ref config 'turn-index 0))))
           (ext-emit 'agent_end (list (cons 'messages final-msgs)))
         ) ;when
       ) ;let
@@ -212,8 +214,8 @@
           ;; 事件上报使用回填后的 resp；返回/落盘保留原始占位 usage
           (emit 'message_end (%carry-last-usage resp msgs))
           (emit 'turn_end resp #())
-          (pi-emit-agent-end emit final-msgs "error" config)
         ) ;when
+        (pi-emit-agent-end emit final-msgs "error" config)
         final-msgs
       ) ;let*
     ) ;define
@@ -366,13 +368,10 @@
           ) ;for-each
         ) ;when
       ) ;when
-      ;; 桥接 agent_start 到扩展事件系统
-      (let ((ext-emit (%ext-emit config)))
-        (when ext-emit
-          (ext-emit 'agent_start '())
-        ) ;when
-      ) ;let
-      (let* ((start-sec (pi-current-monotonic-seconds))
+      (let* ((ext-emit (%ext-emit config))
+             (system-prompt (if ext-emit (%start-extension-run ext-emit system-prompt) system-prompt)
+             ) ;system-prompt
+             (start-sec (pi-current-monotonic-seconds))
              (deadline-sec (if (and (number? session-timeout) (> session-timeout 0))
                              (+ start-sec session-timeout)
                              #f
@@ -409,6 +408,11 @@
                      (d-tc (cdr (assq 'tool-calls decision)))
                      (d-resp (cdr (assq 'resp decision)))
                     ) ;
+                (let ((ext (%ext-emit cfg)))
+                  (when ext
+                    (ext 'turn_end (list (cons 'turn turn) (cons 'message d-resp)))
+                  ) ;when
+                ) ;let
                 (cond
                  ((eq? (cdr (assq 'action decision)) 'continue)
                   (when (procedure? emit)

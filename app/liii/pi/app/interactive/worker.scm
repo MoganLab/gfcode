@@ -32,11 +32,13 @@
     (liii pi code core session-stats)
     (liii pi code session-state)
     (liii pi ai retry)
+    (liii pi code core extensions runtime)
     (liii pi code core extension-notify)
     (liii pi code core extensions)
     (liii pi app interactive diff-capture)
     (liii pi app interactive worker-emit)
     (liii pi app interactive worker-extension-command)
+    (liii pi app interactive extension-ui)
     (liii pi app interactive worker-model)
     (liii pi code modes flow)
     (liii pi code modes output)
@@ -129,29 +131,6 @@
       ) ;if
     ) ;define
 
-    (define (%cfg-context-window cfg)
-      (let ((meta (pi-cfg-ref cfg 'model-meta)))
-        (cond ((pi-model-metadata? meta) (pi-model-metadata-context-window meta))
-              ((pair? meta)
-               (let ((pair (assoc 'context-window meta)))
-                 (if pair (cdr pair) #f)
-               ) ;let
-              ) ;
-              (else #f)
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    (define (%worker-assert-cred! cfg)
-      (let ((m (pi-missing-credential-msg cfg)))
-        (when m
-          (error 'credential-error
-            (string-append m ". Use /login to configure an API key.")
-          ) ;error
-        ) ;when
-      ) ;let
-    ) ;define
-
     (define* (pi-tui-run-worker parsed
                cfg
                user-text
@@ -238,7 +217,18 @@
                (display-jobs #f)
                (run-id #f)
              ) ;pi-worker-handle-job
-      (let* ((cfg (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan))
+      (let* ((trigger? #f)
+             (cfg (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan))
+             (runtime-job?
+               (and (pair? job) (or (string? (car job)) (eq? (car job) 'extension_command)))
+             ) ;runtime-job?
+             (cfg (if runtime-job?
+                    (bind-extension-runtime cfg
+                      (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                    ) ;bind-extension-runtime
+                    cfg
+                  ) ;if
+             ) ;cfg
              (effective-cfg cfg)
             ) ;
         (cond
@@ -367,6 +357,7 @@
          ((and (pair? job) (eq? (car job) 'extension_command))
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan)
+          ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
           (pi-worker-run-extension-command-job! job
             parsed
             cfg
@@ -374,6 +365,10 @@
             event-chan
             (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
           ) ;pi-worker-run-extension-command-job!
+          ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
+          (when trigger?
+            (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
+          ) ;when
          ) ;
          (else (pi-abort-arm-chan! abort-chan)
            (let* ((job-cfg (%worker-job-cfg cfg job parsed))
@@ -414,13 +409,18 @@
                (follow-up-chan #f)
                (request-selection-chan #f)
                (display-jobs #f)
+               (ui-answers #f)
              ) ;pi-tui-agent-worker
-      ;; 按 discovery 仲裁加载扩展，再解析扩展 flag，避免重复挂载。
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
              (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables))
                     parsed
                   ) ;augment-pi-config
+             ) ;cfg
+             (cfg (if ui-answers
+                    (pi-cfg-set cfg 'extension-ui (make-extension-ui event-chan ui-answers))
+                    cfg
+                  ) ;if
              ) ;cfg
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))

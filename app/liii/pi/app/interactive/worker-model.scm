@@ -19,7 +19,9 @@
     (liii pi ai models route)
     (liii pi code config)
   ) ;import
-  (export pi-make-effective-cfg-box
+  (export %cfg-context-window
+    %worker-assert-cred!
+    pi-make-effective-cfg-box
     pi-effective-cfg-ref
     pi-effective-cfg-set!
     pi-worker-make-prepare-request
@@ -28,6 +30,25 @@
     pi-worker-merge-model
   ) ;export
   (begin
+
+    (define (%cfg-context-window cfg)
+      (let ((meta (pi-cfg-ref cfg 'model-meta)))
+        (cond ((pi-model-metadata? meta) (pi-model-metadata-context-window meta))
+              ((pair? meta) (cdr (or (assoc 'context-window meta) '(window . #f))))
+              (else #f)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%worker-assert-cred! cfg)
+      (let ((m (pi-missing-credential-msg cfg)))
+        (when m
+          (error 'credential-error
+            (string-append m ". Use /login to configure an API key.")
+          ) ;error
+        ) ;when
+      ) ;let
+    ) ;define
 
     ;; runtime/effective-cfg 容器：贯穿同一 Worker 的多个 job，
     ;; 每次请求前由 prepare-request 更新，避免回到 run 启动时的旧配置。

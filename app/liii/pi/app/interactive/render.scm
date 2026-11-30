@@ -123,7 +123,17 @@
              (ed (pi-app-editor app))
              (active-selector (pi-app-active-selector app))
              (input-component (or active-selector ed))
-             (footer-lines (%pi-split-lines (component-render (%pi-app-footer app) w)))
+             (footer-lines
+               (append
+                 (apply append
+                   (map
+                     (lambda (p) (if (list? (cdr p)) (cdr p) (list (cdr p))))
+                     (vector-ref (%pi-app-extension-ui app) 1)
+                   ) ;map
+                 ) ;apply
+                 (%pi-split-lines (component-render (%pi-app-footer app) w))
+               ) ;append
+             ) ;footer-lines
              (menu (and (not active-selector) (pi-app-slash-command-menu app)))
              (menu-lines (if menu (%pi-split-lines (component-render menu w)) '()))
              (n-footer (length footer-lines))
