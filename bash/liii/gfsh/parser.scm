@@ -96,7 +96,7 @@
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
          ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
-         ((STRING WORD)
+         ((STRING WORD WHILE)
           (let ((elems (parse-word-elements val)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
@@ -226,6 +226,7 @@
           (case (token-type tok)
                 ((IF) (parse-if tokens))
                 ((FOR) (parse-for tokens))
+                ((WHILE) (parse-while tokens))
                 ((LPAREN) (parse-subshell tokens))
                 (else (parse-simple-or-env tokens))
           ) ;case
@@ -320,6 +321,12 @@
           ) ;cond
         ) ;let
       ) ;let*
+    ) ;define
+
+    (define (parse-while tokens)
+      (error 'value-error
+        "gfsh: 'while' loop is not supported in this bash subset, please use 'for' loop syntax"
+      ) ;error
     ) ;define
 
     (define (parse-subshell tokens)

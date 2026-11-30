@@ -186,4 +186,36 @@
   '(sh-for "x" (sh-list "a" "b" (sh-cmd (seq "1" "3"))) (echo (sh-ref "x")))
 ) ;check
 
+;; 4.10 while 循环语法识别与不支持报错
+(check-catch 'value-error (bash->sh-stem "while true; do echo 1; done"))
+(check-catch 'value-error
+  (bash->sh-stem "while [ $i -lt 10 ]; do echo $i; done")
+) ;check-catch
+(check-catch 'value-error
+  (bash->sh-stem "while read line; do echo $line; done")
+) ;check-catch
+(check-catch 'value-error (bash->sh-stem "while true"))
+(check-catch 'value-error (bash->sh-stem "while"))
+(check-catch 'value-error
+  (bash->sh-stem "echo start && while true; do echo 1; done")
+) ;check-catch
+
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "while true; do echo 1; done")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: 'while' loop is not supported in this bash subset, please use 'for' loop syntax"
+  ) ;check
+) ;let
+
+;; while 作为命令参数时按普通词解析
+(check (bash->sh-stem "echo while") => '(echo "while"))
+(check (bash->sh-stem "grep while file.txt") => '(grep "while" "file.txt"))
+
 (check-report)

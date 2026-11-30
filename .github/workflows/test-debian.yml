@@ -15,6 +15,9 @@ on:
       - 'code/**'
       - 'tests/**'
       - 'app/**'
+      - 'bash/**'
+      - 'gfsh/**'
+      - 'tools/sh/**'
       - 'gfproject.json'
       - '.github/workflows/test-debian.yml'
   pull_request:
@@ -24,6 +27,9 @@ on:
       - 'code/**'
       - 'tests/**'
       - 'app/**'
+      - 'bash/**'
+      - 'gfsh/**'
+      - 'tools/sh/**'
       - 'gfproject.json'
       - '.github/workflows/test-debian.yml'
 
@@ -49,10 +55,11 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
-          domains='["agent","code","app","tests"]'
+          # 默认测试的 domain（根路径）：app/agent/code 互有依赖，tests 为顶层测试。
+          base='agent code app tests'
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            domains='["ai","agent","code","app","tests"]'
+            base='ai bash gfsh tools/sh agent code app tests'
           else
             if [ "$EVENT_NAME" = "pull_request" ]; then
               base_sha="$BASE_SHA"
@@ -62,11 +69,15 @@ jobs:
               base_sha="$HEAD_SHA^"
             fi
 
-            if git diff --name-only "$base_sha" "$HEAD_SHA" -- ai/ | grep -q .; then
-              domains='["ai","agent","code","app","tests"]'
-            fi
+            # 按变更路径追加对应 domain（根路径）：仅在自身改动时才跑该 domain 的测试。
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- ai/ | grep -q . && base="$base ai"
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- bash/ | grep -q . && base="$base bash"
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- gfsh/ | grep -q . && base="$base gfsh"
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- tools/sh/ | grep -q . && base="$base tools/sh"
           fi
 
+          # 用 python 构造 JSON 数组，避免 sed 转义与 path 中的 / 冲突。
+          domains=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' $base)
           echo "Test domains: $domains"
           echo "value=$domains" >> "$GITHUB_OUTPUT"
 
