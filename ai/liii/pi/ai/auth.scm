@@ -42,14 +42,7 @@
       ) ;if
     ) ;define
 
-    (define (%read-json-file filepath)
-      (and (path-exists? (path filepath))
-        (catch #t
-          (lambda () (string->json (path-read-text (path filepath))))
-          (lambda args #f)
-        ) ;catch
-      ) ;and
-    ) ;define
+    (define %read-json-file pi-auth-read-json)
 
     (define (%parse-credential-item key val opt-env)
       (and (pair? val)
@@ -346,6 +339,16 @@
     ;; [, region]}}，复用 pi-save-auth-key 的原子写策略（tmp + rename +
     ;; chmod 0600）；region 为 #f 时不写（默认 host 不落 region，1402 §7）
     (define (pi-save-auth-oauth! provider access refresh expires region . opt-config-dir)
+      (unless (number? expires)
+        (type-error "pi-save-auth-oauth!: expires must be a number")
+      ) ;unless
+      (unless (> expires 0)
+        (value-error "pi-save-auth-oauth!: expires must be a positive number")
+      ) ;unless
+      (unless
+        (or (not region) (and (string? region) (not (string-null? region))))
+        (type-error "pi-save-auth-oauth!: region must be a non-empty string or #f")
+      ) ;unless
       (let* ((p-str (pi-auth-normalize-provider "pi-save-auth-oauth!" provider))
              (a-str (pi-auth-normalize-secret "pi-save-auth-oauth!" "access" access))
              (r-str (pi-auth-normalize-secret "pi-save-auth-oauth!" "refresh" refresh))
@@ -368,16 +371,6 @@
                ) ;pi-auth-write-json!
              ) ;auth-path
             ) ;
-        (unless (number? expires)
-          (type-error "pi-save-auth-oauth!: expires must be a number")
-        ) ;unless
-        (unless (> expires 0)
-          (value-error "pi-save-auth-oauth!: expires must be a positive number")
-        ) ;unless
-        (unless
-          (or (not region) (and (string? region) (not (string-null? region))))
-          (type-error "pi-save-auth-oauth!: region must be a non-empty string or #f")
-        ) ;unless
         ;; 与 API Key 登录一致：OAuth 凭据落盘后自动激活 provider，
         ;; 随后的 reload_models/models_updated 会让 /model 与 --list-models 立即可见。
         (pi-auth-save-provider-whitelist! (path->string dir-path) p-str)
