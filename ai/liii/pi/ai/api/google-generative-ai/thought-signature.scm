@@ -33,6 +33,18 @@
     ;; 同样报 400），仅当本来就没有有效签名时才补哨兵。
     (define GEMINI-SKIP-THOUGHT-SIGNATURE "skip_thought_signature_validator")
 
+    ;; 提取字符串起始连续数字构成的数值，未匹配返回 #f
+    (define (%extract-leading-digits s)
+      (let dl
+        ((i 0))
+        (cond
+         ((and (< i (string-length s)) (char-numeric? (string-ref s i))) (dl (+ i 1)))
+         ((> i 0) (string->number (substring s 0 i)))
+         (else #f)
+        ) ;cond
+      ) ;let
+    ) ;define
+
     ;; 模型主版本号：gemini-3* / gemini-3.8-flash / gemini-live-3* → 3
     (define (%gemini-major-version model-id)
       (let* ((s (if (string? model-id) (string-downcase model-id) ""))
@@ -42,23 +54,9 @@
           ((ps prefices))
           (cond ((null? ps) #f)
                 ((string-starts? s (car ps))
-                 (let* ((rest (substring s (string-length (car ps)) (string-length s)))
-                        (c0 (and (not (string-null? rest)) (string-ref rest 0)))
-                       ) ;
-                   (and c0
-                     (char-numeric? c0)
-                     (let dl
-                       ((i 0))
-                       (cond
-                        ((and (< i (string-length rest)) (char-numeric? (string-ref rest i)))
-                         (dl (+ i 1))
-                        ) ;
-                        ((> i 0) (string->number (substring rest 0 i)))
-                        (else #f)
-                       ) ;cond
-                     ) ;let
-                   ) ;and
-                 ) ;let*
+                 (let ((rest (substring s (string-length (car ps)) (string-length s))))
+                   (%extract-leading-digits rest)
+                 ) ;let
                 ) ;
                 (else (loop (cdr ps)))
           ) ;cond
