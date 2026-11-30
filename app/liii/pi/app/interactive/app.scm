@@ -302,6 +302,7 @@
                      ) ;make-pi-footer
              ) ;footer
              (queue (make-pi-message-queue))
+             (ui-answers (make-chan 1))
              (jobs-chan (make-chan 16))
              (event-chan (make-chan 32))
              (abort-chan (make-chan 1))
@@ -378,6 +379,7 @@
                     display-jobs
                     #f
                     #f
+                    (vector ui-answers '())
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))
@@ -400,7 +402,7 @@
           (%pi-worker-spawn! "display" %pi-display-worker display-jobs event-chan)
           (%pi-worker-spawn! "agent" pi-tui-agent-worker jobs-chan event-chan
             abort-chan session-file steering-chan follow-up-chan
-            request-selection-chan display-jobs
+            request-selection-chan display-jobs ui-answers
           ) ;%pi-worker-spawn!
         ) ;unless
         ;; 无注入执行器时启动后台 bash worker

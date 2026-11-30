@@ -6,11 +6,36 @@
 
 ;; run-agent-loop 的排队消息轮询与注入助手（steering / follow-up）
 (define-library (liii pi agent loop-queue)
-  (export %get-poll-fn %poll-config-messages %poll-steering %inject-steering
+  (export %extension-field %start-extension-run %get-poll-fn
+    %poll-config-messages %poll-steering %inject-steering
     %maybe-inject-steering! %queue-before-stop %natural-stop-continue
   ) ;export
   (import (scheme base) (liii pi ai config runtime) (liii pi ai message))
   (begin
+
+    (define (%extension-field emit event field value valid?)
+      (let* ((res
+               (and emit (emit event (list (cons field value))))
+             ) ;res
+             (payload (and (list? res) (assq 'payload res)))
+             (entry (and payload (assq field (cdr payload))))
+            ) ;
+        (if (and entry (valid? (cdr entry))) (cdr entry) value)
+      ) ;let*
+    ) ;define
+
+    (define (%start-extension-run emit system-prompt)
+      (let* ((base (if (procedure? system-prompt) (system-prompt '()) system-prompt))
+             (prompt (%extension-field emit 'before_agent_start 'system-prompt base string?))
+             (first? #t)
+            ) ;
+        (emit 'agent_start '())
+        (if (and (procedure? system-prompt) (equal? base prompt))
+          (lambda (tools) (if first? (begin (set! first? #f) base) (system-prompt tools)))
+          prompt
+        ) ;if
+      ) ;let*
+    ) ;define
 
     ;; 从 config 取轮询回调（由上层注入；缺失时返回 #f）。
     ;; 契约（对齐上游）：不得抛错，无消息时返回空表
@@ -38,7 +63,10 @@
 
     ;; 注入排队消息：文本转 user 消息追加到 msgs 末尾，并 emit 上屏
     (define (%inject-steering msgs steering emit)
-      (let ((user-msgs (map pi-user-message steering)))
+      (let ((user-msgs
+              (map (lambda (m) (if (pi-user-message? m) m (pi-user-message m))) steering)
+            ) ;user-msgs
+           ) ;
         (when (procedure? emit)
           (for-each (lambda (m) (emit 'message_start m) (emit 'message_end m)) user-msgs)
         ) ;when
@@ -65,6 +93,7 @@
     ;; 任一有消息则注入、上报 turn_start 并返回新列表，两者皆空返回 #f
     (define (%natural-stop-continue msgs config emit)
       (let ((next (or (%queue-before-stop msgs config emit 'get-steering-messages)
+                    (%queue-before-stop msgs config emit 'take-extension-follow)
                     (%queue-before-stop msgs config emit 'get-follow-up-messages)
                   ) ;or
             ) ;next

@@ -166,17 +166,31 @@
       ) ;let
     ) ;define
 
-    (define (%handle-handler-ret invoked-val current-payload handlers loop)
+    (define (%handle-handler-ret evt invoked-val current-payload handlers loop)
       (let ((block-reason (parse-block-ret invoked-val))
             (override-input (parse-override-ret invoked-val))
            ) ;
-        (cond (block-reason (%build-block-result block-reason invoked-val))
-              (override-input
-                (let ((updated-payload (apply-input-override current-payload override-input)))
-                  (loop (cdr handlers) updated-payload)
-                ) ;let
-              ) ;override-input
-              (else (loop (cdr handlers) current-payload))
+        (cond
+         ((memq evt '(before_agent_start context))
+          (let* ((key (if (eq? evt 'context) 'messages 'system-prompt))
+                 (field (and (list? invoked-val) (assq key invoked-val)))
+                 (valid? (if (eq? evt 'context) list? string?))
+                ) ;
+            (loop (cdr handlers)
+              (if (and field (valid? (cdr field)))
+                (cons field (remove (lambda (p) (eq? (car p) key)) current-payload))
+                current-payload
+              ) ;if
+            ) ;loop
+          ) ;let*
+         ) ;
+         (block-reason (%build-block-result block-reason invoked-val))
+         (override-input
+           (let ((updated-payload (apply-input-override current-payload override-input)))
+             (loop (cdr handlers) updated-payload)
+           ) ;let
+         ) ;override-input
+         (else (loop (cdr handlers) current-payload))
         ) ;cond
       ) ;let
     ) ;define
@@ -211,7 +225,7 @@
               (if (not invoked-ok)
                 ;; 监听器出错时隔离，继续执行后续监听器
                 (loop (cdr handlers) current-payload)
-                (%handle-handler-ret invoked-val current-payload handlers loop)
+                (%handle-handler-ret evt-sym invoked-val current-payload handlers loop)
               ) ;if
             ) ;let*
           ) ;if

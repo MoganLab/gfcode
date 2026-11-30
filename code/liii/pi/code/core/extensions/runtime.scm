@@ -1,0 +1,185 @@
+(define-library (liii pi code core extensions runtime)
+  (export bind-extension-runtime)
+  (import (scheme base)
+    (only (srfi srfi-1) delete-duplicates)
+    (liii list)
+    (liii path)
+    (liii pi ai config runtime)
+    (liii pi ai message)
+    (liii pi code core extensions)
+    (liii pi code core extension-notify)
+    (liii pi code core session-entry)
+    (liii pi code core session-projection)
+    (liii pi code core compaction session)
+    (liii pi code core session-manager append)
+  ) ;import
+  (begin
+    ;; The worker retains the bound config between jobs, never in the global registry.
+    (define (bind-extension-runtime cfg file)
+      (if (and (pi-cfg-ref cfg 'extension-context)
+            (equal? file (pi-cfg-ref cfg 'extension-file))
+          ) ;and
+        cfg
+        (%bind cfg file)
+      ) ;if
+    ) ;define
+
+    (define (%bind cfg file)
+      (let* ((original (pi-cfg-ref cfg 'tools '()))
+             (active original)
+             (leaf (pi-cfg-ref cfg 'active-leaf))
+             (pending '())
+             (delivered '())
+             (busy? #f)
+             (scheduled? #f)
+             (trigger (pi-cfg-ref cfg 'trigger-extension-turn))
+             (reg (or (pi-cfg-ref cfg 'registry)
+                    (current-extension-registry)
+                    (default-extension-registry)
+                  ) ;or
+             ) ;reg
+             (ui (pi-cfg-ref cfg 'extension-ui '()))
+             (notify (or (assq 'notify ui)
+                       (and (pi-extension-notify?) (cons 'notify pi-extension-notify))
+                     ) ;or
+             ) ;notify
+            ) ;
+        (define (get-tools)
+          (append active '())
+        ) ;define
+        (define (set-tools names)
+          (and (list? names)
+            (every (lambda (n) (member n original)) names)
+            (begin
+              (set! active (delete-duplicates names))
+              (get-tools)
+            ) ;begin
+          ) ;and
+        ) ;define
+        (define (entries)
+          (if file
+            (let-values (((path reason) (pi-session-path (pi-read-session-entries file) leaf)))
+              (remove
+                (lambda (e) (equal? (cdr (assoc "type" e)) "session"))
+                path
+              ) ;remove
+            ) ;let-values
+            '()
+          ) ;if
+        ) ;define
+        (define (append-entry build)
+          (let* ((path (and file (not leaf) (entries)))
+                 (parent
+                   (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
+                 ) ;parent
+                 (id (append-session-entry-at-leaf! file parent build))
+                ) ;
+            (when id
+              (set! leaf id)
+            ) ;when
+            id
+          ) ;let*
+        ) ;define
+        (define (append-state type data)
+          (append-entry (lambda (id parent ts) (pi-session-custom-entry id parent ts type data))
+          ) ;append-entry
+        ) ;define
+        (define (send type text display mode trigger?)
+          (unless (memq mode '(follow-up next-turn))
+            (error 'value-error "unknown delivery mode" mode)
+          ) ;unless
+          (let ((id (append-entry (lambda (id parent ts)
+                                    (pi-session-custom-message-entry id parent ts type text display)
+                                  ) ;lambda
+                    ) ;append-entry
+                ) ;id
+                (msg (pi-user-message text))
+               ) ;
+            (set! pending (append pending (list (list mode id msg))))
+            (when (and (eq? mode 'follow-up) trigger? trigger (not busy?) (not scheduled?))
+              (set! scheduled? (trigger))
+            ) ;when
+            id
+          ) ;let
+        ) ;define
+        (define (take user-prompt?)
+          (define (ready? entry)
+            (or user-prompt? (eq? 'follow-up (car entry)))
+          ) ;define
+          (let ((messages (map caddr (filter ready? pending))))
+            (set! pending (remove ready? pending))
+            (set! delivered (append messages delivered))
+            messages
+          ) ;let
+        ) ;define
+        (define (take-follow)
+          (take #f)
+        ) ;define
+        (define* (take-initial (user-prompt? #t))
+          (set! delivered '())
+          (set! scheduled? #f)
+          (take user-prompt?)
+        ) ;define*
+        (define (call-ui key . args)
+          (let ((p (if (eq? key 'notify) notify (assq key ui))))
+            (and p (apply (cdr p) args))
+          ) ;let
+        ) ;define
+        (let* ((extra (list (cons 'get-active-tools get-tools)
+                        (cons 'set-active-tools! set-tools)
+                        (cons 'branch-entries entries)
+                        (cons 'append-state! append-state)
+                        (cons 'send-message! send)
+                        (cons 'ui call-ui)
+                      ) ;list
+               ) ;extra
+               (ctx
+                 (make-extension-context
+                   :session-id
+                   (and file (if (string? file) file (path->string file)))
+                   :cwd      (path->string (path-cwd))
+                   :model    (pi-cfg-ref cfg 'model-id)
+                   :registry reg
+                   :extra    extra
+                   :notify   (and notify (cdr notify))
+                   :has-ui   (or (pair? ui) (and notify #t))
+                 ) ;make-extension-context
+               ) ;ctx
+               (emit
+                 (lambda (name payload)
+                   (when (eq? name 'agent_start)
+                     (set! busy? #t)
+                   ) ;when
+                   (let ((result (pi-emit! ctx name payload)))
+                     (when (eq? name 'agent_end)
+                       (set! busy? #f)
+                     ) ;when
+                     result
+                   ) ;let
+                 ) ;lambda
+               ) ;emit
+              ) ;
+          (pi-emit! ctx
+            'session_start
+            (list (cons 'session-id (extension-context-session-id ctx)))
+          ) ;pi-emit!
+          (pi-cfg-merge cfg
+            (list (cons 'extension-context ctx)
+              (cons 'extension-file file)
+              (cons 'emit-extension-event emit)
+              (cons 'get-active-tools get-tools)
+              (cons 'take-extension-initial take-initial)
+              (cons 'take-extension-follow take-follow)
+              (cons 'extension-trigger-pending? (lambda () scheduled?))
+              (cons 'extension-trigger-set! (lambda (fn) (set! trigger fn)))
+              (cons 'extension-saved? (lambda (msg) (memq msg delivered)))
+              (cons 'extension-pending-ids (lambda () (map cadr pending)))
+              (cons 'extension-write append-entry)
+              (cons 'extension-leaf (lambda () leaf))
+            ) ;list
+          ) ;pi-cfg-merge
+        ) ;let*
+      ) ;let*
+    ) ;define
+  ) ;begin
+) ;define-library

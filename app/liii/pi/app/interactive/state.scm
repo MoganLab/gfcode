@@ -9,8 +9,8 @@
 (define-library (liii pi app interactive state)
   (export %make-pi-app pi-app? pi-app-term %pi-app-term pi-app-screen
     %pi-app-doc %pi-app-chat %pi-app-pending-box pi-app-editor
-    %pi-app-editor-set! %pi-app-footer pi-app-queue %pi-app-handler
-    pi-app-active-selector %pi-app-active-selector-set!
+    %pi-app-extension-ui %pi-app-editor-set! %pi-app-footer pi-app-queue
+    %pi-app-handler pi-app-active-selector %pi-app-active-selector-set!
     pi-app-slash-command-menu %pi-app-slash-command-menu-set! pi-app-jobs-chan
     pi-app-event-chan pi-app-abort-chan pi-app-working pi-app-thinking-level
     %pi-app-thinking-level-set! pi-app-supports-thinking?
@@ -67,7 +67,7 @@
         rendered-frame dock-length working-border-row skills
         enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
-        display-jobs diff-run markdown
+        display-jobs diff-run markdown extension-ui
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -75,6 +75,7 @@
       (doc %pi-app-doc)
       (chat %pi-app-chat)
       (pending-box %pi-app-pending-box)
+      (extension-ui %pi-app-extension-ui)
       (editor pi-app-editor %pi-app-editor-set!)
       (active-selector pi-app-active-selector %pi-app-active-selector-set!)
       (slash-command-menu pi-app-slash-command-menu %pi-app-slash-command-menu-set!)

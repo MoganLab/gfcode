@@ -8,6 +8,8 @@
   (import (scheme base)
     (scheme process-context)
     (scheme write)
+    (liii uuid)
+    (liii pi ai time)
     (liii string)
     (liii list)
     (liii path)
@@ -26,6 +28,8 @@
     (liii pi code core session-projection)
     (liii pi code modes output)
     (liii pi code modes verbose)
+    (liii pi code core extensions runtime)
+    (liii pi code core session-entry)
     (liii pi code core extensions types)
     (liii pi code core extensions registry)
     (liii pi code core skills)
@@ -199,15 +203,30 @@
 
     ;; 恢复场景的上下文由投影入口统一产出（1205）；
     ;; 同时返回投影状态（1201-12），供恢复时合并会话记录的模型与思考等级
-    (define (%project-restore-context sfile)
-      (let*-values (((msgs state diag)
-                     (pi-build-session-projection (pi-read-session-entries sfile))
+    (define* (%project-restore-context sfile (cfg '()))
+      (let* ((pending ((pi-cfg-ref cfg 'extension-pending-ids (lambda () '()))))
+             (leaf ((pi-cfg-ref cfg 'extension-leaf (lambda () #f))))
+             (entries (pi-read-session-entries sfile))
+            ) ;
+        ;; Keep parent links but suppress pending messages until delivery.
+        (define (mask entry)
+          (if
+            (member (cdr (or (assoc "id" entry) '(id . #f))) pending)
+            (cons '("type" . "custom") (remove (lambda (p) (equal? (car p) "type")) entry))
+            entry
+          ) ;if
+        ) ;define
+        (let-values (((msgs state diag)
+                      (pi-build-session-projection (if (null? pending) entries (map mask entries))
+                        leaf
+                      ) ;pi-build-session-projection
+                     ) ;
                     ) ;
-                   ) ;
-        (%warn-projection-diagnostics diag)
-        (values msgs state)
-      ) ;let*-values
-    ) ;define
+          (%warn-projection-diagnostics diag)
+          (values msgs state)
+        ) ;let-values
+      ) ;let*
+    ) ;define*
 
     ;; 投影诊断非空时写 stderr，与压缩摘要输出通道一致，不吞掉降级原因
     (define (%warn-projection-diagnostics diag)
@@ -236,7 +255,22 @@
       ) ;for-each
     ) ;define
 
-    (define (%session-context parsed sfile sdir session-file-override)
+    (define (%persist-runtime! cfg messages)
+      (let ((saved? (pi-cfg-ref cfg 'extension-saved?))
+            (write (pi-cfg-ref cfg 'extension-write))
+           ) ;
+        (for-each
+          (lambda (msg)
+            (unless (saved? msg)
+              (write (lambda (id parent ts) (pi-session-message-entry id parent ts msg)))
+            ) ;unless
+          ) ;lambda
+          messages
+        ) ;for-each
+      ) ;let
+    ) ;define
+
+    (define (%session-context parsed sfile sdir session-file-override cfg)
       ;; 会话文件覆盖（TUI worker 复用同一文件）时始终携带既有上下文；
       ;; 否则 --continue / --resume 时恢复历史
       ;; 返回 (values messages state)：state 供投影状态合并使用
@@ -244,7 +278,7 @@
         (and sfile
           (or session-file-override (and sdir (resolve-resume-session-file parsed sdir)))
         ) ;and
-        (%project-restore-context sfile)
+        (%project-restore-context sfile cfg)
         (values '() #f)
       ) ;if
     ) ;define
@@ -270,11 +304,17 @@
                     ((cwd) (path->string (path-cwd)))
                     ((sfile sdir)
                      (if session-file
-                       (values session-file #f)
+                       (begin
+                         (unless (path-exists? session-file)
+                           (save-session-header! session-file (uuid4) (pi-iso-8601-utc-now) cwd)
+                         ) ;unless
+                         (values session-file #f)
+                       ) ;begin
                        (setup-session-file-with-name parsed cfg cwd)
                      ) ;if
                     ) ;
-                    ((context session-state) (%session-context parsed sfile sdir session-file))
+                    ((cfg) (bind-extension-runtime cfg sfile))
+                    ((context session-state) (%session-context parsed sfile sdir session-file cfg))
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
                    ) ;
@@ -290,7 +330,9 @@
                ) ;
             (let loop
               ((remaining prompts) (current-msgs context))
-              (let* ((next-msgs
+              (let* ((queued ((pi-cfg-ref cfg 'take-extension-initial) (pair? remaining)))
+                     (current-msgs (append current-msgs queued))
+                     (next-msgs
                        (if (pair? remaining)
                          (append current-msgs (list (pi-user-message (car remaining))))
                          current-msgs
@@ -298,7 +340,7 @@
                      ) ;next-msgs
                     ) ;
                 (when (pair? remaining)
-                  (persist-new-messages! sfile current-msgs next-msgs (length current-msgs))
+                  (%persist-runtime! cfg (drop next-msgs (length current-msgs)))
                 ) ;when
                 (vector-set! state 0 next-msgs)
                 (vector-set! state 1 (length next-msgs))
@@ -310,10 +352,12 @@
                                    parsed
                                    compaction
                                    emit-initial?
+                                   #f
+                                   (pi-cfg-ref cfg 'request-fn)
                                  ) ;run-agent-loop-with-timeout
                        ) ;res-msgs
                       ) ;
-                  (persist-new-messages! sfile (vector-ref state 0) res-msgs (vector-ref state 1))
+                  (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
                   (if (and (pair? remaining) (pair? (cdr remaining)))
                     (begin
                       (vector-set! state 0 res-msgs)

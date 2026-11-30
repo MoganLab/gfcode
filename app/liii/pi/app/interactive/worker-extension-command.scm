@@ -12,6 +12,7 @@
     (scheme write)
     (liii path)
     (liii string)
+    (liii pi ai config runtime)
     (liii pi code core extensions)
     (liii pi code modes flow)
     (liii pi app interactive worker-emit)
@@ -25,6 +26,7 @@
           (let* ((handler (extension-command-def-handler command))
                  (ctx
                    (list (cons 'config cfg)
+                     (cons 'extension-context (pi-cfg-ref cfg 'extension-context))
                      (cons 'cwd (path->string (path-cwd)))
                      ;; 命令若提供独立执行窗口，则 session 在该窗口内运行
                      ;; （如 code-review 用它抑制自动注入）；缺省直接执行
@@ -43,30 +45,30 @@
                  ) ;ctx
                  (result (handler args ctx))
                 ) ;
-            (cond
-             ((review-error? result)
-              (pi-tui-send-event! event-chan
-                (list 'extension_command_error (review-error-message result))
-              ) ;pi-tui-send-event!
-             ) ;
-             ((review-no-files? result)
-              (pi-tui-send-event! event-chan
-                (list 'extension_command_notice (review-no-files-message result))
-              ) ;pi-tui-send-event!
-             ) ;
-             ((review-session-request? result)
-              (%run-extension-session result ctx sfile event-chan)
-             ) ;
-             ;; handler 返回非 review-result（旧占位字符串/#f/异常值）：报错
-             (else
-               (pi-tui-send-event! event-chan
-                 (list 'extension_command_error
-                   (string-append "Command returned no session request: "
-                     (extension-command-def-name command)
-                   ) ;string-append
-                 ) ;list
-               ) ;pi-tui-send-event!
-             ) ;else
+            (cond ((eq? result #t) #t)
+                  ((review-error? result)
+                   (pi-tui-send-event! event-chan
+                     (list 'extension_command_error (review-error-message result))
+                   ) ;pi-tui-send-event!
+                  ) ;
+                  ((review-no-files? result)
+                   (pi-tui-send-event! event-chan
+                     (list 'extension_command_notice (review-no-files-message result))
+                   ) ;pi-tui-send-event!
+                  ) ;
+                  ((review-session-request? result)
+                   (%run-extension-session result ctx sfile event-chan)
+                  ) ;
+                  ;; handler 返回非 review-result（旧占位字符串/#f/异常值）：报错
+                  (else
+                    (pi-tui-send-event! event-chan
+                      (list 'extension_command_error
+                        (string-append "Command returned no session request: "
+                          (extension-command-def-name command)
+                        ) ;string-append
+                      ) ;list
+                    ) ;pi-tui-send-event!
+                  ) ;else
             ) ;cond
           ) ;let*
         ) ;lambda
@@ -78,7 +80,9 @@
           ) ;pi-tui-send-event!
         ) ;lambda
       ) ;catch
-      (pi-tui-send-event! event-chan '(agent_settled #f))
+      (unless ((pi-cfg-ref cfg 'extension-trigger-pending? (lambda () #f)))
+        (pi-tui-send-event! event-chan '(agent_settled #f))
+      ) ;unless
     ) ;define
 
     ;; 执行命令返回的会话请求；结算回调可请求一次降级重试（review-retry）：
