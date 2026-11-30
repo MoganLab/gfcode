@@ -286,19 +286,10 @@
     ) ;define
 
     (define (pi-format-models-table rows . opt-args)
-      (let* ((n (length opt-args))
-             (search-pattern
-               (cond ((= n 0) #f)
-                     ((= n 1) (if (string? (car opt-args)) (car opt-args) #f))
-                     (else (if (string? (car opt-args)) (car opt-args) #f))
-               ) ;cond
-             ) ;search-pattern
-             (color?
-               (cond ((= n 0) #f)
-                     ((= n 1) (if (boolean? (car opt-args)) (car opt-args) #f))
-                     (else (if (boolean? (cadr opt-args)) (cadr opt-args) #f))
-               ) ;cond
-             ) ;color?
+      (let* ((arg1 (and (pair? opt-args) (car opt-args)))
+             (arg2 (and (pair? opt-args) (pair? (cdr opt-args)) (cadr opt-args)))
+             (search-pattern (and (string? arg1) arg1))
+             (color? (or (and (boolean? arg1) arg1) (and (boolean? arg2) arg2) #f))
             ) ;
         (if (null? rows)
           (if (and (string? search-pattern) (not (string-null? search-pattern)))
