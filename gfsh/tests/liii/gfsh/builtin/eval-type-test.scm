@@ -185,6 +185,35 @@
 ) ;check
 (check (eval-type '("--" "-p")) => 1)
 
+;; 9.5 --help 选项（bash 约定：打印长帮助到 stdout 并返回 0）
+(check (eval-type '("--help")) => 0)
+(check
+  (string-starts?
+    (with-output-to-string (lambda () (eval-type '("--help"))))
+    "type: type [-afptP] name [name ...]"
+  ) ;string-starts?
+  =>
+  #t
+) ;check
+(check
+  (string-contains?
+    (with-output-to-string (lambda () (eval-type '("--help"))))
+    "Display information about command type."
+  ) ;string-contains?
+  =>
+  #t
+) ;check
+;; --help 优先于其它参数：即便其后有命令名也只打印帮助并成功退出
+(check (eval-type '("--help" "cd")) => 0)
+(check
+  (string-contains?
+    (with-output-to-string (lambda () (eval-type '("--help" "cd"))))
+    "type [-afptP]"
+  ) ;string-contains?
+  =>
+  #t
+) ;check
+
 ;; 10. 无效选项与参数错误
 (check (eval-type '("-z")) => 2)
 (check (eval-type '("-az")) => 2)

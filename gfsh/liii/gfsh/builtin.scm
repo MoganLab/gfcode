@@ -381,6 +381,11 @@
                (sh-error-display "gfsh: type: 参数必须是字符串")
                (values 1 mode all? '())
               ) ;
+              ((string=? (car rem) "--help")
+               (display "type: type [-afptP] name [name ...]\nDisplay information about command type.\n\nFor each NAME, indicate how it would be interpreted if used as a command name.\n\nOptions:\n  -a  display all locations containing an executable named NAME\n  -f  suppress shell function lookup\n  -p  return the name of the disk file that would be executed, or nothing if `type -t NAME' would not return 'file'\n  -P  force a PATH search for each NAME, even if it is a builtin\n  -t  output a single word: alias, keyword, function, builtin, file\n\nArguments:\n  NAME  Command name to be interpreted.\n\nExit Status:\n  Returns success if all of the NAMEs are found; fails if any are not found.\n"
+               ) ;display
+               (values 0 'help all? '())
+              ) ;
               ((string=? (car rem) "--")
                (values 0 mode all? (append (reverse names) (cdr rem)))
               ) ;
