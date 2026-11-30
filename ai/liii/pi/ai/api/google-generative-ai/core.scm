@@ -155,17 +155,10 @@
 
     (define (%build-single-content msg model-id provider)
       (let ((role (if (pi-message? msg) (pi-message-role msg) (%val 'role msg "")))
-            (content
-              (if (pi-message? msg)
-                (if (pi-assistant-message? msg)
-                  (pi-assistant-message-content msg)
-                  (if (pi-user-message? msg)
-                    (pi-user-message-content msg)
-                    (%val 'content msg '())
-                  ) ;if
-                ) ;if
-                (%val 'content msg '())
-              ) ;if
+            (content (cond ((pi-assistant-message? msg) (pi-assistant-message-content msg))
+                           ((pi-user-message? msg) (pi-user-message-content msg))
+                           (else (%val 'content msg '()))
+                     ) ;cond
             ) ;content
            ) ;
         (cond ((equal? role "user") (%build-user-turn content))
@@ -307,8 +300,8 @@
                ) ;if
              ) ;req
              (has-tools?
-               (or (and (pair? tool-decls) (> (length tool-decls) 0))
-                 (and (vector? tool-decls) (> (vector-length tool-decls) 0))
+               (or (pair? tool-decls)
+                 (and (vector? tool-decls) (not (zero? (vector-length tool-decls))))
                ) ;or
              ) ;has-tools?
              (req
