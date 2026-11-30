@@ -177,6 +177,19 @@
       ) ;let
     ) ;define
 
+    (define (%filter-package-files root files package-dirs)
+      (filter
+        (lambda (p)
+          (or (%package-index-path? root p)
+            (not
+              (member (%normalize-path (path-parent (path p))) package-dirs)
+            ) ;not
+          ) ;or
+        ) ;lambda
+        files
+      ) ;filter
+    ) ;define
+
     (define (pi-scan-extension-dir dir)
       (let ((root (%normalize-path dir)))
         (if (and (path-exists? (path root)) (path-dir? (path root)))
@@ -187,20 +200,14 @@
                      (filter (lambda (p) (%package-index-path? root p)) files)
                    ) ;map
                  ) ;package-dirs
+                 (effective (%filter-package-files root files package-dirs))
                 ) ;
-            (map
-              (lambda (p) (%library-entry (path-parent (path root)) p))
-              (filter
-                (lambda (p)
-                  (or (%package-index-path? root p)
-                    (not
-                      (member (%normalize-path (path-parent (path p))) package-dirs)
-                    ) ;not
-                  ) ;or
-                ) ;lambda
-                files
-              ) ;filter
-            ) ;map
+            (filter pair?
+              (map
+                (lambda (p) (%library-entry (path-parent (path root)) p))
+                effective
+              ) ;map
+            ) ;filter
           ) ;let*
           '()
         ) ;if
@@ -208,7 +215,13 @@
     ) ;define
 
     (define (%extension-key entry)
-      (let ((name (cdr (assq 'name entry))))
+      (let ((name
+              (cond
+               ((pair? entry) (cond ((assq 'name entry) => cdr) (else #f)))
+               (else #f)
+              ) ;cond
+            ) ;name
+           ) ;
         (if (and (pair? name) (eq? (car name) 'gfcode))
           (string-join (map symbol->string (cdr name)) "/")
           (string-join (map symbol->string name) "/")
@@ -226,33 +239,35 @@
       ) ;let
     ) ;define
 
+    (define (%find-existing-entry key result)
+      (let loop
+        ((rest result))
+        (cond ((null? rest) #f)
+              ((string=? key (%extension-key (car rest))) (car rest))
+              (else (loop (cdr rest)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (%merge-extension-layer entries new-entries protected-names)
-      (let ((result entries))
+      (let ((result entries) (valid (filter pair? new-entries)))
         (for-each
           (lambda (entry)
-            (let* ((key (%extension-key entry))
-                   (existing
-                     (let find-existing
-                       ((rest result))
-                       (cond ((null? rest) #f)
-                             ((string=? key (%extension-key (car rest))) (car rest))
-                             (else (find-existing (cdr rest)))
-                       ) ;cond
-                     ) ;let
-                   ) ;existing
-                  ) ;
-              (unless (%protected-extension? key protected-names)
-                (if existing
-                  (begin
-                    (set-car! existing (car entry))
-                    (set-cdr! existing (cdr entry))
-                  ) ;begin
-                  (set! result (append result (list entry)))
-                ) ;if
-              ) ;unless
-            ) ;let*
+            (let ((key (%extension-key entry)))
+              (when (and key (not (%protected-extension? key protected-names)))
+                (let ((existing (%find-existing-entry key result)))
+                  (if existing
+                    (begin
+                      (set-car! existing (car entry))
+                      (set-cdr! existing (cdr entry))
+                    ) ;begin
+                    (set! result (append result (list entry)))
+                  ) ;if
+                ) ;let
+              ) ;when
+            ) ;let
           ) ;lambda
-          new-entries
+          valid
         ) ;for-each
         result
       ) ;let

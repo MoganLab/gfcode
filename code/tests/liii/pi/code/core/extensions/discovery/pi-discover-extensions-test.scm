@@ -237,4 +237,36 @@
   (rmtree (path->string root) #t)
 ) ;let*
 
+;; 6. 用户级目录包含未解析项时安全跳过，绝不崩溃
+(let* ((sandbox (path-join (path-temp-dir) "pi-discover-safe-sandbox"))
+       (home (path-join sandbox "home"))
+       (gfcode-dir (path-join home ".gf" "gfcode"))
+       (saved-home (get-environment-variable "HOME"))
+       (saved-profile (get-environment-variable "USERPROFILE"))
+       (saved-gf (get-environment-variable "GF_CONFIG_DIR"))
+       (saved-pi (get-environment-variable "PI_CODING_AGENT_DIR"))
+      ) ;
+  (path-mkdir gfcode-dir :parents #t :exist-ok #t)
+  (putenv "HOME" (path->string home))
+  (when (os-windows?)
+    (putenv "USERPROFILE" (path->string home))
+  ) ;when
+  (putenv "GF_CONFIG_DIR" (path->string (path-join home ".gf" "agent")))
+  (putenv "PI_CODING_AGENT_DIR" (path->string (path-join home ".gf" "agent")))
+  (let ((result (pi-discover-extensions :cwd (path->string (path-temp-dir)) :builtin-dir %FIX)
+        ) ;result
+       ) ;
+    (check-true (list? result))
+    (check-true (every pair? result))
+  ) ;let
+  (if saved-home (putenv "HOME" saved-home) (unsetenv "HOME"))
+  (if saved-profile (putenv "USERPROFILE" saved-profile) (unsetenv "USERPROFILE"))
+  (if saved-gf (putenv "GF_CONFIG_DIR" saved-gf) (unsetenv "GF_CONFIG_DIR"))
+  (if saved-pi
+    (putenv "PI_CODING_AGENT_DIR" saved-pi)
+    (unsetenv "PI_CODING_AGENT_DIR")
+  ) ;if
+  (rmtree (path->string sandbox) #t)
+) ;let*
+
 (check-report)
