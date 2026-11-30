@@ -196,4 +196,77 @@
   ) ;dynamic-wind
 ) ;let*
 
+;; 7. install -l 与 uninstall -l 目录包完整流程
+(let* ((temp-dir
+         (path-join (path-temp-dir)
+           (string-append "gf-cli-install-dir-" (number->string (getpid)))
+         ) ;path-join
+       ) ;temp-dir
+       (pkg-dir (path-join temp-dir "src" "gfcode" "simplify"))
+       (orig-cwd (getcwd))
+      ) ;
+  (when (path-exists? temp-dir)
+    (rmtree (path->string temp-dir) #t)
+  ) ;when
+  (path-mkdir pkg-dir :parents #t :exist-ok #t)
+  (path-write-text (path-join pkg-dir "index.scm")
+    "(define-library (gfcode simplify index) (import (scheme base)) (export extension) (begin (define (extension api) 'simplify)))\n"
+  ) ;path-write-text
+
+  (chdir (path->string temp-dir))
+  (dynamic-wind (lambda () #f)
+    (lambda ()
+      ;; 首次局部目录安装成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "install" "-l"
+                                                    "src"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Installed extension to "))
+          (check-true (path-exists? (path-join temp-dir ".gf" "gfcode" "simplify" "index.scm"))
+          ) ;check-true
+        ) ;let
+      ) ;let
+
+      ;; 未带 -f 重复安装失败 (1)
+      (let ((status #f))
+        (let ((p (open-output-string)))
+          (let ((orig *stderr*))
+            (dynamic-wind (lambda () (set! *stderr* p))
+              (lambda () (set! status (run-pi '("gf" "pi" "install" "-l" "src"))))
+              (lambda () (set! *stderr* orig))
+            ) ;dynamic-wind
+          ) ;let
+        ) ;let
+        (check status => 1)
+      ) ;let
+
+      ;; 局部卸载目录成功 (0)
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-pi '("gf" "pi" "uninstall" "-l"
+                                                    "simplify"))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check-true (string-contains? out "Uninstalled extension from "))
+          (check-false (path-exists? (path-join temp-dir ".gf" "gfcode" "simplify")))
+        ) ;let
+      ) ;let
+    ) ;lambda
+    (lambda ()
+      (chdir orig-cwd)
+      (when (path-exists? temp-dir)
+        (rmtree (path->string temp-dir) #t)
+      ) ;when
+    ) ;lambda
+  ) ;dynamic-wind
+) ;let*
+
 (check-report)

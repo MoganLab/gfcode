@@ -352,8 +352,8 @@
     ) ;define
 
     (define (%handle-install-command args)
-      (%exec-subcmd (%parse-extension-subcmd-args args "install" "a .scm file"
-                      "gf pi install [--local|-l] [--force|-f] <file.scm>" #t
+      (%exec-subcmd (%parse-extension-subcmd-args args "install" "a .scm file or package directory"
+                      "gf pi install [--local|-l] [--force|-f] <file.scm | dir>" #t
                     ) ;%parse-extension-subcmd-args
         (lambda (p) (pi-install-extension (caddr p) :local? (car p) :force? (cadr p)))
         "Installed extension to "
