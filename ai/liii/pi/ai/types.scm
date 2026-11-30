@@ -30,9 +30,7 @@
   ) ;export
   (begin
 
-    (define (pi-make-user-message text)
-      (pi-user-message text)
-    ) ;define
+    (define pi-make-user-message pi-user-message)
 
     (define* (pi-make-assistant-message content
                (stop-reason "stop")
@@ -50,9 +48,7 @@
       ) ;pi-assistant-message
     ) ;define*
 
-    (define (pi-make-tool-result-message tool-call-id tool-name content is-error)
-      (pi-tool-result-message tool-call-id tool-name content is-error)
-    ) ;define
+    (define pi-make-tool-result-message pi-tool-result-message)
 
     (define* (pi-make-usage (input 0) (output 0) (total 0))
       (list (cons 'input input) (cons 'output output) (cons 'total total))
