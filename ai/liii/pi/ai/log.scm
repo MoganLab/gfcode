@@ -25,13 +25,14 @@
     (liii string)
     (liii os)
     (liii path)
+    (liii error)
     (liii date-time)
     (liii logging)
     (liii pi ai limits)
     (liii pi ai providers quota)
   ) ;import
   (export pi-log-dir pi-log-file-path pi-log-init! pi-log-reset! pi-log-enabled?
-    pi-log-error! pi-log-http-error!
+    pi-log-error! pi-log-http-error! pi-log-cli-error!
   ) ;export
   (begin
 
@@ -230,6 +231,22 @@
         ) ;pi-log-error!
       ) ;let*
     ) ;define*
+
+    ;; CLI 未捕获异常日志：提取发生位置、报错代码与堆栈并落盘，返回格式化后的简要错误文本。
+    (define (pi-log-cli-error! tag info)
+      (let* ((env (catch #t (lambda () (owlet)) (lambda _ #f)))
+             (file (and env (catch #t (lambda () (env 'error-file)) (lambda _ #f))))
+             (line (and env (catch #t (lambda () (env 'error-line)) (lambda _ #f))))
+             (code (and env (catch #t (lambda () (env 'error-code)) (lambda _ #f))))
+             (msg (catch-error->string tag info))
+             (loc (if (and file line) (string-append " at " (object->string file) ":" (object->string line)) ""))
+             (code-str (if code (string-append "\n  in: " (object->string code)) ""))
+             (full-msg (string-append "cli-error: " msg loc code-str "\nStack trace:\n" (stacktrace)))
+            ) ;
+        (catch #t (lambda () (pi-log-error! full-msg)) (lambda _ #f))
+        msg
+      ) ;let*
+    ) ;define
 
   ) ;begin
 ) ;define-library
