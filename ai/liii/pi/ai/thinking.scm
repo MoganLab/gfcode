@@ -73,10 +73,7 @@
     ;; 而内置目录里直接写的是 #t/#f。两者都要正确判定，
     ;; 否则 reasoning: false 会被当成真值。
     (define (pi-json-true? v)
-      (cond ((eq? v #t) #t)
-            ((eq? v 'true) #t)
-            (else #f)
-      ) ;cond
+      (or (eq? v #t) (eq? v 'true))
     ) ;define
 
     ;; 模型是否支持 reasoning：
@@ -88,9 +85,7 @@
       (if (not (pair? model))
         #t
         (let ((reasoning (%entry-ref model "reasoning")))
-          (cond ((eq? reasoning 'null) #f)
-                (else (pi-json-true? reasoning))
-          ) ;cond
+          (and (not (eq? reasoning 'null)) (pi-json-true? reasoning))
         ) ;let
       ) ;if
     ) ;define
