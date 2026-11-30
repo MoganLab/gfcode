@@ -25,7 +25,10 @@
       (object-schema
         `(("id" . ,str)
           ("prompt" . ,str)
-          ("label" . ,str)
+          ("label"
+           ("type" . "string")
+           ("description"
+            . "Short tab title shown above the question. For multi-question forms, provide a meaningful title for each tab in the user's language (e.g. 范围, 优先级). Defaults to Q1, Q2 if omitted."))
           ("options" . ,(array-schema opt-schema))
           ("allowOther" ("type" . "boolean")))
         #("id" "prompt" "options")

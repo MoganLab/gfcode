@@ -25,10 +25,15 @@
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (a (make-chan 1))
        (b (make-chan 1))
-       (qs (string->json "[{\"label\":\"Q1\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\",\"description\":\"cool\"}],\"allowOther\":false},{\"label\":\"Q2\",\"prompt\":\"Why?\",\"options\":[],\"allowOther\":true}]"
+       (qs (string->json "[{\"label\":\"颜色\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\",\"description\":\"cool\"}],\"allowOther\":false},{\"label\":\"理由\",\"prompt\":\"Why?\",\"options\":[],\"allowOther\":true}]"
            ) ;string->json
        ) ;qs
       ) ;
+  (define (view)
+    (string-join (map strip-ansi (component-render (pi-app-active-selector app) 80))
+      "\n"
+    ) ;string-join
+  ) ;define
   (handle-questionnaire! app "a" a qs)
   (let* ((lines (map strip-ansi (component-render (pi-app-active-selector app) 60)))
          (frame (car lines))
@@ -39,9 +44,16 @@
   ) ;let*
   (handle-questionnaire! app "b" b qs)
   (check (chan-try-recv! b #f) => '("b" #f))
-  (for-each (lambda (k) (pi-app-handle-input! app k))
-    '(enter enter enter #\x enter enter)
-  ) ;for-each
+  (check-true (string-contains? (view) "□ 颜色"))
+  (check-true (string-contains? (view) "1. Blue\n     cool"))
+  (pi-app-handle-input! app 'enter)
+  (check-true (string-contains? (view) "■ 颜色"))
+  (pi-app-handle-input! app 'enter)
+  (check-true (string-contains? (view) "Your answer:"))
+  (for-each (lambda (k) (pi-app-handle-input! app k)) '(enter #\x enter))
+  (check-true (string-contains? (view) "颜色: Blue"))
+  (check-true (string-contains? (view) "理由: (wrote) x"))
+  (pi-app-handle-input! app 'enter)
   (check (chan-try-recv! a #f) => '("a" #(0 "x")))
   (check (pi-app-active-selector app) => #f)
 ) ;let*

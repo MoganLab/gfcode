@@ -22,7 +22,7 @@
 (check-set-mode! 'report-failed)
 
 (define qs
-  (string->json "{\"questions\":[{\"id\":\"scope\",\"prompt\":\"Scope?\",\"options\":[{\"label\":\"Local\",\"value\":\"local-only\"}],\"allowOther\":false},{\"id\":\"note\",\"prompt\":\"Note?\",\"options\":[]}]}"
+  (string->json "{\"questions\":[{\"id\":\"scope\",\"prompt\":\"Scope?\",\"options\":[{\"label\":\"Local\",\"value\":\"local-only\"}],\"allowOther\":false},{\"id\":\"note\",\"label\":\"备注\",\"prompt\":\"Note?\",\"options\":[]}]}"
   ) ;string->json
 ) ;define
 
@@ -42,6 +42,7 @@
       ) ;
   (check (pi-tool-result-message-tool-call-id msg) => "original")
   (check (json-ref (vector-ref (json-ref d "questions") 0) "label") => "Q1")
+  (check (json-ref (vector-ref (json-ref d "questions") 1) "label") => "备注")
   (check (json-ref d "answers")
     =>
     (string->json "[{\"id\":\"scope\",\"value\":\"local-only\",\"label\":\"Local\",\"wasCustom\":false,\"index\":1},{\"id\":\"note\",\"value\":\"hello\",\"label\":\"hello\",\"wasCustom\":true}]"
