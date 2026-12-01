@@ -9,6 +9,8 @@
     pi-app-copy-selection!
   ) ;export
   (import (scheme base)
+    (scheme char)
+    (liii unicode)
     (liii go)
     (liii time)
     (liii date-time)
@@ -18,6 +20,7 @@
     (liii tui clipboard)
     (liii pi agent queue)
     (liii pi app interactive state)
+    (liii pi app interactive clipboard-files)
     (liii pi app interactive questionnaire)
     (liii pi app interactive selection)
     (liii pi app interactive app)
@@ -131,12 +134,49 @@
       (emergency-exit 0)
     ) ;define
 
-    (define (%pi-app-handle-paste! app clipboard-reader clipboard-image-reader)
-      (let ((content (or (clipboard-image-reader) (clipboard-reader))))
+    (define (%shell-file-arg path)
+      (string-append "'" (string-replace path "'" "'\\''") "'")
+    ) ;define
+
+    (define (%separate-file-paths app paths)
+      (let* ((ed (pi-app-editor app))
+             (cursor (editor-cursor ed))
+             (col (cadr cursor))
+             (line (list-ref (editor-lines ed) (car cursor)))
+             (before
+               (and (> col 0) (not (char-whitespace? (utf8-string-ref line (- col 1)))))
+             ) ;before
+             (after
+               (and (< col (utf8-string-length line))
+                 (not (char-whitespace? (utf8-string-ref line col)))
+               ) ;and
+             ) ;after
+             (text
+               (if (pi-app-bash-mode? app)
+                 (string-join (map %shell-file-arg (string-split paths #\newline)) " ")
+                 paths
+               ) ;if
+             ) ;text
+            ) ;
+        (string-append (if before " " "") text (if after " " ""))
+      ) ;let*
+    ) ;define
+
+    (define (%pi-app-handle-paste! app clipboard-reader clipboard-image-reader
+              clipboard-files-reader
+            ) ;%pi-app-handle-paste!
+      (let* ((files (clipboard-files-reader))
+             (image (and (not files) (clipboard-image-reader)))
+             (content (cond (files (%separate-file-paths app files))
+                            (image (%separate-file-paths app image))
+                            (else (clipboard-reader))
+                      ) ;cond
+             ) ;content
+            ) ;
         (when (and (string? content) (not (string-null? content)))
           (pi-app-handle-input! app (string-append "\x1b;[200~" content "\x1b;[201~"))
         ) ;when
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define* (pi-app-run app
@@ -145,6 +185,7 @@
                (force-exit pi-app-force-exit)
                (clipboard-reader native-clipboard-text)
                (clipboard-image-reader native-clipboard-image-path)
+               (clipboard-files-reader pi-clipboard-files)
              ) ;pi-app-run
       (let* ((term (pi-app-term app))
              (ed (pi-app-editor app))
@@ -199,10 +240,11 @@
                          ) ;else
                    ) ;cond
                   ) ;
-                  ;; Ctrl+V：优先尝试读取外部剪贴板图片（图片转临时文件路径并粘贴）；
-                  ;; 无图片时读取文本，复用编辑器的 bracketed paste 处理
+                  ;; Ctrl+V：依次尝试文件列表、原始图片、纯文本。
                   ((and (not (pi-app-active-selector app)) (eq? k 'ctrl-v))
-                   (%pi-app-handle-paste! app clipboard-reader clipboard-image-reader)
+                   (%pi-app-handle-paste! app clipboard-reader
+                     clipboard-image-reader clipboard-files-reader
+                   ) ;%pi-app-handle-paste!
                    (pi-app-render! app)
                    (loop)
                   ) ;
