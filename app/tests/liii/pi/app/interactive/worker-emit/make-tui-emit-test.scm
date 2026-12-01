@@ -3,12 +3,14 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-tui-emit event-chan)
+;; (make-tui-emit event-chan [context-window [defer-settlement?]])
 ;;
 ;; 参数
 ;; ----
 ;; event-chan : chan?
 ;; 事件通道，TUI 主线程通过 pi-app-poll-events! 从该通道轮询卡片事件。
+;; context-window：上下文窗口数值、获取它的过程或 #f。
+;; defer-settlement?：默认 #f。为 #t 时只在 worker_job_finished 通知主线程结算。
 ;;
 ;; 返回值
 ;; ----
@@ -16,8 +18,6 @@
 ;; emit 回调函数，接受 (event-type . args) 形式的可变参数，可直接传给
 ;; run-agent-loop 的 emit 参数。
 ;;
-;; 描述
-;; ----
 ;; 该回调将 agent loop 的会话事件翻译为 TUI 可消费的卡片事件：
 ;; 1. message_end：assistant 消息文本非空时投递 (assistant_text text)；
 ;;    stopReason=error 时投递 (error errorMessage)，errorMessage 缺省时

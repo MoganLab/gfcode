@@ -125,8 +125,8 @@
     ;; context-window：可为数字（当前模型上下文窗口 Token 数）、
     ;; 过程（返回本次有效窗口，随 effective-cfg 动态变化）或 #f。
     ;; 随 message_usage 事件投递给前端用于换算上下文占比。
-    (define (make-tui-emit event-chan . opt-window)
-      (let ((window-arg (if (pair? opt-window) (car opt-window) #f))
+    (define* (make-tui-emit event-chan (window-arg #f) (defer-settlement? #f))
+      (let ((aborted? #f)
             (call-args-map '())
             (thinking-line-buffer "")
             (text-streamed? #f)
@@ -257,20 +257,24 @@
                (pi-tui-send-event! event-chan (list 'thinking_clamp (car args)))
              ) ;when
             ) ;
-            ;; 任务全部结算完成：携带 aborted 标志（主线程据此上屏 Aborted 提示）
+            ;; 每轮复位流式状态。worker job 可能还要执行扩展续轮，不能提前释放队列。
             ;; 同时清除 all-in-one 实际节点窗口覆盖，避免污染下一条消息
             ((eq? event-type 'agent_settled)
              (set! text-streamed? #f)
              (set! active-node-window #f)
-             (pi-tui-send-event! event-chan
-               (list 'agent_settled (and (pair? args) (car args)))
-             ) ;pi-tui-send-event!
+             (set! aborted? (and (pair? args) (car args)))
+             (unless defer-settlement?
+               (pi-tui-send-event! event-chan (list 'agent_settled aborted?))
+             ) ;unless
+            ) ;
+            ((eq? event-type 'worker_job_finished)
+             (pi-tui-send-event! event-chan (list 'agent_settled aborted?))
             ) ;
             (else #t)
           ) ;cond
         ) ;lambda
       ) ;let
-    ) ;define
+    ) ;define*
 
   ) ;begin
 ) ;define-library
