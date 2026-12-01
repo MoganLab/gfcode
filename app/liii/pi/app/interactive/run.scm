@@ -33,6 +33,18 @@
   ) ;import
   (begin
 
+    (define (%wheel-event? event)
+      (memq (mouse-event-type event) '(wheel-up wheel-down))
+    ) ;define
+
+    (define (%mouse-batch app term first)
+      ;; 弹框内只取当前滚轮事件，紧随的点击等输入仍发给选择框。
+      (if (pi-app-active-selector app)
+        (list first)
+        (cons first (terminal-drain-mouse-events term))
+      ) ;if
+    ) ;define
+
     (define (%prefix-line line)
       (string-append "\r\x1b;[2K" line)
     ) ;define
@@ -277,12 +289,10 @@
                   ;; 鼠标事件：滚轮上下滚动对话记录。
                   ;; 连续到达的鼠标事件一次取走：滚轮合并为一次滚动、只渲染一帧，
                   ;; 避免单事件渲染耗时大于事件到达间隔时输入不断积压（越滚越慢）
-                  ((and (mouse-event? k) (not (pi-app-active-selector app)))
-                   (let ((events (cons k (terminal-drain-mouse-events term))))
-                     (when (pi-app-handle-mouse-events! app events)
-                       (pi-app-render! app)
-                     ) ;when
-                   ) ;let
+                  ((and (mouse-event? k) (or (not (pi-app-active-selector app)) (%wheel-event? k)))
+                   (when (pi-app-handle-mouse-events! app (%mouse-batch app term k))
+                     (pi-app-render! app)
+                   ) ;when
                    (loop)
                   ) ;
                   ;; 按 ctrl+o 时：全局切换 bash/工具输出卡片的展开与折叠
