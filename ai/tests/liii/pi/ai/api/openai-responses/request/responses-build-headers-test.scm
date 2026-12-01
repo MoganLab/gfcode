@@ -1,0 +1,28 @@
+;; responses-build-headers
+;; 返回请求头列表，自定义头中的 ${API_KEY} 替换为当前值。
+;;
+;; 语法
+;; ----
+;; (responses-build-headers api-key [extra-headers])
+;;
+;; 参数
+;; ----
+;; api-key 是测试密钥，可提供额外请求头覆盖默认值。
+;;
+;; 返回值
+;; ----
+;; 返回请求头列表，自定义头中的 ${API_KEY} 替换为当前值。
+
+(import (scheme base) (liii check) (liii pi ai api openai-responses request))
+
+(check-set-mode! 'report-failed)
+
+(let ((headers (responses-build-headers "fixture" '(("authorization"
+                                                     . "Custom ${API_KEY}")))
+      ) ;headers
+     ) ;
+  (check (assoc "Authorization" headers) => #f)
+  (check (cdr (assoc "authorization" headers)) => "Custom fixture")
+) ;let
+
+(check-report)
