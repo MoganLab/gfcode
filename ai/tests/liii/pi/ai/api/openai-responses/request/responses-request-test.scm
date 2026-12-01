@@ -1,9 +1,20 @@
 ;; responses-request
 ;; responses-request-stream
-;; Responses API 非流式/流式端到端集成测试（本地 stub 服务器）。
+;; 语法
+;; ----
+;; (responses-request config messages [system-instruction tool-names timeout opt-retry])
+;;
+;; 参数
+;; ----
+;; config 指向本地 stub；messages 为会话消息，本测试不使用系统提示或工具声明。
+;;
+;; 返回值
+;; ----
+;; 返回助手消息。stub 回显模式用于检查最终请求中的图文顺序和数据。
 
 (import (scheme base)
   (liii check)
+  (liii json)
   (liii list)
   (liii string)
   (liii subprocess)
@@ -95,6 +106,40 @@
           (check (pi-assistant-message-api resp) => "openai-responses")
           (check (response-text resp) => "PONG")
         ) ;let
+
+        ;; 断言 stub 实际收到的最后一个 input item，而非序列化前的消息。
+        (let* ((cfg (make-config (string-append base-url "/echo") '()))
+               (parts (list (pi-text-block "before")
+                        (pi-image-block "/9j/" "image/jpeg")
+                        (pi-text-block "after")
+                      ) ;list
+               ) ;parts
+               (expected #((("type" . "input_text") ("text" . "before"))
+                           (("type" . "input_image")
+                            ("image_url" . "data:image/jpeg;base64,/9j/"))
+                           (("type" . "input_text") ("text" . "after"))
+                         ) ;#
+               ) ;expected
+              ) ;
+          (define (wire-field msg key)
+            (let ((resp (responses-request cfg (list msg) #f '() 10 #f)))
+              (cdr (assoc key (string->json (response-text resp))))
+            ) ;let
+          ) ;define
+          (check (wire-field (pi-user-message parts) "content") => expected)
+          (check (wire-field (pi-tool-result-message "call_1" "read" parts) "output")
+            =>
+            expected
+          ) ;check
+          (check (wire-field (pi-user-message "hi") "content")
+            =>
+            #((("type" . "input_text") ("text" . "hi")))
+          ) ;check
+          (check (wire-field (pi-tool-result-message "call_1" "read" "ok") "output")
+            =>
+            "ok"
+          ) ;check
+        ) ;let*
 
         ;; 流式：文本响应
         (let ((resp (responses-request-stream (make-config base-url '())
