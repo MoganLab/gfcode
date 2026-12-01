@@ -1,4 +1,17 @@
+;; responses-cache-optimization
 ;; 缓存优化：系统提示必须置于 input[0]（纳入可缓存前缀），而非顶层 instructions。
+;;
+;; 语法
+;; ----
+;; (responses-build-request-body model-id input stream? tools max-tokens [cache-key])
+;;
+;; 参数
+;; ----
+;; 提供输入消息、工具、token 限额及可选的缓存键。
+;;
+;; 返回值
+;; ----
+;; 返回 Responses API 请求体，说明系统提示在 input、而不是顶层 instructions。
 ;; OpenAI GPT-5/6 的 prompt cache 仅按序列化 input + tools 计算前缀；
 ;; 顶层 instructions 不计入缓存（GPT-6.2+ 还会排在 input 之后，命中边界外），
 ;; 把它放 instructions 会导致缓存命中率趋近 0（OmniRoute PR #1346 的 0% 命中复现）。

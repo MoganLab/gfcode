@@ -2,6 +2,18 @@
 ;; responses-build-request-body
 ;; responses-build-tool-declarations
 ;; Responses API 请求体构建：input 扁平 item、工具声明扁平、系统提示置于 input[0]。
+;;
+;; 语法
+;; ----
+;; (responses-build-messages messages system-instruction [model])
+;;
+;; 参数
+;; ----
+;; messages 是会话消息列表；system-instruction 是系统提示或 #f；model 可指定输入能力。
+;;
+;; 返回值
+;; ----
+;; 返回用于请求体 input 字段的向量，保留各轮消息顺序。
 
 (import (liii check)
   (liii string)

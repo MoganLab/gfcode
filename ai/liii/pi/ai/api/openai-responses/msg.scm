@@ -120,21 +120,12 @@
     ) ;define
 
     (define (%model-supports-images? model)
-      (if (not (pair? model))
-        #t
-        (let ((input
-                (or (and (assoc "input" model) (cdr (assoc "input" model)))
-                  (and (assoc 'input model) (cdr (assoc 'input model)))
-                  #f
-                ) ;or
-              ) ;input
-             ) ;
-          (cond ((vector? input) (member "image" (vector->list input)))
-                ((pair? input) (member "image" input))
-                (else #t)
-          ) ;cond
-        ) ;let
-      ) ;if
+      (let ((input (%val 'input model #f)))
+        (cond ((vector? input) (member "image" (vector->list input)))
+              ((pair? input) (member "image" input))
+              (else #t)
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (%normalize-json-keys-to-strings data)
@@ -249,6 +240,39 @@
       ) ;let*
     ) ;define
 
+    ;; 仅在含图片且模型支持时使用多模态数组；纯文本保留原有表示。
+    (define (%image-content-parts blocks model)
+      (and (%model-supports-images? model)
+        (any %is-image-block? blocks)
+        (list->vector (filter (lambda (part) part) (map %input-part blocks)))
+      ) ;and
+    ) ;define
+
+    (define (%content-list content)
+      (cond ((string? content) (list (pi-text-block content)))
+            ((vector? content) (vector->list content))
+            ((pair? content) content)
+            (else '())
+      ) ;cond
+    ) ;define
+
+    (define (%text-part? b)
+      (or (string? b) (%assistant-text-block? b))
+    ) ;define
+
+    (define (%input-part block)
+      (cond ((%is-image-block? block) (%image-block->responses-item block))
+            ((%text-part? block)
+             (let ((text (%block->text block)))
+               (and (not (string-null? text))
+                 (list (cons "type" "input_text") (cons "text" text))
+               ) ;and
+             ) ;let
+            ) ;
+            (else #f)
+      ) ;cond
+    ) ;define
+
     ;; user 消息：文本走 input_text，图片走 input_image
     (define (%convert-user-msg msg opt-model)
       (let* ((raw-c (if (pi-user-message? msg)
@@ -256,54 +280,19 @@
                       (%val 'content msg '())
                     ) ;if
              ) ;raw-c
-             (c-list (cond ((string? raw-c) (list raw-c))
-                           ((vector? raw-c) (vector->list raw-c))
-                           ((pair? raw-c) raw-c)
-                           (else '())
-                     ) ;cond
-             ) ;c-list
-             (text-parts
-               (filter
-                 (lambda (b)
-                   (or (string? b)
-                     (pi-text-block? b)
-                     (and (pair? b) (equal? (%val 'type b "") "text"))
-                   ) ;or
-                 ) ;lambda
-                 c-list
-               ) ;filter
-             ) ;text-parts
-             (text-acc (%msg-text-content text-parts))
-             (img-blks (filter %is-image-block? c-list))
+             (c-list (%content-list raw-c))
+             (text-acc (%msg-text-content (filter %text-part? c-list)))
+             (parts
+               (or (%image-content-parts c-list opt-model)
+                 (and (not (string-null? text-acc))
+                   (vector (list (cons "type" "input_text") (cons "text" text-acc)))
+                 ) ;and
+               ) ;or
+             ) ;parts
             ) ;
-        (cond
-         ((and (pair? img-blks) (or (not opt-model) (%model-supports-images? opt-model)))
-          (let ((parts
-                  (append
-                    (if (string-null? text-acc)
-                      '()
-                      (list (list (cons "type" "input_text") (cons "text" text-acc)))
-                    ) ;if
-                    (map %image-block->responses-item img-blks)
-                  ) ;append
-                ) ;parts
-               ) ;
-            (list (cons "type" "message")
-              (cons "role" "user")
-              (cons "content" (list->vector parts))
-            ) ;list
-          ) ;let
-         ) ;
-         ((string-null? text-acc) #f)
-         (else
-           (list (cons "type" "message")
-             (cons "role" "user")
-             (cons "content"
-               (list->vector (list (list (cons "type" "input_text") (cons "text" text-acc))))
-             ) ;cons
-           ) ;list
-         ) ;else
-        ) ;cond
+        (and parts
+          (list (cons "type" "message") (cons "role" "user") (cons "content" parts))
+        ) ;and
       ) ;let*
     ) ;define
 
@@ -314,37 +303,24 @@
                       (%val 'content tmsg '())
                     ) ;if
              ) ;raw-c
-             (c-list
-               (cond ((vector? raw-c) (vector->list raw-c))
-                     ((pair? raw-c) raw-c)
-                     ((string? raw-c) (list (pi-text-block raw-c)))
-                     (else '())
-               ) ;cond
-             ) ;c-list
+             (c-list (%content-list raw-c))
              (call-id (if (pi-tool-result-message? tmsg)
                         (pi-tool-result-message-tool-call-id tmsg)
                         (%val 'toolCallId tmsg "")
                       ) ;if
              ) ;call-id
-             (text-blks
-               (filter
-                 (lambda (b) (or (pi-text-block? b) (equal? (%val 'type b "") "text")))
-                 c-list
-               ) ;filter
-             ) ;text-blks
-             (img-blks (filter %is-image-block? c-list))
-             (text-res (%msg-text-content text-blks))
+             (text-res (%msg-text-content (filter %assistant-text-block? c-list)))
              (eff-text
                (cond
                 ((not (string-null? (string-trim-both text-res))) text-res)
-                ((pair? img-blks) "(see attached image)")
+                ((any %is-image-block? c-list) "(see attached image)")
                 (else "")
                ) ;cond
              ) ;eff-text
             ) ;
         (list (cons "type" "function_call_output")
           (cons "call_id" call-id)
-          (cons "output" eff-text)
+          (cons "output" (or (%image-content-parts c-list opt-model) eff-text))
         ) ;list
       ) ;let*
     ) ;define

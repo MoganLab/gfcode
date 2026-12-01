@@ -127,7 +127,10 @@ class Handler(BaseHTTPRequestHandler):
     def _non_stream(self, req):
         cached = 6 if req.get("prompt_cache_key") else 0
         has_tool_output = self._has_tool_output(req)
-        if has_tool_output:
+        if self.path.startswith("/echo/"):
+            output = [{"type": "message", "role": "assistant", "content": [
+                {"type": "output_text", "text": json.dumps(req["input"][-1])}]}]
+        elif has_tool_output:
             output = [{"type": "message", "id": "msg_stub", "role": "assistant",
                        "content": [{"type": "output_text", "text": "tool-done"}]}]
         elif "tool" in self._last_user_text(req).lower():
