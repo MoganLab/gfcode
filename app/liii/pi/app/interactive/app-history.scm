@@ -326,6 +326,8 @@
                   (%pi-app-diff-run-set! app #f)
                   (container-clear! (%pi-app-chat app))
                   (for-each (lambda (card) (container-add! (%pi-app-chat app) card)) cards)
+                  ;; 退出时只回显本次新增的卡片，不重复输出刚恢复的历史。
+                  (%pi-app-history-count-set! app (length cards))
                   ;; 复位旧会话的引用：工具卡片索引、thinking 引用与文本选区
                   (%pi-app-tool-cards-set! app index)
                   (%pi-app-thinking-card-set! app #f)

@@ -380,6 +380,7 @@
                     #f
                     #f
                     (vector ui-answers '())
+                    0
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))

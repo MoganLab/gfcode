@@ -57,4 +57,23 @@
   (check (get-output-string buf) => "")
 ) ;let*
 
+;; 恢复时仍展示旧消息；共享退出清理只把恢复后追加的消息写到主屏。
+(let* ((buf (open-output-string))
+       (term (make-standard-terminal :output-port buf))
+       (file "tests/fixtures/pi-agent-markdown.jsonl")
+       (app (make-pi-app :terminal term :session-file file :handler (lambda (a msg) #t))
+       ) ;app
+      ) ;
+  (check-true (string-contains? (string-join (pi-app-transcript-lines app) "\n") "Markdown?")
+  ) ;check-true
+  (pi-app-add-user-message! app "new turn 1354")
+  (let ((start (string-length (get-output-string buf))))
+    (pi-app-print-transcript! app)
+    (let ((out (substring (get-output-string buf) start)))
+      (check-false (string-contains? out "Markdown?"))
+      (check-true (string-contains? out "new turn 1354"))
+    ) ;let
+  ) ;let
+) ;let*
+
 (check-report)

@@ -58,7 +58,7 @@
         (when (standard-terminal? term)
           (catch #t
             (lambda ()
-              (let ((lines (pi-app-transcript-lines app)))
+              (let ((lines (pi-app-transcript-lines app (%pi-app-history-count app))))
                 (unless (null? lines)
                   (terminal-write term (%format-transcript lines))
                   (terminal-flush term)
