@@ -140,7 +140,7 @@
              ) ;pi-tui-run-worker
       (%pi-with-turn-diff diff
         cfg
-        (make-tui-emit event-chan (or window (%cfg-context-window cfg)))
+        (make-tui-emit event-chan (or window (%cfg-context-window cfg)) #t)
         (lambda (run-cfg emit)
           (catch #t
             (lambda ()
@@ -149,7 +149,7 @@
                 (%worker-cfg-with-session-id run-cfg session-file)
                 user-text
                 emit
-                (lambda (res-msgs) #t)
+                (lambda (res-msgs) (emit 'worker_job_finished))
                 session-file
                 '()
                 #f

@@ -27,6 +27,10 @@
   (liii check)
   (liii string)
   (liii go)
+  (liii path)
+  (liii uuid)
+  (liii pi ai message)
+  (liii pi code core extensions)
   (liii pi app interactive worker)
 ) ;import
 
@@ -41,6 +45,61 @@
     (check-true (string-contains? (cadr ev1) "/login"))
     (check ev2 => '(agent_settled #f))
   ) ;let
+) ;let
+
+;; 一个 job 可以包含扩展触发的续轮；在最终回合之前不得结算 TUI 队列。
+(let ((events (make-chan 32))
+      (reg (make-extension-registry))
+      (calls 0)
+      (file (path->string (path-join (path-temp-dir) (uuid4))))
+     ) ;
+  (define (settlements)
+    (let loop
+      ((found '()))
+      (let ((ev (chan-try-recv! events #f)))
+        (cond ((not ev) (reverse found))
+              ((eq? (car ev) 'agent_settled) (loop (cons ev found)))
+              (else (loop found))
+        ) ;cond
+      ) ;let
+    ) ;let
+  ) ;define
+  (define (request . args)
+    (set! calls (+ calls 1))
+    (check (settlements) => '())
+    (pi-assistant-message '() :stop-reason (if (= calls 1) "stop" "aborted"))
+  ) ;define
+  (pi-on! reg
+    'agent_end
+    (lambda (ev ctx)
+      (when (= calls 1)
+        ((cdr (assq 'send-user-message! (extension-context-extra ctx)))
+         "continue"
+         'follow-up
+         #t
+        ) ;
+      ) ;when
+    ) ;lambda
+  ) ;pi-on!
+  (dynamic-wind (lambda () #t)
+    (lambda ()
+      (pi-tui-run-worker '((no-skills . #t) (no-auto-compact . #t))
+        (list '(provider . "deepseek")
+          '(api-key . "test")
+          '(tools)
+          (cons 'config-dir (path-temp-dir))
+          (cons 'registry reg)
+          (cons 'request-fn request)
+        ) ;list
+        "start"
+        events
+        file
+      ) ;pi-tui-run-worker
+      (check calls => 2)
+      (check (settlements) => '((agent_settled #t)))
+    ) ;lambda
+    (lambda () (when (file-exists? file) (delete-file file)))
+  ) ;dynamic-wind
 ) ;let
 
 (check-report)
