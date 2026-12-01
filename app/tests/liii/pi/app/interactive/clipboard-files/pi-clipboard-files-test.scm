@@ -47,4 +47,5 @@
 ) ;check
 (check (sample 'wayland "wl-paste" "file:///missing\n" '()) => #f)
 (check (sample 'macos "osascript" #f '()) => #f)
+
 (check-report)
