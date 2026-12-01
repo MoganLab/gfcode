@@ -45,7 +45,8 @@
     %pi-app-tool-timer-last-tick-set! pi-app-tool-timer-last-tick-set!
     pi-app-request-selection-chan pi-app-exit-requested?
     %pi-app-exit-requested-set! %pi-app-display-jobs %pi-app-diff-run
-    %pi-app-diff-run-set! %pi-app-markdown %pi-app-markdown-set!
+    %pi-app-history-count %pi-app-history-count-set! %pi-app-diff-run-set!
+    %pi-app-markdown %pi-app-markdown-set!
   ) ;export
   (import (scheme base) (liii date-time) (liii pi app interactive selection))
   (begin
@@ -67,7 +68,7 @@
         rendered-frame dock-length working-border-row skills
         enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
-        display-jobs diff-run markdown extension-ui
+        display-jobs diff-run markdown extension-ui history-count
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -76,6 +77,7 @@
       (chat %pi-app-chat)
       (pending-box %pi-app-pending-box)
       (extension-ui %pi-app-extension-ui)
+      (history-count %pi-app-history-count %pi-app-history-count-set!)
       (editor pi-app-editor %pi-app-editor-set!)
       (active-selector pi-app-active-selector %pi-app-active-selector-set!)
       (slash-command-menu pi-app-slash-command-menu %pi-app-slash-command-menu-set!)

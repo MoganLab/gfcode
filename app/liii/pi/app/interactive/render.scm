@@ -297,15 +297,16 @@
     ;; 对齐上游 fullscreenExitOutput=transcript 行为：
     ;; 退出全屏界面后，终端上仍可回看本次会话的全部消息。
     ;; 只渲染消息卡片容器（%pi-app-chat），页眉与底部 dock 不计入历史。
-    (define (pi-app-transcript-lines app)
+    ;; 退出清理可传入已恢复的卡片数，跳过旧卡片的渲染。
+    (define* (pi-app-transcript-lines app (skip 0))
       (let* ((term (%pi-app-term app))
              (w (car (terminal-size term)))
              (children (container-children (%pi-app-chat app)))
             ) ;
-        (%pi-split-lines (append-map (lambda (child) (component-render child w)) children)
+        (%pi-split-lines (append-map (lambda (child) (component-render child w)) (drop children skip))
         ) ;%pi-split-lines
       ) ;let*
-    ) ;define
+    ) ;define*
 
     ;; 在缓存帧中定位 Working 边框行（编辑器上边框，busy 时承载 spinner）。
     ;; 直接读取最近一次整帧布局保存的真实行号，并校验缓存与行号有效。
