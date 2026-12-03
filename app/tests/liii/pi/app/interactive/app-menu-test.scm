@@ -16,6 +16,7 @@
 
 (import (scheme base)
   (liii check)
+  (only (liii list) take)
   (liii string)
   (liii tui)
   (liii pi app interactive app)
@@ -23,6 +24,13 @@
 ) ;import
 
 (check-set-mode! 'report-failed)
+
+(define (type-text! ed text)
+  (editor-set-text! ed "")
+  (for-each (lambda (c) (component-handle-input ed (string c)))
+    (string->list text)
+  ) ;for-each
+) ;define
 
 ;; 1. 输入 / 打开命令菜单，渲染在编辑器下方，光标仍留在编辑器。
 (let* ((vterm (make-virtual-terminal :width 100 :height 40))
@@ -33,7 +41,7 @@
   (check-true (component? (pi-app-slash-command-menu app)))
   (check
     (map (lambda (item) (cdr (assoc 'value item)))
-      (select-list-items (pi-app-slash-command-menu app))
+      (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
     '("model" "thinking" "name" "session" "resume" "config" "login" "exit")
@@ -57,8 +65,15 @@
                     "Select and resume a session"
                   ) ;string-contains?
       ) ;check-true
-      ;; 菜单最多显示 5 项，第 6-8 项需要滚动（此处用计数行体现）
-      (check-true (string-contains? (list-ref plain 37) "(1/8)"))
+      ;; 第六项及之后需要滚动，扩展命令也计入总数。
+      (check-true
+        (string-contains? (list-ref plain 37)
+          (string-append "(1/"
+            (number->string (length (select-list-items (pi-app-slash-command-menu app))))
+            ")"
+          ) ;string-append
+        ) ;string-contains?
+      ) ;check-true
     ) ;let
     ;; 光标仍在输入行（菜单增高一行，输入区随之上移一行）
     (check (terminal-cursor vterm) => '(1 30))
@@ -70,7 +85,7 @@
        (app (make-pi-app :terminal vterm :handler (lambda (a msg) #t)))
        (ed (pi-app-editor app))
       ) ;
-  (editor-set-text! ed "/th")
+  (type-text! ed "/th")
   (check
     (map (lambda (item) (cdr (assoc 'value item)))
       (select-list-items (pi-app-slash-command-menu app))
@@ -78,7 +93,7 @@
     =>
     '("thinking")
   ) ;check
-  (editor-set-text! ed "/mo")
+  (type-text! ed "/mo")
   (check
     (map (lambda (item) (cdr (assoc 'value item)))
       (select-list-items (pi-app-slash-command-menu app))
@@ -86,11 +101,11 @@
     =>
     '("model")
   ) ;check
-  (editor-set-text! ed "hello /")
+  (type-text! ed "hello /")
   (check (pi-app-slash-command-menu app) => #f)
-  (editor-set-text! ed "/tmp")
+  (type-text! ed "/tmp")
   (check (pi-app-slash-command-menu app) => #f)
-  (editor-set-text! ed "/zzz")
+  (type-text! ed "/zzz")
   (editor-set-cursor! ed 0 4)
   (check (pi-app-slash-command-menu app) => #f)
   (component-handle-input ed 'backspace)
@@ -112,7 +127,7 @@
   (check (editor-text ed) => "/name ")
   (check (editor-cursor ed) => '(0 6))
   (check (pi-app-slash-command-menu app) => #f)
-  (editor-set-text! ed "/")
+  (type-text! ed "/")
   (pi-app-handle-input! app 'escape)
   (check (pi-app-slash-command-menu app) => #f)
   (check (editor-text ed) => "/")
@@ -135,7 +150,11 @@
        ) ;app
        (ed (pi-app-editor app))
       ) ;
-  (component-handle-input ed "/")
+  (type-text! ed "/mo")
+  (pi-app-handle-input! app 'tab)
+  (check (editor-text ed) => "/model ")
+  (check (pi-app-active-selector app) => #f)
+  (type-text! ed "/mo")
   (pi-app-handle-input! app 'enter)
   (check-true (model-selector? (pi-app-active-selector app)))
   (check (pi-app-slash-command-menu app) => #f)

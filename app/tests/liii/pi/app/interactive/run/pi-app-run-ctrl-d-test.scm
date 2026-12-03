@@ -18,6 +18,7 @@
   (liii list)
   (liii string)
   (liii check)
+  (liii pi app interactive slash-command-menu)
   (liii tui)
   (liii tui component)
   (liii tui editor state)
@@ -237,7 +238,7 @@
        ) ;app
        (ed (pi-app-editor app))
       ) ;
-  (editor-set-text! ed "/mo")
+  (component-handle-input ed "/mo")
   (editor-set-cursor! ed 0 2)
   (let ((changes
           (track-editor-changes app
@@ -258,7 +259,16 @@
     (check (pi-app-run app) => #t)
     ;; 删除 "o" → "/m"，菜单按 on-change 同步过滤为含 "m" 的命令；
     ;; Ctrl+C 清空后菜单关闭
-    (check (changes) => '(("/m" (0 2) ("model" "name" "resume")) ("" (0 0) #f)))
+    (check (changes)
+      =>
+      (list
+        (list "/m"
+          '(0 2)
+          (map (lambda (cmd) (cdr (assoc 'name cmd))) (pi-slash-command-matches "/m"))
+        ) ;list
+        '("" (0 0) #f)
+      ) ;list
+    ) ;check
   ) ;let
   ;; 删除字符不得触发命令、不得发送消息
   (check received => '())

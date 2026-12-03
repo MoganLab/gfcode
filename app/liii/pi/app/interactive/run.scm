@@ -222,7 +222,7 @@
                   ;;   以 aborted 结算）；队列空闲：仅撤回至 editor；
                   ;;   ! 命令运行中：另发 bash 中止信号（abortBash 语义）
                   ((and (not (pi-app-active-selector app))
-                     (not (pi-app-slash-command-menu app))
+                     (not (pi-app-completion-menu app))
                      (eq? k 'escape)
                    ) ;and
                    (pi-app-handle-escape! app)
@@ -231,7 +231,7 @@
                   ;; alt+up：仅撤回排队消息到编辑器，不中止运行中任务
                   ;; （对齐上游 app.message.dequeue 键位）
                   ((and (not (pi-app-active-selector app))
-                     (not (pi-app-slash-command-menu app))
+                     (not (pi-app-completion-menu app))
                      (eq? k 'alt-up)
                    ) ;and
                    (%pi-app-restore-to-editor! app)
@@ -256,12 +256,18 @@
                   ;; 对话记录滚动：page-up/page-down 整页，
                   ;; ctrl+shift+up/down 单行，ctrl+home/ctrl+end 跳到首尾
                   ;; （对齐上游 tui.altScreen.top / tui.altScreen.bottom）
-                  ((and (not (pi-app-active-selector app)) (eq? k 'page-up))
+                  ((and (not (pi-app-active-selector app))
+                     (not (pi-app-completion-menu app))
+                     (eq? k 'page-up)
+                   ) ;and
                    (pi-app-scroll-up! app)
                    (pi-app-render! app)
                    (loop)
                   ) ;
-                  ((and (not (pi-app-active-selector app)) (eq? k 'page-down))
+                  ((and (not (pi-app-active-selector app))
+                     (not (pi-app-completion-menu app))
+                     (eq? k 'page-down)
+                   ) ;and
                    (pi-app-scroll-down! app)
                    (pi-app-render! app)
                    (loop)

@@ -11,9 +11,10 @@
     %pi-app-doc %pi-app-chat %pi-app-pending-box pi-app-editor
     %pi-app-extension-ui %pi-app-editor-set! %pi-app-footer pi-app-queue
     %pi-app-handler pi-app-active-selector %pi-app-active-selector-set!
-    pi-app-slash-command-menu %pi-app-slash-command-menu-set! pi-app-jobs-chan
-    pi-app-event-chan pi-app-abort-chan pi-app-working pi-app-thinking-level
-    %pi-app-thinking-level-set! pi-app-supports-thinking?
+    pi-app-slash-command-menu pi-app-completion-menu %pi-app-completion
+    %pi-app-completion-set! pi-app-completion-cwd pi-app-completion-query
+    pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-working
+    pi-app-thinking-level %pi-app-thinking-level-set! pi-app-supports-thinking?
     pi-app-available-thinking-levels pi-app-default-thinking-level
     %pi-app-default-thinking-level-set! %pi-app-on-save-thinking-level
     pi-app-model-thinking-levels %pi-app-model-thinking-levels-set!
@@ -51,21 +52,35 @@
   (import (scheme base) (liii date-time) (liii pi app interactive selection))
   (begin
 
+    (define (pi-app-completion-menu app)
+      (let ((s (%pi-app-completion app)))
+        (and (pair? s) (cdr (assoc 'menu s)))
+      ) ;let
+    ) ;define
+    (define (pi-app-slash-command-menu app)
+      (let ((s (%pi-app-completion app)))
+        (and (pi-app-completion-menu app)
+          (eq? (car (cdr (assoc 'context s))) 'command)
+          (pi-app-completion-menu app)
+        ) ;and
+      ) ;let
+    ) ;define
+
     ;; 编辑器顶边框：开启时占 1 行，渲染时光标行需跳过该行
     (define %pi-editor-top-border #t)
 
     (define-record-type <pi-app>
       (%make-pi-app term screen doc chat pending-box editor active-selector
-        slash-command-menu footer queue handler jobs-chan event-chan abort-chan
-        working thinking-level supports-thinking available-thinking-levels
-        default-thinking-level on-save-thinking-level model-thinking-levels
-        bash-mode? tools-expanded? bash-cards bash-jobs-chan bash-abort-chan
-        bash-handler record-sink session-name provider model models
-        default-model on-save-model tool-cards resume-sessions no-session?
-        scroll-view wheel-accelerator steering-chan follow-up-chan
-        steering-pending follow-up-pending thinking-card assistant-card
-        hide-thinking? on-save-hide-thinking selection flash tokens
-        rendered-frame dock-length working-border-row skills
+        completion completion-cwd completion-query footer queue handler
+        jobs-chan event-chan abort-chan working thinking-level supports-thinking
+        available-thinking-levels default-thinking-level on-save-thinking-level
+        model-thinking-levels bash-mode? tools-expanded? bash-cards
+        bash-jobs-chan bash-abort-chan bash-handler record-sink session-name
+        provider model models default-model on-save-model tool-cards
+        resume-sessions no-session? scroll-view wheel-accelerator steering-chan
+        follow-up-chan steering-pending follow-up-pending thinking-card
+        assistant-card hide-thinking? on-save-hide-thinking selection flash
+        tokens rendered-frame dock-length working-border-row skills
         enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count
@@ -80,7 +95,9 @@
       (history-count %pi-app-history-count %pi-app-history-count-set!)
       (editor pi-app-editor %pi-app-editor-set!)
       (active-selector pi-app-active-selector %pi-app-active-selector-set!)
-      (slash-command-menu pi-app-slash-command-menu %pi-app-slash-command-menu-set!)
+      (completion %pi-app-completion %pi-app-completion-set!)
+      (completion-cwd pi-app-completion-cwd)
+      (completion-query pi-app-completion-query)
       (footer %pi-app-footer)
       (queue pi-app-queue)
       (handler %pi-app-handler)
