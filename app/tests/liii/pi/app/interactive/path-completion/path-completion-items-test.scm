@@ -10,6 +10,7 @@
 ;; ----
 ;; 候选关联表列表；无法读取时为空。
 (import (scheme base)
+  (only (liii subprocess) run)
   (liii check)
   (liii os)
   (liii path)
@@ -39,8 +40,8 @@
     (check (names (local "src/mai")) => (list (local "src/main.scm")))
     (check (names "absent/") => '())
     (unless (os-windows?)
-      (os-call (string-append "ln -s ui '" (local "src/link") "'"))
-      (os-call (string-append "ln -s absent '" (local "src/broken") "'"))
+      (check (run "ln -s ui src/link" :cwd root :timeout 5) => 0)
+      (check (run "ln -s absent src/broken" :cwd root :timeout 5) => 0)
       (check
         (cdr (assoc 'directory? (car (path-completion-items root root "src/link"))))
         =>
@@ -48,12 +49,13 @@
       ) ;check
       (check (names "src/brok") => '("src/broken"))
       (unless (equal? (getlogin) "root")
-        (dynamic-wind (lambda () (g_chmod (local "src/ui") 0))
+        (dynamic-wind (lambda () (check (run "chmod 000 src/ui" :cwd root :timeout 5) => 0))
           (lambda () (check (names "src/ui/") => '()))
-          (lambda () (g_chmod (local "src/ui") 448))
+          (lambda () (check (run "chmod 700 src/ui" :cwd root :timeout 5) => 0))
         ) ;dynamic-wind
       ) ;unless
     ) ;unless
   ) ;lambda
 ) ;with-temp-dir
+
 (check-report)

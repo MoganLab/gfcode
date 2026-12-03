@@ -110,7 +110,11 @@ jobs:
             -H "Authorization: Bearer ${{ github.token }}" \
             https://api.github.com/repos/MoganLab/goldfish/releases/latest \
             | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'])")
-          echo "Latest goldfish release: $TAG"
+          # app 的原子写回需要 18.11.73；releases/latest 可能尚未包含该预发布版。
+          if [ "${{ matrix.domain }}" = app ] && dpkg --compare-versions "${TAG#v}" lt 18.11.73; then
+            TAG=v18.11.73
+          fi
+          echo "Installing Goldfish $TAG"
           curl -fsSL -o /tmp/goldfish.deb \
             "https://github.com/MoganLab/goldfish/releases/download/$TAG/goldfish-scheme-x86_64-$TAG.deb"
           apt-get install -y /tmp/goldfish.deb
