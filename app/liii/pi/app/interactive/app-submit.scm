@@ -18,7 +18,7 @@
     (liii pi app interactive state)
     (liii pi app interactive thinking)
     (liii pi app interactive bash)
-    (liii pi app interactive slash-command-menu)
+    (liii pi app interactive app-completion)
     (liii pi app interactive app-model)
     (liii pi app interactive app-thinking)
     (liii pi app interactive app-session)
@@ -106,18 +106,10 @@
 
     ;; bash 模式边框联动（对齐 pi onChange + updateEditorBorderColor）：
     ;; 文本（去前导空白后）以 ! 开头 → 绿色；否则恢复当前 thinking 级别颜色
-    ;; 测试会以 mock app 调用本函数，pi-app? 防御不可省略
+    ;; 补全由编辑器行与逻辑光标决定；bash 边框仍按整段输入更新。
     (define (%pi-app-editor-on-change app ed text)
-      (let ((bash? (%starts-with-char? (string-trim-left text) #\!))
-            (matches (pi-slash-command-matches text
-                       (if (pi-app? app) (pi-app-skills app) '())
-                       (if (pi-app? app) (pi-app-enable-skill-commands? app) #t)
-                     ) ;pi-slash-command-matches
-            ) ;matches
-           ) ;
-        (%pi-app-slash-command-menu-set! app
-          (and matches (make-pi-slash-command-menu matches))
-        ) ;%pi-app-slash-command-menu-set!
+      (let ((bash? (%starts-with-char? (string-trim-left text) #\!)))
+        (completion-update! app ed 'natural)
         (%pi-app-bash-mode?-set! app bash?)
         (editor-set-border-color! ed
           (if bash?

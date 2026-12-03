@@ -59,6 +59,7 @@
     (liii pi app interactive app-model)
     (liii pi app interactive app-resume)
     (liii pi app interactive app-submit)
+    (liii pi app interactive app-completion)
     (liii pi app interactive app-mouse)
     (liii pi app interactive common)
     (liii pi app interactive header)
@@ -103,33 +104,13 @@
       ) ;let
     ) ;define
 
-    (define (%pi-app-complete-command! app menu ed)
-      (let ((item (select-list-selected-item menu)))
-        (when item
-          (let ((completed (string-append "/" (cdr (assoc 'value item)) " ")))
-            (editor-set-text! ed completed)
-            (editor-set-cursor! ed 0 (string-length completed))
-          ) ;let
-        ) ;when
-      ) ;let
-    ) ;define
-
-    (define (%pi-app-submit-command! app menu)
-      (let ((item (select-list-selected-item menu)))
-        (when item
-          (%pi-app-slash-command-menu-set! app #f)
-          (pi-app-submit! app (string-append "/" (cdr (assoc 'value item))))
-        ) ;when
-      ) ;let
-    ) ;define
-
     ;; 输入分发：命令菜单激活时处理选择键，其余输入仍交给编辑器；
     ;; thinking 选择器优先，与既有主循环行为一致；
     ;; Windows 使用 alt+q，其他平台使用 alt+enter 排队 follow-up；
     ;; busy 时等运行结束，空闲时等同回车。
     (define* (pi-app-handle-input! app key (is-windows (os-windows?)))
       (let ((selector (pi-app-active-selector app))
-            (menu (pi-app-slash-command-menu app))
+            (menu (pi-app-completion-menu app))
             (ed (pi-app-editor app))
            ) ;
         (cond (selector (component-handle-input selector key))
@@ -144,15 +125,7 @@
                  #t
                ) ;let
               ) ;
-              (menu (case key
-                     ((escape) (%pi-app-slash-command-menu-set! app #f) #t)
-                     ((up down) (component-handle-input menu key))
-                     ((tab) (%pi-app-complete-command! app menu ed) #t)
-                     ((enter) (%pi-app-submit-command! app menu) #t)
-                     (else (component-handle-input ed key))
-                    ) ;case
-              ) ;menu
-              (else (component-handle-input ed key))
+              (else (completion-input! app ed key pi-app-submit!))
         ) ;cond
       ) ;let
     ) ;define*
@@ -264,6 +237,8 @@
                (skills '())
                (enable-skill-commands #t)
                (thinking-level-explicit #f)
+               (cwd (getcwd))
+               (completion-query #f)
              ) ;make-pi-app
       (let* ((actual-term (or terminal (make-standard-terminal)))
              ;; 全屏模式：备用屏整帧渲染，内容不随终端滚动
@@ -323,6 +298,8 @@
                     #f
                     #f
                     #f
+                    cwd
+                    completion-query
                     footer
                     queue
                     handler

@@ -134,7 +134,7 @@
                  (%pi-split-lines (component-render (%pi-app-footer app) w))
                ) ;append
              ) ;footer-lines
-             (menu (and (not active-selector) (pi-app-slash-command-menu app)))
+             (menu (and (not active-selector) (pi-app-completion-menu app)))
              (menu-lines (if menu (%pi-split-lines (component-render menu w)) '()))
              (n-footer (length footer-lines))
              (n-menu (length menu-lines))
