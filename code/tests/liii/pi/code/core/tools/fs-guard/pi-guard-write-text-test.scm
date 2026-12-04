@@ -49,9 +49,10 @@
   (catch #t
     thunk
     (lambda (tag . info)
-      (cond ((and (pair? info) (pair? (car info)) (string? (caar info))) (caar info))
-            ((and (pair? info) (string? (car info))) (car info))
-            (else "")
+      (cond
+       ((and (pair? info) (pair? (car info)) (string? (caar info))) (caar info))
+       ((and (pair? info) (string? (car info))) (car info))
+       (else "")
       ) ;cond
     ) ;lambda
   ) ;catch

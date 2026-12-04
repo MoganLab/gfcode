@@ -25,6 +25,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 只读属性开关：Windows 用 attrib，POSIX 用 chmod
+
 (define (%set-readonly p on?)
   (if (os-windows?)
     (os-call (string-append "attrib " (if on? "+R" "-R") " \"" p "\""))
@@ -33,6 +34,7 @@
 ) ;define
 
 ;; 探测当前环境是否真的禁止写入（root 等会绕过权限）
+
 (define (%writable? p content)
   (let ((r (path-write-text (path p) content)))
     (and (exact-integer? r) (>= r 0))
