@@ -21,6 +21,7 @@
     (liii pi ai config runtime)
     (liii pi ai models)
     (liii pi code core tools truncate)
+    (liii pi code core tools fs-guard)
   ) ;import
   (export pi-read-schema pi-execute-read pi-arg-ref pi-resolve-path pi-abs-path
     pi-keyword-value pi-get-agent-dir pi-get-session-agent-dir gf-get-config-dir
@@ -337,8 +338,8 @@
       ) ;catch
     ) ;define
 
-    (define (%execute-read-image abs-path opts mime)
-      (let* ((bytes (path-read-bytes (path abs-path)))
+    (define (%execute-read-image abs-path raw-path opts mime)
+      (let* ((bytes (pi-guard-read-bytes abs-path raw-path "read"))
              (b64 (utf8->string (bytevector-base64-encode bytes)))
              (opt-model (pi-keyword-value :model opts #f))
              (opt-cfg (pi-keyword-value :config opts #f))
@@ -365,7 +366,7 @@
     ) ;define
 
     (define (%execute-read-text abs-path raw-path offset limit)
-      (let* ((file-text (path-read-text (path abs-path)))
+      (let* ((file-text (pi-guard-read-text abs-path raw-path "read"))
              (all-lines (pi-split-lines file-text))
              (total-lines (length all-lines))
              (start-line (if offset (max 0 (- offset 1)) 0))
@@ -415,9 +416,11 @@
           (when (path-dir? (path abs-path))
             (error 'error (string-append "Not a file: " raw-path))
           ) ;when
+          ;; 对齐 pi 的 fsAccess(R_OK)：不可读时早失败，给出清晰错误
+          (pi-guard-access abs-path raw-path "read" 'R_OK)
           (let ((mime (%detect-image-mime-type abs-path)))
             (if mime
-              (%execute-read-image abs-path opts mime)
+              (%execute-read-image abs-path raw-path opts mime)
               (%execute-read-text abs-path raw-path offset limit)
             ) ;if
           ) ;let

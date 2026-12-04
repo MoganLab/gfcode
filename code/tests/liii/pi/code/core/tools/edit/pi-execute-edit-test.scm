@@ -16,12 +16,28 @@
 (import (liii check)
   (liii string)
   (liii path)
+  (liii os)
   (liii pi code core tools edit)
   (liii pi code core tools)
   (scheme file)
 ) ;import
 
 (check-set-mode! 'report-failed)
+
+;; 只读属性开关：Windows 用 attrib，POSIX 用 chmod
+(define (%set-readonly p on?)
+  (if (os-windows?)
+    (os-call (string-append "attrib " (if on? "+R" "-R") " \"" p "\""))
+    (os-call (string-append "chmod " (if on? "a-w" "u+w") " \"" p "\""))
+  ) ;if
+) ;define
+
+;; 探测当前环境是否真的禁止写入（root 等会绕过权限）
+(define (%writable? p content)
+  (let ((r (path-write-text (path p) content)))
+    (and (exact-integer? r) (>= r 0))
+  ) ;let
+) ;define
 
 ;; pi-execute-edit
 ;; 执行 edit 工具，在文件中精确替换一个或多个代码块。
@@ -40,7 +56,8 @@
 ;; 返回值
 ;; ----
 ;; string
-;; 替换成功后的提示文本。oldText 缺失、命中多次、编辑区域重叠或内容未变化时抛出错误。
+;; 替换成功后的提示文本。oldText 缺失、命中多次、编辑区域重叠、内容未变化，
+;; 或文件无写入权限（只读 / ACL 拒绝）时抛出错误。
 ;;
 ;; 示例
 ;; ----
@@ -178,5 +195,34 @@
   ) ;check-catch
   (delete-file test-edit-file)
 ) ;let
+
+;; 只读文件：写入失败必须报错，而不是返回 "Successfully replaced ..."
+(let* ((target (path->string (path-join (path-temp-dir) "test-pi-edit-readonly.txt")))
+       (content "hello old text")
+       (_ (if (file-exists? target) (delete-file target)))
+       (_ (path-write-text (path target) content))
+      ) ;
+  (%set-readonly target #t)
+  (if (%writable? target content)
+    (begin
+      (%set-readonly target #f)
+      (display "skip: read-only not enforced in this environment")
+      (newline)
+    ) ;begin
+    (begin
+      (check-catch 'error
+        (pi-execute-edit
+          (list (cons "path" target)
+            (cons "edits" (list (list (cons "oldText" "old") (cons "newText" "new"))))
+          ) ;list
+        ) ;pi-execute-edit
+      ) ;check-catch
+      ;; 失败时文件内容保持不变
+      (check (path-read-text (path target)) => content)
+      (%set-readonly target #f)
+    ) ;begin
+  ) ;if
+  (if (file-exists? target) (delete-file target))
+) ;let*
 
 (check-report)
