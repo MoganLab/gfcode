@@ -233,6 +233,8 @@
                           ) ;if
                     ) ;base
                    ) ;
+               ((%pi-app-completion-jobs app) 'cancel)
+               (%pi-app-completion-set! app #f)
                ;; 先按目标会话重建可见历史（只读，不重放事件、不执行工具）：
                ;; 重建失败时保留当前界面并提示错误，绝不先清空旧历史
                (when (and (string? path) (file-exists? path))

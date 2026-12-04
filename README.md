@@ -38,6 +38,12 @@ Verify:
 gf help | grep pi
 ```
 
+## Paths in the interactive editor
+
+In `gf pi`, type `@name` to search from the launch directory. Enter accepts a file into the editor; press Enter again to send the text. This is a path reference, not a CLI attachment: it does not read the file. Install `fd` (`fdfind` on some distributions) for recursive search. Tab completes local paths without `fd`, including in `!` and `!!` commands. Escape dismisses a pending search or menu without aborting the agent.
+
+The editor requires Goldfish with `editor-replace-range!` (minimum verified revision `b045280c7`; stock 18.11.72 is insufficient).
+
 ## Code Review
 
 Use `/review` in interactive mode or `gf pi --code-review` from the command line. The reviewer can use Bash to inspect changes. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
