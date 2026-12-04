@@ -5,8 +5,8 @@
 - [`responses-build-messages`](responses-build-messages-test.scm)：将会话消息转换为 input 向量。
 - [`responses-cache-optimization`](responses-cache-optimization-test.scm)：回归：跨轮追加时缓存前缀保持稳定。
 - [`responses-clamp-prompt-cache-key`](responses-clamp-prompt-cache-key-test.scm)：最多保留前 64 个字符；#f 原样返回。
-- [`responses-resolve-prompt-cache-key`](responses-resolve-prompt-cache-key-test.scm)：对官方端点返回会话缓存键；第三方端点不启用。
-- [`responses-build-request-body`](responses-build-request-body-test.scm)：返回请求体；仅正整数限额对应 max_output_tokens 字段。
+- [`responses-resolve-prompt-cache-key`](responses-resolve-prompt-cache-key-test.scm)：对所有端点返回缓存键，优先使用会话标识，否则根据系统提示生成。
+- [`responses-build-request-body`](responses-build-request-body-test.scm)：返回请求体；仅正整数限额对应 max\_output\_tokens 字段。
 - [`responses-build-tool-declarations`](responses-build-tool-declarations-test.scm)：返回按输入顺序排列的扁平 function 声明，保留参数 schema。
 
 ```bash

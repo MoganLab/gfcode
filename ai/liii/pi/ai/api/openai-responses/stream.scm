@@ -363,7 +363,10 @@
              (tool-resolver (or (pi-cfg-ref config 'tool-resolver) (lambda (name) #f)))
              (tool-decls (responses-build-tool-declarations-from-names eff-tool-names tool-resolver)
              ) ;tool-decls
-             (prompt-cache-key (responses-resolve-prompt-cache-key base-url (pi-cfg-ref config 'session-id))
+             (prompt-cache-key (responses-resolve-prompt-cache-key base-url
+                                 (pi-cfg-ref config 'session-id)
+                                 system-instruction
+                               ) ;responses-resolve-prompt-cache-key
              ) ;prompt-cache-key
              (openai-msgs (responses-build-messages messages system-instruction))
              (req-body (responses-build-request-body model-id

@@ -251,7 +251,10 @@
                      (responses-build-tool-declarations-from-names eff-tool-names tool-resolver)
                     ) ;
                     ((prompt-cache-key)
-                     (responses-resolve-prompt-cache-key base-url (pi-cfg-ref config 'session-id))
+                     (responses-resolve-prompt-cache-key base-url
+                       (pi-cfg-ref config 'session-id)
+                       system-instruction
+                     ) ;responses-resolve-prompt-cache-key
                     ) ;
                     ((openai-msgs) (responses-build-messages messages system-instruction))
                     ((req-body)

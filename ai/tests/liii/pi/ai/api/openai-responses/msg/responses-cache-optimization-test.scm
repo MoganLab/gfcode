@@ -84,25 +84,25 @@
   (check (cdr (assoc "name" (cadr d1))) => "b")
 ) ;let*
 
-;; 5) prompt_cache_key 解析：仅官方端点注入（第三方兼容端点保守不注入）
-(check (responses-resolve-prompt-cache-key "https://api.openai.com/v1" "sess")
-  =>
-  "sess"
-) ;check
-(check (responses-resolve-prompt-cache-key "https://proxy.example.com/v1" "sess")
-  =>
-  #f
-) ;check
-(check (responses-resolve-prompt-cache-key "https://api.openai.com/v1" #f)
-  =>
-  #f
-) ;check
-(check (responses-resolve-prompt-cache-key "https://api.openai.com/v1" "")
-  =>
-  #f
-) ;check
+;; 5) 真实变化的工具结果不能被旧前缀覆盖。
+(let* ((turn
+         (lambda (out)
+           (responses-build-messages
+             (list (pi-user-message "q")
+               (pi-tool-result-message "call" "read" (list (pi-text-block out)))
+             ) ;list
+             "sys"
+           ) ;responses-build-messages
+         ) ;lambda
+       ) ;turn
+       (a (turn "old"))
+       (b (turn "new"))
+      ) ;
+  (check (vector-ref a 1) => (vector-ref b 1))
+  (check (cdr (assoc "output" (vector-ref b 2))) => "new")
+) ;let*
 
-;; 6) prompt_cache_key 超长截断到 64
+;; 6) prompt_cache_key 长会话标识对应的摘要长度为 64
 (let ((long-key (make-string 100 #\a)))
   (check (string-length (responses-resolve-prompt-cache-key "https://api.openai.com/v1" long-key)
          ) ;string-length

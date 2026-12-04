@@ -19,6 +19,7 @@
   (import (scheme base)
     (liii string)
     (liii json)
+    (liii hashlib)
     (liii list)
     (liii pi ai message)
     (liii pi ai tools definition)
@@ -390,19 +391,17 @@
     ) ;define
 
     ;; prompt_cache_key 是把同一会话的请求路由到同一缓存实例的提示（非保证）。
-    ;; 仅对 OpenAI 官方端点注入：第三方兼容端点对未知字段可能报错，与
-    ;; openai-completions 保持一致的保守策略。缓存命中主要靠 input 前缀稳定，
-    ;; 不依赖此字段。
-    (define (responses-resolve-prompt-cache-key base-url session-id)
-      (if (and (string? base-url)
-            (string-contains? base-url "api.openai.com")
-            (string? session-id)
-            (> (string-length session-id) 0)
-          ) ;and
-        (responses-clamp-prompt-cache-key session-id)
-        #f
-      ) ;if
-    ) ;define
+    ;; 保留 base-url 参数以兼容已有调用；所有 Responses 端点采用同一策略。
+    (define* (responses-resolve-prompt-cache-key base-url session-id (system-instruction #f))
+      (sha256
+        (if (and (string? session-id) (not (string-null? session-id)))
+          (string-append "session:" session-id)
+          (string-append "prompt:"
+            (if (string? system-instruction) system-instruction "")
+          ) ;string-append
+        ) ;if
+      ) ;sha256
+    ) ;define*
 
     (define* (responses-build-request-body model-id
                messages
