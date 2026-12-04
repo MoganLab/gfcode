@@ -232,7 +232,13 @@
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)))
             (let* ((extra-hdrs (%responses-extra-headers config settings))
-                   (headers (responses-build-headers api-key extra-hdrs))
+                   (headers (responses-build-headers api-key
+                              extra-hdrs
+                              (pi-cfg-ref config 'session-id)
+                              provider
+                              url
+                            ) ;responses-build-headers
+                   ) ;headers
                    (stream-state (%init-responses-stream-state))
                    (idle-timed-out? #f)
                    (emitted? #f)

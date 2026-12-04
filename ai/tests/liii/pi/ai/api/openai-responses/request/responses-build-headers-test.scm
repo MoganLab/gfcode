@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (responses-build-headers api-key [extra-headers])
+;; (responses-build-headers api-key [extra-headers session-id provider url])
 ;;
 ;; 参数
 ;; ----
@@ -23,6 +23,23 @@
      ) ;
   (check (assoc "Authorization" headers) => #f)
   (check (cdr (assoc "authorization" headers)) => "Custom fixture")
+) ;let
+
+(let ((h (responses-build-headers #f
+           '(("SESSION-ID" . "custom"))
+           "sid"
+           "local"
+           "https://example.org"
+         ) ;responses-build-headers
+      ) ;h
+     ) ;
+  (check (assoc "session-id" h) => #f)
+  (check (cdr (assoc "SESSION-ID" h)) => "custom")
+  (check (cdr (assoc "x-client-request-id" h)) => "sid")
+) ;let
+(let ((h (responses-build-headers #f '() "sid" "openrouter" "https://example.org")))
+  (check (cdr (assoc "x-session-id" h)) => "sid")
+  (check (assoc "x-client-request-id" h) => #f)
 ) ;let
 
 (check-report)

@@ -154,6 +154,7 @@
              ) ;
           (check (pi-assistant-message-stop-reason resp) => "stop")
           (check (response-text resp) => "PONG")
+          (check (cdr (assoc 'cacheRead (pi-assistant-message-usage resp))) => 0)
         ) ;let
 
         ;; 流式：工具调用（首轮返回 function_call）
@@ -176,13 +177,13 @@
           ) ;let
         ) ;let*
 
-        ;; usage 映射结构可读（本地 stub 不注入 prompt_cache_key，
-        ;; 因为该字段仅对 api.openai.com 官方端点注入）
+        ;; stub 仅在收到非空缓存键时返回 6 个缓存 token。
         (let* ((cfg (make-config base-url (list (cons 'session-id "sess-123"))))
                (resp (responses-request cfg (list (pi-user-message "hi")) #f '() 10 #f))
               ) ;
           (check (pi-assistant-message? resp) => #t)
           (check (pi-assistant-message-stop-reason resp) => "stop")
+          (check (cdr (assoc 'cacheRead (pi-assistant-message-usage resp))) => 6)
         ) ;let*
       ) ;let
     ) ;when
