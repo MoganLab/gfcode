@@ -13,6 +13,8 @@
 (import (scheme base)
   (liii check)
   (liii string)
+  (liii time)
+  (liii pi app interactive app-completion)
   (liii os)
   (liii tempfile)
   (liii path)
@@ -40,6 +42,14 @@
     (define ed (pi-app-editor app))
     (define (key! k)
       (pi-app-handle-input! app k)
+      (let loop
+        ((left 400))
+        (completion-poll! app)
+        (when (and (> left 0) (%pi-app-completion app) (not (menu)))
+          (sleep 0.01)
+          (loop (- left 1))
+        ) ;when
+      ) ;let
     ) ;define
     (define (menu)
       (pi-app-completion-menu app)
@@ -64,8 +74,9 @@
       (%pi-app-active-selector-set! app selector)
       (key! 'down)
       (check (select-list-selected-index selector) => 1)
-      (check (select-list-selected-index (menu)) => 0)
+      (check (menu) => #f)
       (%pi-app-active-selector-set! app #f)
+      (key! 'tab)
     ) ;let
     (key! 'down)
     (key! 'page-down)

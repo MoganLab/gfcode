@@ -29,6 +29,7 @@
     (liii pi app interactive app-events)
     (liii pi app interactive app-thinking)
     (liii pi app interactive session-selector)
+    (liii pi app interactive app-completion)
     (liii pi app interactive common)
   ) ;import
   (begin
@@ -139,6 +140,12 @@
       ) ;let
     ) ;define
 
+    (define (idle-sleep! app q)
+      (let ((ms (min ((%pi-app-completion-jobs app) 'delay) (if (pi-queue-busy? q) 10 50)))
+           ) ;
+        (sleep (/ ms 1000.0))
+      ) ;let
+    ) ;define
     (define* (pi-app-run app
                (initial-msg "")
                (rest-msgs '())
@@ -176,6 +183,9 @@
               (pi-worker-spawn-poll-errors!)
               ;; 优先轮询来自后台 Worker 的事件流上屏；随后检测终端缩放
               (pi-app-poll-events! app)
+              (when (completion-poll! app)
+                (pi-app-render! app)
+              ) ;when
               (%pi-app-handle-resize! app)
               (let ((k (terminal-poll-key term)))
                 (cond
@@ -222,7 +232,7 @@
                   ;;   以 aborted 结算）；队列空闲：仅撤回至 editor；
                   ;;   ! 命令运行中：另发 bash 中止信号（abortBash 语义）
                   ((and (not (pi-app-active-selector app))
-                     (not (pi-app-completion-menu app))
+                     (not (%pi-app-completion app))
                      (eq? k 'escape)
                    ) ;and
                    (pi-app-handle-escape! app)
@@ -329,7 +339,7 @@
                        (pi-app-render! app)
                      ) ;when
                      (unless step
-                       (sleep (if (pi-queue-busy? q) 0.01 0.05))
+                       (idle-sleep! app q)
                      ) ;unless
                    ) ;let*
                    (loop)
@@ -343,6 +353,7 @@
             ;; 退出清理（顺序重要）：
             ;; 1. 先中止在途 agent 任务：worker 线程阻塞在 LLM HTTP 请求上，
             ;;    进程退出会 join go 线程池，不中止就会等到 provider 超时才退出
+            ((%pi-app-completion-jobs app) 'close)
             (dismiss-questionnaire! app #f)
             (chan-close! (%pi-app-display-jobs app))
             (let ((settled (pi-app-abort-inflight! app)))

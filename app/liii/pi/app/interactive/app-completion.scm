@@ -1,35 +1,82 @@
 (define-library (liii pi app interactive app-completion)
-  (export completion-update! completion-input!)
+  (export completion-update! completion-input! completion-poll!)
   (import (scheme base)
     (liii tui)
-    (liii path)
     (liii pi app interactive state)
     (liii pi app interactive slash-command-menu)
     (liii pi app interactive completion-context)
     (liii pi app interactive completion-edit)
-    (liii pi app interactive path-completion)
   ) ;import
   (begin
     (define (field obj k)
       (cdr (assoc k obj))
     ) ;define
-    (define (current? ed s)
-      (and (equal? (editor-lines ed) (field s 'lines))
+    (define (current? app ed s)
+      (and (eq? ed (pi-app-editor app))
+        (not (pi-app-active-selector app))
+        (equal? (field s 'cwd) (pi-app-completion-cwd app))
+        (or (not (assoc 'id s)) ((%pi-app-completion-jobs app) 'current? (field s 'id)))
+        (equal? (editor-lines ed) (field s 'lines))
         (equal? (editor-cursor ed) (list (field s 'row) (field s 'col)))
       ) ;and
     ) ;define
-    (define (path-items app req)
+    (define (cancel! app)
+     ((%pi-app-completion-jobs app) 'cancel)
+     (%pi-app-completion-set! app #f)
+    ) ;define
+    (define (completion-poll! app)
+      (let* ((jobs (%pi-app-completion-jobs app))
+             (s (%pi-app-completion app))
+             (ed (pi-app-editor app))
+            ) ;
+        (cond
+         ((and (pair? s) (not (current? app ed s))) (cancel! app) #t)
+         ((jobs 'poll)
+          =>
+          (lambda (r)
+            (and (pair? s)
+              (assoc 'id s)
+              (= (car r) (field s 'id))
+              (begin
+                (%pi-app-completion-set! app #f)
+                (case (cadr r)
+                      ((items) (install-items! app ed s (cddr r)))
+                      ((unavailable)
+                       (when (jobs 'warn?)
+                         (pi-app-flash! app "@ search requires fd or fdfind")
+                       ) ;when
+                      ) ;
+                ) ;case
+                #t
+              ) ;begin
+            ) ;and
+          ) ;lambda
+         ) ;
+         (else #f)
+        ) ;cond
+      ) ;let*
+    ) ;define
+    (define (install-items! app ed req items)
+      (when (pair? items)
+        (%pi-app-completion-set! app (cons (cons 'menu (make-select-list items 5)) req))
+        (when (and (eq? (field req 'reason) 'tab) (null? (cdr items)))
+          (accept! app ed #f)
+        ) ;when
+      ) ;when
+    ) ;define
+    (define (request-files! app ed req)
       (let ((query (pi-app-completion-query app)))
         (if query
-          (query req)
-          (path-completion-items (field req 'cwd)
-            (path-home)
-            (caddr (field req 'context))
-          ) ;path-completion-items
+          (install-items! app ed req (query req))
+          (let ((id ((%pi-app-completion-jobs app) 'request req)))
+            (when id
+              (%pi-app-completion-set! app (append `((menu . #f) (id . ,id)) req))
+            ) ;when
+          ) ;let
         ) ;if
       ) ;let
     ) ;define
-    (define (menu-for app req ctx)
+    (define (menu-for app ctx)
       (case (car ctx)
             ((command)
              (let ((matches (pi-slash-command-matches (cadr ctx)
@@ -41,11 +88,6 @@
                (and matches (make-pi-slash-command-menu matches))
              ) ;let
             ) ;
-            ((path)
-             (let ((items (path-items app req)))
-               (and (pair? items) (make-select-list items 5))
-             ) ;let
-            ) ;
             (else #f)
       ) ;case
     ) ;define
@@ -55,7 +97,7 @@
              (item (select-list-selected-item (field s 'menu)))
             ) ;
         (%pi-app-completion-set! app #f)
-        (when (and item (current? ed s))
+        (when (and item (current? app ed s))
           (let ((value (field item 'value)) (command? (eq? (car ctx) 'command)))
             (if (and execute command?)
               (execute app (string-append "/" value))
@@ -99,17 +141,15 @@
                         (col . ,(cadr pos))
                         (cwd . ,(pi-app-completion-cwd app)))
                  ) ;req
-                 (menu (and ctx (menu-for app req ctx)))
+                 (menu (and ctx (menu-for app ctx)))
                 ) ;
-            (%pi-app-completion-set! app (and menu (cons (cons 'menu menu) req)))
-            (when
-              (and menu
-                (eq? reason 'tab)
-                (eq? (car ctx) 'path)
-                (= 1 (length (select-list-items menu)))
-              ) ;and
-              (accept! app ed #f)
-            ) ;when
+            (cancel! app)
+            (unless (pi-app-active-selector app)
+              (cond
+                (menu (%pi-app-completion-set! app (cons (cons 'menu menu) req)))
+                ((and ctx (memq (car ctx) '(at-file path))) (request-files! app ed req))
+              ) ;cond
+            ) ;unless
           ) ;let*
         ) ;unless
       ) ;let
@@ -121,7 +161,7 @@
                (accept! app ed (and (eq? key 'enter) submit!))
                #t
               ) ;
-              ((and menu (eq? key 'escape)) (%pi-app-completion-set! app #f) #t)
+              ((and (%pi-app-completion app) (eq? key 'escape)) (cancel! app) #t)
               ((and menu (memq key '(up down))) (component-handle-input menu key))
               ((and menu (memq key '(page-up page-down)))
                (let ((delta (if (eq? key 'page-up) -5 5)))
@@ -133,8 +173,8 @@
               ) ;
               (else
                 (let* ((result (component-handle-input ed key)) (s (%pi-app-completion app)))
-                  (when (and s (not (current? ed s)))
-                    (%pi-app-completion-set! app #f)
+                  (when (and s (not (current? app ed s)))
+                    (cancel! app)
                   ) ;when
                   result
                 ) ;let*

@@ -60,6 +60,7 @@
     (liii pi app interactive app-resume)
     (liii pi app interactive app-submit)
     (liii pi app interactive app-completion)
+    (liii pi app interactive completion-jobs)
     (liii pi app interactive app-mouse)
     (liii pi app interactive common)
     (liii pi app interactive header)
@@ -239,6 +240,7 @@
                (thinking-level-explicit #f)
                (cwd (getcwd))
                (completion-query #f)
+               (completion-jobs (make-completion-jobs))
              ) ;make-pi-app
       (let* ((actual-term (or terminal (make-standard-terminal)))
              ;; 全屏模式：备用屏整帧渲染，内容不随终端滚动
@@ -300,6 +302,7 @@
                     #f
                     cwd
                     completion-query
+                    completion-jobs
                     footer
                     queue
                     handler

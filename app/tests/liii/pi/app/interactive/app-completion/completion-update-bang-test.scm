@@ -29,7 +29,7 @@
               (pi-app-handle-input! app 'tab)
               (check (editor-text ed) => s)
             ) ;lambda
-    '("/zzz" "/tmp/fi" "/model " "/model @edi")
+    '("/zzz" "/tmp/fi" "/model ")
   ) ;for-each
   (editor-set-text! ed "line\n/tmp/fi")
   (editor-set-cursor! ed 1 7)
