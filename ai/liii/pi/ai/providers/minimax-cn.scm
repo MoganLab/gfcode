@@ -47,7 +47,14 @@
     ) ;define
 
     (define PI_MINIMAX_CN_BUILTIN_MODELS
-      '((("id" . "MiniMax-M3.1-Flash")
+      '((("id" . "MiniMax-M4")
+         ("name" . "MiniMax M4")
+         ("baseUrl" . "https://api.minimax.cn/anthropic")
+         ("contextWindow" . 1000000)
+         ("maxTokens" . 4096)
+         ("reasoning" . #t)
+         ("input" "text" "image"))
+        (("id" . "MiniMax-M3.1-Flash")
          ("name" . "MiniMax-M3.1-Flash")
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 1000000)

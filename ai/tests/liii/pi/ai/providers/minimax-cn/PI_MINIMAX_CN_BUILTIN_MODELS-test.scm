@@ -19,6 +19,16 @@
 (check-set-mode! 'report-failed)
 
 (check-true (pair? PI_MINIMAX_CN_BUILTIN_MODELS))
-(check (length PI_MINIMAX_CN_BUILTIN_MODELS) => 4)
+(check (length PI_MINIMAX_CN_BUILTIN_MODELS) => 5)
+
+(let ((m4 (car PI_MINIMAX_CN_BUILTIN_MODELS)))
+  (check (cdr (assoc "id" m4)) => "MiniMax-M4")
+  (check (cdr (assoc "name" m4)) => "MiniMax M4")
+  (check (cdr (assoc "baseUrl" m4)) => "https://api.minimax.cn/anthropic")
+  (check (cdr (assoc "input" m4)) => '("text" "image"))
+  (check (cdr (assoc "reasoning" m4)) => #t)
+  (check (cdr (assoc "contextWindow" m4)) => 1000000)
+  (check (cdr (assoc "maxTokens" m4)) => 4096)
+) ;let
 
 (check-report)
