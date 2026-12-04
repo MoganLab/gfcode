@@ -13,6 +13,7 @@
     (scheme write)
     (scheme process-context)
     (liii go)
+    (liii uuid)
     (liii list)
     (liii string)
     (liii path)
@@ -123,11 +124,8 @@
       ) ;let*
     ) ;define
 
-    (define (%worker-cfg-with-session-id cfg session-file)
-      (if (string? session-file)
-        (%cfg-override cfg (list (cons 'session-id session-file)))
-        cfg
-      ) ;if
+    (define (%worker-cfg-with-session-id cfg id)
+      (if (string? id) (%cfg-override cfg (list (cons 'session-id id))) cfg)
     ) ;define
 
     (define* (pi-tui-run-worker parsed
@@ -146,7 +144,7 @@
             (lambda ()
               (%worker-assert-cred! run-cfg)
               (run-session-flow parsed
-                (%worker-cfg-with-session-id run-cfg session-file)
+                run-cfg
                 user-text
                 emit
                 (lambda (res-msgs) (emit 'worker_job_finished))
@@ -432,7 +430,7 @@
         (pi-extension-notify-set! (lambda (msg) (pi-tui-send-event! event-chan (list 'tps_report msg)) #t)
         ) ;pi-extension-notify-set!
         (let loop
-          ((current-cfg cfg) (run-id 1))
+          ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
           (let ((job (chan-recv! jobs-chan)))
             (when (and job (not (eof-object? job)))
               (loop (pi-worker-handle-job job parsed current-cfg sfile-box

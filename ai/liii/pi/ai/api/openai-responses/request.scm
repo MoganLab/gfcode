@@ -68,7 +68,12 @@
       ) ;let*
     ) ;define
 
-    (define* (responses-build-headers api-key (extra-headers '()))
+    (define* (responses-build-headers api-key
+               (extra-headers '())
+               (session-id #f)
+               (provider #f)
+               (url "")
+             ) ;responses-build-headers
       (unless (or (string? api-key) (not api-key))
         (type-error "responses-build-headers: api-key must be a string or #f" api-key)
       ) ;unless
@@ -98,7 +103,16 @@
                 (find (lambda (extra) (string-ci=? (car h) (car extra))) extras)
               ) ;not
             ) ;lambda
-            base
+            (append base
+              (cond
+               ((or (not (string? session-id)) (string-null? session-id)) '())
+               ((or (equal? provider "openrouter") (string-contains? url "openrouter.ai"))
+                (list (cons "x-session-id" session-id))
+               ) ;
+               (else (list (cons "session-id" session-id) (cons "x-client-request-id" session-id))
+               ) ;else
+              ) ;cond
+            ) ;append
           ) ;filter
           extras
         ) ;append
@@ -251,10 +265,7 @@
                      (responses-build-tool-declarations-from-names eff-tool-names tool-resolver)
                     ) ;
                     ((prompt-cache-key)
-                     (responses-resolve-prompt-cache-key base-url
-                       (pi-cfg-ref config 'session-id)
-                       system-instruction
-                     ) ;responses-resolve-prompt-cache-key
+                     (responses-resolve-prompt-cache-key base-url (pi-cfg-ref config 'session-id))
                     ) ;
                     ((openai-msgs) (responses-build-messages messages system-instruction))
                     ((req-body)
@@ -270,7 +281,13 @@
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)))
             (let* ((extra-hdrs (%responses-extra-headers config settings))
-                   (headers (responses-build-headers api-key extra-hdrs))
+                   (headers (responses-build-headers api-key
+                              extra-hdrs
+                              (pi-cfg-ref config 'session-id)
+                              provider
+                              url
+                            ) ;responses-build-headers
+                   ) ;headers
                    (resp (%post-responses url req-json-str headers proxy-alist timeout))
                    (status (or (%resp-field resp 'status-code) 0))
                    (body-str (or (%resp-field resp 'text) ""))

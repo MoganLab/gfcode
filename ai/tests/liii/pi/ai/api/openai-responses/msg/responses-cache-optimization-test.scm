@@ -102,7 +102,7 @@
   (check (cdr (assoc "output" (vector-ref b 2))) => "new")
 ) ;let*
 
-;; 6) prompt_cache_key 长会话标识对应的摘要长度为 64
+;; 6) prompt_cache_key 长会话标识截断为 64 字符
 (let ((long-key (make-string 100 #\a)))
   (check (string-length (responses-resolve-prompt-cache-key "https://api.openai.com/v1" long-key)
          ) ;string-length

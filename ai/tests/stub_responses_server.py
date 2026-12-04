@@ -156,6 +156,10 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(401, {"error": {"message": "invalid api key", "type": "auth"}})
             return
         req = self._read_json()
+        sid = self.headers.get("session-id")
+        if req.get("prompt_cache_key") != (sid[:64] if sid else None) or self.headers.get("x-client-request-id") != sid:
+            self._reply(400, {"error": {"message": "session headers and cache key must agree"}})
+            return
         if req.get("stream"):
             self._stream(req)
         else:

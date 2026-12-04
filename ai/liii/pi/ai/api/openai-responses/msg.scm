@@ -19,7 +19,6 @@
   (import (scheme base)
     (liii string)
     (liii json)
-    (liii hashlib)
     (liii list)
     (liii pi ai message)
     (liii pi ai tools definition)
@@ -392,16 +391,12 @@
 
     ;; prompt_cache_key 是把同一会话的请求路由到同一缓存实例的提示（非保证）。
     ;; 保留 base-url 参数以兼容已有调用；所有 Responses 端点采用同一策略。
-    (define* (responses-resolve-prompt-cache-key base-url session-id (system-instruction #f))
-      (sha256
-        (if (and (string? session-id) (not (string-null? session-id)))
-          (string-append "session:" session-id)
-          (string-append "prompt:"
-            (if (string? system-instruction) system-instruction "")
-          ) ;string-append
-        ) ;if
-      ) ;sha256
-    ) ;define*
+    (define (responses-resolve-prompt-cache-key base-url session-id)
+      (and (string? session-id)
+        (not (string-null? session-id))
+        (responses-clamp-prompt-cache-key session-id)
+      ) ;and
+    ) ;define
 
     (define* (responses-build-request-body model-id
                messages

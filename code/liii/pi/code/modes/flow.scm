@@ -313,12 +313,17 @@
                        (setup-session-file-with-name parsed cfg cwd)
                      ) ;if
                     ) ;
+                    ((cfg)
+                     (pi-cfg-set cfg
+                       'session-id
+                       (if sfile (read-session-id sfile) (or (pi-cfg-ref cfg 'session-id) (uuid7)))
+                     ) ;pi-cfg-set
+                    ) ;
                     ((cfg) (bind-extension-runtime cfg sfile))
                     ((context session-state) (%session-context parsed sfile sdir session-file cfg))
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
                    ) ;
-        ;; Session flows dispatch agent_end after persisting the assistant reply.
         (define run-cfg (pi-cfg-set cfg 'defer-agent-end? #t))
         (for-each display-stderr warnings)
         (let ((prompts (append (if (string-null? initial-msg) '() (list initial-msg)) rest-msgs)

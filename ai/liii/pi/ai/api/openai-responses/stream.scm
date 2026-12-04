@@ -232,7 +232,13 @@
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)))
             (let* ((extra-hdrs (%responses-extra-headers config settings))
-                   (headers (responses-build-headers api-key extra-hdrs))
+                   (headers (responses-build-headers api-key
+                              extra-hdrs
+                              (pi-cfg-ref config 'session-id)
+                              provider
+                              url
+                            ) ;responses-build-headers
+                   ) ;headers
                    (stream-state (%init-responses-stream-state))
                    (idle-timed-out? #f)
                    (emitted? #f)
@@ -363,10 +369,7 @@
              (tool-resolver (or (pi-cfg-ref config 'tool-resolver) (lambda (name) #f)))
              (tool-decls (responses-build-tool-declarations-from-names eff-tool-names tool-resolver)
              ) ;tool-decls
-             (prompt-cache-key (responses-resolve-prompt-cache-key base-url
-                                 (pi-cfg-ref config 'session-id)
-                                 system-instruction
-                               ) ;responses-resolve-prompt-cache-key
+             (prompt-cache-key (responses-resolve-prompt-cache-key base-url (pi-cfg-ref config 'session-id))
              ) ;prompt-cache-key
              (openai-msgs (responses-build-messages messages system-instruction))
              (req-body (responses-build-request-body model-id

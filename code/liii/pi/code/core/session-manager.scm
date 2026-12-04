@@ -31,11 +31,12 @@
   ) ;import
   (export encode-cwd-to-session-dirname get-session-dir get-sessions-root
     make-session-file-path resolve-session-dir read-session-history
-    append-session-entry! append-session-entry-at-leaf! find-latest-session-file
-    save-session-header! save-session-message! setup-session-file
-    setup-initial-messages persist-new-messages! find-last-session-message-id
-    pi-normalize-session-msg append-bash-execution! append-session-state-entry!
-    resolve-resume-session-file assoc pi-entry-to-context-messages
+    read-session-id append-session-entry! append-session-entry-at-leaf!
+    find-latest-session-file save-session-header! save-session-message!
+    setup-session-file setup-initial-messages persist-new-messages!
+    find-last-session-message-id pi-normalize-session-msg append-bash-execution!
+    append-session-state-entry! resolve-resume-session-file assoc
+    pi-entry-to-context-messages
   ) ;export
   (begin
 
@@ -234,6 +235,23 @@
         (path->string (path-join session-dir (string-append safe-time "_" session-id ".jsonl"))
         ) ;path->string
       ) ;let
+    ) ;define
+
+    ;; 会话可改名或移动，读取 Pi v3 首行的 id，不从文件路径推断。
+    (define (read-session-id file)
+      (call-with-input-file file
+        (lambda (port)
+          (let* ((line (read-line port))
+                 (header (and (string? line) (json->pi-session-entry (string->json line))))
+                 (id (and (pi-session-header-entry? header) (pi-session-header-entry-id header)))
+                ) ;
+            (unless (and (string? id) (not (string-null? id)))
+              (value-error "read-session-id: expected session header with nonempty id")
+            ) ;unless
+            id
+          ) ;let*
+        ) ;lambda
+      ) ;call-with-input-file
     ) ;define
 
     ;; header 用 record + pi-session-entry->json 构造：cwd 在 Windows 上含反斜杠，

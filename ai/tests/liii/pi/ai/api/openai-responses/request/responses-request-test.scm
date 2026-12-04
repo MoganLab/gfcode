@@ -154,7 +154,7 @@
              ) ;
           (check (pi-assistant-message-stop-reason resp) => "stop")
           (check (response-text resp) => "PONG")
-          (check (cdr (assoc 'cacheRead (pi-assistant-message-usage resp))) => 6)
+          (check (cdr (assoc 'cacheRead (pi-assistant-message-usage resp))) => 0)
         ) ;let
 
         ;; 流式：工具调用（首轮返回 function_call）

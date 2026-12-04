@@ -35,6 +35,7 @@
              ) ;url
              (cfg
                `((provider . "local")
+                 (session-id . "stream-session")
                  (model-id . "test")
                  (model-meta (base-url . ,url))
                  (api-key . "test-key"))
