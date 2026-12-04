@@ -12,6 +12,7 @@
     (liii path)
     (liii os)
     (liii pi code core tools read)
+    (liii pi code core tools fs-guard)
   ) ;import
   (export pi-write-schema pi-execute-write)
   (begin
@@ -67,7 +68,13 @@
           (unless (path-exists? parent)
             (path-mkdir parent :parents #t :exist-ok #t)
           ) ;unless
-          (path-write-text (path abs-path) content)
+          (unless (path-dir? parent)
+            (error 'error
+              (string-append "Could not write file: " raw-path ". Error code: EACCES.")
+            ) ;error
+          ) ;unless
+          ;; 目标已存在且只读 / 无权限 / 被占用时，底层只返回 -1，必须转成工具错误
+          (pi-guard-write-text abs-path raw-path "write" content)
           (string-append "Successfully wrote to " raw-path)
         ) ;let*
       ) ;let*

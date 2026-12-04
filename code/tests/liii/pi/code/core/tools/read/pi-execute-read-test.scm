@@ -11,7 +11,10 @@
 ;;
 ;; 返回值
 ;; ------
-;; record?，工具结果
+;; record?，工具结果；底层读取失败（无读权限等）时抛出错误。
+;;
+;; 说明：不可读文件在 Windows 上难以稳定构造，本文件不做自动化断言，
+;; 相关守卫由 pi-guard-read-text / pi-guard-read-bytes 的测试覆盖。
 
 (import (liii check)
   (liii string)
