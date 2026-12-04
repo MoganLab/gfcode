@@ -42,7 +42,7 @@
 (check (length (find-provider-models "deepseek")) => 4)
 (check (length (find-provider-models "google")) => 24)
 (check (length (find-provider-models "kimi-coding")) => 5)
-(check (length (find-provider-models "minimax-cn")) => 4)
+(check (length (find-provider-models "minimax-cn")) => 5)
 (check (length (find-provider-models "ollama")) => 3)
 (check (length (find-provider-models "zai-coding-cn")) => 10)
 (check (length (find-provider-models "opencode")) => 27)
@@ -59,6 +59,7 @@
 (check-true (has-model? (find-provider-models "google") "gemini-3.8-flash"))
 (check-true (has-model? (find-provider-models "google") "gemini-4-hydrogen"))
 (check-true (has-model? (find-provider-models "kimi-coding") "kimi-for-coding"))
+(check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M4"))
 (check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M3.1-Flash")
 ) ;check-true
 (check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M3"))

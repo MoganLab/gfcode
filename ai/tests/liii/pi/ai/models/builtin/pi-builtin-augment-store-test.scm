@@ -28,12 +28,13 @@
   ) ;let
 ) ;define
 
-;; 1. 空 store 时为 minimax 建立完整内置目录 (4 个模型)
+;; 1. 空 store 时为 minimax 建立完整内置目录
 (let ((aug (pi-builtin-augment-store '() "minimax-cn")))
   (check-true (pair? (assoc "minimax-cn" aug)))
   (check (%model-ids (assoc "minimax-cn" aug))
     =>
-    '("MiniMax-M3.1-Flash" "MiniMax-M3" "MiniMax-M2.7" "MiniMax-M2.7-highspeed")
+    '("MiniMax-M4" "MiniMax-M3.1-Flash" "MiniMax-M3" "MiniMax-M2.7"
+      "MiniMax-M2.7-highspeed")
   ) ;check
 ) ;let
 
@@ -56,17 +57,12 @@
       ) ;
   (check (%model-ids (assoc "minimax-cn" aug))
     =>
-    '("MiniMax-M2.7" "MiniMax-M3.1-Flash" "MiniMax-M3" "MiniMax-M2.7-highspeed")
+    '("MiniMax-M2.7" "MiniMax-M4" "MiniMax-M3.1-Flash" "MiniMax-M3"
+      "MiniMax-M2.7-highspeed")
   ) ;check
 ) ;let*
 
-;; 3. minimax-cn 同样获得内置目录 (4 个模型)
-(let ((aug (pi-builtin-augment-store '() "minimax-cn")))
-  (check-true (pair? (assoc "minimax-cn" aug)))
-  (check (length (%model-ids (assoc "minimax-cn" aug))) => 4)
-) ;let
-
-;; 4. 未知 provider 保持不变
+;; 3. 未知 provider 保持不变
 (check (pi-builtin-augment-store '() "unknown-provider") => '())
 
 (check-report)
