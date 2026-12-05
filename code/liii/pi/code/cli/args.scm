@@ -136,6 +136,7 @@
             ((string=? arg "--compact") (values 'compact #t 1))
             ((string=? arg "--no-auto-compact") (values 'no-auto-compact #t 1))
             ((string=? arg "--no-session") (values 'no-session #t 1))
+            ((string=? arg "--no-prompt-history") (values 'no-prompt-history #t 1))
             ((or (string=? arg "--name") (string=? arg "-n"))
              (if next-arg
                (let ((name (pi-normalize-session-name next-arg)))

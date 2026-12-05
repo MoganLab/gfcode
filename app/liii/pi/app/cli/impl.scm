@@ -14,6 +14,7 @@
     (liii path)
     (liii pi code cli args)
     (liii pi app cli tui)
+    (liii pi app cli prompt-history-dir)
     (liii pi app cli auth)
     (liii pi code config)
     (liii pi code config user-catalog)
@@ -146,18 +147,23 @@
 
     ;; 启动恢复用的会话文件：--continue 取目录内最新会话（与 worker 同源）
     (define (%tui-history-file parsed)
-      (pi-resolve-history-file parsed
-        (%resolved-cfg parsed)
-        (path->string (path-cwd))
-      ) ;pi-resolve-history-file
+      (let ((cwd (path->string (path-cwd))))
+        (pi-resolve-history-file parsed (%resolved-cfg parsed) cwd)
+      ) ;let
     ) ;define
 
-    (define (%load-resume-sessions parsed cfg)
-      (pi-load-resume-sessions parsed cfg (path->string (path-cwd)))
+    ;; --resume 的会话枚举：与 --continue 共用逻辑，配置首次使用时解析并缓存
+    (define (%make-resume-loader parsed)
+      (let ((cfg #f) (cwd (path->string (path-cwd))))
+        (lambda ()
+          (if (not cfg) (set! cfg (%resolved-cfg parsed)))
+          (pi-load-resume-sessions parsed cfg cwd)
+        ) ;lambda
+      ) ;let
     ) ;define
 
     (define (%select-resume-session parsed)
-      (let-values (((current all) (%load-resume-sessions parsed (%resolved-cfg parsed))))
+      (let-values (((current all) ((%make-resume-loader parsed))))
         (pi-run-session-selector current all)
       ) ;let-values
     ) ;define
@@ -183,18 +189,11 @@
                  :models        (list-ref info 6)
                  :default-model (list-ref info 7)
                  :session-file  (pi-args-ref parsed 'session-file)
-                 :resume-sessions
-                 ;; 与 --resume 共用枚举逻辑；首次使用时解析并缓存配置
-                 (let ((cfg #f))
-                   (lambda ()
-                     (unless cfg
-                       (set! cfg (%resolved-cfg parsed))
-                     ) ;unless
-                     (%load-resume-sessions parsed cfg)
-                   ) ;lambda
-                 ) ;let
-                 :no-session?   (pi-args-ref parsed 'no-session)
-                 :hide-thinking (list-ref info 8)
+                 ;; 跨会话 Arrow Up 历史来源；--no-session/--no-prompt-history 时为 #f
+                 :session-dir     (pi-prompt-history-session-dir parsed)
+                 :resume-sessions (%make-resume-loader parsed)
+                 :no-session?     (pi-args-ref parsed 'no-session)
+                 :hide-thinking   (list-ref info 8)
                  :on-save-hide-thinking
                  (lambda (hide) (pi-save-hide-thinking-block! (list-ref info 5) hide))
                  ;; 上下文窗口：页脚左下角上下文占比的容量分母

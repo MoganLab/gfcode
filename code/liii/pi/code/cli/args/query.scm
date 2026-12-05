@@ -28,6 +28,7 @@
         (session-dir #f)
         (name #f)
         (no-session #f)
+        (no-prompt-history #f)
         (continue #f)
         (resume #f)
         (session-file #f)
@@ -61,6 +62,9 @@
       (session-dir pi-cli-args-session-dir %set-pi-cli-args-session-dir!)
       (name pi-cli-args-name %set-pi-cli-args-name!)
       (no-session pi-cli-args-no-session %set-pi-cli-args-no-session!)
+      (no-prompt-history pi-cli-args-no-prompt-history
+        %set-pi-cli-args-no-prompt-history!
+      ) ;no-prompt-history
       (continue pi-cli-args-continue %set-pi-cli-args-continue!)
       (resume pi-cli-args-resume %set-pi-cli-args-resume!)
       (session-file pi-cli-args-session-file %set-pi-cli-args-session-file!)
@@ -97,6 +101,7 @@
         (pi-cli-args-session-dir parsed)
         (pi-cli-args-name parsed)
         (pi-cli-args-no-session parsed)
+        (pi-cli-args-no-prompt-history parsed)
         (pi-cli-args-continue parsed)
         (pi-cli-args-resume parsed)
         (pi-cli-args-session-file parsed)
@@ -133,6 +138,7 @@
        ((session-dir) (pi-cli-args-session-dir parsed))
        ((name) (pi-cli-args-name parsed))
        ((no-session) (pi-cli-args-no-session parsed))
+       ((no-prompt-history) (pi-cli-args-no-prompt-history parsed))
        ((continue) (pi-cli-args-continue parsed))
        ((resume) (pi-cli-args-resume parsed))
        ((session-file) (pi-cli-args-session-file parsed))
@@ -174,6 +180,7 @@
          ((session-dir) (%set-pi-cli-args-session-dir! copy val))
          ((name) (%set-pi-cli-args-name! copy val))
          ((no-session) (%set-pi-cli-args-no-session! copy val))
+         ((no-prompt-history) (%set-pi-cli-args-no-prompt-history! copy val))
          ((continue) (%set-pi-cli-args-continue! copy val))
          ((resume) (%set-pi-cli-args-resume! copy val))
          ((session-file) (%set-pi-cli-args-session-file! copy val))

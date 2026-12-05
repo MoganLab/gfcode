@@ -60,6 +60,8 @@
 (check-true (string-contains? PI_HELP_TEXT "--model"))
 (check-true (string-contains? PI_HELP_TEXT "--thinking"))
 (check-true (string-contains? PI_HELP_TEXT "--gfsh"))
+(check-true (string-contains? PI_HELP_TEXT "--no-prompt-history"))
+(check-true (string-contains? PI_HELP_TEXT "Arrow Up history"))
 (check-false (string-contains? PI_HELP_TEXT "--auto-review"))
 (check-false (string-contains? PI_HELP_TEXT "--code-review"))
 (check-false (string-contains? PI_HELP_TEXT "--staged"))
