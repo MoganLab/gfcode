@@ -16,13 +16,42 @@
 
 (import (scheme base)
   (liii check)
+  (liii json)
+  (liii path)
   (liii string)
+  (liii sys)
   (liii tui text-width)
   (liii tui component)
   (liii pi app interactive header)
 ) ;import
 
 (check-set-mode! 'report)
+
+;; 期望版本：被加载代码根 gfproject.json 的 package.version，直接读文件，
+;; 不复用被测代码的解析函数。
+
+(define %test-source-file (library-file))
+
+(define (%code-root)
+  (let loop
+    ((p (path-parent (path %test-source-file))) (n 0))
+    (cond ((> n 8) #f)
+          ((path-file? (path-join p "gfproject.json")) (path->string p))
+          (else (loop (path-parent p) (+ n 1)))
+    ) ;cond
+  ) ;let
+) ;define
+
+(define %expected-version
+  (json-ref-string
+    (json-ref
+      (string->json (path-read-text (path-join (%code-root) "gfproject.json")))
+      "package"
+    ) ;json-ref
+    "version"
+    #f
+  ) ;json-ref-string
+) ;define
 
 (let* ((hdr (make-pi-header))
        (lines (component-render hdr 80))
@@ -32,7 +61,11 @@
   (check (length lines) => 6)
   (check (list-ref plain-lines 0) => "")
   (check-true (string-contains? (list-ref plain-lines 1) " gfcode v"))
-  (check-true (string-contains? (list-ref plain-lines 1) (version)))
+  ;; 版本号来自被加载的 gfcode 代码根，而不是 Goldfish 的 (version)。
+  (check-true (string-contains? (list-ref plain-lines 1) %expected-version))
+  (unless (string=? %expected-version (version))
+    (check-false (string-contains? (list-ref plain-lines 1) (version)))
+  ) ;unless
   ;; 本测试从源码仓库加载 header.scm，属开发者模式，版本号后应有仓库根标记 ( ... )。
   ;; 不断言具体仓库名（CI 上 checkout 目录名与本地可能不同）。
   (check-true (string-contains? (list-ref plain-lines 1) " ("))

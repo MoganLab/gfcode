@@ -7,13 +7,12 @@
 (define-library (liii pi app cli help)
   (import (scheme base)
     (scheme write)
-    (liii json)
     (liii path)
     (liii string)
     (liii list)
     (liii sys)
     (srfi srfi-13)
-    (liii gfproject tools)
+    (liii pi app version)
     (liii pi code core extensions types)
     (liii pi code core extensions registry)
   ) ;import
@@ -84,30 +83,9 @@
       ) ;if
     ) ;define
 
-    ;; 读取 gfcode 自身 gfproject.json 的 package.version；失败回退 Goldfish 的 (version)。
-    (define (%pi-version)
-      (catch #t
-        (lambda ()
-          (let* ((bundle (gfproject-resolve-tool-bundle "pi"))
-                 (base (bundle-ref bundle "tool_base_dir"))
-                ) ;
-            (if (not (string? base))
-              (version)
-              (let* ((file (path->string (path-join (path base) "gfproject.json")))
-                     (pkg (json-ref (string->json (path-read-text file)) "package"))
-                    ) ;
-                (or (json-ref-string pkg "version" #f) (version))
-              ) ;let*
-            ) ;if
-          ) ;let*
-        ) ;lambda
-        (lambda args (version))
-      ) ;catch
-    ) ;define
-
     (define (%pi-help-text)
       (string-append "gf pi v"
-        (%pi-version)
+        (pi-version)
         (%dev-suffix)
         "\n"
         "gf pi - AI coding assistant script mode\n"
