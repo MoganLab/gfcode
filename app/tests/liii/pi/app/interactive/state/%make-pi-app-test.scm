@@ -25,6 +25,23 @@
 
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
   (check-true (pi-app? app))
+  ;; 跨会话 prompt 历史字段：未传 :session-dir 时不读盘、尚未灌入
+  (check (pi-app-session-dir app) => #f)
+  (check (pi-app-prompt-history-seeded? app) => #f)
+) ;let
+
+;; 构造时传入 :session-dir：字段就位，seeded 仍为假（首次按 Up 才懒加载）
+(let ((app (make-pi-app
+             :terminal    (make-virtual-terminal :width 80 :height 24)
+             :session-dir "/tmp/pi-1420-session"
+           ) ;make-pi-app
+      ) ;app
+     ) ;
+  (check-true (pi-app? app))
+  (check (pi-app-session-dir app) => "/tmp/pi-1420-session")
+  (check (pi-app-prompt-history-seeded? app) => #f)
+  (%pi-app-prompt-history-seeded?-set! app #t)
+  (check (pi-app-prompt-history-seeded? app) => #t)
 ) ;let
 
 (check-report)

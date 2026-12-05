@@ -48,7 +48,8 @@
     pi-app-request-selection-chan pi-app-exit-requested?
     %pi-app-exit-requested-set! %pi-app-display-jobs %pi-app-diff-run
     %pi-app-history-count %pi-app-history-count-set! %pi-app-diff-run-set!
-    %pi-app-markdown %pi-app-markdown-set!
+    %pi-app-markdown %pi-app-markdown-set! pi-app-session-dir
+    pi-app-prompt-history-seeded? %pi-app-prompt-history-seeded?-set!
   ) ;export
   (import (scheme base) (liii date-time) (liii pi app interactive selection))
   (begin
@@ -90,7 +91,8 @@
         selection flash tokens rendered-frame dock-length working-border-row
         skills enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
-        display-jobs diff-run markdown extension-ui history-count
+        display-jobs diff-run markdown extension-ui history-count session-dir
+        prompt-history-seeded?
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -220,6 +222,12 @@
       ;; /exit 命令请求退出主循环的标志：pi-app-submit! 识别 /exit 后置位，
       ;; 主循环每轮顶部检测到即退出，复用与 Ctrl+D 完全一致的退出清理路径
       (exit-requested pi-app-exit-requested? %pi-app-exit-requested-set!)
+      ;; 跨会话 prompt 历史的来源目录（#f 表示不读盘：--no-session 或
+      ;; --no-prompt-history）；首次按 Up / ctrl-p 时懒加载，读盘后置位 seeded
+      (session-dir pi-app-session-dir)
+      (prompt-history-seeded? pi-app-prompt-history-seeded?
+        %pi-app-prompt-history-seeded?-set!
+      ) ;prompt-history-seeded?
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

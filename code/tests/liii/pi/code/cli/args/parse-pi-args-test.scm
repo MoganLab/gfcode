@@ -33,6 +33,23 @@
   (check (pi-args-ref res 'gfsh) => #t)
 ) ;let
 
+;; --no-prompt-history：关闭跨会话 Arrow Up 历史，默认不关闭
+(let ((res (parse-pi-args '("--no-prompt-history"))))
+  (check (pi-args-ref res 'no-prompt-history) => #t)
+  (check (pi-args-ref res 'no-session) => #f)
+) ;let
+
+(let ((res (parse-pi-args '())))
+  (check (pi-args-ref res 'no-prompt-history) => #f)
+) ;let
+
+;; 与 --no-session 互不影响，且不会落入 unknown-flags
+(let ((res (parse-pi-args '("--no-session" "--no-prompt-history"))))
+  (check (pi-args-ref res 'no-session) => #t)
+  (check (pi-args-ref res 'no-prompt-history) => #t)
+  (check (pi-args-ref res 'unknown-flags '()) => '())
+) ;let
+
 ;; 基本标志与带值参数
 (let ((res (parse-pi-args '("-p" "--model" "gemini-3.8-flash" "--no-skills"))))
   (check (pi-args-ref res 'print) => #t)

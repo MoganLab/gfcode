@@ -120,6 +120,8 @@
         "      --compact                  Compact latest session, then run the prompt (if any)\n"
         "      --no-auto-compact          Disable automatic context compaction\n"
         "      --no-session               Do not persist session\n"
+        "      --no-prompt-history        Do not load cross-session prompts into\n"
+        "                                 the Arrow Up history\n"
         "      --session-dir <dir>        Directory for session storage and lookup\n"
         "                                 (overrides PI_CODING_AGENT_SESSION_DIR\n"
         "                                 and sessionDir in settings.json)\n"

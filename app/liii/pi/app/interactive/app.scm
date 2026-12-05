@@ -60,6 +60,7 @@
     (liii pi app interactive app-resume)
     (liii pi app interactive app-submit)
     (liii pi app interactive app-completion)
+    (liii pi app interactive app-prompt-history)
     (liii pi app interactive completion-jobs)
     (liii pi app interactive app-mouse)
     (liii pi app interactive common)
@@ -126,7 +127,14 @@
                  #t
                ) ;let
               ) ;
-              (else (completion-input! app ed key pi-app-submit!))
+              (else
+                ;; 首次按 Up / ctrl-p（补全菜单未占用 up）时懒加载磁盘提问：
+                ;; 菜单打开时 up 仍归菜单，历史既不灌入也不被翻动
+                (when (and (not menu) (memq key '(up ctrl-p)))
+                  (pi-app-seed-prompt-history! app)
+                ) ;when
+                (completion-input! app ed key pi-app-submit!)
+              ) ;else
         ) ;cond
       ) ;let
     ) ;define*
@@ -229,6 +237,7 @@
                (default-model #f)
                (on-save-model #f)
                (session-file #f)
+               (session-dir #f)
                (resume-sessions #f)
                (no-session? #f)
                (hide-thinking #f)
@@ -361,6 +370,8 @@
                     #f
                     (vector ui-answers '())
                     0
+                    session-dir
+                    #f
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))
