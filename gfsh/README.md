@@ -116,6 +116,10 @@ gfsh/
 
 多流嵌套时（如 `(sh-err "err.txt" (sh-out "out.txt" cmd))`），调度器递归解开配置，并合并为 subprocess 调用的 I/O 选项。
 
+为适配 Agent 的非交互执行环境，未显式提供 stdin（文件重定向或 heredoc）的最外层外部命令使用受监控的输入端：只有当命令**实际读取交互 stdin** 时，gfsh 才报 `io-error` 并终止该命令，错误文案会建议改用管道/输入重定向提供输入，或使用命令自身的非交互选项（如 `sudo -n`、`apt-get -y`），不要原样重试。不读取 stdin 的命令（如 `git status`、`ls`）不受影响；gfsh 不识别、不改写任何命令的参数，其他失败的退出码与 stderr 原样保留。
+
+管道 `A | B | C` 中仅首级 A 面向宿主的输入端受此限制；B、C 的 stdin 分别直连上一级的 stdout，正常读取。绕过 stdin 直接读 `/dev/tty` 的交互无法拦截，由通用超时机制兜底。
+
 ### 3\.4 后台运行求值 (`sh-bg`)
 
 - `(sh-bg cmd)`：使用 `(liii subprocess)` 的 `process-spawn` 异步派生子进程；
