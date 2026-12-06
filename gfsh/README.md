@@ -116,6 +116,8 @@ gfsh/
 
 多流嵌套时（如 `(sh-err "err.txt" (sh-out "out.txt" cmd))`），调度器递归解开配置，并合并为 subprocess 调用的 I/O 选项。
 
+为适配 Agent 的非交互执行环境，未显式提供 stdin 的外部命令默认连接 null 设备，不继承宿主 stdin；普通读取 stdin 的命令会立即读到 EOF。`sudo` 自动添加 `-n`：NOPASSWD 规则允许的命令正常执行，需要密码时立即失败，并提示改用 Agent 的 bash 工具，不进入密码提示等待。
+
 ### 3\.4 后台运行求值 (`sh-bg`)
 
 - `(sh-bg cmd)`：使用 `(liii subprocess)` 的 `process-spawn` 异步派生子进程；

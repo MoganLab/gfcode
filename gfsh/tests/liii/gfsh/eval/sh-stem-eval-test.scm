@@ -251,6 +251,59 @@
   (delete-file "gfsh_pipe_out.txt")
 ) ;when
 
+;; stdin 隔离：无显式输入时读取到 EOF，不继承 Agent 的 stdin 并等待输入。
+(check (sh-stem-eval '(sh-out "gfsh_stdin_null.txt"
+                        (python3 "-c"
+                          "import sys; sys.stdout.write(repr(sys.stdin.read()))"))
+       ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(check (call-with-input-file "gfsh_stdin_null.txt" read-line) => "''")
+(delete-file "gfsh_stdin_null.txt")
+
+;; 显式 stdin 文件与 heredoc 不受默认隔离影响。
+(call-with-output-file "gfsh_stdin_source.txt"
+  (lambda (p) (display "file-data" p))
+) ;call-with-output-file
+(check
+  (sh-stem-eval '(sh-out "gfsh_stdin_file_out.txt"
+                   (sh-in "gfsh_stdin_source.txt"
+                     (python3 "-c"
+                       "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(check (call-with-input-file "gfsh_stdin_file_out.txt" read-line)
+  =>
+  "file-data"
+) ;check
+(delete-file "gfsh_stdin_source.txt")
+(delete-file "gfsh_stdin_file_out.txt")
+(check
+  (sh-stem-eval '(sh-out "gfsh_stdin_heredoc_out.txt"
+                   (sh-in (sh-heredoc "heredoc-data")
+                     (python3 "-c"
+                       "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(check (call-with-input-file "gfsh_stdin_heredoc_out.txt" read-line)
+  =>
+  "heredoc-data"
+) ;check
+(delete-file "gfsh_stdin_heredoc_out.txt")
+
+;; sudo 自动转为非交互模式：NOPASSWD 时成功，需要认证时立即失败。
+;; 两种系统配置都合法，关键是不得等待密码输入。
+(when (os-linux?)
+  (let ((code (sh-stem-eval '(sudo "true"))))
+    (check-true (or (= code 0) (= code 1)))
+  ) ;let
+) ;when
+
 ;; 被重定向包裹的管道成员：报可读 value-error 而非展开阶段崩溃
 (check-catch 'value-error
   (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))

@@ -68,7 +68,12 @@
                      (list (symbol->string cmd))
                    ) ;if
                  ) ;full-cmd
-                 (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
+                 (res (run-either (prepare-external-command full-cmd '())
+                        :stdin   'null
+                        :stdout  'capture
+                        :timeout (default-timeout)
+                      ) ;run-either
+                 ) ;res
                 ) ;
             (if (either-right? res)
               (to-right res)
@@ -146,13 +151,55 @@
       ) ;if
     ) ;define
 
+    (define (has-explicit-stdin? opts)
+      (or (opts-has? opts :stdin) (opts-has? opts :input))
+    ) ;define
+
+    ;; gfsh 用于 Agent 工具调用时，没有可向子进程转交的外部交互输入。
+    ;; 默认连接 null 设备而非继承父进程 stdin，避免 cat 等命令永久等待。
+    (define (ensure-isolated-stdin opts)
+      (if (has-explicit-stdin? opts) opts (append opts (list :stdin 'null)))
+    ) ;define
+
+    (define (sudo-command? full-cmd)
+      (and (pair? full-cmd) (member (car full-cmd) '("sudo" "sudo.exe")))
+    ) ;define
+
+    ;; sudo 可能绕过 stdin 直接读取 /dev/tty。-n 让 NOPASSWD 配置正常执行，
+    ;; 需要密码时立即失败而非提示后永久等待；已有显式 stdin 时不加 -n。
+    (define (prepare-external-command full-cmd opts)
+      (if
+        (and (sudo-command? full-cmd)
+          (not (member "-n" (cdr full-cmd)))
+          (not (member "--non-interactive" (cdr full-cmd)))
+          (not (has-explicit-stdin? opts))
+        ) ;and
+        (cons (car full-cmd) (cons "-n" (cdr full-cmd)))
+        full-cmd
+      ) ;if
+    ) ;define
+
+    (define (report-sudo-auth-error! full-cmd opts code)
+      (when (and (not (= code 0)) (sudo-command? full-cmd) (not (has-explicit-stdin? opts)))
+        (display "gfsh: sudo failed in non-interactive mode; if authentication is required, use the agent's bash tool instead\n"
+          *stderr*
+        ) ;display
+      ) ;when
+      code
+    ) ;define
+
     (define (eval-external-command full-cmd opts)
-      (let ((opts2 (ensure-timeout opts)))
-        (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-          (apply run (cons full-cmd opts2))
-          (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-        ) ;if
-      ) ;let
+      (let* ((opts2 (ensure-timeout (ensure-isolated-stdin opts)))
+             (exec-cmd (prepare-external-command full-cmd opts))
+             (code
+               (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+                 (apply run (cons exec-cmd opts2))
+                 (apply run (cons exec-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+               ) ;if
+             ) ;code
+            ) ;
+        (report-sudo-auth-error! full-cmd opts code)
+      ) ;let*
     ) ;define
 
     (define (eval-simple-command cmd-sym args opts)
@@ -284,12 +331,38 @@
       ) ;memq
     ) ;define
 
+    ;; 管道首级使用显式 stdin 或 null，后续各级只通过 :input 接收上一级
+    ;; stdout；不能继续传 :stdin，否则底层 run-pipe 会覆盖级联输入。
+    (define (eval-pipe-loop cmds opts first? input)
+      (let ((res
+              (run-either (prepare-external-command (car cmds) opts)
+                :input input
+                :stdin
+                (if first? (if (opts-has? opts :stdin) (opts-ref opts :stdin) 'null) #f)
+                :stdout  'capture
+                :stderr  'capture
+                :timeout (default-timeout)
+              ) ;run-either
+            ) ;res
+           ) ;
+        (if (either-left? res)
+          res
+          (if (null? (cdr cmds)) res (eval-pipe-loop (cdr cmds) opts #f (to-right res)))
+        ) ;if
+      ) ;let
+    ) ;define
+
     ;; run-pipe 返回 either，这里统一转为整数退出码：
     ;; 成功时末端 stdout 按 opts :stdout 写文件/丢弃/回显；
     ;; 失败时 stderr 回显宿主 *stderr*，取失败命令的退出码。
     (define (eval-pipe cmds opts)
       (let* ((formatted-cmds (map pipe-member->command cmds))
-             (res (apply run-pipe (append formatted-cmds (ensure-timeout opts))))
+             (res (eval-pipe-loop formatted-cmds
+                    opts
+                    #t
+                    (if (opts-has? opts :input) (opts-ref opts :input) #f)
+                  ) ;eval-pipe-loop
+             ) ;res
              (out (opts-ref opts :stdout))
             ) ;
         (if (either-right? res)
@@ -343,7 +416,14 @@
               ) ;cond
             ) ;full-cmd
            ) ;
-        (set! *bg-processes* (cons (process-spawn full-cmd) *bg-processes*))
+        (set! *bg-processes*
+          (cons (process-spawn (prepare-external-command full-cmd opts)
+                  :stdin
+                  (if (opts-has? opts :stdin) (opts-ref opts :stdin) 'null)
+                ) ;process-spawn
+            *bg-processes*
+          ) ;cons
+        ) ;set!
         0
       ) ;let
     ) ;define
