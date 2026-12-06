@@ -57,6 +57,19 @@
     ;; 临时文件（符号链接风险、嵌套同秒同名冲突、抛错时泄漏）。
     ;; 内建命令不经子进程，用 with-output-to-string 改绑输出流捕获
     ;; （s7 的 current-output-port 非 R7RS parameter，不能 parameterize）。
+    ;; 无显式输入时 stdin 用 'guard：子进程实际读取交互 stdin 时底层抛
+    ;; 'stdin-read，转为可读 io-error；不读取的命令不受影响。
+    (define stdin-read-message
+      (string-append "gfsh: interactive stdin is disabled to prevent indefinite blocking in the agent bash tool.\n"
+        "Do not retry unchanged; provide input using a pipe or input redirection, or use a\n"
+        "command-specific option such as `sudo -n` or `apt-get -y`, then retry."
+      ) ;string-append
+    ) ;define
+
+    (define (raise-stdin-read-error!)
+      (error 'io-error stdin-read-message)
+    ) ;define
+
     (define (eval-cmd-for-output cmd)
       ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
       (string-trim-right
@@ -68,11 +81,15 @@
                      (list (symbol->string cmd))
                    ) ;if
                  ) ;full-cmd
-                 (res (run-either (prepare-external-command full-cmd '())
-                        :stdin   'null
-                        :stdout  'capture
-                        :timeout (default-timeout)
-                      ) ;run-either
+                 (res
+                   (catch #t
+                     (lambda ()
+                       (run-either full-cmd :stdin 'guard :stdout 'capture :timeout (default-timeout))
+                     ) ;lambda
+                     (lambda args
+                       (if (eq? (car args) 'stdin-read) (raise-stdin-read-error!) (apply error args))
+                     ) ;lambda
+                   ) ;catch
                  ) ;res
                 ) ;
             (if (either-right? res)
@@ -155,50 +172,51 @@
       (or (opts-has? opts :stdin) (opts-has? opts :input))
     ) ;define
 
+    ;; guarded stdin 的 :input 显式输入：派生时写入管道后关闭写端。
+    (define (bg-spawn full-cmd opts)
+      (let ((proc
+              (process-spawn full-cmd
+                :stdin
+                (cond ((opts-has? opts :stdin) (opts-ref opts :stdin))
+                      ((opts-has? opts :input) 'pipe)
+                      (else 'guard)
+                ) ;cond
+              ) ;process-spawn
+            ) ;proc
+           ) ;
+        (when (and (opts-has? opts :input) (not (opts-has? opts :stdin)))
+          (process-write-stdin proc (opts-ref opts :input))
+          (process-close-stdin proc)
+        ) ;when
+        proc
+      ) ;let
+    ) ;define
+
     ;; gfsh 用于 Agent 工具调用时，没有可向子进程转交的外部交互输入。
-    ;; 默认连接 null 设备而非继承父进程 stdin，避免 cat 等命令永久等待。
+    ;; 无显式输入时用 guarded stdin：底层向子进程 stdin 写入哨兵字节并
+    ;; 监控实际读取；只有真正读取交互 stdin 的命令才报错（io-error），
+    ;; 不读取 stdin 的 git/ls 等命令正常执行。不改写任何命令 argv。
     (define (ensure-isolated-stdin opts)
-      (if (has-explicit-stdin? opts) opts (append opts (list :stdin 'null)))
-    ) ;define
-
-    (define (sudo-command? full-cmd)
-      (and (pair? full-cmd) (member (car full-cmd) '("sudo" "sudo.exe")))
-    ) ;define
-
-    ;; sudo 可能绕过 stdin 直接读取 /dev/tty。-n 让 NOPASSWD 配置正常执行，
-    ;; 需要密码时立即失败而非提示后永久等待；已有显式 stdin 时不加 -n。
-    (define (prepare-external-command full-cmd opts)
-      (if
-        (and (sudo-command? full-cmd)
-          (not (member "-n" (cdr full-cmd)))
-          (not (member "--non-interactive" (cdr full-cmd)))
-          (not (has-explicit-stdin? opts))
-        ) ;and
-        (cons (car full-cmd) (cons "-n" (cdr full-cmd)))
-        full-cmd
-      ) ;if
-    ) ;define
-
-    (define (report-sudo-auth-error! full-cmd opts code)
-      (when (and (not (= code 0)) (sudo-command? full-cmd) (not (has-explicit-stdin? opts)))
-        (display "gfsh: sudo failed in non-interactive mode; if authentication is required, use the agent's bash tool instead\n"
-          *stderr*
-        ) ;display
-      ) ;when
-      code
+      (if (has-explicit-stdin? opts) opts (append opts (list :stdin 'guard)))
     ) ;define
 
     (define (eval-external-command full-cmd opts)
       (let* ((opts2 (ensure-timeout (ensure-isolated-stdin opts)))
-             (exec-cmd (prepare-external-command full-cmd opts))
-             (code
-               (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-                 (apply run (cons exec-cmd opts2))
-                 (apply run (cons exec-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-               ) ;if
-             ) ;code
+             (run-cmd
+               (lambda ()
+                 (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+                   (apply run (cons full-cmd opts2))
+                   (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+                 ) ;if
+               ) ;lambda
+             ) ;run-cmd
             ) ;
-        (report-sudo-auth-error! full-cmd opts code)
+        (catch #t
+          run-cmd
+          (lambda args
+            (if (eq? (car args) 'stdin-read) (raise-stdin-read-error!) (apply error args))
+          ) ;lambda
+        ) ;catch
       ) ;let*
     ) ;define
 
@@ -331,37 +349,24 @@
       ) ;memq
     ) ;define
 
-    ;; 管道首级使用显式 stdin 或 null，后续各级只通过 :input 接收上一级
-    ;; stdout；不能继续传 :stdin，否则底层 run-pipe 会覆盖级联输入。
-    (define (eval-pipe-loop cmds opts first? input)
-      (let ((res
-              (run-either (prepare-external-command (car cmds) opts)
-                :input input
-                :stdin
-                (if first? (if (opts-has? opts :stdin) (opts-ref opts :stdin) 'null) #f)
-                :stdout  'capture
-                :stderr  'capture
-                :timeout (default-timeout)
-              ) ;run-either
-            ) ;res
-           ) ;
-        (if (either-left? res)
-          res
-          (if (null? (cdr cmds)) res (eval-pipe-loop (cdr cmds) opts #f (to-right res)))
-        ) ;if
-      ) ;let
-    ) ;define
-
-    ;; run-pipe 返回 either，这里统一转为整数退出码：
+    ;; run-pipe 并发调度：首级无显式输入时用 guarded stdin（实际读取交互
+    ;; stdin 时底层抛 'stdin-read，转 io-error）；后续各级 stdin 直连上一级
+    ;; stdout，不受限制。返回 either，统一转为整数退出码：
     ;; 成功时末端 stdout 按 opts :stdout 写文件/丢弃/回显；
     ;; 失败时 stderr 回显宿主 *stderr*，取失败命令的退出码。
     (define (eval-pipe cmds opts)
       (let* ((formatted-cmds (map pipe-member->command cmds))
-             (res (eval-pipe-loop formatted-cmds
-                    opts
-                    #t
-                    (if (opts-has? opts :input) (opts-ref opts :input) #f)
-                  ) ;eval-pipe-loop
+             (res
+               (catch #t
+                 (lambda ()
+                   (apply run-pipe
+                     (append formatted-cmds (ensure-timeout (ensure-isolated-stdin opts)))
+                   ) ;apply
+                 ) ;lambda
+                 (lambda args
+                   (if (eq? (car args) 'stdin-read) (raise-stdin-read-error!) (apply error args))
+                 ) ;lambda
+               ) ;catch
              ) ;res
              (out (opts-ref opts :stdout))
             ) ;
@@ -416,14 +421,7 @@
               ) ;cond
             ) ;full-cmd
            ) ;
-        (set! *bg-processes*
-          (cons (process-spawn (prepare-external-command full-cmd opts)
-                  :stdin
-                  (if (opts-has? opts :stdin) (opts-ref opts :stdin) 'null)
-                ) ;process-spawn
-            *bg-processes*
-          ) ;cons
-        ) ;set!
+        (set! *bg-processes* (cons (bg-spawn full-cmd opts) *bg-processes*))
         0
       ) ;let
     ) ;define
