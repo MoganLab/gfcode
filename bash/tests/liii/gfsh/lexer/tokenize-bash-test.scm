@@ -33,6 +33,17 @@
   '((WORD "echo") (SQUOTE "hello world"))
 ) ;check
 
+;; 双引号内反斜杠：bash 仅在 $ ` " \ 换行 前吃掉反斜杠，
+;; 其余情况（如 grep 交替模式 \|）反斜杠保留为字面字符
+(check (tokenize-bash "grep -n \"a\\|b\" f")
+  =>
+  '((WORD "grep") (WORD "-n") (STRING "a\\|b") (WORD "f"))
+) ;check
+(check (tokenize-bash "echo \"a\\nb\"") => '((WORD "echo") (STRING "a\\nb")))
+(check (tokenize-bash "echo \"a\\$b\"") => '((WORD "echo") (STRING "a$b")))
+(check (tokenize-bash "echo \"a\\\\b\"") => '((WORD "echo") (STRING "a\\b")))
+(check (tokenize-bash "echo \"a\\\"b\"") => '((WORD "echo") (STRING "a\"b")))
+
 ;; 运算符与重定向
 (check (tokenize-bash "A && B || C | D")
   =>
