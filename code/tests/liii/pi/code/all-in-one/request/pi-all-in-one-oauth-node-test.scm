@@ -53,7 +53,10 @@
   (rmtree TMP-DIR #t)
 ) ;when
 (path-mkdir (path (path-join TMP-DIR "models" "stub")) :parents #t :exist-ok #t)
-(path-mkdir (path (path-join TMP-DIR "models" "kimi-coding")) :parents #t :exist-ok #t)
+(path-mkdir (path (path-join TMP-DIR "models" "kimi-coding"))
+  :parents  #t
+  :exist-ok #t
+) ;path-mkdir
 (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
   "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":[{\"id\":\"oauth-chain\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"},{\"provider\":\"kimi-coding\",\"model\":\"k3.1-pro\"}]}]}"
 ) ;path-write-text
