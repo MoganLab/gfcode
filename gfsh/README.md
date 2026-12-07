@@ -116,6 +116,14 @@ gfsh/
 
 多流嵌套时（如 `(sh-err "err.txt" (sh-out "out.txt" cmd))`），调度器递归解开配置，并合并为 subprocess 调用的 I/O 选项。
 
+空设备目标在求值层映射，避免 Windows 上按字面路径落盘误建 `dev/null` 垃圾文件：
+
+| 目标                        | Windows                          | Unix            |
+| --------------------------- | -------------------------------- | --------------- |
+| `/dev/null`（大小写不敏感） | `:stdout/:stderr 'discard`       | 真实设备路径    |
+| `NUL`（大小写不敏感）       | `:stdout/:stderr 'discard`       | 普通文件        |
+| `< /dev/null` / `< NUL`     | `:stdin 'null`（Windows 同上）   | 真实设备路径    |
+
 ### 3\.4 后台运行求值 (`sh-bg`)
 
 - `(sh-bg cmd)`：使用 `(liii subprocess)` 的 `process-spawn` 异步派生子进程；

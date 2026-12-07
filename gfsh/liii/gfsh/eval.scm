@@ -447,8 +447,27 @@
       ) ;cond
     ) ;define
 
+    ;; Windows 没有 /dev/null 设备文件：按字面路径落盘会在 cwd 下
+    ;; 误建 dev/null（或 .\dev\null）垃圾文件，映射为底层 'discard。
+    ;; Unix 上保留真实设备路径；NUL 仅在 Windows 识别（大小写不敏感），
+    ;; 避免吞掉 Unix 上名为 NUL 的普通文件。
+    (define (null-device-target? target)
+      (and (string? target)
+        (let ((t (string-downcase target)))
+          (cond ((os-windows?)
+                 (or (string=? t "/dev/null") (string=? t "nul") (string=? t "\\dev\\null"))
+                ) ;
+                (else (string=? t "/dev/null"))
+          ) ;cond
+        ) ;let
+      ) ;and
+    ) ;define
+
     (define (eval-redirect op args opts)
-      (let ((target (expand-redirect-target (car args))) (cmd (cadr args)))
+      (let* ((raw-target (expand-redirect-target (car args)))
+             (target (if (null-device-target? raw-target) 'discard raw-target))
+             (cmd (cadr args))
+            ) ;
         (let ((redir-opts
                 (case op
                  ((sh-out) (list :stdout target))
@@ -460,17 +479,20 @@
                   ) ;if
                  ) ;
                  ((sh-in)
-                  (if (and (pair? target) (eq? (car target) 'sh-heredoc))
+                  (cond
+                   ((and (pair? target) (eq? (car target) 'sh-heredoc))
                     (list :input (cadr target))
-                    (list :stdin target)
-                  ) ;if
+                   ) ;
+                   ((eq? target 'discard) (list :stdin 'null))
+                   (else (list :stdin target))
+                  ) ;cond
                  ) ;
                 ) ;case
               ) ;redir-opts
              ) ;
           (sh-stem-eval-with-opts cmd (append redir-opts opts))
         ) ;let
-      ) ;let
+      ) ;let*
     ) ;define
 
     ;; 安全检查只在公开入口（sh-stem-eval）做一次性全树扫描；
