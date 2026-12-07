@@ -17,20 +17,21 @@
     ;; Lifecycle hooks are injected so CLI/TUI can supply browser, loopback and cancellation.
     ;; listener : (lambda (state verifier) -> (values code redirect-uri cleanup!))
     ;; open! : (lambda (url) ...), save! : (lambda (credential) ...)
-    (define (pi-browser-oauth-login config-dir open! listener save!)
+    (define (pi-browser-oauth-login config-dir open! listener save! exchange!)
       (let* ((site (pi-oauth-site config-dir))
              (session (pi-oauth-browser-authorization site ""))
              (url (cdr (assoc 'url session)))
              (state (cdr (assoc 'state session)))
              (verifier (cdr (assoc 'verifier session)))
-             (callback (call-with-values (lambda () (listener state verifier)) list))
+             (callback (call-with-values (lambda () (open! url) (listener state verifier)) list)
+             ) ;callback
              (code (car callback))
              (redirect-uri (cadr callback))
              (cleanup! (caddr callback))
             ) ;
-        (dynamic-wind (lambda () (open! url))
+        (dynamic-wind (lambda () #f)
           (lambda ()
-            (let ((credential (pi-oauth-code-exchange site code redirect-uri verifier)))
+            (let ((credential (exchange! site code redirect-uri verifier)))
               (save! credential)
               credential
             ) ;let
