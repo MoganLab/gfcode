@@ -47,8 +47,10 @@ gfsh/
 │   └── gfsh/
 │       ├── eval.scm           # (liii gfsh eval) 执行引擎主入口与原语分派
 │       ├── builtin.scm        # (liii gfsh builtin) 宿主内建命令（cd、echo 等）
+│       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
+│       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
 │       └── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱
-└── tests/                     # 单元测试（eval、builtin、state）
+└── tests/                     # 单元测试
 ```
 
 ### 2\.2 核心库接口

@@ -29,6 +29,7 @@
     (liii gfsh builtin)
     (liii gfsh resolve)
     (liii gfsh lookup)
+    (liii gfsh scoop)
   ) ;import
   (export eval-type)
   (begin
@@ -195,7 +196,12 @@
                 (sh-error-display (string-append "gfsh: type: " name ": not found\n" (sh-find-resolution-message))
                 ) ;sh-error-display
                ) ;
-               (else (sh-error-display (string-append "gfsh: type: " name ": not found")))
+               (else
+                 (sh-error-display (string-append "gfsh: type: " name ": not found"))
+                 (let ((hint (sh-scoop-hint name)))
+                   (when hint (sh-error-display hint))
+                 ) ;let
+               ) ;else
               ) ;cond
             ) ;when
             1

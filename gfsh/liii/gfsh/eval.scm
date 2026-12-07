@@ -32,6 +32,7 @@
     (liii gfsh resolve)
     (liii gfsh lookup)
     (liii gfsh type)
+    (liii gfsh scoop)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -171,6 +172,10 @@
       (let ((head (and (pair? full-cmd) (car full-cmd))))
         (cond ((command-not-found? head)
                (sh-error-display (string-append "gfsh: " head ": command not found"))
+               ;; 已知可由 scoop 提供的命令追加一行安装指引，方便用户一键装好。
+               (let ((hint (sh-scoop-hint head)))
+                 (when hint (sh-error-display hint))
+               ) ;let
                127
               ) ;
               (else

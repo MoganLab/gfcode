@@ -23,6 +23,7 @@
   (liii string)
   (liii gfsh eval)
   (liii gfsh parser)
+  (liii gfsh lookup)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -50,6 +51,27 @@
     (lambda () (set! *stderr* saved-stderr))
   ) ;dynamic-wind
 ) ;let
+
+;; Windows 上已知可由 scoop 提供的命令，在 command not found 之后
+;; 再追加一行 scoop 安装指引。仅在 awk 尚未安装时检验（已装则命令
+;; 正常执行、不会触发 not found 路径，避免环境依赖使测试起伏）。
+(when (os-windows?)
+  (when (null? (find-executables-in-path "awk" #f))
+    (let ((saved-stderr *stderr*))
+      (dynamic-wind (lambda () (set! *stderr* (open-output-string)))
+        (lambda ()
+          (sh-stem-eval '(awk --version))
+          (check-true
+            (string-contains? (get-output-string *stderr*)
+              "scoop install main/gawk"
+            ) ;string-contains?
+          ) ;check-true
+        ) ;lambda
+        (lambda () (set! *stderr* saved-stderr))
+      ) ;dynamic-wind
+    ) ;let
+  ) ;when
+) ;when
 
 ;; bash 文本入口同样生效（经 parser 解析后走相同执行路径）
 (check (sh-stem-eval (bash->sh-stem (string-append %no-such " -h"))) => 127)
