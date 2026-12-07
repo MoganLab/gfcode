@@ -132,4 +132,33 @@
   (path-rmdir tmp)
 ) ;let*
 
+;; Esc and replacement invalidate the round before queued notifications are drained.
+(with-temp-dir
+  (lambda (dir)
+    (let ((app (make-pi-app
+                 :terminal (make-virtual-terminal :width 80 :height 24)
+                 :handler  (lambda args #t)
+                 :provider "deepseek"
+                 :model    "unchanged"
+               ) ;make-pi-app
+          ) ;app
+         ) ;
+      (pi-app-show-login-oauth! app "gfcode-go-cn" dir)
+      (let* ((old (pi-app-active-selector app)) (id (cadr (component-data old))))
+        (component-handle-input old 'escape)
+        (check-false (pi-app-active-selector app))
+        (pi-app-show-login-oauth! app "gfcode-go-cn" dir)
+        (let ((new (pi-app-active-selector app)))
+          (%login-event! app (list 'browser_login id 'waiting "unused" #f))
+          (%login-event! app (list 'browser_login id 'done #t))
+          (check-true (eq? new (pi-app-active-selector app)))
+          (check-false (equal? id (cadr (component-data new))))
+          (component-handle-input new 'escape)
+        ) ;let
+      ) ;let*
+      (check (pi-load-auth dir) => '())
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
 (check-report)

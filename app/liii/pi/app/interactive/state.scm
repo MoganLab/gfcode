@@ -51,13 +51,24 @@
     %pi-app-markdown %pi-app-markdown-set! pi-app-session-dir
     pi-app-prompt-history-seeded? %pi-app-prompt-history-seeded?-set!
   ) ;export
-  (import (scheme base) (liii date-time) (liii pi app interactive selection))
+  (import (scheme base)
+    (liii tui component)
+    (liii date-time)
+    (liii pi app interactive selection)
+  ) ;import
   (begin
 
     (define (%pi-app-active-selector-set! app selector)
-     ((%pi-app-completion-jobs app) 'cancel)
-     (%pi-app-completion-set! app #f)
-     (set-selector! app selector)
+      (let* ((old (pi-app-active-selector app))
+             (data (and (component? old) (component-data old)))
+            ) ;
+        (when (and (not (eq? old selector)) (pair? data) (eq? (car data) 'browser-login))
+          ((caddr data))
+        ) ;when
+      ) ;let*
+      ((%pi-app-completion-jobs app) 'cancel)
+      (%pi-app-completion-set! app #f)
+      (set-selector! app selector)
     ) ;define
 
     (define (pi-app-completion-menu app)

@@ -362,6 +362,7 @@
               ;;    最后把对话记录打印回主屏，避免退出后看不到本次会话内容
               (catch #t (lambda () (terminal-mouse-mode! term #f)) (lambda (tag . args) #f))
               (catch #t (lambda () (terminal-exit-alt-screen! term)) (lambda (tag . args) #f))
+              (%pi-app-active-selector-set! app #f)
               (pi-app-print-transcript! app)
               (terminal-write term "\x1b;[?2004l\r\n")
               (terminal-set-paste-mode! #f)
