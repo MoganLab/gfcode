@@ -74,4 +74,14 @@
   (parse-pi-auth-args '("print-api-key" "--provider" "deepseek" "extra"))
 ) ;check-catch
 
+(check-catch 'pi-arg-error (parse-pi-auth-args '("login" "gfcode-go-cn" "key")))
+(check-catch 'pi-arg-error
+  (parse-pi-auth-args '("login" "gfcode-go-cn" "--oauth" "--key=x"))
+) ;check-catch
+(check-catch 'pi-arg-error (parse-pi-auth-args '("login" "deepseek" "--oauth")))
+(check-true (pi-auth-args-oauth? (parse-pi-auth-args '("login" "--provider"
+                                                       "gfcode-go-cn" "--oauth"))
+            ) ;pi-auth-args-oauth?
+) ;check-true
+
 (check-report)

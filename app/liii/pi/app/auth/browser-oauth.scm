@@ -1,43 +1,107 @@
-;;
-;; Copyright (C) 2026 The Goldfish Scheme Authors
-;;
-;; Licensed under the MIT License
-;;
-
+;; Shared browser login; neither UI receives credentials or callback URLs.
 (define-library (liii pi app auth browser-oauth)
+  (export pi-browser-oauth-login)
   (import (scheme base)
+    (liii path)
+    (liii subprocess)
+    (liii sys)
+    (liii time)
+    (liii web-browser)
+    (liii pi ai time)
     (liii pi ai auth)
+    (liii pi ai config credential)
     (liii pi ai auth oauth authorization-code)
     (liii pi code config oauth-site)
-    (liii pi ai config credential)
-    (liii pi ai time)
   ) ;import
-  (export pi-browser-oauth-login)
   (begin
-    ;; CLI 和 TUI 可共用此流程：open! 打开授权页，exchange! 换码，save! 保存凭据。
-    ;; listener 接收 state 和 verifier，返回授权码、回调地址和清理过程。
-    (define (pi-browser-oauth-login config-dir open! listener save! exchange!)
-      (let* ((site (pi-oauth-site config-dir))
-             (session (pi-oauth-browser-authorization site ""))
-             (url (cdr (assoc 'url session)))
-             (state (cdr (assoc 'state session)))
-             (verifier (cdr (assoc 'verifier session)))
-             (callback (call-with-values (lambda () (open! url) (listener state verifier)) list)
-             ) ;callback
-             (code (car callback))
-             (redirect-uri (cadr callback))
-             (cleanup! (caddr callback))
+    (define (check-active! cancelled?)
+      (when (cancelled?)
+        (error 'oauth-cancelled "Login cancelled")
+      ) ;when
+    ) ;define
+    (define listener-script
+      (path->string
+        (path-join (path-parent (path (library-file))) "loopback.scm")
+      ) ;path->string
+    ) ;define
+    (define (start-listener)
+      ;; One network worker and one independent watchdog, even on a single CPU.
+      (process-spawn (list (executable) listener-script)
+        :env    '(("GOLDFISH_GO_WORKERS" . "2"))
+        :stdin  'pipe
+        :stdout 'pipe
+        :stderr 'discard
+      ) ;process-spawn
+    ) ;define
+    (define (receive-code child cancelled? deadline)
+      (let loop
+        ()
+        (check-active! cancelled?)
+        (when (>= (pi-current-time-millis) deadline)
+          (error 'oauth-timeout "Login timed out")
+        ) ;when
+        (let ((status (process-poll child)))
+          (cond ((not status) (sleep 0.05) (loop))
+                ((zero? status) (process-read-line child))
+                (else (error 'oauth-callback-error "No authorization received"))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+    (define (close-listener child)
+      (unless (process-poll child)
+        (process-kill child)
+      ) ;unless
+      (process-wait child 2000)
+      (process-close child)
+    ) ;define
+    (define (store! dir site cred)
+      (pi-save-auth-oauth! "gfcode-go-cn"
+        (pi-credential-access cred)
+        (pi-credential-refresh cred)
+        (pi-credential-expires cred)
+        site
+        dir
+      ) ;pi-save-auth-oauth!
+    ) ;define
+    (define* (pi-browser-oauth-login dir
+               notify!
+               cancelled?
+               (open! web-browser-open)
+               (exchange! pi-oauth-code-exchange)
+               (save! store!)
+               (timeout-ms 180000)
+             ) ;pi-browser-oauth-login
+      (let* ((site (pi-oauth-site dir))
+             (deadline (+ (pi-current-time-millis) timeout-ms))
+             (child (start-listener))
             ) ;
         (dynamic-wind (lambda () #f)
           (lambda ()
-            (let ((credential (exchange! site code redirect-uri verifier)))
-              (save! credential)
-              credential
-            ) ;let
+            (let* ((port (process-read-line child))
+                   (redirect (string-append "http://127.0.0.1:" port "/callback"))
+                   (session (pi-oauth-browser-authorization site redirect))
+                   (url (cdr (assoc 'url session)))
+                  ) ;
+              (process-write child (string-append (cdr (assoc 'state session)) "\n"))
+              (check-active! cancelled?)
+              (let ((opened (catch #t (lambda () (open! url)) (lambda args #f))))
+                (notify! url opened)
+              ) ;let
+              (let* ((code (receive-code child cancelled? deadline))
+                     (cred (exchange! site code redirect (cdr (assoc 'verifier session))))
+                    ) ;
+                (check-active! cancelled?)
+                (unless (save! dir site cred)
+                  (error 'oauth-save-error "Credential not saved")
+                ) ;unless
+                #t
+              ) ;let*
+            ) ;let*
           ) ;lambda
-          cleanup!
+          (lambda () (close-listener child))
         ) ;dynamic-wind
       ) ;let*
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

@@ -94,4 +94,17 @@
   (path-rmdir tmp)
 ) ;let*
 
+(let* ((method #f)
+       (selector
+         (make-login-selector (lambda (p) (error "unexpected Key entry"))
+           (lambda () #f)
+           :current          "gfcode-go-cn"
+           :on-select-method (lambda (p m) (set! method (list p m)))
+         ) ;make-login-selector
+       ) ;selector
+      ) ;
+  (component-handle-input selector 'enter)
+  (check method => '("gfcode-go-cn" "oauth"))
+) ;let*
+
 (check-report)

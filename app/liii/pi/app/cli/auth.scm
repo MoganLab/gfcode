@@ -14,6 +14,8 @@
     (liii list)
     (liii error)
     (liii pi ai auth)
+    (liii pi ai providers registry)
+    (liii pi app auth browser-oauth)
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
     (liii pi code config)
@@ -97,6 +99,19 @@
           ((rem (cdr args)) (provider #f) (key #f) (oauth? #f))
           (cond
            ((null? rem)
+            (when (and provider key (memq 'browser-oauth (pi-provider-auth-methods provider)))
+              (error 'pi-arg-error "This provider requires browser OAuth, not a key")
+            ) ;when
+            (when
+              (and provider
+                oauth?
+                (not (or (pi-provider-oauth provider)
+                       (memq 'browser-oauth (pi-provider-auth-methods provider))
+                     ) ;or
+                ) ;not
+              ) ;and
+              (error 'pi-arg-error "Provider does not support OAuth")
+            ) ;when
             (cond (oauth? (if (not provider)
                             (error 'pi-arg-error "auth login --oauth requires --provider <provider>")
                             (make-pi-auth-args :subcommand "login" :provider provider :oauth? #t)
@@ -256,6 +271,36 @@
     ;; 非交互 device flow（headless 友好）：打印 verification URL 让用户
     ;; 手动打开，轮询成功后落盘 oauth 凭据（1402 §5.4 可选子项）
     (define (pi-auth-login-oauth provider . opt-args)
+      (cond
+       ((memq 'browser-oauth (pi-provider-auth-methods provider))
+        (catch #t
+          (lambda ()
+            (pi-browser-oauth-login (if (pair? opt-args) (car opt-args) (gf-get-config-dir))
+              (lambda (url opened?)
+                (display "Waiting for browser authorization…\n")
+                (unless opened?
+                  (display (string-append "Open this login page: " url "\n"))
+                ) ;unless
+                (flush-output-port)
+              ) ;lambda
+              (lambda () #f)
+            ) ;pi-browser-oauth-login
+            (display "Saved OAuth credential for gfcode-go-cn\n")
+            0
+          ) ;lambda
+          (lambda args
+            (display-stderr "Browser login failed; check models/gfcode-go-cn.json baseUrl or retry.\n"
+            ) ;display-stderr
+            1
+          ) ;lambda
+        ) ;catch
+       ) ;
+       ((pi-provider-oauth provider) (apply kimi-login provider opt-args))
+       (else 1)
+      ) ;cond
+    ) ;define
+
+    (define (kimi-login provider . opt-args)
       (let* ((config-dir (if (pair? opt-args) (car opt-args) (gf-get-config-dir)))
              (opt-env
                (if (and (pair? opt-args) (pair? (cdr opt-args))) (list (cadr opt-args)) '())

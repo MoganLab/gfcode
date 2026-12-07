@@ -1,0 +1,60 @@
+;; Browser substitute and virtual TUI client, launched by the E2E driver.
+(import (liii http)
+  (liii sys)
+  (liii string)
+  (liii os)
+  (liii time)
+  (liii tui)
+  (liii pi app interactive app)
+  (liii pi app interactive state)
+  (liii pi app interactive app-login)
+  (liii pi ai auth)
+) ;import
+
+(define action (car (reverse (argv))))
+(cond ((string-starts? action "http://127.0.0.1:")
+       (http-ok? (http-get action :timeout 5))
+      ) ;
+      ((equal? action "read")
+       (unless
+         (equal? (pi-resolve-provider-key "gfcode-go-cn" (pi-load-auth (getenv "GF_CONFIG_DIR")))
+           "fixture-access-2"
+         ) ;equal?
+         (error "TUI credential not readable")
+       ) ;unless
+      ) ;
+      ((equal? action "tui")
+       (let ((app (make-pi-app
+                    :terminal (make-virtual-terminal :width 90 :height 24)
+                    :handler  (lambda args #t)
+                    :provider "gfcode-go-cn"
+                    :model    "unchanged"
+                  ) ;make-pi-app
+             ) ;app
+            ) ;
+         (pi-app-submit-login! app "/login")
+         (unless
+           (string-contains? (string-join (component-render (pi-app-active-selector app) 90) "\n")
+             "✓ configured"
+           ) ;string-contains?
+           (error "missing CLI credential")
+         ) ;unless
+         (component-handle-input (pi-app-active-selector app) 'enter)
+         (let loop
+           ((n 0))
+           (when (and (< n 200) (pi-app-active-selector app))
+             (pi-app-poll-events! app)
+             (sleep 0.05)
+             (loop (+ n 1))
+           ) ;when
+         ) ;let
+         (when (pi-app-active-selector app)
+           (error "worker timeout")
+         ) ;when
+         (unless (equal? (pi-app-model app) "unchanged")
+           (error "model changed")
+         ) ;unless
+       ) ;let
+      ) ;
+      (else (error "unexpected test mode"))
+) ;cond

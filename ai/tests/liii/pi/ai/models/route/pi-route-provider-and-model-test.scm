@@ -19,6 +19,7 @@
 ;; 多值 (values provider-id model-id)
 
 (import (scheme process-context)
+  (only (liii pi ai providers registry) pi-provider-builtin-models)
   (liii check)
   (liii string)
   (liii os)
@@ -280,8 +281,11 @@
 ;; 9.1 验证所有 PI_SUPPORTED_PROVIDERS 的默认模型均在其内置目录中（自洽闭环）
 (for-each
   (lambda (prov)
-    (check-true (pi-provider-has-model? prov (pi-provider-default-model prov) default-catalog)
-    ) ;check-true
+    (if (equal? prov "gfcode-go-cn")
+      (check (pi-provider-builtin-models prov) => '())
+      (check-true (pi-provider-has-model? prov (pi-provider-default-model prov) default-catalog)
+      ) ;check-true
+    ) ;if
   ) ;lambda
   PI_SUPPORTED_PROVIDERS
 ) ;for-each

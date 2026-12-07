@@ -189,10 +189,12 @@
                       (login-selector-state-method-provider state)
                       value
                      ) ;
-                     (if (pi-provider-oauth value)
-                       (%enter-method-mode! state value)
-                       ((login-selector-state-on-select state) value)
-                     ) ;if
+                     (cond ((memq 'browser-oauth (pi-provider-auth-methods value))
+                            ((login-selector-state-on-select-method state) value "oauth")
+                           ) ;
+                           ((pi-provider-oauth value) (%enter-method-mode! state value))
+                           (else ((login-selector-state-on-select state) value))
+                     ) ;cond
                     ) ;if
                   ) ;let
                 ) ;lambda

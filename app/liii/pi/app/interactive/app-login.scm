@@ -15,6 +15,7 @@
     pi-app-handle-oauth-done!
     ;; go worker 会话只能看到导出绑定：worker 调用链上的助手须导出
     %kimi-oauth-login-worker
+    %login-event!
   ) ;export
   (import (scheme base)
     (liii go)
@@ -25,6 +26,8 @@
     (liii tui)
     (liii tui component)
     (liii pi ai auth)
+    (liii pi ai providers registry)
+    (liii pi app interactive browser-login)
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
     (liii pi code config)
@@ -36,6 +39,14 @@
     (liii pi app interactive login-device-code)
   ) ;import
   (begin
+
+    (define (%login-event! app ev)
+      (case (car ev)
+            ((kimi_oauth_device_code) (pi-app-handle-oauth-device-code! app ev))
+            ((kimi_oauth_done) (pi-app-handle-oauth-done! app ev))
+            ((browser_login) (%browser-login-event! app ev))
+      ) ;case
+    ) ;define
 
     (define (pi-app-login-command? text)
       (or (string=? text "/login") (string-starts? text "/login "))
@@ -126,6 +137,16 @@
     ;; 到达后替换为真正的 login-device-code 组件。go 只能传可序列化数据
     ;; （app record 含闭包不可传），取消信号经独立 cancel-chan 传递
     (define* (pi-app-show-login-oauth! app provider (opt-config-dir #f))
+      (if (memq 'browser-oauth (pi-provider-auth-methods provider))
+        (%show-browser-login! app
+          (path->string (path (or opt-config-dir (gf-get-config-dir))))
+          (lambda () (pi-app-close-login! app))
+        ) ;%show-browser-login!
+        (show-kimi-login! app provider opt-config-dir)
+      ) ;if
+    ) ;define*
+
+    (define (show-kimi-login! app provider opt-config-dir)
       (let ((cfg-dir
               (path->string (path (or opt-config-dir (gf-get-config-dir))))
             ) ;cfg-dir
@@ -166,7 +187,7 @@
         ) ;go
         (pi-app-render! app)
       ) ;let
-    ) ;define*
+    ) ;define
 
     ;; 后台 worker：设备授权 → device_code 事件 → 轮询 → done 事件。
     ;; 取消探测：主线程 Esc 时向 cancel-chan 发信号（非阻塞探测）
@@ -331,6 +352,17 @@
           (pi-app-show-login-selector! app)
           (let* ((arg-str (string-trim-both (substring clean 6))) (args (%split-args arg-str)))
             (cond ((null? args) (pi-app-show-login-selector! app))
+                  ((memq 'browser-oauth (pi-provider-auth-methods (car args)))
+                   (if (= (length args) 1)
+                     (pi-app-show-login-oauth! app (car args))
+                     (begin
+                       (container-add! (%pi-app-chat app)
+                         (make-assistant-card "This provider requires browser OAuth, not a key")
+                       ) ;container-add!
+                       (pi-app-render! app)
+                     ) ;begin
+                   ) ;if
+                  ) ;
                   ((= (length args) 1) (pi-app-show-login-dialog! app (car args)))
                   (else (pi-app-save-login-key! app (car args) (cadr args)))
             ) ;cond

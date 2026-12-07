@@ -321,9 +321,7 @@
              (pi-app-add-tool-result! app "session" '() 'error (cadr ev))
             ) ;
             ((branch_changed) (%pi-app-handle-branch-changed! app ev))
-            ;; Kimi Code OAuth 设备码登录：device_code 上屏、done 落盘/报错
-            ((kimi_oauth_device_code) (pi-app-handle-oauth-device-code! app ev))
-            ((kimi_oauth_done) (pi-app-handle-oauth-done! app ev))
+            ((kimi_oauth_device_code browser_login kimi_oauth_done) (%login-event! app ev))
             ((diff_highlight_result) (%pi-app-handle-highlight! app ev))
             ((run_started diff_result turn_diff_summary)
              (%pi-app-handle-diff-event! app ev)

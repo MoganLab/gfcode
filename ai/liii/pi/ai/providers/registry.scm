@@ -52,7 +52,7 @@
     ;; zai-coding-cn 覆盖）；需要其它端点时用自定义 provider：models/<id>.json
     (define PI_SUPPORTED_PROVIDERS
       '("google" "anthropic" "kimi-coding" "deepseek" "minimax-cn"
-        "zai-coding-cn" "ollama" "opencode" "qwen-token-plan-cn")
+        "zai-coding-cn" "ollama" "opencode" "qwen-token-plan-cn" "gfcode-go-cn")
     ) ;define
 
     ;; 各 provider 的内置模型目录（id -> models），与 PI_PROVIDERS 同源

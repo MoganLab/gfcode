@@ -20,6 +20,6 @@
 (check (pi-provider-auth-methods "deepseek") => '(api-key))
 (check (pi-provider-auth-methods 'unknown) => '())
 (check-false (pi-provider-oauth "gfcode-go-cn"))
-(check-false (member "gfcode-go-cn" PI_SUPPORTED_PROVIDERS))
+(check-true (pair? (member "gfcode-go-cn" PI_SUPPORTED_PROVIDERS)))
 
 (check-report)
