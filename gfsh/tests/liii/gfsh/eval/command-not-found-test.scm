@@ -61,10 +61,7 @@
       (dynamic-wind (lambda () (set! *stderr* (open-output-string)))
         (lambda ()
           (sh-stem-eval '(awk --version))
-          (check-true
-            (string-contains? (get-output-string *stderr*)
-              "scoop install main/gawk"
-            ) ;string-contains?
+          (check-true (string-contains? (get-output-string *stderr*) "scoop install main/gawk")
           ) ;check-true
         ) ;lambda
         (lambda () (set! *stderr* saved-stderr))

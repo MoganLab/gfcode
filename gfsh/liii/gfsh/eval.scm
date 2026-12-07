@@ -170,35 +170,38 @@
 
     (define (eval-external-command full-cmd opts)
       (let ((head (and (pair? full-cmd) (car full-cmd))))
-        (cond ((command-not-found? head)
-               (sh-error-display (string-append "gfsh: " head ": command not found"))
-               ;; 已知可由 scoop 提供的命令追加一行安装指引，方便用户一键装好。
-               (let ((hint (sh-scoop-hint head)))
-                 (when hint (sh-error-display hint))
-               ) ;let
-               127
+        (cond
+         ((command-not-found? head)
+          (sh-error-display (string-append "gfsh: " head ": command not found"))
+          ;; 已知可由 scoop 提供的命令追加一行安装指引，方便用户一键装好。
+          (let ((hint (sh-scoop-hint head)))
+            (when hint
+              (sh-error-display hint)
+            ) ;when
+          ) ;let
+          127
+         ) ;
+         (else
+           (let ((opts2 (ensure-timeout opts)))
+             (cond
+              ((and (eq? (opts-ref opts2 :stderr) 'stdout) (not (opts-has? opts2 :stdout)))
+               ;; run 只返回退出码，2>&1 的合并文本仍在 stdout
+               ;; 捕获值里；显式捕获并回显，避免序列中前一条
+               ;; 外部命令的输出静默丢失。
+               (let-values (((out err code) (%run-stdio full-cmd (append opts2 (list :stdout 'capture)))))
+                 (display out)
+                 code
+               ) ;let-values
+              ) ;
+              ((or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+               (apply run (cons full-cmd opts2))
               ) ;
               (else
-                (let ((opts2 (ensure-timeout opts)))
-                  (cond
-                   ((and (eq? (opts-ref opts2 :stderr) 'stdout) (not (opts-has? opts2 :stdout)))
-                    ;; run 只返回退出码，2>&1 的合并文本仍在 stdout
-                    ;; 捕获值里；显式捕获并回显，避免序列中前一条
-                    ;; 外部命令的输出静默丢失。
-                    (let-values (((out err code) (%run-stdio full-cmd (append opts2 (list :stdout 'capture)))))
-                      (display out)
-                      code
-                    ) ;let-values
-                   ) ;
-                   ((or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-                    (apply run (cons full-cmd opts2))
-                   ) ;
-                   (else
-                     (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-                   ) ;else
-                  ) ;cond
-                ) ;let
+                (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
               ) ;else
+             ) ;cond
+           ) ;let
+         ) ;else
         ) ;cond
       ) ;let
     ) ;define

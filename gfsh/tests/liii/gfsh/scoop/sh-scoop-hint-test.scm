@@ -20,37 +20,74 @@
 ;; "gfsh: command not found; try `scoop install main/<pkg>`" 的指引；
 ;; 其余命令（含 find）与非 Windows 平台返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii os)
-  (liii string)
-  (liii gfsh scoop)
-) ;import
+(import (scheme base) (liii check) (liii os) (liii string) (liii gfsh scoop))
 
 (check-set-mode! 'report-failed)
 
 (when (os-windows?)
   ;; gawk 包同时提供 awk 与 gawk 两个 shim
-  (check (sh-scoop-hint "awk") => "gfsh: command not found; try `scoop install main/gawk`")
-  (check (sh-scoop-hint "gawk") => "gfsh: command not found; try `scoop install main/gawk`")
+  (check (sh-scoop-hint "awk")
+    =>
+    "gfsh: command not found; try `scoop install main/gawk`"
+  ) ;check
+  (check (sh-scoop-hint "gawk")
+    =>
+    "gfsh: command not found; try `scoop install main/gawk`"
+  ) ;check
   ;; 单命令单包
-  (check (sh-scoop-hint "file") => "gfsh: command not found; try `scoop install main/file`")
-  (check (sh-scoop-hint "sed") => "gfsh: command not found; try `scoop install main/sed`")
-  (check (sh-scoop-hint "curl") => "gfsh: command not found; try `scoop install main/curl`")
-  (check (sh-scoop-hint "wget") => "gfsh: command not found; try `scoop install main/wget`")
-  (check (sh-scoop-hint "rg") => "gfsh: command not found; try `scoop install main/ripgrep`")
+  (check (sh-scoop-hint "file")
+    =>
+    "gfsh: command not found; try `scoop install main/file`"
+  ) ;check
+  (check (sh-scoop-hint "sed")
+    =>
+    "gfsh: command not found; try `scoop install main/sed`"
+  ) ;check
+  (check (sh-scoop-hint "curl")
+    =>
+    "gfsh: command not found; try `scoop install main/curl`"
+  ) ;check
+  (check (sh-scoop-hint "wget")
+    =>
+    "gfsh: command not found; try `scoop install main/wget`"
+  ) ;check
+  (check (sh-scoop-hint "rg")
+    =>
+    "gfsh: command not found; try `scoop install main/ripgrep`"
+  ) ;check
   ;; diffutils 包提供 diff/cmp/diff3/sdiff
-  (check (sh-scoop-hint "diff") => "gfsh: command not found; try `scoop install main/diffutils`")
-  (check (sh-scoop-hint "sdiff") => "gfsh: command not found; try `scoop install main/diffutils`")
+  (check (sh-scoop-hint "diff")
+    =>
+    "gfsh: command not found; try `scoop install main/diffutils`"
+  ) ;check
+  (check (sh-scoop-hint "sdiff")
+    =>
+    "gfsh: command not found; try `scoop install main/diffutils`"
+  ) ;check
   ;; xargs/locate 属 uutils-findutils（find 由专用提示处理，不在此表）
-  (check (sh-scoop-hint "xargs") => "gfsh: command not found; try `scoop install main/uutils-findutils`")
+  (check (sh-scoop-hint "xargs")
+    =>
+    "gfsh: command not found; try `scoop install main/uutils-findutils`"
+  ) ;check
   ;; uutils-coreutils 提供的一批核心工具
-  (check (sh-scoop-hint "cat") => "gfsh: command not found; try `scoop install main/uutils-coreutils`")
-  (check (sh-scoop-hint "sha256sum") => "gfsh: command not found; try `scoop install main/uutils-coreutils`")
+  (check (sh-scoop-hint "cat")
+    =>
+    "gfsh: command not found; try `scoop install main/uutils-coreutils`"
+  ) ;check
+  (check (sh-scoop-hint "sha256sum")
+    =>
+    "gfsh: command not found; try `scoop install main/uutils-coreutils`"
+  ) ;check
 
   ;; 大小写与 .exe 后缀归一：RM.exe ≡ rm
-  (check (sh-scoop-hint "RM.exe") => "gfsh: command not found; try `scoop install main/uutils-coreutils`")
-  (check (sh-scoop-hint "AWK") => "gfsh: command not found; try `scoop install main/gawk`")
+  (check (sh-scoop-hint "RM.exe")
+    =>
+    "gfsh: command not found; try `scoop install main/uutils-coreutils`"
+  ) ;check
+  (check (sh-scoop-hint "AWK")
+    =>
+    "gfsh: command not found; try `scoop install main/gawk`"
+  ) ;check
 
   ;; find 不提示（专用提示在 resolve.scm，避免双提示）
   (check (sh-scoop-hint "find") => #f)
