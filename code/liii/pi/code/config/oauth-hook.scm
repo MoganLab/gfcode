@@ -41,7 +41,10 @@
       (let* ((dir captured-dir)
              (provider (pi-credential-provider new-cred))
              (disk-cred (pi-find-oauth-credential provider (pi-load-auth dir)))
-             (disk-access (if disk-cred (pi-credential-access disk-cred) (pi-credential-access new-cred))
+             (disk-access (if (equal? provider "gfcode-go-cn")
+                            (pi-credential-access new-cred)
+                            (if disk-cred (pi-credential-access disk-cred) (pi-credential-access new-cred))
+                          ) ;if
              ) ;disk-access
             ) ;
         (pi-save-auth-oauth! provider
