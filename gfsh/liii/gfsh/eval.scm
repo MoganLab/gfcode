@@ -59,6 +59,29 @@
     ;; 临时文件（符号链接风险、嵌套同秒同名冲突、抛错时泄漏）。
     ;; 内建命令不经子进程，用 with-output-to-string 改绑输出流捕获
     ;; （s7 的 current-output-port 非 R7RS parameter，不能 parameterize）。
+    ;; 无显式输入时 stdin 默认隔离（isolated-stdin-mode）：命令实际读取
+    ;; 交互 stdin 时底层抛 'stdin-read，统一转为可读 io-error。
+    (define stdin-read-message
+      (string-append "gfsh: interactive stdin is disabled to prevent indefinite blocking in the agent bash tool.\n"
+        "Do not retry unchanged; provide input using a pipe or input redirection, or use a\n"
+        "command-specific option such as `sudo -n` or `apt-get -y`, then retry."
+      ) ;string-append
+    ) ;define
+
+    (define (raise-stdin-read-error!)
+      (error 'io-error stdin-read-message)
+    ) ;define
+
+    ;; 'stdin-read 转 io-error，其余异常原样重抛。
+    (define (with-stdin-read-report thunk)
+      (catch #t
+        thunk
+        (lambda args
+          (if (eq? (car args) 'stdin-read) (raise-stdin-read-error!) (apply error args))
+        ) ;lambda
+      ) ;catch
+    ) ;define
+
     (define (eval-cmd-for-output cmd)
       ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
       (string-trim-right
@@ -72,7 +95,16 @@
                      (list (sh-resolve-command-head (symbol->string cmd)))
                    ) ;if
                  ) ;full-cmd
-                 (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
+                 (res
+                   (with-stdin-read-report (lambda ()
+                                             (run-either full-cmd
+                                               :stdin   (isolated-stdin-mode)
+                                               :stdout  'capture
+                                               :timeout (default-timeout)
+                                             ) ;run-either
+                                           ) ;lambda
+                   ) ;with-stdin-read-report
+                 ) ;res
                 ) ;
             (if (either-right? res)
               (to-right res)
@@ -150,13 +182,40 @@
       ) ;if
     ) ;define
 
+    (define (has-explicit-stdin? opts)
+      (or (opts-has? opts :stdin) (opts-has? opts :input))
+    ) ;define
+
+    ;; gfsh 用于 Agent 工具调用时，没有可向子进程转交的外部交互输入，
+    ;; 无显式输入的最外层命令必须隔离宿主 stdin。POSIX 用 'guard：底层
+    ;; 写入哨兵字节并监控，只有实际读取交互 stdin 的命令才报错，不读取
+    ;; 的 git/ls 等不受影响；Windows 上 goldfish 18.11.76 的 guard 哨兵
+    ;; 探测失效（PeekNamedPipe 需读端句柄，写端探测恒失败），退回 'null
+    ;; 立即 EOF，读取 stdin 的命令不会挂起。不改写任何命令 argv。
+    (define (isolated-stdin-mode)
+      (if (os-windows?) 'null 'guard)
+    ) ;define
+
+    (define (ensure-isolated-stdin opts)
+      (if (has-explicit-stdin? opts)
+        opts
+        (append opts (list :stdin (isolated-stdin-mode)))
+      ) ;if
+    ) ;define
+
     (define (eval-external-command full-cmd opts)
-      (let ((opts2 (ensure-timeout opts)))
-        (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-          (apply run (cons full-cmd opts2))
-          (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-        ) ;if
-      ) ;let
+      (let* ((opts2 (ensure-timeout (ensure-isolated-stdin opts)))
+             (run-cmd
+               (lambda ()
+                 (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+                   (apply run (cons full-cmd opts2))
+                   (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+                 ) ;if
+               ) ;lambda
+             ) ;run-cmd
+            ) ;
+        (with-stdin-read-report run-cmd)
+      ) ;let*
     ) ;define
 
     (define (eval-simple-command cmd-sym args opts)
@@ -330,16 +389,24 @@
     ;; 管道单级执行：stdout 捕获为字符串喂下一级；stderr 按 bash 语义
     ;; 实时直通终端（tee），仅显式 2>&1（merge-stderr?）时合并进 stdout。
     ;; 返回 (stdout文本 . 退出码)；退出码交由 eval-pipe 累计首个失败码。
-    (define (eval-pipe-stage cmd-list input merge-stderr? timeout)
+    ;; 首级（first?）无显式输入时隔离宿主 stdin；guarded stdin 被实际
+    ;; 读取时 %run-values 结算为 -3（不抛异常，区别于 run/run-either），
+    ;; 这里统一转 io-error；后续各级 :input 接上一级 stdout，不传 :stdin
+    ;; （底层显式 :stdin 与 :input 互斥）。
+    (define (eval-pipe-stage cmd-list input merge-stderr? timeout first? stdin-opts)
       (let-values (((out err code)
-                    (%run-values cmd-list
-                      :input   input
-                      :timeout timeout
-                      :stdout  'capture
-                      :stderr  (if merge-stderr? 'stdout 'tee)
-                    ) ;%run-values
+                    (apply %run-values
+                      (cons cmd-list
+                        (append (if input (list :input input) (if first? stdin-opts '()))
+                          (list :timeout timeout :stdout 'capture :stderr (if merge-stderr? 'stdout 'tee))
+                        ) ;append
+                      ) ;cons
+                    ) ;apply
                    ) ;
                   ) ;
+        (when (= code -3)
+          (raise-stdin-read-error!)
+        ) ;when
         (cons out code)
       ) ;let-values
     ) ;define
@@ -353,7 +420,18 @@
     ;; 中途命令失败时不短路：其 stdout 仍喂下游（head 等可照常截断显示），
     ;; stderr 已实时直通，退出码取首个失败码（pipefail 语义），全成功为 0。
     (define (eval-pipe cmds opts)
-      (let* ((timeout (default-timeout)) (out (opts-ref opts :stdout)))
+      (let* ((timeout (default-timeout))
+             (out (opts-ref opts :stdout))
+             ;; 只取 stdin 相关键：外层 :stdout 等重定向属于整条管道
+             ;; 的末端输出，泄漏进单级会把首级 stdout 写进目标文件并
+             ;; 捕获到空串。
+             (stdin-opts
+               (cond ((opts-has? opts :stdin) (list :stdin (opts-ref opts :stdin)))
+                     ((opts-has? opts :input) (list :input (opts-ref opts :input)))
+                     (else (list :stdin (isolated-stdin-mode)))
+               ) ;cond
+             ) ;stdin-opts
+            ) ;
         ;; 把每个成员展开为 (命令list . 需合并stderr?) 二元组。
         (define (expand-member c)
           (if (pipe-member-stderr-merge? c)
@@ -362,7 +440,12 @@
           ) ;if
         ) ;define
         (let loop
-          ((stages (map expand-member cmds)) (input #f) (last-text #f) (fail-code #f))
+          ((stages (map expand-member cmds))
+           (input #f)
+           (last-text #f)
+           (fail-code #f)
+           (first? #t)
+          ) ;
           (if (null? stages)
             ;; 末端 stdout（last-text）按 opts :stdout 写文件/丢弃/回显；
             ;; 中途有命令失败也照常输出（bash 语义：失败命令的 stdout
@@ -381,7 +464,7 @@
               (or fail-code 0)
             ) ;begin
             (let* ((stage (car stages))
-                   (res (eval-pipe-stage (car stage) input (cdr stage) timeout))
+                   (res (eval-pipe-stage (car stage) input (cdr stage) timeout first? stdin-opts))
                    (code (cdr res))
                    (next-fail
                      (or fail-code (and (not (zero? code)) code))
@@ -389,7 +472,7 @@
                   ) ;
               ;; 不短路：失败级 stdout 仍喂给下游，使 head 等下游可见；
               ;; 记下首个失败退出码，跑完所有级后返回（pipefail 语义）。
-              (loop (cdr stages) (car res) (car res) next-fail)
+              (loop (cdr stages) (car res) (car res) next-fail #f)
             ) ;let*
           ) ;if
         ) ;let
@@ -407,6 +490,16 @@
           *bg-processes*
         ) ;filter
       ) ;set!
+    ) ;define
+
+    ;; 后台派生：显式 :stdin 原样传递；:input 由 process-spawn 的独立
+    ;; 写线程异步写入并关闭写端（子进程读到 EOF）；其余一律 null，
+    ;; 不继承宿主 stdin。后台不等待、无法监控 guard 读取，不用 guard。
+    (define (bg-spawn full-cmd opts)
+      (cond ((opts-has? opts :stdin) (process-spawn full-cmd :stdin (opts-ref opts :stdin)))
+            ((opts-has? opts :input) (process-spawn full-cmd :input (opts-ref opts :input)))
+            (else (process-spawn full-cmd :stdin 'null))
+      ) ;cond
     ) ;define
 
     ;; sh-bg：简单命令直接异步派生；组合子（spec 4.4 的 A && B &）
@@ -427,7 +520,7 @@
               ) ;cond
             ) ;full-cmd
            ) ;
-        (set! *bg-processes* (cons (process-spawn full-cmd) *bg-processes*))
+        (set! *bg-processes* (cons (bg-spawn full-cmd opts) *bg-processes*))
         0
       ) ;let
     ) ;define
