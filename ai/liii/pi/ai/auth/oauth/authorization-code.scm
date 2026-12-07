@@ -1,7 +1,7 @@
-;; Browser authorization-code flow (PKCE); credentials remain in memory.
-(define-library (liii pi ai auth oauth browser)
-  (export pi-oauth-challenge pi-oauth-authorization pi-oauth-exchange
-    pi-oauth-refresh
+'(liii pi ai auth oauth authorization-code)
+(define-library (liii pi ai auth oauth authorization-code)
+  (export pi-oauth-browser-authorization pi-oauth-pkce-challenge
+    pi-oauth-code-exchange pi-oauth-code-refresh
   ) ;export
   (import (scheme base)
     (scheme inexact)
@@ -16,7 +16,7 @@
     (liii string)
   ) ;import
   (begin
-    (define (pi-oauth-challenge verifier)
+    (define (pi-oauth-pkce-challenge verifier)
       (let ((hex (sha256 verifier)) (digest (make-bytevector 32)))
         (do ((i 0 (+ i 1)))
           ((= i 32) (base64url-encode digest))
@@ -42,7 +42,7 @@
       ) ;string-join
     ) ;define
 
-    (define (pi-oauth-authorization site redirect-uri)
+    (define (pi-oauth-browser-authorization site redirect-uri)
       (let* ((state (base64url-encode (urandom 32)))
              (verifier (base64url-encode (urandom 32)))
              (query
@@ -51,7 +51,7 @@
                         ("scope" . "gfcode")
                         ("redirect_uri" . ,redirect-uri)
                         ("state" . ,state)
-                        ("code_challenge" . ,(pi-oauth-challenge verifier))
+                        ("code_challenge" . ,(pi-oauth-pkce-challenge verifier))
                         ("code_challenge_method" . "S256"))
                ) ;%form
              ) ;query
@@ -75,7 +75,7 @@
                 ) ;and
           (error "fields")
         ) ;unless
-        (pi-credential "gfcode-go-cn"
+        (pi-credential (string-copy "gfcode-go-cn")
           #f
           "oauth"
           a
@@ -110,7 +110,7 @@
         ) ;catch
       ) ;let*
     ) ;define
-    (define* (pi-oauth-exchange site code redirect verifier (post http-post))
+    (define* (pi-oauth-code-exchange site code redirect verifier (post http-post))
       (%token site
         `(("grant_type" . "authorization_code")
           ("code" . ,code)
@@ -120,7 +120,7 @@
         post
       ) ;%token
     ) ;define*
-    (define* (pi-oauth-refresh site refresh-token (post http-post))
+    (define* (pi-oauth-code-refresh site refresh-token (post http-post))
       (%token site
         `(("grant_type" . "refresh_token")
           ("refresh_token" . ,refresh-token)

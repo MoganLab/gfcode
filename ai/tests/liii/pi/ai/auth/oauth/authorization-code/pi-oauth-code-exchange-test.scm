@@ -1,9 +1,9 @@
-;; pi-oauth-exchange
+;; pi-oauth-code-exchange
 ;; 用授权码与原始回调地址换取内存中的 OAuth 凭据。
 ;;
 ;; 语法
 ;; ----
-;; (pi-oauth-exchange site code redirect verifier [post])
+;; (pi-oauth-code-exchange site code redirect verifier [post])
 ;;
 ;; 参数
 ;; ----
@@ -14,7 +14,7 @@
 ;; OAuth 凭据，过期时间按 epoch 毫秒；响应非法时抛脱敏错误。
 
 (import (liii check)
-  (liii pi ai auth oauth browser)
+  (liii pi ai auth oauth authorization-code)
   (liii pi ai config credential)
   (liii pi ai time)
 ) ;import
@@ -39,9 +39,9 @@
 ) ;define
 
 (define c
-  (pi-oauth-exchange "https://example.org" "a+b&"
+  (pi-oauth-code-exchange "https://example.org" "a+b&"
     "http://127.0.0.1:456/callback" "v=" post
-  ) ;pi-oauth-exchange
+  ) ;pi-oauth-code-exchange
 ) ;define
 (check (pi-credential-access c) => "a")
 (check (pi-credential-refresh c) => "r")

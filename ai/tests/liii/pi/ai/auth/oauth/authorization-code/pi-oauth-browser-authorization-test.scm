@@ -1,9 +1,9 @@
-;; pi-oauth-authorization
+;; pi-oauth-browser-authorization
 ;; 生成本轮授权参数；可按 RFC 7636 验证浏览器收到的 challenge。
 ;;
 ;; 语法
 ;; ----
-;; (pi-oauth-authorization site redirect-uri)
+;; (pi-oauth-browser-authorization site redirect-uri)
 ;;
 ;; 参数
 ;; ----
@@ -16,12 +16,14 @@
 (import (scheme base)
   (liii check)
   (liii string)
-  (liii pi ai auth oauth browser)
+  (liii pi ai auth oauth authorization-code)
 ) ;import
 (check-set-mode! 'report-failed)
 
 (define (start)
-  (pi-oauth-authorization "https://example.org" "http://127.0.0.1:1234/callback")
+  (pi-oauth-browser-authorization "https://example.org"
+    "http://127.0.0.1:1234/callback"
+  ) ;pi-oauth-browser-authorization
 ) ;define
 
 (define a (start))
@@ -41,7 +43,7 @@
   (string-append "https://example.org/oauth2-login.html?response_type=code&client_id=gfcode-client&scope=gfcode&redirect_uri=http%3A%2F%2F127.0.0.1%3A1234%2Fcallback&state="
     (field 'state a)
     "&code_challenge="
-    (pi-oauth-challenge (field 'verifier a))
+    (pi-oauth-pkce-challenge (field 'verifier a))
     "&code_challenge_method=S256"
   ) ;string-append
 ) ;check

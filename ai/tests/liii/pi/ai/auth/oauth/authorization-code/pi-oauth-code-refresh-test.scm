@@ -1,9 +1,9 @@
-;; pi-oauth-refresh
+;; pi-oauth-code-refresh
 ;; 刷新令牌，不泄露表单或响应内容。
 ;;
 ;; 语法
 ;; ----
-;; (pi-oauth-refresh site refresh-token [post])
+;; (pi-oauth-code-refresh site refresh-token [post])
 ;;
 ;; 参数
 ;; ----
@@ -13,11 +13,11 @@
 ;; ----
 ;; 凭据或分类异常；不跟随跳转，不自动重试。
 
-(import (liii check) (liii pi ai auth oauth browser))
+(import (liii check) (liii pi ai auth oauth authorization-code))
 (check-set-mode! 'report-failed)
 
 (define (request status text)
-  (pi-oauth-refresh "http://127.0.0.1"
+  (pi-oauth-code-refresh "http://127.0.0.1"
     "r+=&"
     (lambda (url . options)
       (check (cadr (memq :data options))
@@ -27,7 +27,7 @@
       (check (cadr (memq :follow-redirects options)) => #f)
       (hash-table 'status-code status 'text text)
     ) ;lambda
-  ) ;pi-oauth-refresh
+  ) ;pi-oauth-code-refresh
 ) ;define
 (check-catch 'oauth-http-error (request 307 "private"))
 (check-catch 'oauth-http-error (request 401 "private"))
@@ -37,7 +37,7 @@
     "{\"access_token\":\"\",\"refresh_token\":\"r\",\"expires_in\":1}")
 ) ;for-each
 (check-catch 'oauth-transport-error
-  (pi-oauth-refresh "http://localhost" "r" (lambda args (error "private")))
+  (pi-oauth-code-refresh "http://localhost" "r" (lambda args (error "private")))
 ) ;check-catch
 
 (check-report)
