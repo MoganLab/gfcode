@@ -42,6 +42,7 @@
     (liii path)
     (liii string)
     (liii subprocess)
+    (liii gfsh lookup)
   ) ;import
   (export sh-resolve-command-head sh-lookup-find-path sh-find-resolution-message
     sh-find-command-name?
@@ -209,31 +210,59 @@
     ;; 命中 → (run-set! 'find <path>) 缓存并返回该路径。
     ;; 落空 → 抛 environment-error（含安装指引）。
     ;; resolve-fn 可注入（默认 sh-lookup-find-path），便于测试落空抛错。
+    ;;
+    ;; 通用裸名命令：Windows 上直接把裸名交给 CreateProcess 做
+    ;; PATH+PATHEXT 搜索时，若 PATH 目录里同时存在同名无扩展名脚本
+    ;; （如 scoop 生成的 #!/bin/sh shim），CreateProcess 可能命中该
+    ;; 脚本而非同名 .cmd/.exe，拉起失败。这里改用与 type 一致的
+    ;; PATH+PATHEXT 查找（见 lookup.scm），只生成 PATHEXT 候选、跳过
+    ;; 无扩展名脚本，命中后 (run-set! <sym> <abs-path>) 缓存绝对路径，
+    ;; 后续直接用绝对路径执行。命中才缓存，落空不缓存（原样返回 head
+    ;; 交 CreateProcess 兜底），便于中途安装新命令后下次重探。
     (define (sh-resolve-command-head head . opts)
       (cond ((not (os-windows?)) head)
-            ((not (find-command-name? head)) head)
-            (else
-              (let* ((resolve-fn
-                       (if (and (pair? opts) (procedure? (car opts))) (car opts) sh-lookup-find-path)
-                     ) ;resolve-fn
-                     (cached (run-get 'find))
-                    ) ;
-                (cond ((path? cached) (path->string cached))
-                      ((string? cached) cached)
-                      (else
-                        (let ((resolved (resolve-fn)))
-                          (if resolved
-                            (begin
-                              (run-set! 'find resolved)
-                              resolved
-                            ) ;begin
-                            (error 'environment-error (sh-find-resolution-message))
-                          ) ;if
-                        ) ;let
-                      ) ;else
-                ) ;cond
-              ) ;let*
-            ) ;else
+            ((find-command-name? head)
+             (let* ((resolve-fn
+                      (if (and (pair? opts) (procedure? (car opts))) (car opts) sh-lookup-find-path)
+                    ) ;resolve-fn
+                    (cached (run-get 'find))
+                   ) ;
+               (cond ((path? cached) (path->string cached))
+                     ((string? cached) cached)
+                     (else
+                       (let ((resolved (resolve-fn)))
+                         (if resolved
+                           (begin
+                             (run-set! 'find resolved)
+                             resolved
+                           ) ;begin
+                           (error 'environment-error (sh-find-resolution-message))
+                         ) ;if
+                       ) ;let
+                     ) ;else
+               ) ;cond
+             ) ;let*
+            ) ;
+            ((bare-command-name? head)
+             (let ((sym (string->symbol head)) (cached (run-get (string->symbol head))))
+               (cond ((path? cached) (path->string cached))
+                     ((string? cached) cached)
+                     (else
+                       (let ((resolved (find-executables-in-path head #f)))
+                         (if (and (pair? resolved) (string? (car resolved)))
+                           (begin
+                             (run-set! sym (car resolved))
+                             (car resolved)
+                           ) ;begin
+                           ;; 落空：不缓存，原样返回交 CreateProcess 兜底
+                           head
+                         ) ;if
+                       ) ;let
+                     ) ;else
+               ) ;cond
+             ) ;let
+            ) ;
+            (else head)
       ) ;cond
     ) ;define
 

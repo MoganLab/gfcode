@@ -28,6 +28,7 @@
     (liii string)
     (liii gfsh builtin)
     (liii gfsh resolve)
+    (liii gfsh lookup)
   ) ;import
   (export eval-type)
   (begin
@@ -47,118 +48,6 @@
 
     (define (type-builtin? name)
       (and (member name *type-builtins*) #t)
-    ) ;define
-
-    (define (path-with-dir? name)
-      (or (string-contains? name "/")
-        (and (os-windows?)
-          (or (string-contains? name "\\")
-            (and (> (string-length name) 1) (char=? (string-ref name 1) #\:))
-          ) ;or
-        ) ;and
-      ) ;or
-    ) ;define
-
-    (define (join-dir-file dir file)
-      (let ((len (string-length dir)))
-        (cond ((= len 0) file)
-              ((memv (string-ref dir (- len 1)) '(#\/ #\\)) (string-append dir file))
-              (else (string-append dir (if (os-windows?) "\\" "/") file))
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    (define (windows-pathext-list)
-      (let ((raw (getenv "PATHEXT")))
-        (if (and raw (not (string-null? raw)))
-          (map string-downcase (string-split raw #\;))
-          '(".com" ".exe" ".bat" ".cmd")
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (file-executable? p)
-      (guard (e (#t #f))
-        (and (not (isdir p))
-          (if (os-windows?)
-            (let* ((lower (string-downcase p)) (dot (string-index-right lower #\.)))
-              (and (access p 'F_OK)
-                dot
-                (member (substring lower dot (string-length lower)) (windows-pathext-list))
-                #t
-              ) ;and
-            ) ;let*
-            (access p 'X_OK)
-          ) ;if
-        ) ;and
-      ) ;guard
-    ) ;define
-
-    (define (name->candidates name)
-      (if (not (os-windows?))
-        (list name)
-        (let* ((lower (string-downcase name))
-               (dot (string-index-right lower #\.))
-               (ext (and dot (substring lower dot (string-length lower))))
-               (exts (windows-pathext-list))
-              ) ;
-          (if (and ext (member ext exts))
-            (list name)
-            (map (lambda (e) (string-append name e)) exts)
-          ) ;if
-        ) ;let*
-      ) ;if
-    ) ;define
-
-    (define (find-direct-executable name)
-      (let loop
-        ((rem (name->candidates name)))
-        (and (not (null? rem))
-          (if (file-executable? (car rem)) (car rem) (loop (cdr rem)))
-        ) ;and
-      ) ;let
-    ) ;define
-
-    (define (get-path-dirs)
-      (let ((p (getenv "PATH")))
-        (if (or (not p) (string-null? p))
-          '()
-          (map (lambda (d) (if (string-null? d) "." d)) (string-split p (pathsep)))
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (find-dir-executables dir candidates all?)
-      (let loop
-        ((rem candidates) (acc '()))
-        (if (null? rem)
-          (reverse acc)
-          (let ((full (join-dir-file dir (car rem))))
-            (if (file-executable? full)
-              (if (not all?) (list full) (loop (cdr rem) (cons full acc)))
-              (loop (cdr rem) acc)
-            ) ;if
-          ) ;let
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (find-executables-in-path name all?)
-      (let ((cands (name->candidates name)))
-        (let loop
-          ((rem (get-path-dirs)) (acc '()))
-          (cond ((null? rem) (reverse acc))
-                (else
-                  (let ((found (find-dir-executables (car rem) cands all?)))
-                    (cond ((null? found) (loop (cdr rem) acc))
-                          ((not all?) found)
-                          (else (loop (cdr rem) (append (reverse found) acc)))
-                    ) ;cond
-                  ) ;let
-                ) ;else
-          ) ;cond
-        ) ;let
-      ) ;let
     ) ;define
 
     ;; Windows 上裸名 find 不走原生 PATH 搜索：用 sh-lookup-find-path
