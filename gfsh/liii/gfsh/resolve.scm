@@ -222,48 +222,46 @@
     (define (sh-resolve-command-head head . opts)
       (cond ((not (os-windows?)) head)
             ((find-command-name? head)
-              (let* ((resolve-fn
-                       (if (and (pair? opts) (procedure? (car opts))) (car opts) sh-lookup-find-path)
-                     ) ;resolve-fn
-                     (cached (run-get 'find))
-                    ) ;
-                (cond ((path? cached) (path->string cached))
-                      ((string? cached) cached)
-                      (else
-                        (let ((resolved (resolve-fn)))
-                          (if resolved
-                            (begin
-                              (run-set! 'find resolved)
-                              resolved
-                            ) ;begin
-                            (error 'environment-error (sh-find-resolution-message))
-                          ) ;if
-                        ) ;let
-                      ) ;else
-                ) ;cond
-              ) ;let*
-            ) ;find-command-name?
-            ((bare-command-name? head)
-              (let ((sym (string->symbol head))
-                    (cached (run-get (string->symbol head)))
+             (let* ((resolve-fn
+                      (if (and (pair? opts) (procedure? (car opts))) (car opts) sh-lookup-find-path)
+                    ) ;resolve-fn
+                    (cached (run-get 'find))
                    ) ;
-                (cond ((path? cached) (path->string cached))
-                      ((string? cached) cached)
-                      (else
-                        (let ((resolved (find-executables-in-path head #f)))
-                          (if (and (pair? resolved) (string? (car resolved)))
-                            (begin
-                              (run-set! sym (car resolved))
-                              (car resolved)
-                            ) ;begin
-                            ;; 落空：不缓存，原样返回交 CreateProcess 兜底
-                            head
-                          ) ;if
-                        ) ;let
-                      ) ;else
-                ) ;cond
-              ) ;let
-            ) ;bare-command-name?
+               (cond ((path? cached) (path->string cached))
+                     ((string? cached) cached)
+                     (else
+                       (let ((resolved (resolve-fn)))
+                         (if resolved
+                           (begin
+                             (run-set! 'find resolved)
+                             resolved
+                           ) ;begin
+                           (error 'environment-error (sh-find-resolution-message))
+                         ) ;if
+                       ) ;let
+                     ) ;else
+               ) ;cond
+             ) ;let*
+            ) ;
+            ((bare-command-name? head)
+             (let ((sym (string->symbol head)) (cached (run-get (string->symbol head))))
+               (cond ((path? cached) (path->string cached))
+                     ((string? cached) cached)
+                     (else
+                       (let ((resolved (find-executables-in-path head #f)))
+                         (if (and (pair? resolved) (string? (car resolved)))
+                           (begin
+                             (run-set! sym (car resolved))
+                             (car resolved)
+                           ) ;begin
+                           ;; 落空：不缓存，原样返回交 CreateProcess 兜底
+                           head
+                         ) ;if
+                       ) ;let
+                     ) ;else
+               ) ;cond
+             ) ;let
+            ) ;
             (else head)
       ) ;cond
     ) ;define
