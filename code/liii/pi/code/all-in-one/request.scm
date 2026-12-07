@@ -47,7 +47,8 @@
     (define (%node-request-keys)
       '(provider provider-api model-id api-key model-meta models-store headers
          thinking-level supports-thinking proxy-url config-dir
-         thinking-level-explicit?)
+         thinking-level-explicit? oauth-store request-oauth-key
+         refresh-oauth-key)
     ) ;define
 
     (define (%node-config config provider model-id thinking-level)

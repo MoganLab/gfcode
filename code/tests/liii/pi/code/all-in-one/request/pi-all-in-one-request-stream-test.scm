@@ -57,6 +57,8 @@
   (liii string)
   (liii pi ai message)
   (liii pi ai config model-metadata)
+  (liii pi ai keyring)
+  (liii pi ai time)
   (liii pi code all-in-one alarm)
   (liii pi code all-in-one request)
   (liii pi code all-in-one state)
@@ -78,13 +80,22 @@
 ) ;when
 (path-mkdir (path (path-join TMP-DIR "models" "stub")) :parents #t :exist-ok #t)
 (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
-  "{\"provider\":\"all-in-one\",\"probeTimeoutMs\":1234,\"continuous\":false,\"chains\":[{\"id\":\"coding-deep\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"},{\"provider\":\"stub\",\"model\":\"two\",\"thinkingLevel\":\"high\"}]},{\"id\":\"coding-single\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"}]},{\"id\":\"header-chain\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"three\"}]}]}"
+  "{\"provider\":\"all-in-one\",\"probeTimeoutMs\":1234,\"continuous\":false,\"chains\":[{\"id\":\"coding-deep\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"},{\"provider\":\"stub\",\"model\":\"two\",\"thinkingLevel\":\"high\"}]},{\"id\":\"coding-single\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"}]},{\"id\":\"header-chain\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"three\"}]},{\"id\":\"oauth-chain\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"},{\"provider\":\"kimi-coding\",\"model\":\"k3.1-pro\"}]}]}"
 ) ;path-write-text
+(path-mkdir (path (path-join TMP-DIR "models" "kimi-coding"))
+  :parents  #t
+  :exist-ok #t
+) ;path-mkdir
 (path-write-text (path->string (path-join TMP-DIR "models" "providers.json"))
-  "[\"stub\"]"
+  "[\"stub\",\"kimi-coding\"]"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "auth.json"))
-  "{\"stub\":{\"type\":\"api_key\",\"key\":\"fixture-key\"}}"
+  (string-append "{\"stub\":{\"type\":\"api_key\",\"key\":\"fixture-key\"},"
+    "\"kimi-coding\":{\"type\":\"oauth\",\"access\":\"oauth-access\","
+    "\"refresh\":\"oauth-refresh\",\"expires\":"
+    (number->string (+ (pi-current-time-millis) 3600000))
+    "}}"
+  ) ;string-append
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "models" "stub.json"))
   "{\"api\":\"openai-completions\",\"baseUrl\":\"http://127.0.0.1:1\",\"models\":[\"one\",\"two\",\"three\"]}"
@@ -99,6 +110,12 @@
 ;; x-goog-api-key: ${API_KEY}，用于验证链节点自定义认证头透传到请求配置。
 (path-write-text (path->string (path-join TMP-DIR "models" "stub" "three.json"))
   "{\"id\":\"three\",\"name\":\"three\",\"headers\":{\"x-goog-api-key\":\"${API_KEY}\"},\"contextWindow\":321000,\"maxTokens\":8192}"
+) ;path-write-text
+(path-write-text (path->string (path-join TMP-DIR "models" "kimi-coding.json"))
+  "{\"api\":\"openai-completions\",\"baseUrl\":\"https://api.kimi.com/coding\",\"models\":[\"k3.1-pro\"]}"
+) ;path-write-text
+(path-write-text (path->string (path-join TMP-DIR "models" "kimi-coding" "k3.1-pro.json"))
+  "{\"id\":\"k3.1-pro\",\"name\":\"Kimi K3.1 Pro\",\"reasoning\":true}"
 ) ;path-write-text
 
 (define CONFIG
@@ -435,6 +452,44 @@
     ) ;let
   ) ;let
 ) ;let
+;; OAuth2 节点切换后，真实请求与默认探活共用的节点配置必须保留完整认证钩子。
+;; 缺失 oauth-store/request-oauth-key 时会退回旧 access 快照，缺失 refresh-oauth-key
+;; 时 401 不能刷新；这里不调用刷新钩子，避免回归测试访问真实 OAuth 服务。
+(pi-chain-reset-state!)
+(let ((captured #f))
+  (let ((response
+          (pi-all-in-one-request-stream "all-in-one"
+            (list (cons 'provider "all-in-one")
+              (cons 'model-id "oauth-chain")
+              (cons 'config-dir TMP-DIR)
+            ) ;list
+            (list (pi-user-message "ping"))
+            ""
+            '()
+            #f
+            30
+            (lambda (node timeout-ms dir request-fn) #t)
+            (lambda (provider node-cfg messages system-prompt tools on-event timeout)
+              (if (equal? provider "kimi-coding")
+                (begin
+                  (set! captured node-cfg)
+                  (pi-assistant-message (list (pi-text-block "pong")) "stop")
+                ) ;begin
+                (pi-assistant-message '() :stop-reason "error" :error-message "HTTP 503")
+              ) ;if
+            ) ;lambda
+          ) ;pi-all-in-one-request-stream
+        ) ;response
+       ) ;
+    (check (pi-assistant-message-stop-reason response) => "stop")
+    (check (pi-request-api-key captured) => "oauth-access")
+    (check-true (procedure? (cdr (assoc 'request-oauth-key captured))))
+    (check-true (procedure? (cdr (assoc 'refresh-oauth-key captured))))
+    (check-true (pi-oauth-refresh-enabled? captured))
+    (check-false (not (cdr (assoc 'oauth-store captured))))
+  ) ;let
+) ;let
+
 (when (file-exists? TMP-DIR)
   (rmtree TMP-DIR #t)
 ) ;when
