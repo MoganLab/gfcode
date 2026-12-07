@@ -1,5 +1,6 @@
 ;; sh-resolve-command-head
-;; 解析命令头，仅 Windows 上对裸名 find/find.exe 拦截并指向 GNU find。
+;; 解析命令头：Windows 上裸名命令经 PATH+PATHEXT 解析为绝对路径，
+;; find 仍特殊拦截指向 GNU find。
 ;;
 ;; 语法
 ;; ----
@@ -10,13 +11,15 @@
 ;; head : string?
 ;; 命令头（经 symbol->string 转换后的字符串）。
 ;; resolve-fn : procedure?（可选，默认 sh-lookup-find-path）
-;; 解析函数，注入便于测试落空抛错。
+;; 仅 find 分支使用的解析函数，注入便于测试落空抛错。
 ;;
 ;; 返回值
 ;; ----
 ;; string?
-;; 非 Windows 或非 find 头原样返回 head；Windows 裸名 find 命中候选后
-;; 返回 GNU find 绝对路径，落空抛 environment-error（含安装指引）。
+;; 非 Windows 原样返回 head；Windows 上 find 裸名命中后返回 GNU find
+;; 绝对路径，落空抛 environment-error（含安装指引）；Windows 上其它
+;; 裸名命令经 PATH+PATHEXT 解析（跳过同名无扩展名 sh 脚本）命中后
+;; 返回绝对路径，落空原样返回 head；显式全路径原样返回。
 
 (import (scheme base)
   (scheme char)
@@ -32,8 +35,15 @@
 (check-set-mode! 'report-failed)
 
 (when (os-windows?)
-  ;; 非 find 头原样返回（含显式全路径，尊重调用者意图）
-  (check (sh-resolve-command-head "ls") => "ls")
+  ;; 裸名命令解析为 PATH+PATHEXT 命中的绝对路径（跳过同名无扩展名
+  ;; sh 脚本，优先 .cmd/.exe 等可执行后缀）。ls 命中 ls.exe，断言
+  ;; 返回含 ls 的绝对路径而非原样裸名。
+  (check-true
+    (let ((r (sh-resolve-command-head "ls")))
+      (and (string? r) (string-contains? r "ls") (string-contains? r ".exe"))
+    ) ;let
+  ) ;check-true
+  ;; 显式全路径原样返回（尊重调用者意图，不拦截）
   (check (sh-resolve-command-head "C:\\Windows\\System32\\find.exe")
     =>
     "C:\\Windows\\System32\\find.exe"
