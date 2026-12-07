@@ -45,7 +45,7 @@
       ) ;and
     ) ;define
 
-    ;; Provider site selection stays above the ai boundary; inject site via credential.region.
+    ;; 优先使用凭据中记录的 region；未记录时沿用 Kimi 的主机解析逻辑。
     (define (%oauth-credential-host cred opt-env)
       (or (pi-credential-region cred)
         (kimi-oauth-host (if (pair? opt-env) (car opt-env) '()))

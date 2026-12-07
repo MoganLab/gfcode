@@ -14,9 +14,8 @@
   ) ;import
   (export pi-browser-oauth-login)
   (begin
-    ;; Lifecycle hooks are injected so CLI/TUI can supply browser, loopback and cancellation.
-    ;; listener : (lambda (state verifier) -> (values code redirect-uri cleanup!))
-    ;; open! : (lambda (url) ...), save! : (lambda (credential) ...)
+    ;; CLI 和 TUI 可共用此流程：open! 打开授权页，exchange! 换码，save! 保存凭据。
+    ;; listener 接收 state 和 verifier，返回授权码、回调地址和清理过程。
     (define (pi-browser-oauth-login config-dir open! listener save! exchange!)
       (let* ((site (pi-oauth-site config-dir))
              (session (pi-oauth-browser-authorization site ""))
