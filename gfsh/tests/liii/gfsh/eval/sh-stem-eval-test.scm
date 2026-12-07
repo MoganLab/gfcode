@@ -228,8 +228,8 @@
   (delete-file "gfsh_env_out.txt")
 ) ;when
 
-;; 管道：run-pipe 对中间命令失败会短路返回其错误，
-;; 退出码取自失败的中间命令（遵循 (liii subprocess) run-pipe 语义）。
+;; 管道：中途命令失败不短路，退出码取首个失败码（pipefail 语义）；
+;; 失败命令的 stdout 仍流向下游，使 head 等下游能照常截断显示。
 (check (sh-stem-eval '(sh-pipe (true) (false))) => 1)
 (check (sh-stem-eval '(sh-pipe (false) (true))) => 1)
 
@@ -387,8 +387,8 @@
   (sh-stem-eval '(sh-pipe (gf "sh" (true)) (python3 "-c" "pass")))
 ) ;check-catch
 
-;; 回归：管道中途失败时短路，返回失败级的退出码（stderr 已
-;; 实时直通终端，不再经由 Left 回显）。
+;; 回归：管道中途失败不短路，返回首个失败级的退出码（stderr 已
+;; 实时直通终端，失败级 stdout 仍喂下游）。
 (check
   (sh-stem-eval '(sh-out "gfsh_pipe_fail.txt"
                    (sh-pipe (python3 "-c" "import sys; sys.exit(3)")
