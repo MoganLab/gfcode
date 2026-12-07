@@ -28,6 +28,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 用一个保证不存在的命令名（type 测试同样使用该名）。
+
 (define %no-such "gfsh_no_such_cmd_xyz")
 
 ;; 裸名命令未找到：返回 127，不抛错（对齐 bash 的 command not found）
@@ -38,11 +39,13 @@
 
 ;; stderr 含 "command not found"：临时改绑 *stderr* 捕获并恢复
 (let ((saved-stderr *stderr*))
-  (dynamic-wind
-    (lambda () (set! *stderr* (open-output-string)))
+  (dynamic-wind (lambda () (set! *stderr* (open-output-string)))
     (lambda ()
       (sh-stem-eval (list (string->symbol %no-such)))
-      (check (get-output-string *stderr*) => (string-append "gfsh: " %no-such ": command not found\n"))
+      (check (get-output-string *stderr*)
+        =>
+        (string-append "gfsh: " %no-such ": command not found\n")
+      ) ;check
     ) ;lambda
     (lambda () (set! *stderr* saved-stderr))
   ) ;dynamic-wind
@@ -59,7 +62,9 @@
 ;; ls 命中后 head 已带路径，command-not-found? 应为 #f，照常执行。
 (when (os-windows?)
   (check (sh-stem-eval '(sh-out "gfsh_cnf_ls.txt" (ls))) => 0)
-  (when (file-exists? "gfsh_cnf_ls.txt") (delete-file "gfsh_cnf_ls.txt"))
+  (when (file-exists? "gfsh_cnf_ls.txt")
+    (delete-file "gfsh_cnf_ls.txt")
+  ) ;when
 ) ;when
 
 ;; 显式路径命令不在本次改进范围（bare-only）：维持现状交底层处理，
