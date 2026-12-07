@@ -13,7 +13,9 @@
 ;; 返回值
 ;; ----
 ;; 成功返回 #t；取消、拒绝、超时、换码或写盘失败则抛错并释放监听。
-(import (liii check)
+(import (liii net)
+  (liii time)
+  (liii check)
   (liii tempfile)
   (liii path)
   (liii string)
@@ -78,6 +80,37 @@
           1
         ) ;pi-browser-oauth-login
       ) ;check-catch
+      ;; Cancel both a blocked accept and a partial HTTP header. The port must
+      ;; be closed before the caller regains control, not merely hidden by UI.
+      (for-each
+        (lambda (partial?)
+          (let ((addr #f) (conn #f) (stop? #f))
+            (check-catch 'oauth-cancelled
+              (pi-browser-oauth-login dir
+                (lambda args #t)
+                (lambda () stop?)
+                (lambda (url)
+                  (set! addr (caddr (string-split (field url "redirect_uri") "/")))
+                  (when partial?
+                    (set! conn (net-dial 'tcp addr))
+                    (net-conn-write conn "GET /callback HTTP/1.1\r\nHost: ")
+                    (sleep 0.05)
+                  ) ;when
+                  (set! stop? #t)
+                  #t
+                ) ;lambda
+                exchange!
+                (lambda args (error "unexpected save"))
+              ) ;pi-browser-oauth-login
+            ) ;check-catch
+            (when conn
+              (net-conn-close conn)
+            ) ;when
+            (check-catch 'net-error (net-dial 'tcp addr))
+          ) ;let
+        ) ;lambda
+        '(#f #t)
+      ) ;for-each
       (set! cancel #t)
       (check-catch 'oauth-cancelled (login (lambda args (error "unexpected save"))))
       (check (list exchanged saved) => '(2 1))

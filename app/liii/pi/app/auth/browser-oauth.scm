@@ -4,6 +4,7 @@
   (import (scheme base)
     (liii path)
     (liii subprocess)
+    (liii sys)
     (liii time)
     (liii web-browser)
     (liii pi ai time)
@@ -18,18 +19,17 @@
         (error 'oauth-cancelled "Login cancelled")
       ) ;when
     ) ;define
+    (define listener-script
+      (path->string
+        (path-join (path-parent (path (library-file))) "loopback.scm")
+      ) ;path->string
+    ) ;define
     (define (start-listener)
-      (let* ((source (pair-filename (caddr (procedure-source check-active!))))
-             (script
-               (path->string (path-join (path-parent (path source)) "loopback.py"))
-             ) ;script
-            ) ;
-        (process-spawn (list "python3" "-I" script)
-          :stdin  'pipe
-          :stdout 'pipe
-          :stderr 'discard
-        ) ;process-spawn
-      ) ;let*
+      (process-spawn (list (executable) listener-script)
+        :stdin  'pipe
+        :stdout 'pipe
+        :stderr 'discard
+      ) ;process-spawn
     ) ;define
     (define (receive-code child cancelled? deadline)
       (let loop
