@@ -153,8 +153,8 @@
 (check (sh-stem->bash '(echo "*.txt")) => "echo \"*.txt\"")
 
 ;; 4.7 子shell
-(check (sh-stem->bash '(gf "sh" (cd "/tmp") (pwd))) => "( cd /tmp; pwd )")
-(check (sh-stem->bash '(gf "sh" (make) (make "test"))) => "( make; make test )")
+(check (sh-stem->bash '(gfsh (cd "/tmp") (pwd))) => "( cd /tmp; pwd )")
+(check (sh-stem->bash '(gfsh (make) (make "test"))) => "( make; make test )")
 
 ;; 4.9 for 循环
 (check

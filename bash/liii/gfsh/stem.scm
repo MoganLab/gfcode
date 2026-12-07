@@ -247,12 +247,8 @@
           ) ;let
          ) ;
          ((sh-list) (string-join (map format-arg-string args) " "))
-         ((gf)
-          (if (and (pair? args) (equal? (car args) "sh"))
-            (string-append "( " (string-join (map sh-stem->bash (cdr args)) "; ") " )")
-            (format-simple-command "gf" args)
-          ) ;if
-         ) ;
+         ((gfsh) (string-append "( " (string-join (map sh-stem->bash args) "; ") " )"))
+         ((gf) (format-simple-command "gf" args))
          ((env) (format-env-args args))
          (else (format-simple-command (symbol->string op) args))
         ) ;case

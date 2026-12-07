@@ -334,7 +334,7 @@
         ((cur (cdr tokens)) (cmds '()))
         (cond ((null? cur) (error "unclosed subshell ("))
               ((eq? (token-type (car cur)) 'RPAREN)
-               (values (cons 'gf (cons "sh" (reverse cmds))) (cdr cur))
+               (values (cons 'gfsh (reverse cmds)) (cdr cur))
               ) ;
               ((memq (token-type (car cur)) '(SEMI NEWLINE)) (loop (cdr cur) cmds))
               (else

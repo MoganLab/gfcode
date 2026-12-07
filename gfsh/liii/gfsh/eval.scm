@@ -271,13 +271,6 @@
       ) ;let
     ) ;define
 
-    ;; gf 是特殊形式仅针对 (gf "sh" ...)（在本进程求值 stem）；
-    ;; 其余 gf 子命令（gf --version、gf doc 等）就是普通外部命令，
-    ;; 可出现在管道/命令替换/后台等任何简单命令位置。
-    (define (gf-subshell-node? c)
-      (and (pair? c) (eq? (car c) 'gf) (pair? (cdr c)) (equal? (cadr c) "sh"))
-    ) ;define
-
     ;; 管道成员只允许简单命令；被重定向/组合子包裹的成员（如
     ;; a | b > f 解析出的 (sh-out f (b))）无法映射到 run-pipe，
     ;; 明确报错而非在展开阶段抛难读的 unknown arg expansion node。
@@ -288,11 +281,7 @@
     (define (pipe-member->command c)
       (cond
        ((symbol? c) (list (sh-resolve-command-head (symbol->string c))))
-       ((and (pair? c)
-          (symbol? (car c))
-          (or (not (sh-special-form? (car c))) (eq? (car c) 'gf))
-          (not (gf-subshell-node? c))
-        ) ;and
+       ((and (pair? c) (symbol? (car c)) (not (sh-special-form? (car c))))
         (cons (sh-resolve-command-head (symbol->string (car c)))
           (expand-arg-list (cdr c))
         ) ;cons
@@ -323,7 +312,7 @@
     (define (sh-special-form? sym)
       (memq sym
         '(sh-and sh-or sh-seq sh-not sh-if sh-pipe sh-bg sh-set sh-for sh-out
-           sh-append sh-err sh-in gf env noop)
+           sh-append sh-err sh-in gfsh env noop)
       ) ;memq
     ) ;define
 
@@ -530,25 +519,11 @@
          ((sh-bg) (eval-bg (car args) opts))
          ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
          ((sh-pipe) (eval-pipe args opts))
-         ((gf)
-          (if (and (pair? args) (equal? (car args) "sh"))
-            (let ((sh-args (cdr args)))
-              (if (and (pair? sh-args) (string? (car sh-args)))
-                (let ((file (car sh-args)))
-                  (if (file-exists? file)
-                    (sh-stem-eval-file file)
-                    (begin
-                      (sh-error-display (string-append "gfsh: gf sh: 脚本文件不存在: " file))
-                      1
-                    ) ;begin
-                  ) ;if
-                ) ;let
-                (eval-subshell sh-args opts)
-              ) ;if
-            ) ;let
-            (eval-simple-command 'gf args opts)
-          ) ;if
-         ) ;
+         ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
+         ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
+         ((gfsh) (eval-subshell args opts))
+         ;; gf 始终作为普通外部命令派生，不再有特殊形式语义。
+         ((gf) (eval-simple-command 'gf args opts))
          ((env) (eval-env-command args opts))
          (else (eval-simple-command op args opts))
         ) ;case
