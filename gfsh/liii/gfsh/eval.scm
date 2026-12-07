@@ -329,7 +329,7 @@
 
     ;; 管道单级执行：stdout 捕获为字符串喂下一级；stderr 按 bash 语义
     ;; 实时直通终端（tee），仅显式 2>&1（merge-stderr?）时合并进 stdout。
-    ;; 返回 (stdout文本 . 退出码)；退出码非 0 时 eval-pipe 短路。
+    ;; 返回 (stdout文本 . 退出码)；退出码交由 eval-pipe 累计首个失败码。
     (define (eval-pipe-stage cmd-list input merge-stderr? timeout)
       (let-values (((out err code)
                     (%run-values cmd-list
@@ -349,8 +349,9 @@
     ;; 为 (sh-err 'stdout inner) 时，该级单独设 :stderr 'stdout，把
     ;; stderr 合并进 stdout 再喂下游——run-pipe 不支持 per-stage 重定向，
     ;; 故 eval-pipe 自行逐级串联实现。
-    ;; 成功时末端 stdout 按 opts :stdout 写文件/丢弃/回显；
-    ;; 失败时 stderr 已实时直通，取失败命令的退出码。
+    ;; 末端 stdout 按 opts :stdout 写文件/丢弃/回显；
+    ;; 中途命令失败时不短路：其 stdout 仍喂下游（head 等可照常截断显示），
+    ;; stderr 已实时直通，退出码取首个失败码（pipefail 语义），全成功为 0。
     (define (eval-pipe cmds opts)
       (let* ((timeout (default-timeout)) (out (opts-ref opts :stdout)))
         ;; 把每个成员展开为 (命令list . 需合并stderr?) 二元组。
@@ -361,9 +362,11 @@
           ) ;if
         ) ;define
         (let loop
-          ((stages (map expand-member cmds)) (input #f) (last-text #f))
+          ((stages (map expand-member cmds)) (input #f) (last-text #f) (fail-code #f))
           (if (null? stages)
-            ;; 全部成功：按 opts :stdout 处理末端 stdout（last-text）。
+            ;; 末端 stdout（last-text）按 opts :stdout 写文件/丢弃/回显；
+            ;; 中途有命令失败也照常输出（bash 语义：失败命令的 stdout
+            ;; 仍流向下游，head 等下游能照常截断显示）。
             (begin
               (cond
                ((string? out)
@@ -375,12 +378,18 @@
                ((eq? out 'discard) #f)
                (else (display last-text))
               ) ;cond
-              0
+              (or fail-code 0)
             ) ;begin
             (let* ((stage (car stages))
                    (res (eval-pipe-stage (car stage) input (cdr stage) timeout))
+                   (code (cdr res))
+                   (next-fail
+                     (or fail-code (and (not (zero? code)) code))
+                   ) ;next-fail
                   ) ;
-              (if (zero? (cdr res)) (loop (cdr stages) (car res) (car res)) (cdr res))
+              ;; 不短路：失败级 stdout 仍喂给下游，使 head 等下游可见；
+              ;; 记下首个失败退出码，跑完所有级后返回（pipefail 语义）。
+              (loop (cdr stages) (car res) (car res) next-fail)
             ) ;let*
           ) ;if
         ) ;let
