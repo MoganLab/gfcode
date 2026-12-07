@@ -14,11 +14,7 @@
 ;; integer? 管道退出码：中途命令失败不短路，取首个失败码（pipefail 语义）；
 ;; 失败级 stdout 仍流向下游，使 head 等下游能照常截断显示。
 
-(import (scheme base)
-  (scheme file)
-  (liii check)
-  (liii gfsh eval)
-)
+(import (scheme base) (scheme file) (liii check) (liii gfsh eval))
 
 (check-set-mode! 'report-failed)
 
@@ -43,12 +39,14 @@
 
 ;; 退出码非 0 → sh-or 执行第二分支，验证"最终失败"语义成立。
 (check
-  (sh-stem-eval
-    '(sh-or (sh-pipe (python3 "-c"
-                       "import sys; sys.stdout.write('L1' + chr(10)); sys.exit(8)")
-               (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())"))
-            (echo "FALLBACK-AFTER-FAILED-PIPE")))
-  => 0
+  (sh-stem-eval '(sh-or (sh-pipe (python3 "-c"
+                                   "import sys; sys.stdout.write('L1' + chr(10)); sys.exit(8)")
+                          (python3 "-c"
+                            "import sys; sys.stdout.write(sys.stdin.read())"))
+                   (echo "FALLBACK-AFTER-FAILED-PIPE"))
+  ) ;sh-stem-eval
+  =>
+  0
 ) ;check
 
 (check-report)
