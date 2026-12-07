@@ -297,42 +297,156 @@
       ) ;let
     ) ;define
 
-    ;; 管道成员只允许简单命令；被重定向/组合子包裹的成员（如
-    ;; a | b > f 解析出的 (sh-out f (b))）无法映射到 run-pipe，
-    ;; 明确报错而非在展开阶段抛难读的 unknown arg expansion node。
-    ;;
-    ;; 例外：成员为 (sh-err 'stdout inner)（即 bash 的 2>&1）合法且
-    ;; 高频，run-pipe 不支持 per-stage 重定向，这里把这类成员标记为
-    ;; "需合并 stderr"，交由 eval-pipe 单独跑掉再把输出喂给下游管道。
-    (define (pipe-member->command c)
-      (cond
-       ((symbol? c) (list (sh-resolve-command-head (symbol->string c))))
-       ((and (pair? c) (symbol? (car c)) (not (sh-special-form? (car c))))
-        (cons (sh-resolve-command-head (symbol->string (car c)))
-          (expand-arg-list (cdr c))
-        ) ;cons
-       ) ;
-       (else (error 'value-error "gfsh: 管道成员不支持重定向或组合子包裹" c)
-       ) ;else
-      ) ;cond
-    ) ;define
-
-    ;; 判定成员是否为 (sh-err 'stdout inner) / (sh-err (quote stdout) inner)。
-    ;; 仅这一种重定向包裹合法（2>&1 把本命令 stderr 合并进自身 stdout），
-    ;; 其余重定向（sh-out/sh-append/sh-err 到文件、sh-in）仍由
-    ;; pipe-member->command 的 else 分支拒绝。
-    (define (pipe-member-stderr-merge? c)
-      (and (pair? c)
-        (eq? (car c) 'sh-err)
-        (pair? (cdr c))
-        (or (eq? (cadr c) 'stdout) (equal? (cadr c) ''stdout))
-        (pair? (cddr c))
+    ;; 重定向包裹节点？bash 文法里管道成员只能是简单命令，故这些
+    ;; 节点的第三个元素就是被包裹的命令。
+    (define (redirect-node? node)
+      (and (pair? node)
+        (memq (car node) '(sh-out sh-append sh-err sh-in))
+        (pair? (cdr node))
+        (pair? (cddr node))
       ) ;and
     ) ;define
 
-    ;; 取 (sh-err 'stdout inner) 的 inner 命令节点。
-    (define (pipe-member-stderr-merge-inner c)
-      (caddr c)
+    ;; 剥掉外层的重定向包裹，取出真正要执行的命令节点。
+    (define (unwrap-redirects node)
+      (if (redirect-node? node) (unwrap-redirects (caddr node)) node)
+    ) ;define
+
+    ;; 取 opts plist 中指定 key 的子集（保持原顺序）。
+    (define (filter-opts opts keys)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) (reverse acc))
+         ((memq (car rem) keys) (loop (cddr rem) (cons (cadr rem) (cons (car rem) acc))))
+         (else (loop (cddr rem) acc))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 重定向节点 → 底层流选项。空设备（/dev/null、NUL）映射来的
+    ;; 'discard 对 stdout/stderr 直接可用，stdin 则用底层的 'null。
+    (define (stream-opt key target)
+      (if (and (eq? target 'discard) (eq? key :stdin))
+        (list :stdin 'null)
+        (list key target)
+      ) ;if
+    ) ;define
+
+    ;; 收集成员自带的重定向 opts（> >> 2> 2>&1 < <<）。
+    ;; 不同 fd（如 2> e > o）互不冲突，opts key 天然不重叠；同 fd 重复时
+    ;; 外层（bash 里靠后写的）整组覆盖内层，连带 :stdout-mode 等
+    ;; 模式选项一起替换，不会留下内层的 append 模式。
+    (define (pipe-member-redirect-opts node)
+      (if (redirect-node? node)
+        (merge-redirect-opts (redirect-opts (car node) (cadr node))
+          (pipe-member-redirect-opts (caddr node))
+        ) ;merge-redirect-opts
+        '()
+      ) ;if
+    ) ;define
+
+    ;; opts plist 按键覆盖合并（base 优先，fallback 补缺），保持 base 顺序。
+    ;; 底层 %keyword-value 取首个 key，故不能直接 append 两份 opts：
+    ;; 内层的 :stdout-mode 'append 会串到外层的覆盖写上（bash 里同一 fd
+    ;; 靠后写的重定向生效，AST 里靠后写的在外层）。
+    (define (merge-opts base fallback)
+      (let loop
+        ((rem fallback) (acc base))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) acc)
+         ((opts-has? base (car rem)) (loop (cddr rem) acc))
+         (else
+           (loop (cddr rem) (append acc (list (car rem) (cadr rem))))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 重定向的主选项 → 模式选项。模式必须跟随主选项一起覆盖，
+    ;; 否则内层的 :stdout-mode 'append 会串到外层的覆盖写上。
+    (define (opts-mode-key key)
+      (cond ((eq? key :stdout) :stdout-mode)
+            ((eq? key :stderr) :stderr-mode)
+            (else #f)
+      ) ;cond
+    ) ;define
+
+    ;; 按 fd 覆盖合并重定向 opts：base（外层/bash 里靠后写的）优先，
+    ;; 同 fd 的 fallback（内层）主选项与模式选项整组不生效，与 bash 一致。
+    (define (merge-redirect-opts base fallback)
+      (let loop
+        ((rem fallback) (acc base))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) acc)
+         ((opts-has? base (or (opts-mode-key (car rem)) (car rem)))
+          (loop (cddr rem) acc)
+         ) ;
+         (else
+           (loop (cddr rem) (append acc (list (car rem) (cadr rem))))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; opts 里指向文件的流目标（符号目标如 'stdout/'discard/'tee 不落盘）。
+    (define (opts-file-targets opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) acc)
+         ((and (opts-mode-key (car rem)) (string? (cadr rem)))
+          (loop (cddr rem) (cons (cadr rem) acc))
+         ) ;
+         (else (loop (cddr rem) acc))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 把 opts 里指向文件的流选项改为追加模式。
+    ;; 管道各级依次独立派生，bash 里整条管道共享同一个已打开的 fd；
+    ;; 若每级都按 2> 的截断模式打开同一文件，后一级会抹掉前一级的 stderr。
+    (define (opts-force-append opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) acc)
+         ((and (opts-mode-key (car rem)) (string? (cadr rem)))
+          (loop (cddr rem)
+            (append acc (list (car rem) (cadr rem) (opts-mode-key (car rem)) 'append))
+          ) ;loop
+         ) ;
+         ((opts-mode-key (car rem)) (loop (cddr rem) acc))
+         (else
+           (loop (cddr rem) (append acc (list (car rem) (cadr rem))))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 展开管道成员：返回 (命令list . 该级重定向opts)。
+    ;; run-pipe 不支持 per-stage 重定向，故在这里把成员自带的重定向
+    ;; 折算成该级 opts，由 eval-pipe-stage 交给 %run-values。
+    ;; 剥完重定向后仍是组合子（sh-and/sh-pipe/gfsh 子 shell 等）无法映射
+    ;; 为单级子进程，明确报可读 value-error，而非在展开阶段抛难读的
+    ;; unknown arg expansion node。
+    (define (pipe-member->stage c)
+      (let ((cmd (unwrap-redirects c)) (redir-opts (pipe-member-redirect-opts c)))
+        (cond
+         ((symbol? cmd)
+          (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+         ) ;
+         ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
+          (cons
+            (cons (sh-resolve-command-head (symbol->string (car cmd)))
+              (expand-arg-list (cdr cmd))
+            ) ;cons
+            redir-opts
+          ) ;cons
+         ) ;
+         (else (error 'value-error "gfsh: 管道成员不支持组合子包裹" cmd))
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (sh-special-form? sym)
@@ -342,43 +456,65 @@
       ) ;memq
     ) ;define
 
-    ;; 管道单级执行：stdout 捕获为字符串喂下一级；stderr 按 bash 语义
-    ;; 实时直通终端（tee），仅显式 2>&1（merge-stderr?）时合并进 stdout。
-    ;; 返回 (stdout文本 . 退出码)；退出码交由 eval-pipe 累计首个失败码。
-    (define (eval-pipe-stage cmd-list input merge-stderr? timeout)
-      (let-values (((out err code)
-                    (%run-values cmd-list
-                      :input   input
-                      :timeout timeout
-                      :stdout  'capture
-                      :stderr  (if merge-stderr? 'stdout 'tee)
-                    ) ;%run-values
-                   ) ;
-                  ) ;
-        (cons out code)
-      ) ;let-values
+    ;; 管道单级执行：默认 stdout 捕获为字符串喂下一级、stderr 按 bash 语义
+    ;; 实时直通终端（tee）；成员自带重定向（stage-opts）优先于这些缺省：
+    ;; - :stdout 指向文件/discard 时该级不进管道，下游收到空输入；
+    ;; - :stderr 显式指定（含 2>&1 的 'stdout）时不再 tee；
+    ;; - :stdin / :input（< 文件、heredoc）优先于上游管道输入。
+    ;; 返回 (喂给下游的文本 . 退出码)；退出码交由 eval-pipe 累计首个失败码。
+    (define (eval-pipe-stage stage input timeout outer-opts)
+      (let* ((cmd-list (car stage))
+             ;; 优先级：成员自带重定向 > 管道外层重定向 > 内存管道缺省。
+             (stage-opts (merge-opts (cdr stage) outer-opts))
+             (stdin-set? (or (opts-has? stage-opts :stdin) (opts-has? stage-opts :input)))
+             (stdout-set? (opts-has? stage-opts :stdout))
+             (defaults (append (if stdin-set? '() (list :input input))
+                         (list :timeout timeout :stdout 'capture :stderr 'tee)
+                       ) ;append
+             ) ;defaults
+             (run-opts (merge-opts stage-opts defaults))
+            ) ;
+        (let-values (((out err code) (apply %run-values (cons cmd-list run-opts))))
+          (cons (if stdout-set? "" out) code)
+        ) ;let-values
+      ) ;let*
     ) ;define
 
     ;; 管道逐级串联（内存管道，与 run-pipe 语义一致）：每级 stdout
-    ;; 捕获为字符串作为下一级 :input。在此之上支持 bash 的 2>&1：成员
-    ;; 为 (sh-err 'stdout inner) 时，该级单独设 :stderr 'stdout，把
-    ;; stderr 合并进 stdout 再喂下游——run-pipe 不支持 per-stage 重定向，
-    ;; 故 eval-pipe 自行逐级串联实现。
+    ;; 捕获为字符串作为下一级 :input。成员自带重定向（> >> 2> 2>&1 < <<）
+    ;; 由 pipe-member->stage 折算成该级 opts——run-pipe 不支持 per-stage
+    ;; 重定向，故 eval-pipe 自行逐级串联实现。
+    ;; 管道外层重定向（(sh-err f (sh-pipe ...)) 等）按 bash 作用于整条管道：
+    ;; 先剥到真正的 sh-pipe 节点，:stderr/:stdin/:input 下发给每一级，
+    ;; :stdout 只作用于末级输出（中途级 stdout 必须继续喂下游）。
     ;; 末端 stdout 按 opts :stdout 写文件/丢弃/回显；
     ;; 中途命令失败时不短路：其 stdout 仍喂下游（head 等可照常截断显示），
     ;; stderr 已实时直通，退出码取首个失败码（pipefail 语义），全成功为 0。
+
+    ;; 管道外层重定向节点（(sh-err f (sh-pipe ...))）折算为管道级 opts：
+    ;; stderr/stdin 类选项由 eval-pipe 下发给每一级，stdout 类选项只作用于
+    ;; 末级输出。外层包裹必须先剥掉，否则会被当成末级成员的重定向，
+    ;; 使中途级的 stderr/stdin 丢失。
+    (define (eval-pipe-outer-opts stem opts)
+      (if (redirect-node? stem)
+        (eval-pipe-outer-opts (caddr stem)
+          (append (redirect-opts (car stem) (cadr stem)) opts)
+        ) ;eval-pipe-outer-opts
+        opts
+      ) ;if
+    ) ;define
+
     (define (eval-pipe cmds opts)
-      (let* ((timeout (default-timeout)) (out (opts-ref opts :stdout)))
-        ;; 把每个成员展开为 (命令list . 需合并stderr?) 二元组。
-        (define (expand-member c)
-          (if (pipe-member-stderr-merge? c)
-            (cons (pipe-member->command (pipe-member-stderr-merge-inner c)) #t)
-            (cons (pipe-member->command c) #f)
-          ) ;if
-        ) ;define
+      (let* ((timeout (or (opts-ref opts :timeout) (default-timeout)))
+             (out (opts-ref opts :stdout))
+             ;; 外层 stderr/stdin 缺省：每级都适用，成员自带的同名选项优先。
+             ;; :stdout 不入此表，它只决定末级输出的去向。
+             (outer-opts (filter-opts opts '(:stderr :stderr-mode :stdin :input)))
+             (stages (map pipe-member->stage cmds))
+            ) ;
         (let loop
-          ((stages (map expand-member cmds)) (input #f) (last-text #f) (fail-code #f))
-          (if (null? stages)
+          ((rem stages) (input #f) (last-text #f) (fail-code #f) (written '()))
+          (if (null? rem)
             ;; 末端 stdout（last-text）按 opts :stdout 写文件/丢弃/回显；
             ;; 中途有命令失败也照常输出（bash 语义：失败命令的 stdout
             ;; 仍流向下游，head 等下游能照常截断显示）。
@@ -395,8 +531,16 @@
               ) ;cond
               (or fail-code 0)
             ) ;begin
-            (let* ((stage (car stages))
-                   (res (eval-pipe-stage (car stage) input (cdr stage) timeout))
+            (let* ((stage (car rem))
+                   ;; 已写过的目标文件改追加，模拟 bash 共享 fd 的不截断语义。
+                   (targets (opts-file-targets (append (cdr stage) outer-opts)))
+                   (stage-outer
+                     (if (any (lambda (f) (member f written)) targets)
+                       (opts-force-append outer-opts)
+                       outer-opts
+                     ) ;if
+                   ) ;stage-outer
+                   (res (eval-pipe-stage stage input timeout stage-outer))
                    (code (cdr res))
                    (next-fail
                      (or fail-code (and (not (zero? code)) code))
@@ -404,7 +548,7 @@
                   ) ;
               ;; 不短路：失败级 stdout 仍喂给下游，使 head 等下游可见；
               ;; 记下首个失败退出码，跑完所有级后返回（pipefail 语义）。
-              (loop (cdr stages) (car res) (car res) next-fail)
+              (loop (cdr rem) (car res) (car res) next-fail (append targets written))
             ) ;let*
           ) ;if
         ) ;let
@@ -487,36 +631,34 @@
       ) ;and
     ) ;define
 
-    (define (eval-redirect op args opts)
-      (let* ((raw-target (expand-redirect-target (car args)))
-             (target (if (null-device-target? raw-target) 'discard raw-target))
-             (cmd (cadr args))
+    ;; 单条重定向折算为底层 I/O opts，eval-redirect 与管道成员共用同一套
+    ;; 映射（> >> 2> 2>&1 < <<），保证两处语义一致。
+    (define (redirect-opts op raw-target)
+      (let* ((expanded (expand-redirect-target raw-target))
+             (target (if (null-device-target? expanded) 'discard expanded))
             ) ;
-        (let ((redir-opts
-                (case op
-                 ((sh-out) (list :stdout target))
-                 ((sh-append) (list :stdout target :stdout-mode 'append))
-                 ((sh-err)
-                  (if (or (eq? target 'stdout) (equal? target ''stdout))
-                    (list :stderr 'stdout)
-                    (list :stderr target)
-                  ) ;if
-                 ) ;
-                 ((sh-in)
-                  (cond
-                   ((and (pair? target) (eq? (car target) 'sh-heredoc))
-                    (list :input (cadr target))
-                   ) ;
-                   ((eq? target 'discard) (list :stdin 'null))
-                   (else (list :stdin target))
-                  ) ;cond
-                 ) ;
-                ) ;case
-              ) ;redir-opts
-             ) ;
-          (sh-stem-eval-with-opts cmd (append redir-opts opts))
-        ) ;let
+        (case op
+          ;; 模式显式写出（而非依赖底层缺省），使同 fd 覆盖时能整组替换。
+          ((sh-out) (append (stream-opt :stdout target) (list :stdout-mode 'truncate)))
+          ((sh-append) (append (stream-opt :stdout target) (list :stdout-mode 'append)))
+          ((sh-err)
+           (if (or (eq? target 'stdout) (equal? target ''stdout))
+             (list :stderr 'stdout)
+             (append (stream-opt :stderr target) (list :stderr-mode 'truncate))
+           ) ;if
+          ) ;
+          ((sh-in)
+           (if (and (pair? target) (eq? (car target) 'sh-heredoc))
+             (list :input (cadr target))
+             (stream-opt :stdin target)
+           ) ;if
+          ) ;
+        ) ;case
       ) ;let*
+    ) ;define
+
+    (define (eval-redirect op args opts)
+      (sh-stem-eval-with-opts (cadr args) (append (redirect-opts op (car args)) opts))
     ) ;define
 
     ;; 安全检查只在公开入口（sh-stem-eval）做一次性全树扫描；
@@ -544,7 +686,9 @@
          ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
          ((sh-bg) (eval-bg (car args) opts))
          ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
-         ((sh-pipe) (eval-pipe args opts))
+         ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
+         ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
+         ((sh-pipe) (eval-pipe args (eval-pipe-outer-opts stem opts)))
          ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
          ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
          ((gfsh) (eval-subshell args opts))

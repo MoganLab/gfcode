@@ -246,11 +246,6 @@
   (delete-file "gfsh_pipe_out.txt")
 ) ;when
 
-;; 被重定向包裹的管道成员：报可读 value-error 而非展开阶段崩溃
-(check-catch 'value-error
-  (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
-) ;check-catch
-
 ;; 内建 type：执行、输出重定向与命令替换
 (check (sh-stem-eval '(sh-out "gfsh_type_out.txt" (type "cd"))) => 0)
 (when (file-exists? "gfsh_type_out.txt")
@@ -347,10 +342,28 @@
   0
 ) ;check
 
-;; 被其他重定向包裹的管道成员仍拒绝（2>&1 是唯一合法的重定向包裹）。
-(check-catch 'value-error
-  (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
-) ;check-catch
+;; 成员自带 stdout 重定向（bash 的 a | b > f）：该级 stdout 落文件，
+;; 不再进管道。per-stage 重定向的完整用例见
+;; sh-pipe-redirect-test.scm。
+(check
+  (sh-stem-eval
+    '(sh-out "gfsh_stage_redir.txt"
+       (sh-pipe (printf "hi")
+         (sh-out "gfsh_stage_redir_inner.txt"
+           (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())"))))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_stage_redir_inner.txt")
+  (call-with-input-file "gfsh_stage_redir_inner.txt"
+    (lambda (p) (check (read-line p) => "hi"))
+  ) ;call-with-input-file
+  (delete-file "gfsh_stage_redir_inner.txt")
+) ;when
+(when (file-exists? "gfsh_stage_redir.txt")
+  (delete-file "gfsh_stage_redir.txt")
+) ;when
 
 ;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
 ;; 无法映射为子进程命令），仍报可读 value-error。
@@ -369,6 +382,9 @@
   =>
   3
 ) ;check
+(when (file-exists? "gfsh_pipe_fail.txt")
+  (delete-file "gfsh_pipe_fail.txt")
+) ;when
 
 ;; 空设备重定向：Windows 没有 /dev/null，按字面路径落盘会在 cwd 下
 ;; 误建 dev/null 垃圾文件；/dev/null（含大小写变体）与 NUL 应映射为
