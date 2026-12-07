@@ -1,0 +1,200 @@
+;; Local HTTP fixture for the token protocol and browser login tests. Only
+;; the listening port is written to stdout; unexpected requests fail the test.
+(import (scheme base)
+  (scheme char)
+  (scheme file)
+  (scheme process-context)
+  (liii net)
+  (liii string)
+  (liii uri record)
+  (liii http)
+  (liii path)
+  (liii json)
+  (liii pi ai auth oauth authorization-code)
+) ;import
+
+(define mode (car (reverse (command-line))))
+
+(define protocol? (equal? mode "protocol"))
+
+(define redirect #f)
+
+(define challenge #f)
+
+(define count 0)
+
+(define (fields text)
+  (map
+    (lambda (part)
+      (let ((i (string-position "=" part)))
+        (cons (uri-decode (substring part 0 i)) (uri-decode (substring part (+ i 1))))
+      ) ;let
+    ) ;lambda
+    (string-split text "&")
+  ) ;map
+) ;define
+
+(define (field alist key)
+  (cdr (assoc key alist))
+) ;define
+
+(define (more conn text)
+  (when (> (string-length text) 16384)
+    (error "oversized fixture request")
+  ) ;when
+  (let ((chunk (net-conn-read conn 256)))
+    (unless (bytevector? chunk)
+      (error "short fixture request")
+    ) ;unless
+    (string-append text (utf8->string chunk))
+  ) ;let
+) ;define
+
+(define (read-request conn)
+  (let loop
+    ((text ""))
+    (let ((i (string-position "\r\n\r\n" text)))
+      (if (not i)
+        (loop (more conn text))
+        (let* ((lines (string-split (substring text 0 i) "\r\n"))
+               (request (string-split (car lines) " "))
+               (headers
+                 (map
+                   (lambda (line)
+                     (let ((n (string-position ":" line)))
+                       (cons (string-downcase (substring line 0 n))
+                         (string-trim-both (substring line (+ n 1)))
+                       ) ;cons
+                     ) ;let
+                   ) ;lambda
+                   (cdr lines)
+                 ) ;map
+               ) ;headers
+               (size
+                 (string->number (cdr (or (assoc "content-length" headers) '(""
+                                                                             . "0"))))
+               ) ;size
+               (body (substring text (+ i 4)))
+              ) ;
+          (if (< (string-length body) size)
+            (loop (more conn text))
+            (list (car request) (cadr request) headers body)
+          ) ;if
+        ) ;let*
+      ) ;if
+    ) ;let
+  ) ;let
+) ;define
+
+(define (page! target)
+  (let ((query (fields (cadr (string-split target "?")))))
+    (set! redirect (field query "redirect_uri"))
+    (set! challenge (field query "code_challenge"))
+    (unless (and (string-starts? redirect "http://127.0.0.1:")
+              (equal? "S256" (field query "code_challenge_method"))
+            ) ;and
+      (error "invalid login page")
+    ) ;unless
+    (http-ok?
+      (http-get
+        (string-append redirect
+          "?state="
+          (field query "state")
+          (if (path-exists? (path-join mode "deny")) "&error=access_denied" "&code=test")
+        ) ;string-append
+        :timeout 3
+      ) ;http-get
+    ) ;http-ok?
+    ""
+  ) ;let
+) ;define
+
+(define (protocol-form? f)
+  (and (equal? (field f "client_id") "gfcode-client")
+    (cond
+     ((equal? (field f "grant_type") "authorization_code")
+      (and (= (length f) 5)
+        (equal? (field f "code") "one+&")
+        (equal? (field f "redirect_uri") "http://127.0.0.1:7777/callback")
+        (equal? (field f "code_verifier") "verifier")
+      ) ;and
+     ) ;
+     (else (and (= (length f) 3)
+             (equal? (field f "grant_type") "refresh_token")
+             (equal? (field f "refresh_token") "refresh+&")
+           ) ;and
+     ) ;else
+    ) ;cond
+  ) ;and
+) ;define
+
+(define (token! headers body)
+  (let ((f (fields body)))
+    (unless
+      (and (equal? (field headers "content-type") "application/x-www-form-urlencoded")
+        (if protocol?
+          (protocol-form? f)
+          (and (equal? (field f "code") "test")
+            (equal? (field f "redirect_uri") redirect)
+            (equal? (pi-oauth-pkce-challenge (field f "code_verifier")) challenge)
+          ) ;and
+        ) ;if
+      ) ;and
+      (error "invalid token request")
+    ) ;unless
+    (set! count (+ count 1))
+    (unless protocol?
+      (path-write-text (path-join mode "count") (number->string count))
+    ) ;unless
+    (json->string `(("access_token"
+                     . ,(if protocol?
+                          "access"
+                          (string-append "fixture-access-"
+                            (number->string count))))
+                    ("refresh_token"
+                     . ,(if protocol? "refresh+&" "fixture-refresh"))
+                    ("expires_in" . 3600))
+    ) ;json->string
+  ) ;let
+) ;define
+
+(define (respond conn)
+  (let* ((req (read-request conn))
+         (method (car req))
+         (target (cadr req))
+         (body
+           (cond ((and (equal? method "POST") (equal? target "/api/v1/oauth2/token"))
+                  (token! (caddr req) (cadddr req))
+                 ) ;
+                 ((and (not protocol?)
+                    (equal? method "GET")
+                    (string-starts? target "/oauth2-login.html?")
+                  ) ;and
+                  (page! target)
+                 ) ;
+                 (else (error "unexpected fixture request"))
+           ) ;cond
+         ) ;body
+        ) ;
+    (net-conn-write conn
+      (string-append "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+        (number->string (string-length body))
+        "\r\n\r\n"
+        body
+      ) ;string-append
+    ) ;net-conn-write
+  ) ;let*
+) ;define
+(call-with-net-listener 'tcp
+  "127.0.0.1:0"
+  (lambda (ln)
+    (display (net-listener-port ln))
+    (newline)
+    (flush-output-port)
+    (let loop
+      ()
+      (call-with-net-conn (net-accept ln) respond)
+      (loop)
+    ) ;let
+  ) ;lambda
+) ;call-with-net-listener

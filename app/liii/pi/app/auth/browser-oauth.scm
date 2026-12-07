@@ -25,7 +25,9 @@
       ) ;path->string
     ) ;define
     (define (start-listener)
+      ;; One network worker and one independent watchdog, even on a single CPU.
       (process-spawn (list (executable) listener-script)
+        :env    '(("GOLDFISH_GO_WORKERS" . "2"))
         :stdin  'pipe
         :stdout 'pipe
         :stderr 'discard

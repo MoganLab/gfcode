@@ -17,10 +17,13 @@
 (define (watch-reads ch)
   (let loop
     ()
-    (chan-recv! ch)
-    (unless (chan-recv! ch 2000 #f)
-      (emergency-exit 1)
-    ) ;unless
+    ;; Both workers are long-lived. An untimed receive can run the server
+    ;; on this watchdog's own stack and never resume until the login exits.
+    (when (chan-recv! ch 1000 #f)
+      (unless (chan-recv! ch 2000 #f)
+        (emergency-exit 1)
+      ) ;unless
+    ) ;when
     (loop)
   ) ;let
 ) ;define
