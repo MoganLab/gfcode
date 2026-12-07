@@ -391,7 +391,7 @@
                                   headers
                                 ) ;pi-cfg-set
                       'gfsh
-                      (if (pi-args-ref parsed-args 'gfsh #f) #t #f)
+                      (if (pi-args-ref parsed-args 'gfsh #t) #t #f)
                     ) ;pi-cfg-set
                   ) ;base-cfg
                  ) ;

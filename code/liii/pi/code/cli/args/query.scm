@@ -39,7 +39,7 @@
         (append-system-prompt '())
         (skill-paths '())
         (no-skills #f)
-        (gfsh #f)
+        (gfsh #t)
         (file-args '())
         (messages '())
         (unknown-flags '())

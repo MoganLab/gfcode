@@ -375,17 +375,17 @@
   (check (pi-cfg-ref cfg 'provider) => "google")
   (check (pi-cfg-ref cfg 'model-id) => "gemini-2.5-flash")
   (check (pi-model-metadata-matched? (pi-cfg-ref cfg 'model-meta)) => #t)
-  (check (pi-cfg-ref cfg 'gfsh) => #f)
+  (check (pi-cfg-ref cfg 'gfsh) => #t)
 ) ;let*
 
-;; 15. --gfsh 选项透传到配置
+;; 15. --bash 选项透传到配置：强制用 bash，关闭默认的 gfsh
 (let* ((args (parse-pi-args '("--provider" "google" "--model" "gemini-2.5-flash"
-                              "--gfsh"))
+                              "--bash"))
        ) ;args
        (env `(("PI_CODING_AGENT_DIR" . ,FIXTURE_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
-  (check (pi-cfg-ref cfg 'gfsh) => #t)
+  (check (pi-cfg-ref cfg 'gfsh) => #f)
 ) ;let*
 
 (check-report)
