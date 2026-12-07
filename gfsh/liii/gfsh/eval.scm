@@ -271,6 +271,13 @@
       ) ;let
     ) ;define
 
+    ;; gf 是特殊形式仅针对 (gf "sh" ...)（在本进程求值 stem）；
+    ;; 其余 gf 子命令（gf --version、gf doc 等）就是普通外部命令，
+    ;; 可出现在管道/命令替换/后台等任何简单命令位置。
+    (define (gf-subshell-node? c)
+      (and (pair? c) (eq? (car c) 'gf) (pair? (cdr c)) (equal? (cadr c) "sh"))
+    ) ;define
+
     ;; 管道成员只允许简单命令；被重定向/组合子包裹的成员（如
     ;; a | b > f 解析出的 (sh-out f (b))）无法映射到 run-pipe，
     ;; 明确报错而非在展开阶段抛难读的 unknown arg expansion node。
@@ -281,7 +288,11 @@
     (define (pipe-member->command c)
       (cond
        ((symbol? c) (list (sh-resolve-command-head (symbol->string c))))
-       ((and (pair? c) (symbol? (car c)) (not (sh-special-form? (car c))))
+       ((and (pair? c)
+          (symbol? (car c))
+          (or (not (sh-special-form? (car c))) (eq? (car c) 'gf))
+          (not (gf-subshell-node? c))
+        ) ;and
         (cons (sh-resolve-command-head (symbol->string (car c)))
           (expand-arg-list (cdr c))
         ) ;cons
@@ -316,13 +327,30 @@
       ) ;memq
     ) ;define
 
+    ;; 管道单级执行：stdout 捕获为字符串喂下一级；stderr 按 bash 语义
+    ;; 实时直通终端（tee），仅显式 2>&1（merge-stderr?）时合并进 stdout。
+    ;; 返回 (stdout文本 . 退出码)；退出码非 0 时 eval-pipe 短路。
+    (define (eval-pipe-stage cmd-list input merge-stderr? timeout)
+      (let-values (((out err code)
+                    (%run-values cmd-list
+                      :input   input
+                      :timeout timeout
+                      :stdout  'capture
+                      :stderr  (if merge-stderr? 'stdout 'tee)
+                    ) ;%run-values
+                   ) ;
+                  ) ;
+        (cons out code)
+      ) ;let-values
+    ) ;define
+
     ;; 管道逐级串联（内存管道，与 run-pipe 语义一致）：每级 stdout
     ;; 捕获为字符串作为下一级 :input。在此之上支持 bash 的 2>&1：成员
     ;; 为 (sh-err 'stdout inner) 时，该级单独设 :stderr 'stdout，把
     ;; stderr 合并进 stdout 再喂下游——run-pipe 不支持 per-stage 重定向，
-    ;; 故 eval-pipe 自行用 run-either 串联实现。
+    ;; 故 eval-pipe 自行逐级串联实现。
     ;; 成功时末端 stdout 按 opts :stdout 写文件/丢弃/回显；
-    ;; 失败时 stderr 回显宿主 *stderr*，取失败命令的退出码。
+    ;; 失败时 stderr 已实时直通，取失败命令的退出码。
     (define (eval-pipe cmds opts)
       (let* ((timeout (default-timeout)) (out (opts-ref opts :stdout)))
         ;; 把每个成员展开为 (命令list . 需合并stderr?) 二元组。
@@ -350,25 +378,9 @@
               0
             ) ;begin
             (let* ((stage (car stages))
-                   (cmd-list (car stage))
-                   (merge-stderr? (cdr stage))
-                   (res
-                     (apply run-either
-                       (cons cmd-list
-                         (append (list :input input :timeout timeout :stdout 'capture)
-                           (if merge-stderr? (list :stderr 'stdout) '())
-                         ) ;append
-                       ) ;cons
-                     ) ;apply
-                   ) ;res
+                   (res (eval-pipe-stage (car stage) input (cdr stage) timeout))
                   ) ;
-              (if (either-right? res)
-                (loop (cdr stages) (to-right res) (to-right res))
-                (let ((err (to-left res)))
-                  (display (process-error-stderr err) *stderr*)
-                  (process-error-code err)
-                ) ;let
-              ) ;if
+              (if (zero? (cdr res)) (loop (cdr stages) (car res) (car res)) (cdr res))
             ) ;let*
           ) ;if
         ) ;let

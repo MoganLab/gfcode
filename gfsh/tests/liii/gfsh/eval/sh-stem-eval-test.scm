@@ -357,4 +357,45 @@
   (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
 ) ;check-catch
 
+;; 回归：gf 仅在 (gf "sh" ...) 形态下是特殊形式，普通 gf 子命令
+;; （gf --version / gf doc 等）应可作为管道成员执行，不得报
+;; "管道成员不支持重定向或组合子包裹"。
+(check
+  (sh-stem-eval '(sh-out "gfsh_gf_pipe_out.txt"
+                   (sh-pipe (gf "--version")
+                     (python3 "-c"
+                       "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_gf_pipe_out.txt")
+  (call-with-input-file "gfsh_gf_pipe_out.txt"
+    (lambda (p)
+      (let ((ln (read-line p)))
+        (check (and (string? ln) (> (string-length ln) 0)) => #t)
+      ) ;let
+    ) ;lambda
+  ) ;call-with-input-file
+  (delete-file "gfsh_gf_pipe_out.txt")
+) ;when
+
+;; gf sh 子 shell 形态仍不是合法管道成员（在本进程求值 stem，
+;; 无法映射为子进程命令），仍报可读 value-error。
+(check-catch 'value-error
+  (sh-stem-eval '(sh-pipe (gf "sh" (true)) (python3 "-c" "pass")))
+) ;check-catch
+
+;; 回归：管道中途失败时短路，返回失败级的退出码（stderr 已
+;; 实时直通终端，不再经由 Left 回显）。
+(check
+  (sh-stem-eval '(sh-out "gfsh_pipe_fail.txt"
+                   (sh-pipe (python3 "-c" "import sys; sys.exit(3)")
+                     (python3 "-c"
+                       "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  3
+) ;check
+
 (check-report)
