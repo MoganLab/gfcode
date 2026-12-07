@@ -30,6 +30,7 @@
     (liii gfsh builtin)
     (liii gfsh state)
     (liii gfsh resolve)
+    (liii gfsh lookup)
     (liii gfsh type)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
@@ -150,12 +151,37 @@
       ) ;if
     ) ;define
 
+    ;; 判定命令头是否为裸名（无路径分隔符、非 Windows 盘符前缀）。
+    ;; 与 resolve.scm 的 bare-command-name? 语义一致，复用 lookup 的
+    ;; path-with-dir?（已导出），避免重复实现跨平台判断。
+    (define (bare-head? head)
+      (and (string? head) (not (path-with-dir? head)))
+    ) ;define
+
+    ;; 裸名命令在 PATH 中无可执行文件时判定为未找到。命中会经 resolve
+    ;; 解析为绝对路径（此时 head 已带路径、bare-head? 为 #f），故此处
+    ;; 只需对仍为裸名的 head 查一次 PATH：落空即报 command not found + 127，
+    ;; 对齐 bash 语义，避免把底层 CreateProcess 的 -2（无符号 4294967294）
+    ;; 原样抛给上层。
+    (define (command-not-found? head)
+      (and (bare-head? head) (null? (find-executables-in-path head #f)))
+    ) ;define
+
     (define (eval-external-command full-cmd opts)
-      (let ((opts2 (ensure-timeout opts)))
-        (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-          (apply run (cons full-cmd opts2))
-          (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-        ) ;if
+      (let ((head (and (pair? full-cmd) (car full-cmd))))
+        (cond ((command-not-found? head)
+               (sh-error-display (string-append "gfsh: " head ": command not found"))
+               127
+              ) ;
+              (else
+                (let ((opts2 (ensure-timeout opts)))
+                  (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+                    (apply run (cons full-cmd opts2))
+                    (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+                  ) ;if
+                ) ;let
+              ) ;else
+        ) ;cond
       ) ;let
     ) ;define
 
