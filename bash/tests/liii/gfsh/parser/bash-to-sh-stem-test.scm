@@ -45,7 +45,7 @@
   =>
   '(sh-for "x" (sh-list "a" "b") (echo (sh-ref "x")))
 ) ;check
-(check (bash->sh-stem "(\n cd /tmp\n pwd\n)") => '(gf "sh" (cd "/tmp") (pwd)))
+(check (bash->sh-stem "(\n cd /tmp\n pwd\n)") => '(gfsh (cd "/tmp") (pwd)))
 (check (bash->sh-stem "\n\necho a\n\n") => '(echo "a"))
 
 ;; 4.2 命令组合
@@ -159,8 +159,8 @@
 (check (bash->sh-stem "echo `seq 1 10`") => '(echo (sh-cmd (seq "1" "10"))))
 
 ;; 4.7 子shell
-(check (bash->sh-stem "( cd /tmp; pwd )") => '(gf "sh" (cd "/tmp") (pwd)))
-(check (bash->sh-stem "( make; make test )") => '(gf "sh" (make) (make "test")))
+(check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
+(check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
 
 ;; 4.9 for 循环
 (check (bash->sh-stem "for x in a b c; do echo $x; done")

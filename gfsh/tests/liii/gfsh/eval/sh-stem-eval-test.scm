@@ -111,22 +111,16 @@
 ) ;check
 (check-catch 'value-error (sh-stem-eval '(sh-bg "not-a-node")))
 
-;; gf sh 脚本文件形态（spec 5.1）：文件存在则执行，不存在报错返回 1，
-;; 不得把文件路径当非 pair 节点静默返回成功
-(check (sh-stem-eval '(gf "sh" "gfsh_no_such_script.sh.stem")) => 1)
-(call-with-output-file "gfsh_gf_script.sh.stem"
-  (lambda (p) (write '(echo "from-file") p))
-) ;call-with-output-file
-(check (sh-stem-eval '(gf "sh" "gfsh_gf_script.sh.stem")) => 0)
-(delete-file "gfsh_gf_script.sh.stem")
+;; gf 作为普通外部命令的派生行为（gf sh 脚本文件、管道成员）见
+;; gf-external-command-test.scm
 
 ;; 子 shell：cwd 变化不得外泄，中途抛错也必须恢复（dynamic-wind）
 (let ((orig-dir (getcwd)))
-  (check (sh-stem-eval '(gf "sh" (cd "..") (true))) => 0)
+  (check (sh-stem-eval '(gfsh (cd "..") (true))) => 0)
   (check (getcwd) => orig-dir)
   ;; 中途报错（非法展开节点）后 cwd 仍须恢复
   (guard (e (#t #f))
-    (sh-stem-eval '(gf "sh" (cd "..") (echo (bad-node "x"))))
+    (sh-stem-eval '(gfsh (cd "..") (echo (bad-node "x"))))
   ) ;guard
   (check (getcwd) => orig-dir)
 ) ;let
@@ -358,33 +352,10 @@
   (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
 ) ;check-catch
 
-;; 回归：gf 仅在 (gf "sh" ...) 形态下是特殊形式，普通 gf 子命令
-;; （gf --version / gf doc 等）应可作为管道成员执行，不得报
-;; "管道成员不支持重定向或组合子包裹"。
-(check
-  (sh-stem-eval '(sh-out "gfsh_gf_pipe_out.txt"
-                   (sh-pipe (gf "--version")
-                     (python3 "-c"
-                       "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_gf_pipe_out.txt")
-  (call-with-input-file "gfsh_gf_pipe_out.txt"
-    (lambda (p)
-      (let ((ln (read-line p)))
-        (check (and (string? ln) (> (string-length ln) 0)) => #t)
-      ) ;let
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_gf_pipe_out.txt")
-) ;when
-
-;; gf sh 子 shell 形态仍不是合法管道成员（在本进程求值 stem，
+;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
 ;; 无法映射为子进程命令），仍报可读 value-error。
 (check-catch 'value-error
-  (sh-stem-eval '(sh-pipe (gf "sh" (true)) (python3 "-c" "pass")))
+  (sh-stem-eval '(sh-pipe (gfsh (true)) (python3 "-c" "pass")))
 ) ;check-catch
 
 ;; 回归：管道中途失败不短路，返回首个失败级的退出码（stderr 已
