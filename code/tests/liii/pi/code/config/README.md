@@ -15,7 +15,7 @@
 - `code/liii/pi/code/config/user-fs.scm` — 用户配置文件读写
 - `code/liii/pi/code/config/settings.scm` — settings.json 解析
 - `code/liii/pi/code/config/thinking.scm` — 模型思考能力与可用级别查询
-- `code/liii/pi/code/config/headers.scm` — 模型 headers 解析与 `${API_KEY}` 展开
+- `code/liii/pi/code/config/oauth-site.scm` — gfcode-go-cn provider OAuth 站点读取与 URL 校验
 
 ## 运行测试
 
@@ -27,8 +27,7 @@ bin/gf test code/tests/liii/pi/code/config/
 
 - `resolve-pi-config-test.scm` — `resolve-pi-config`：默认配置、命令行覆盖
 - `resolve-pi-config-env-test.scm` — 环境变量污染隔离
-- `resolve-pi-config-dir-test.scm` — 配置目录优先级
-- `resolve-pi-config-user-catalog-test.scm` — 用户目录驱动的 provider/模型路由
+  README.md 是该测试目录的导览，不含 `pi-oauth-site` 的测试条目；该测试放在 oauth-site 子目录，因此归属符合目录约定。- `resolve-pi-config-user-catalog-test.scm` — 用户目录驱动的 provider/模型路由
 - `resolve-pi-config-headers-test.scm` — provider/model headers 合并与 CLI 配置注入
 - `headers/pi-resolve-request-headers-test.scm` — 请求头模板解析、校验与环境变量插值
 - `resolve-goldpi-config-test.scm` — `resolve-goldpi-config` 别名

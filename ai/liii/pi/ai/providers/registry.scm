@@ -25,7 +25,7 @@
     PI_ALL_IN_ONE_PROVIDER PI_ALL_IN_ONE_BUILTIN_MODELS pi-provider-record
     pi-provider-api pi-provider-base-url pi-provider-env-keys
     pi-provider-builtin-models pi-provider-quota-error-handler
-    pi-provider-quota-error pi-provider-oauth
+    pi-provider-quota-error pi-provider-oauth pi-provider-auth-methods
   ) ;export
   (begin
 
@@ -35,6 +35,7 @@
       (list (cons "all-in-one" PI_ALL_IN_ONE_PROVIDER)
         (cons "anthropic" PI_ANTHROPIC_PROVIDER)
         (cons "deepseek" PI_DEEPSEEK_PROVIDER)
+        (cons "gfcode-go-cn" '((auth-methods browser-oauth)))
         (cons "google" PI_GOOGLE_PROVIDER)
         (cons "kimi-coding" PI_KIMI_CODING_PROVIDER)
         (cons "minimax-cn" PI_MINIMAX_CN_PROVIDER)
@@ -93,6 +94,16 @@
 
     (define (pi-provider-env-keys provider)
       (alist-ref/default (or (pi-provider-record provider) '()) 'envKeys '())
+    ) ;define
+
+    (define (pi-provider-auth-methods provider)
+      (let ((record (pi-provider-record provider)))
+        (cond ((not record) '())
+              ((assoc 'auth-methods record) => cdr)
+              ((pi-provider-oauth provider) '(api-key device-code))
+              (else '(api-key))
+        ) ;cond
+      ) ;let
     ) ;define
 
     ;; provider 登记的订阅 OAuth 登录方式标识（如 "kimi-code"）；
