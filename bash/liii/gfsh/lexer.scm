@@ -99,15 +99,22 @@
       ) ;let
     ) ;define
 
+    ;; bash 语义：双引号内反斜杠仅在 $ ` " \ 换行 之前保留转义含义
+    ;; （吃掉反斜杠）；其余情况反斜杠是字面字符。否则 "a\|b" 会被
+    ;; 误吞成 "a|b"，破坏 grep 的 \| 交替等模式。
+    (define (double-quote-escapable? c)
+      (memv c '(#\$ #\` #\" #\\ #\newline))
+    ) ;define
+
     (define (read-double-quote text pos len)
       (let loop
         ((p (+ pos 1)) (acc '()))
         (cond ((>= p len) (error "unterminated double quote" text))
-              ((char=? (string-ref text p) #\\)
-               (if (< (+ p 1) len)
-                 (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc))
-                 (error "trailing backslash" text)
-               ) ;if
+              ((and (char=? (string-ref text p) #\\)
+                 (< (+ p 1) len)
+                 (double-quote-escapable? (string-ref text (+ p 1)))
+               ) ;and
+               (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc))
               ) ;
               ((char=? (string-ref text p) #\")
                (values (list 'STRING (apply string-append (reverse acc))) (+ p 1))
