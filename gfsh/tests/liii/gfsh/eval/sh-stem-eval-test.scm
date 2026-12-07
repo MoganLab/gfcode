@@ -21,6 +21,7 @@
   (liii check)
   (liii os)
   (liii gfsh eval)
+  (liii gfsh parser)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -397,5 +398,40 @@
   =>
   3
 ) ;check
+
+;; 空设备重定向：Windows 没有 /dev/null，按字面路径落盘会在 cwd 下
+;; 误建 dev/null 垃圾文件；/dev/null（含大小写变体）与 NUL 应映射为
+;; 'discard/'null，命令正常执行且不创建任何文件。Unix 上 /dev/null
+;; 是真实设备，同样不产生 cwd 垃圾文件。
+(when (file-exists? "dev/null")
+  (delete-file "dev/null")
+) ;when
+(check (sh-stem-eval '(sh-out "/dev/null" (echo "hi"))) => 0)
+(check (file-exists? "dev/null") => #f)
+(check (sh-stem-eval '(sh-append "/dev/null" (echo "hi"))) => 0)
+(check (file-exists? "dev/null") => #f)
+(check (sh-stem-eval '(sh-err "/dev/null" (true))) => 0)
+(check (file-exists? "dev/null") => #f)
+(check (sh-stem-eval '(sh-in "/dev/null" (true))) => 0)
+(check (file-exists? "dev/null") => #f)
+;; bash 文本入口同样生效（解析层保持字面路径，求值层映射）
+(check (sh-stem-eval (bash->sh-stem "echo hi > /dev/null")) => 0)
+(check (file-exists? "dev/null") => #f)
+;; 大小写变体（Windows 文件系统大小写不敏感）
+(check (sh-stem-eval '(sh-out "/DEV/NULL" (echo "hi"))) => 0)
+(check (file-exists? "dev/null") => #f)
+;; NUL 仅在 Windows 识别为空设备；Unix 上保留普通文件语义
+(when (os-windows?)
+  (check (sh-stem-eval '(sh-out "NUL" (echo "hi"))) => 0)
+  (check (file-exists? "dev/null") => #f)
+) ;when
+;; 普通文件目标不受影响：数据仍真实落盘
+(check (sh-stem-eval '(sh-out "gfsh_null_dev_ctrl.txt" (echo "kept"))) => 0)
+(when (file-exists? "gfsh_null_dev_ctrl.txt")
+  (call-with-input-file "gfsh_null_dev_ctrl.txt"
+    (lambda (p) (check (read-line p) => "kept"))
+  ) ;call-with-input-file
+  (delete-file "gfsh_null_dev_ctrl.txt")
+) ;when
 
 (check-report)
