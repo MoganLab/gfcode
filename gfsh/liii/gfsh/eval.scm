@@ -29,6 +29,8 @@
     (srfi srfi-1)
     (liii gfsh builtin)
     (liii gfsh state)
+    (liii gfsh resolve)
+    (liii gfsh type)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -64,8 +66,10 @@
           (with-output-to-string (lambda () (sh-stem-eval cmd)))
           (let* ((full-cmd
                    (if (pair? cmd)
-                     (cons (symbol->string (car cmd)) (expand-arg-list (cdr cmd)))
-                     (list (symbol->string cmd))
+                     (cons (sh-resolve-command-head (symbol->string (car cmd)))
+                       (expand-arg-list (cdr cmd))
+                     ) ;cons
+                     (list (sh-resolve-command-head (symbol->string cmd)))
                    ) ;if
                  ) ;full-cmd
                  (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
@@ -163,7 +167,10 @@
          ((type) (eval-builtin-with-opts (lambda () (eval-type expanded-args)) opts))
          ((true noop) 0)
          ((false) 1)
-         (else (eval-external-command (cons (symbol->string cmd-sym) expanded-args) opts)
+         (else
+           (eval-external-command (cons (sh-resolve-command-head (symbol->string cmd-sym)) expanded-args)
+             opts
+           ) ;eval-external-command
          ) ;else
         ) ;case
       ) ;let
@@ -268,12 +275,15 @@
     ;; a | b > f 解析出的 (sh-out f (b))）无法映射到 run-pipe，
     ;; 明确报错而非在展开阶段抛难读的 unknown arg expansion node。
     (define (pipe-member->command c)
-      (cond ((symbol? c) (list (symbol->string c)))
-            ((and (pair? c) (symbol? (car c)) (not (sh-special-form? (car c))))
-             (cons (symbol->string (car c)) (expand-arg-list (cdr c)))
-            ) ;
-            (else (error 'value-error "gfsh: 管道成员不支持重定向或组合子包裹" c)
-            ) ;else
+      (cond
+       ((symbol? c) (list (sh-resolve-command-head (symbol->string c))))
+       ((and (pair? c) (symbol? (car c)) (not (sh-special-form? (car c))))
+        (cons (sh-resolve-command-head (symbol->string (car c)))
+          (expand-arg-list (cdr c))
+        ) ;cons
+       ) ;
+       (else (error 'value-error "gfsh: 管道成员不支持重定向或组合子包裹" c)
+       ) ;else
       ) ;cond
     ) ;define
 
@@ -334,7 +344,9 @@
       (let ((full-cmd
               (cond
                ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
-                (cons (symbol->string (car cmd)) (expand-arg-list (cdr cmd)))
+                (cons (sh-resolve-command-head (symbol->string (car cmd)))
+                  (expand-arg-list (cdr cmd))
+                ) ;cons
                ) ;
                ((and (pair? cmd) (sh-special-form? (car cmd)))
                 (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
