@@ -27,10 +27,11 @@
   (begin
 
     ;; 工具调用卡片的可变状态。pending 卡片在 start/update/end 事件间复用。
+    ;; revision 为渲染内容指纹：各 setter bump，缓存键以 revision 代替大字段 equal? 深比较（#123）。
     (define-record-type <tool-card>
       (%make-tool-card tool-name args status result expanded? started-at
         ended-at duration-ms render-cache card-render-cache diff-status
-        diff-text added-lines removed-lines highlight-view
+        diff-text added-lines removed-lines highlight-view revision
       ) ;%make-tool-card
       tool-card?
       (tool-name %tool-card-name)
@@ -49,6 +50,7 @@
       (highlight-view %tool-card-view)
       (added-lines %tool-card-added-lines %tool-card-added-lines-set!)
       (removed-lines %tool-card-removed-lines %tool-card-removed-lines-set!)
+      (revision %tool-card-revision %tool-card-revision-set!)
     ) ;define-record-type
 
     (define (%tool-card-live-view card)
@@ -69,7 +71,10 @@
     ) ;define
 
     (define (tool-card-set-expanded! card flag)
-      (%tool-card-expanded?-set! (component-data card) flag)
+      (let ((st (component-data card)))
+        (%tool-card-expanded?-set! st flag)
+        (%tool-card-revision-set! st (+ 1 (%tool-card-revision st)))
+      ) ;let
     ) ;define
 
     (define (tool-card-started-at card)
@@ -99,7 +104,10 @@
     ) ;define
 
     (define (tool-card-set-output! card result)
-      (%tool-card-result-set! (component-data card) result)
+      (let ((st (component-data card)))
+        (%tool-card-result-set! st result)
+        (%tool-card-revision-set! st (+ 1 (%tool-card-revision st)))
+      ) ;let
     ) ;define
 
     (define (tool-card-set-complete! card result is-error? duration-ms)
@@ -108,6 +116,7 @@
         (%tool-card-status-set! st (if is-error? 'error 'success))
         (%tool-card-ended-at-set! st (%tool-now-ms))
         (%tool-card-duration-ms-set! st duration-ms)
+        (%tool-card-revision-set! st (+ 1 (%tool-card-revision st)))
       ) ;let
     ) ;define
 
@@ -130,6 +139,7 @@
            ) ;when
            (%tool-card-added-lines-set! st added)
            (%tool-card-removed-lines-set! st removed)
+           (%tool-card-revision-set! st (+ 1 (%tool-card-revision st)))
            'changed
          ) ;added
          (else (%tool-card-diff-status-set! st 'skipped) 'ignored)
@@ -180,10 +190,9 @@
       ) ;case
     ) ;define
 
-    ;; 对齐上游 VisualLinePreview：按 (result width expanded?) 缓存渲染行。
-    ;; 转录中每个结果每帧都会渲染，不缓存时大输出会使 CPU 飕升
+    ;; 对齐上游 VisualLinePreview：按 (revision width expanded?) 缓存渲染行，result 变化经 setter bump revision 失效缓存（#123）。
     (define (%cached-bash-result-lines st result width)
-      (let ((key (list result width (%tool-card-expanded? st))))
+      (let ((key (list (%tool-card-revision st) width (%tool-card-expanded? st))))
         (let ((cache (%tool-card-render-cache st)))
           (if (and (pair? cache) (equal? (car cache) key))
             (cdr cache)
@@ -327,11 +336,13 @@
       ) ;let*
     ) ;define
 
+    ;; 缓存键以 revision 代替 args/result/diff-text/added/removed 的 equal? 深比较（#123）：
+    ;; 各 setter bump revision；width/timer 为小值随键比较；%diff-theme-revision 与
+    ;; highlight 视图 revision/status 跟踪全局主题与异步高亮，与卡片 revision 独立。
     (define (%tool-card-cache-key st width timer)
       (list (%tool-card-name st)
-        (%tool-card-args st)
+        (%tool-card-revision st)
         (%tool-card-status st)
-        (%tool-card-result st)
         width
         (%tool-card-expanded? st)
         timer
@@ -339,9 +350,6 @@
         (%highlight-revision (%tool-card-view st))
         (%highlight-status (%tool-card-view st))
         (%tool-card-diff-status st)
-        (%tool-card-diff-text st)
-        (%tool-card-added-lines st)
-        (%tool-card-removed-lines st)
       ) ;list
     ) ;define
 
@@ -407,6 +415,7 @@
                    #f
                    #f
                    (%new-highlight-view)
+                   0
                  ) ;%make-tool-card
              ) ;st
              (card
@@ -423,6 +432,7 @@
                        ) ;and
                      (begin
                        (%tool-card-expanded?-set! st (not (%tool-card-expanded? st)))
+                       (%tool-card-revision-set! st (+ 1 (%tool-card-revision st)))
                        #t
                      ) ;begin
                      #f
