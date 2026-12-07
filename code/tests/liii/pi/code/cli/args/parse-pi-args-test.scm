@@ -24,13 +24,13 @@
   (check-true (pi-cli-args? res))
   (check (pi-args-ref res 'provider) => #f)
   (check (pi-args-ref res 'print) => #f)
-  (check (pi-args-ref res 'gfsh) => #f)
+  (check (pi-args-ref res 'gfsh) => #t)
   (check (pi-args-ref res 'skill-paths) => '())
 ) ;let
 
-;; 支持 --gfsh 选项
-(let ((res (parse-pi-args '("--gfsh"))))
-  (check (pi-args-ref res 'gfsh) => #t)
+;; 支持 --bash 选项：强制用 bash，关闭默认的 gfsh
+(let ((res (parse-pi-args '("--bash"))))
+  (check (pi-args-ref res 'gfsh) => #f)
 ) ;let
 
 ;; --no-prompt-history：关闭跨会话 Arrow Up 历史，默认不关闭

@@ -131,7 +131,7 @@
         "      --skill <path>             Add a skill directory or SKILL.md path (repeatable)\n"
         "      --skills <path>            Alias for --skill\n"
         "      --no-skills                Disable skill loading entirely\n"
-        "      --gfsh                     Use gfsh to execute bash tool calls\n"
+        "      --bash                     Force bash (not gfsh) to execute bash tool calls\n"
         "  -h, --help                     Show this help message\n"
         "\n"
         "Retry:\n"
