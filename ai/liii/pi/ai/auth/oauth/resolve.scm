@@ -13,6 +13,7 @@
     (scheme write)
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
+    (liii pi ai auth oauth authorization-code)
     (liii pi ai time)
     (liii pi ai log)
   ) ;import
@@ -44,7 +45,7 @@
       ) ;and
     ) ;define
 
-    ;; oauth 凭据的 host：region（登录时落盘的覆盖值）> env 覆盖 > 默认国内 host
+    ;; Provider site selection stays above the ai boundary; inject site via credential.region.
     (define (%oauth-credential-host cred opt-env)
       (or (pi-credential-region cred)
         (kimi-oauth-host (if (pair? opt-env) (car opt-env) '()))
@@ -58,14 +59,22 @@
     (define (%pi-refresh-oauth-credential! cred opt-env save! remove!)
       (let* ((provider (pi-credential-provider cred))
              (host (%oauth-credential-host cred opt-env))
+             (site (if (equal? provider "gfcode-go-cn")
+                     (or (pi-credential-region cred) "https://api.gfcode-go.cn")
+                     host
+                   ) ;if
+             ) ;site
              (refreshed
                (catch #t
                  (lambda ()
-                   (kimi-refresh-token host
-                     (pi-credential-refresh cred)
-                     provider
-                     (pi-credential-region cred)
-                   ) ;kimi-refresh-token
+                   (if (equal? provider "gfcode-go-cn")
+                     (pi-oauth-code-refresh site (pi-credential-refresh cred))
+                     (kimi-refresh-token host
+                       (pi-credential-refresh cred)
+                       provider
+                       (pi-credential-region cred)
+                     ) ;kimi-refresh-token
+                   ) ;if
                  ) ;lambda
                  (lambda (tag . info) (cons tag info))
                ) ;catch
@@ -73,24 +82,28 @@
             ) ;
         (cond
          ((pi-credential? refreshed)
-          ;; 落盘失败不阻断本次请求（新 access 仍可用），但须留痕：
-          ;; 静默吞错会掩盖 worker 会话符号未绑定等问题，导致新 token
-          ;; 不落盘、下次启动仍用旧 token 反复 401
-          (catch #t
-            (lambda () (save! refreshed))
-            (lambda (tag . args)
-              (pi-log-error! (string-append "[oauth-refresh] save failed provider="
-                               (or provider "")
-                               " error="
-                               (object->string (cons tag args))
-                             ) ;string-append
-              ) ;pi-log-error!
-              #f
-            ) ;lambda
-          ) ;catch
+          (if (equal? provider "gfcode-go-cn")
+            (save! refreshed)
+            (catch #t
+              (lambda () (save! refreshed))
+              (lambda (tag . args)
+                (pi-log-error! (string-append "[oauth-refresh] save failed provider="
+                                 (or provider "")
+                                 " error="
+                                 (object->string (cons tag args))
+                               ) ;string-append
+                ) ;pi-log-error!
+                #f
+              ) ;lambda
+            ) ;catch
+          ) ;if
           (pi-credential-access refreshed)
          ) ;
-         ((and (pair? refreshed) (eq? (car refreshed) 'kimi-oauth-unauthorized))
+         ((and (pair? refreshed)
+            (or (eq? (car refreshed) 'kimi-oauth-unauthorized)
+              (eq? (car refreshed) 'oauth-http-error)
+            ) ;or
+          ) ;and
           (catch #t (lambda () (remove! provider)) (lambda args #f))
           #f
          ) ;
