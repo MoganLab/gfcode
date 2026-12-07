@@ -105,16 +105,41 @@ gfsh/
 
 重定向原语统一使用「目标在前、命令在后」的二元形式：
 
-| stem 结构                        | 调度语义               | 底层 subprocess 映射                   |
-| -------------------------------- | ---------------------- | -------------------------------------- |
-| `(sh-out "f" cmd)`               | stdout 覆盖写入文件    | `:stdout "f"`                          |
-| `(sh-append "f" cmd)`            | stdout 追加写入文件    | `:stdout "f"` + `:stdout-mode 'append` |
-| `(sh-err "f" cmd)`               | stderr 写入文件        | `:stderr "f"`                          |
-| `(sh-err (quote stdout) cmd)`    | stderr 合并到 stdout   | `:stderr 'stdout`                      |
-| `(sh-in "f" cmd)`                | stdin 从文件读取       | `:stdin "f"`                           |
-| `(sh-in (sh-heredoc "...") cmd)` | stdin 从字符串内容读取 | `:input "..."`                         |
+| stem 结构                        | 调度语义               | 底层 subprocess 映射                     |
+| -------------------------------- | ---------------------- | ---------------------------------------- |
+| `(sh-out "f" cmd)`               | stdout 覆盖写入文件    | `:stdout "f"` + `:stdout-mode 'truncate` |
+| `(sh-append "f" cmd)`            | stdout 追加写入文件    | `:stdout "f"` + `:stdout-mode 'append`   |
+| `(sh-err "f" cmd)`               | stderr 覆盖写入文件    | `:stderr "f"` + `:stderr-mode 'truncate` |
+| `(sh-err (quote stdout) cmd)`    | stderr 合并到 stdout   | `:stderr 'stdout`                        |
+| `(sh-in "f" cmd)`                | stdin 从文件读取       | `:stdin "f"`                             |
+| `(sh-in (sh-heredoc "...") cmd)` | stdin 从字符串内容读取 | `:input "..."`                           |
 
 多流嵌套时（如 `(sh-err "err.txt" (sh-out "out.txt" cmd))`），调度器递归解开配置，并合并为 subprocess 调用的 I/O 选项。
+同一 fd 重复重定向时按 bash “靠后写的生效”：AST 里靠后写的在外层，外层整组（主选项 + 模式选项）覆盖内层，
+如 `(sh-out "f" (sh-append "f" cmd))` 为覆盖写，不会残留内层的 append 模式。
+
+### 3\.3.1 管道成员重定向
+
+管道成员可以是被重定向包裹的简单命令（`cat f 2>/dev/null | head -n 2`）。`run-pipe` 不支持 per-stage 重定向，
+故 `eval-pipe` 自行逐级串联（内存管道），把每级重定向折算为该级 `%run-values` 的 I/O 选项：
+
+| 成员形式                 | 该级语义                                    |
+| ------------------------ | ------------------------------------------- |
+| `cmd > f` / `cmd >> f`   | stdout 写文件，不再进管道（下游收到空输入） |
+| `cmd 2> f`               | stderr 写文件，不直通终端                   |
+| `cmd 2>&1`               | stderr 合并进自身 stdout 再喂下游           |
+| `cmd < f` / `cmd << EOF` | 输入来自文件/字符串，优先于上游管道输入     |
+| `cmd > o 2> e`           | 不同 fd 互不冲突，各自生效                  |
+
+管道**外层**重定向（如 `(sh-err "e" (sh-pipe A B))`，即 bash 的 `A | B 2> e`）作用于整条管道：
+
+- `:stderr` / `:stdin` / `:input` 作为缺省下发给**每一级**（成员自带的同名重定向优先）；
+- `:stdout` 只决定**末级**输出去向（中途级 stdout 必须继续喂下游）。
+
+bash 里整条管道共享同一个已打开的目标 fd，而内存管道逐级独立派生；故同一目标文件被多级写入时，
+首级按原模式（`2>` 截断）打开，其余级自动改为追加，避免后一级抹掉前一级的输出。
+
+剥完重定向后仍为组合子（`sh-and`、`sh-pipe`、`gfsh` 子 shell 等）的成员无法映射为单级子进程，报可读 `value-error`。
 
 空设备目标在求值层映射，避免 Windows 上按字面路径落盘误建 `dev/null` 垃圾文件：
 
