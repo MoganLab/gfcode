@@ -175,10 +175,23 @@
               ) ;
               (else
                 (let ((opts2 (ensure-timeout opts)))
-                  (if (or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+                  (cond
+                   ((and (eq? (opts-ref opts2 :stderr) 'stdout) (not (opts-has? opts2 :stdout)))
+                    ;; run 只返回退出码，2>&1 的合并文本仍在 stdout
+                    ;; 捕获值里；显式捕获并回显，避免序列中前一条
+                    ;; 外部命令的输出静默丢失。
+                    (let-values (((out err code) (%run-stdio full-cmd (append opts2 (list :stdout 'capture)))))
+                      (display out)
+                      code
+                    ) ;let-values
+                   ) ;
+                   ((or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
                     (apply run (cons full-cmd opts2))
-                    (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
-                  ) ;if
+                   ) ;
+                   (else
+                     (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+                   ) ;else
+                  ) ;cond
                 ) ;let
               ) ;else
         ) ;cond
