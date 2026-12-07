@@ -111,14 +111,8 @@
 ) ;check
 (check-catch 'value-error (sh-stem-eval '(sh-bg "not-a-node")))
 
-;; gf sh 现为普通外部命令：派生外部 gf 子进程执行脚本文件，
-;; 不再在本进程求值。脚本文件不存在时由 run-gfsh-cli 报错返回 1。
-(check (sh-stem-eval '(gf "sh" "gfsh_no_such_script.sh.stem")) => 1)
-(call-with-output-file "gfsh_gf_script.sh.stem"
-  (lambda (p) (write '(echo "from-file") p))
-) ;call-with-output-file
-(check (sh-stem-eval '(gf "sh" "gfsh_gf_script.sh.stem")) => 0)
-(delete-file "gfsh_gf_script.sh.stem")
+;; gf 作为普通外部命令的派生行为（gf sh 脚本文件、管道成员）见
+;; gf-external-command-test.scm
 
 ;; 子 shell：cwd 变化不得外泄，中途抛错也必须恢复（dynamic-wind）
 (let ((orig-dir (getcwd)))
@@ -357,50 +351,6 @@
 (check-catch 'value-error
   (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
 ) ;check-catch
-
-;; 回归：gf 始终是普通外部命令，可出现在管道任何位置，
-;; 不得报 "管道成员不支持重定向或组合子包裹"。
-(check
-  (sh-stem-eval '(sh-out "gfsh_gf_pipe_out.txt"
-                   (sh-pipe (gf "--version")
-                     (python3 "-c"
-                       "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_gf_pipe_out.txt")
-  (call-with-input-file "gfsh_gf_pipe_out.txt"
-    (lambda (p)
-      (let ((ln (read-line p)))
-        (check (and (string? ln) (> (string-length ln) 0)) => #t)
-      ) ;let
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_gf_pipe_out.txt")
-) ;when
-
-;; 回归：gf sh --help 作为普通外部命令参与管道，应成功退出 0
-;; （原报错点：gf sh 被当作特殊形式拒绝进入管道）。
-(check
-  (sh-stem-eval '(sh-out "gfsh_gf_help_pipe.txt"
-                   (sh-pipe (gf "sh" "--help")
-                     (python3 "-c"
-                       "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_gf_help_pipe.txt")
-  (call-with-input-file "gfsh_gf_help_pipe.txt"
-    (lambda (p)
-      (let ((ln (read-line p)))
-        (check (and (string? ln) (> (string-length ln) 0)) => #t)
-      ) ;let
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_gf_help_pipe.txt")
-) ;when
 
 ;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
 ;; 无法映射为子进程命令），仍报可读 value-error。
