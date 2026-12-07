@@ -280,4 +280,81 @@
   (delete-file "gfsh_type_subst.txt")
 ) ;when
 
+;; 管道成员带 2>&1（(sh-err 'stdout inner)）：该成员的 stderr 应合并进
+;; stdout 再喂给下游。run-pipe 不支持 per-stage 重定向，eval-pipe 用
+;; run-either 逐级串联并在该级设 :stderr 'stdout 实现。
+;; 末端用 sh-out（包在 sh-pipe 外层，成员本身仍为合法命令）落到文件比对。
+(check
+  (sh-stem-eval
+    '(sh-out "gfsh_2and1_out.txt"
+       (sh-pipe (sh-err 'stdout
+                  (python3 "-c"
+                    "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))"))
+         (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_2and1_out.txt")
+  (call-with-input-file "gfsh_2and1_out.txt"
+    (lambda (p)
+      (let loop
+        ((lines '()))
+        (let ((ln (read-line p)))
+          (if (eof-object? ln)
+            (begin
+              ;; 2>&1 合并后，OUT-LINE 与 ERR-LINE 都应在管道里
+              ;; （顺序取决于 stdout/stderr 刷新，不固定，故集合断言）。
+              (check (length lines) => 2)
+              (check (pair? (member "OUT-LINE" lines)) => #t)
+              (check (pair? (member "ERR-LINE" lines)) => #t)
+            ) ;begin
+            (loop (cons ln lines))
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;lambda
+  ) ;call-with-input-file
+  (delete-file "gfsh_2and1_out.txt")
+) ;when
+
+;; 对照：不带 2>&1 时，成员 stderr 不进入管道（仅 stdout 喂下游），
+;; 末端文件不含 ERR-LINE。
+(check
+  (sh-stem-eval '(sh-out "gfsh_2and1_ctrl.txt"
+                   (sh-pipe (python3 "-c"
+                              "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))")
+                     (python3 "-c"
+                       "import sys; sys.stdout.write(sys.stdin.read())")))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_2and1_ctrl.txt")
+  (call-with-input-file "gfsh_2and1_ctrl.txt"
+    (lambda (p)
+      ;; 不带 2>&1：仅 stdout 进管道，文件只有 OUT-LINE 一行。
+      (check (read-line p) => "OUT-LINE")
+      (check (eof-object? (read-line p)) => #t)
+    ) ;lambda
+  ) ;call-with-input-file
+  (delete-file "gfsh_2and1_ctrl.txt")
+) ;when
+
+;; 裸名 2>&1 成员 + 管道：末端直通终端，仅校验退出码。
+(check
+  (sh-stem-eval '(sh-pipe (sh-err 'stdout
+                            (python3 "-c"
+                              "import sys; sys.stderr.write('x' + chr(10))"))
+                   (python3 "-c" "import sys; sys.stdin.read()"))
+  ) ;sh-stem-eval
+  =>
+  0
+) ;check
+
+;; 被其他重定向包裹的管道成员仍拒绝（2>&1 是唯一合法的重定向包裹）。
+(check-catch 'value-error
+  (sh-stem-eval '(sh-pipe (printf "hi") (sh-out "x.txt" (python3 "-c" "pass"))))
+) ;check-catch
+
 (check-report)

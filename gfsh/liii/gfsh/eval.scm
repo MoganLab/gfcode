@@ -274,6 +274,10 @@
     ;; 管道成员只允许简单命令；被重定向/组合子包裹的成员（如
     ;; a | b > f 解析出的 (sh-out f (b))）无法映射到 run-pipe，
     ;; 明确报错而非在展开阶段抛难读的 unknown arg expansion node。
+    ;;
+    ;; 例外：成员为 (sh-err 'stdout inner)（即 bash 的 2>&1）合法且
+    ;; 高频，run-pipe 不支持 per-stage 重定向，这里把这类成员标记为
+    ;; "需合并 stderr"，交由 eval-pipe 单独跑掉再把输出喂给下游管道。
     (define (pipe-member->command c)
       (cond
        ((symbol? c) (list (sh-resolve-command-head (symbol->string c))))
@@ -287,6 +291,24 @@
       ) ;cond
     ) ;define
 
+    ;; 判定成员是否为 (sh-err 'stdout inner) / (sh-err (quote stdout) inner)。
+    ;; 仅这一种重定向包裹合法（2>&1 把本命令 stderr 合并进自身 stdout），
+    ;; 其余重定向（sh-out/sh-append/sh-err 到文件、sh-in）仍由
+    ;; pipe-member->command 的 else 分支拒绝。
+    (define (pipe-member-stderr-merge? c)
+      (and (pair? c)
+        (eq? (car c) 'sh-err)
+        (pair? (cdr c))
+        (or (eq? (cadr c) 'stdout) (equal? (cadr c) ''stdout))
+        (pair? (cddr c))
+      ) ;and
+    ) ;define
+
+    ;; 取 (sh-err 'stdout inner) 的 inner 命令节点。
+    (define (pipe-member-stderr-merge-inner c)
+      (caddr c)
+    ) ;define
+
     (define (sh-special-form? sym)
       (memq sym
         '(sh-and sh-or sh-seq sh-not sh-if sh-pipe sh-bg sh-set sh-for sh-out
@@ -294,33 +316,62 @@
       ) ;memq
     ) ;define
 
-    ;; run-pipe 返回 either，这里统一转为整数退出码：
+    ;; 管道逐级串联（内存管道，与 run-pipe 语义一致）：每级 stdout
+    ;; 捕获为字符串作为下一级 :input。在此之上支持 bash 的 2>&1：成员
+    ;; 为 (sh-err 'stdout inner) 时，该级单独设 :stderr 'stdout，把
+    ;; stderr 合并进 stdout 再喂下游——run-pipe 不支持 per-stage 重定向，
+    ;; 故 eval-pipe 自行用 run-either 串联实现。
     ;; 成功时末端 stdout 按 opts :stdout 写文件/丢弃/回显；
     ;; 失败时 stderr 回显宿主 *stderr*，取失败命令的退出码。
     (define (eval-pipe cmds opts)
-      (let* ((formatted-cmds (map pipe-member->command cmds))
-             (res (apply run-pipe (append formatted-cmds (ensure-timeout opts))))
-             (out (opts-ref opts :stdout))
-            ) ;
-        (if (either-right? res)
-          (let ((text (to-right res)))
-            (cond
-             ((string? out)
-              (if (eq? (opts-ref opts :stdout-mode) 'append)
-                (path-append-text out text)
-                (path-write-text out text)
+      (let* ((timeout (default-timeout)) (out (opts-ref opts :stdout)))
+        ;; 把每个成员展开为 (命令list . 需合并stderr?) 二元组。
+        (define (expand-member c)
+          (if (pipe-member-stderr-merge? c)
+            (cons (pipe-member->command (pipe-member-stderr-merge-inner c)) #t)
+            (cons (pipe-member->command c) #f)
+          ) ;if
+        ) ;define
+        (let loop
+          ((stages (map expand-member cmds)) (input #f) (last-text #f))
+          (if (null? stages)
+            ;; 全部成功：按 opts :stdout 处理末端 stdout（last-text）。
+            (begin
+              (cond
+               ((string? out)
+                (if (eq? (opts-ref opts :stdout-mode) 'append)
+                  (path-append-text out last-text)
+                  (path-write-text out last-text)
+                ) ;if
+               ) ;
+               ((eq? out 'discard) #f)
+               (else (display last-text))
+              ) ;cond
+              0
+            ) ;begin
+            (let* ((stage (car stages))
+                   (cmd-list (car stage))
+                   (merge-stderr? (cdr stage))
+                   (res
+                     (apply run-either
+                       (cons cmd-list
+                         (append (list :input input :timeout timeout :stdout 'capture)
+                           (if merge-stderr? (list :stderr 'stdout) '())
+                         ) ;append
+                       ) ;cons
+                     ) ;apply
+                   ) ;res
+                  ) ;
+              (if (either-right? res)
+                (loop (cdr stages) (to-right res) (to-right res))
+                (let ((err (to-left res)))
+                  (display (process-error-stderr err) *stderr*)
+                  (process-error-code err)
+                ) ;let
               ) ;if
-             ) ;
-             ((eq? out 'discard) #f)
-             (else (display text))
-            ) ;cond
-            0
-          ) ;let
-          (let ((err (to-left res)))
-            (display (process-error-stderr err) *stderr*)
-            (process-error-code err)
-          ) ;let
-        ) ;if
+            ) ;let*
+          ) ;if
+        ) ;let
       ) ;let*
     ) ;define
 
