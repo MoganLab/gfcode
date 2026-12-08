@@ -24,7 +24,6 @@
   (liii gfsh parser)
   (liii gfsh state)
 ) ;import
-
 (check-set-mode! 'report-failed)
 
 ;; 基础内建与退出码
@@ -67,7 +66,6 @@
 ;; 安全拦截：执行包含 rm 的 AST 必须报错被拒
 (check-catch 'security-error (sh-stem-eval '(rm "some_file.txt")))
 (check-catch 'security-error (sh-stem-eval '(sh-and (true) (rm "test"))))
-
 ;; 外部命令：退出码与输出重定向
 ;; true/false 作为外部命令时也返回正确退出码（这里由内建短路，
 ;; 主要验证外部命令派生路径不报错）
@@ -115,7 +113,6 @@
 
 ;; gf 作为普通外部命令的派生行为（gf sh 脚本文件、管道成员）见
 ;; gf-external-command-test.scm
-
 ;; 子 shell：cwd 变化不得外泄，中途抛错也必须恢复（dynamic-wind）
 (let ((orig-dir (getcwd)))
   (check (sh-stem-eval '(gfsh (cd "..") (true))) => 0)
@@ -164,7 +161,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_group_out.txt")
 ) ;when
-
 ;; 重定向目标展开：> $FNAME 必须写入展开后的文件，而非字面量 $FNAME
 (check
   (sh-stem-eval '(sh-seq (sh-set "GFSH_FNAME" "gfsh_redir_var.txt")
@@ -194,7 +190,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_echo_redir.txt")
 ) ;when
-
 ;; 命令替换（sh-cmd）：内存捕获 stdout，不再经由 cwd 下的临时文件。
 ;; 通过「替换输出重定向到文件」间接验证求值链路与捕获内容。
 (check
@@ -229,7 +224,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_cmd_nested_out.txt")
 ) ;when
-
 ;; 内建命令的替换（echo）同样可捕获
 (check
   (sh-stem-eval
@@ -245,7 +239,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_cmd_builtin_out.txt")
 ) ;when
-
 ;; env 前缀赋值：KEY=VAL 必须经 :env 传给子进程（spec 4.5），
 ;; 不得静默丢弃，也不得污染宿主环境。用重定向到文件验证子进程可见性。
 (check (sh-stem-eval '(sh-out "gfsh_env_out.txt"
@@ -266,7 +259,6 @@
 ;; 失败命令的 stdout 仍流向下游，使 head 等下游能照常截断显示。
 (check (sh-stem-eval '(sh-pipe (true) (false))) => 1)
 (check (sh-stem-eval '(sh-pipe (false) (true))) => 1)
-
 ;; 管道 + stdout 重定向：返回必须是整数退出码（非 Either），
 ;; 且末端 stdout 真实写入目标文件，sh-and 等组合子不致崩溃。
 (check
@@ -294,7 +286,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_type_out.txt")
 ) ;when
-
 (check
   (sh-stem-eval
     '(sh-out "gfsh_type_subst.txt"
@@ -347,7 +338,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_2and1_out.txt")
 ) ;when
-
 ;; 对照：不带 2>&1 时，成员 stderr 不进入管道（仅 stdout 喂下游），
 ;; 末端文件不含 ERR-LINE。
 (check
@@ -370,7 +360,6 @@
   ) ;call-with-input-file
   (delete-file "gfsh_2and1_ctrl.txt")
 ) ;when
-
 ;; 裸名 2>&1 成员 + 管道：末端直通终端，仅校验退出码。
 (check
   (sh-stem-eval '(sh-pipe (sh-err 'stdout
@@ -381,7 +370,6 @@
   =>
   0
 ) ;check
-
 ;; 成员自带 stdout 重定向（bash 的 a | b > f）：该级 stdout 落文件，
 ;; 不再进管道。per-stage 重定向的完整用例见
 ;; sh-pipe-redirect-test.scm。
@@ -404,13 +392,11 @@
 (when (file-exists? "gfsh_stage_redir.txt")
   (delete-file "gfsh_stage_redir.txt")
 ) ;when
-
 ;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
 ;; 无法映射为子进程命令），仍报可读 value-error。
 (check-catch 'value-error
   (sh-stem-eval '(sh-pipe (gfsh (true)) (python3 "-c" "pass")))
 ) ;check-catch
-
 ;; 回归：管道中途失败不短路，返回首个失败级的退出码（stderr 已
 ;; 实时直通终端，失败级 stdout 仍喂下游）。
 (check
