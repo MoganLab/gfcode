@@ -576,9 +576,9 @@
               ) ;lambda
               targets
             ) ;for-each
-            ;; record 实例直接共享：note-redirect-target! 通过
-            ;; redirect-entry-written?-set! 修改字段，与原点对 set-cdr! 同为
-            ;; 就地修改；唯一调用点不复用 targets，无需像原 map 转存那样隔离。
+            ;; record 实例直接共享：note-redirect-target! 就地修改字段，
+            ;; 与原点对 set-cdr! 同为就地修改；唯一调用点不复用 targets，
+            ;; 无需像原 map 转存那样隔离。
             (set! %redirect-frames (cons targets %redirect-frames))
           ) ;lambda
           thunk
