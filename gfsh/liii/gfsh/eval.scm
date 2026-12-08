@@ -470,17 +470,27 @@
       ) ;let
     ) ;define
 
-    ;; 展开管道成员：返回 (命令list . 该级重定向opts)。
+    ;; 展开管道成员：返回 (管道级 . 该级重定向opts)。管道级为命令 list
+    ;; （简单命令，由 eval-pipe-stage 交给 %run-values）或 stem 节点
+    ;; （sh-group 分组，由 eval-pipe-stage 在本进程求值）。
     ;; run-pipe 不支持 per-stage 重定向，故在这里把成员自带的重定向
-    ;; 折算成该级 opts，由 eval-pipe-stage 交给 %run-values。
-    ;; 剥完重定向后仍是组合子（sh-and/sh-pipe/gfsh 子 shell 等）无法映射
-    ;; 为单级子进程，明确报可读 value-error，而非在展开阶段抛难读的
-    ;; unknown arg expansion node。
+    ;; 折算成该级 opts。剥完重定向后仍是其他组合子（sh-and/sh-pipe/gfsh
+    ;; 子 shell 等）无法映射为单级子进程，明确报可读 value-error，
+    ;; 而非在展开阶段抛难读的 unknown arg expansion node。
     (define (pipe-member->stage c)
       (let ((cmd (unwrap-redirects c)) (redir-opts (pipe-member-redirect-opts c)))
         (cond
          ((symbol? cmd)
           (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+         ) ;
+         ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
+         ;; 序列化后交给 gf sh 子进程（同 sh-bg 的组合子处理），分组内
+         ;; cd/变量变更不外泄，整组 stdout 作为该级输出喂下游。
+         ((and (pair? cmd) (eq? (car cmd) 'sh-group))
+          (cons
+            (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
+            redir-opts
+          ) ;cons
          ) ;
          ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
           (cons
