@@ -156,13 +156,13 @@
     ) ;define
 
     (define (block-terminator? type)
-      (memq type '(THEN ELSE FI DO DONE RPAREN))
+      (memq type '(THEN ELSE FI DO DONE RPAREN RBRACE))
     ) ;define
 
     (define (parse-tokens tokens)
       (let-values (((ast rem) (parse-seq tokens)))
         (unless (null? rem)
-          (error "unexpected trailing tokens" rem)
+          (error 'value-error "gfsh: unexpected trailing tokens" rem)
         ) ;unless
         ast
       ) ;let-values
@@ -273,6 +273,7 @@
                 ((FOR) (parse-for tokens))
                 ((WHILE) (parse-while tokens))
                 ((LPAREN) (parse-subshell tokens))
+                ((LBRACE) (parse-command-group-with-redirs tokens))
                 (else (parse-simple-or-env tokens))
           ) ;case
         ) ;let
@@ -391,6 +392,43 @@
       ) ;let
     ) ;define
 
+    (define (token-before tokens rem)
+      (let loop
+        ((cur tokens) (prev #f))
+        (if (eq? cur rem) prev (loop (cdr cur) (car cur)))
+      ) ;let
+    ) ;define
+
+    ;; 花括号分组在当前 shell 执行，不隔离 cwd 或变量。
+    ;; 用 sh-group 保留结构边界，整组重定向时不会退化为只重定向末条命令。
+    (define (parse-command-group tokens)
+      (let-values (((body rem) (parse-seq (cdr tokens))))
+        (unless
+          (and (not (null? rem)) (eq? (token-type (car rem)) 'RBRACE))
+          (error 'value-error "gfsh: 命令分组缺少 '}'" tokens)
+        ) ;unless
+        (when (eq? (car body) 'noop)
+          (error 'value-error "gfsh: 命令分组不能为空" tokens)
+        ) ;when
+        (let ((last-tok (token-before tokens rem)))
+          (unless (and last-tok (memq (token-type last-tok) '(SEMI NEWLINE)))
+            (error 'value-error "gfsh: 命令分组的 '}' 前需要 ';' 或换行" tokens)
+          ) ;unless
+        ) ;let
+        (values
+          (cons 'sh-group (if (eq? (car body) 'sh-seq) (cdr body) (list body)))
+          (cdr rem)
+        ) ;values
+      ) ;let-values
+    ) ;define
+
+    ;; 分组后的重定向作用于整组。其余复合命令的重定向解析可沿用同一入口。
+    (define (parse-command-group-with-redirs tokens)
+      (let-values (((group rem) (parse-command-group tokens)))
+        (parse-redirection-tail rem group)
+      ) ;let-values
+    ) ;define
+
     (define (assignment-str? str)
       (let ((eq-idx (string-index str #\=)))
         (and eq-idx (> eq-idx 0))
@@ -417,12 +455,37 @@
       ) ;let
     ) ;define
 
+    (define (redirect-op-and-target cur)
+      (case (token-type (car cur))
+            ((GT) (list 'sh-out (token-val (redirect-target-tok cur ">")) 2))
+            ((GTGT) (list 'sh-append (token-val (redirect-target-tok cur ">>")) 2))
+            ((ERR_GT) (list 'sh-err (token-val (redirect-target-tok cur "2>")) 2))
+            ((ERR_STDOUT) (list 'sh-err ''stdout 1))
+            ((LT) (list 'sh-in (token-val (redirect-target-tok cur "<")) 2))
+            ((HEREDOC) (list 'sh-in (list 'sh-heredoc (token-val (car cur))) 1))
+            (else #f)
+      ) ;case
+    ) ;define
+
+    (define (parse-redirection-tail tokens base-ast)
+      (let loop
+        ((cur tokens) (redirs '()))
+        (let ((r (and (not (null? cur)) (redirect-op-and-target cur))))
+          (if r
+            (loop (list-tail cur (caddr r)) (cons (list (car r) (cadr r)) redirs))
+            (values (apply-redirs redirs base-ast) cur)
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define (parse-simple-or-env tokens)
       (let loop
         ((cur tokens) (words '()) (redirs '()))
         (if
           (or (null? cur)
-            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN))
+            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN
+                                            RBRACE))
             (and (null? words) (memq (token-type (car cur)) '(THEN ELSE FI DO
                                                                DONE)))
           ) ;or

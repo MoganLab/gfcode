@@ -168,6 +168,19 @@
       (and (bare-head? head) (null? (find-executables-in-path head #f)))
     ) ;define
 
+    (define (remove-stdout-opts opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) (reverse acc))
+         ((memq (car rem) '(:stdout :stdout-mode)) (loop (cddr rem) acc))
+         (else
+           (loop (cddr rem) (cons (cadr rem) (cons (car rem) acc)))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (eval-external-command full-cmd opts)
       (let ((head (and (pair? full-cmd) (car full-cmd))))
         (cond
@@ -189,6 +202,18 @@
                ;; 捕获值里；显式捕获并回显，避免序列中前一条
                ;; 外部命令的输出静默丢失。
                (let-values (((out err code) (%run-stdio full-cmd (append opts2 (list :stdout 'capture)))))
+                 (display out)
+                 code
+               ) ;let-values
+              ) ;
+              ;; 复合命令已在内存中收集 stdout：捕获并回显，不能重复写盘。
+              ((and (current-builtin-output-port) (opts-has? opts2 :stdout))
+               (let-values (((out err code)
+                             (%run-stdio full-cmd
+                               (append (remove-stdout-opts opts2) (list :stdout 'capture))
+                             ) ;%run-stdio
+                            ) ;
+                           ) ;
                  (display out)
                  code
                ) ;let-values
@@ -473,7 +498,7 @@
     (define (sh-special-form? sym)
       (memq sym
         '(sh-and sh-or sh-seq sh-not sh-if sh-pipe sh-bg sh-set sh-for sh-out
-           sh-append sh-err sh-in gfsh env noop)
+           sh-append sh-err sh-in sh-group gfsh env noop)
       ) ;memq
     ) ;define
 
@@ -678,8 +703,44 @@
       ) ;let*
     ) ;define
 
+    ;; 整组在内存端口收集输出，结束时一次写盘。内建与外部命令共享
+    ;; 当前端口，避免 Windows 上文件端口与子进程各自偏移造成输出覆盖。
+    (define (eval-compound-with-output-port cmd opts)
+      (let ((out (opts-ref opts :stdout))
+            (mode (opts-ref opts :stdout-mode))
+            (port #f)
+            (original #f)
+           ) ;
+        (dynamic-wind (lambda ()
+                        (set! port (open-output-string))
+                        (set! original (current-output-port))
+                        (set! (current-output-port) port)
+                      ) ;lambda
+          (lambda ()
+            (parameterize ((current-builtin-output-port port))
+              (let ((code (sh-stem-eval-with-opts cmd opts)) (text (get-output-string port)))
+                (if (eq? mode 'append) (path-append-text out text) (path-write-text out text))
+                code
+              ) ;let
+            ) ;parameterize
+          ) ;lambda
+          (lambda () (set! (current-output-port) original) (close-output-port port))
+        ) ;dynamic-wind
+      ) ;let
+    ) ;define
+
     (define (eval-redirect op args opts)
-      (sh-stem-eval-with-opts (cadr args) (append (redirect-opts op (car args)) opts))
+      (let ((cmd (cadr args)) (new-opts (append (redirect-opts op (car args)) opts)))
+        (if (and (pair? cmd)
+              (memq (car cmd) '(sh-seq sh-group sh-and sh-or sh-not sh-if gfsh
+                                 sh-for))
+              (memq op '(sh-out sh-append))
+              (string? (opts-ref new-opts :stdout))
+            ) ;and
+          (eval-compound-with-output-port cmd new-opts)
+          (sh-stem-eval-with-opts cmd new-opts)
+        ) ;if
+      ) ;let
     ) ;define
 
     ;; 安全检查只在公开入口（sh-stem-eval）做一次性全树扫描；
@@ -693,7 +754,7 @@
       (let ((op (car stem)) (args (cdr stem)))
         (case op
          ((noop) 0)
-         ((sh-seq) (eval-seq args opts))
+         ((sh-seq sh-group) (eval-seq args opts))
          ((sh-and) (eval-and args opts))
          ((sh-or) (eval-or args opts))
          ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))

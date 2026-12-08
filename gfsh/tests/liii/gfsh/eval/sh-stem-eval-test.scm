@@ -22,6 +22,7 @@
   (liii os)
   (liii gfsh eval)
   (liii gfsh parser)
+  (liii gfsh state)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -43,6 +44,7 @@
 (check (sh-stem-eval '(sh-not (true))) => 1)
 (check (sh-stem-eval '(sh-not (false))) => 0)
 (check (sh-stem-eval '(sh-seq (true) (false) (true))) => 0)
+(check (sh-stem-eval '(sh-group (true) (false) (true))) => 0)
 
 ;; 条件
 (check (sh-stem-eval '(sh-if (true) (echo "then-branch") (echo "else-branch")))
@@ -124,6 +126,44 @@
   ) ;guard
   (check (getcwd) => orig-dir)
 ) ;let
+
+;; 命令分组在当前 shell 求值：cd 与变量变更保留，子 shell 则隔离 cwd
+(let ((orig-dir (getcwd)))
+  (check (sh-stem-eval '(sh-group (cd "..") (sh-set "GFSH_GROUP_VAR" "kept")))
+    =>
+    0
+  ) ;check
+  (check (string=? (getcwd) orig-dir) => #f)
+  (check (sh-var-ref "GFSH_GROUP_VAR") => "kept")
+  (chdir orig-dir)
+) ;let
+
+(check
+  (with-output-to-string
+    (lambda ()
+      (check (sh-stem-eval (bash->sh-stem "{ echo one; echo two; }")) => 0)
+    ) ;lambda
+  ) ;with-output-to-string
+  =>
+  "one\ntwo\n"
+) ;check
+
+;; 整组重定向：两条内建命令的输出都必须写入文件
+(check (sh-stem-eval (bash->sh-stem "{ echo group-one; printf group-external; echo group-two; } > gfsh_group_out.txt"
+                     ) ;bash->sh-stem
+       ) ;sh-stem-eval
+  =>
+  0
+) ;check
+(when (file-exists? "gfsh_group_out.txt")
+  (call-with-input-file "gfsh_group_out.txt"
+    (lambda (p)
+      (check (read-line p) => "group-one")
+      (check (read-line p) => "group-externalgroup-two")
+    ) ;lambda
+  ) ;call-with-input-file
+  (delete-file "gfsh_group_out.txt")
+) ;when
 
 ;; 重定向目标展开：> $FNAME 必须写入展开后的文件，而非字面量 $FNAME
 (check

@@ -18,13 +18,19 @@
   (import (scheme base)
     (scheme write)
     (scheme char)
+    (scheme file)
     (srfi srfi-13)
     (liii os)
     (liii path)
     (liii string)
   ) ;import
-  (export sh-error-display eval-cd eval-echo eval-builtin-with-opts)
+  (export sh-error-display eval-cd eval-echo eval-builtin-with-opts
+    current-builtin-output-port
+  ) ;export
   (begin
+
+    ;; 复合命令重定向期间共享已打开端口，避免每条内建命令重复截断文件。
+    (define current-builtin-output-port (make-parameter #f))
 
     ;; 错误信息统一写 s7 内建的 *stderr* 而非 (current-error-port)：
     ;; Windows 下 gf 宿主对后者有兼容问题，脚本向其写入后未显式 exit 时
@@ -151,27 +157,43 @@
       ) ;let
     ) ;define
 
+    ;; 在整个内建求值期间共享端口，保证命令分组中多条 echo 依次写入，
+    ;; 不会像每条命令独立 path-write-text 那样反复截断同一文件。
+    (define (eval-builtin-with-port port thunk)
+      (let ((original (current-output-port)))
+        (dynamic-wind (lambda () (set! (current-output-port) port))
+          thunk
+          (lambda () (set! (current-output-port) original) (close-output-port port))
+        ) ;dynamic-wind
+      ) ;let
+    ) ;define
+
     ;; 内建命令的重定向：按 opts 中的 :stdout 改绑输出流求值，
-    ;; 否则 echo hi > f 会静默丢弃重定向、数据不落盘却返回成功。
     ;; 支持文件目标（含 :stdout-mode 'append）与 'discard。
     (define (eval-builtin-with-opts thunk opts)
       (let ((out (opts-ref opts :stdout)) (mode (opts-ref opts :stdout-mode)))
-        (cond ((not out) (thunk))
-              ((eq? out 'discard)
-               (let ((code 0))
-                 (with-output-to-string (lambda () (set! code (thunk))))
-                 code
-               ) ;let
-              ) ;
-              ((string? out)
-               ;; 先捕获到字符串再一次性写盘：s7 的 open-output-file
-               ;; 不支持 append 参数，追加模式走 path-append-text。
-               (let* ((code 0) (text (with-output-to-string (lambda () (set! code (thunk))))))
-                 (if (eq? mode 'append) (path-append-text out text) (path-write-text out text))
-                 code
-               ) ;let*
-              ) ;
-              (else (sh-error-display "gfsh: 内建命令不支持该重定向目标") 1)
+        (cond
+         ((current-builtin-output-port)
+          (let ((original (current-output-port)))
+            (dynamic-wind (lambda () (set! (current-output-port) (current-builtin-output-port)))
+              thunk
+              (lambda () (set! (current-output-port) original))
+            ) ;dynamic-wind
+          ) ;let
+         ) ;
+         ((not out) (thunk))
+         ((eq? out 'discard)
+          (let ((code 0))
+            (with-output-to-string (lambda () (set! code (thunk))))
+            code
+          ) ;let
+         ) ;
+         ((string? out)
+          (eval-builtin-with-port (open-output-file out (if (eq? mode 'append) "a" "w"))
+            thunk
+          ) ;eval-builtin-with-port
+         ) ;
+         (else (sh-error-display "gfsh: 内建命令不支持该重定向目标") 1)
         ) ;cond
       ) ;let
     ) ;define

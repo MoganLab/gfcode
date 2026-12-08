@@ -156,6 +156,21 @@
 (check (sh-stem->bash '(gfsh (cd "/tmp") (pwd))) => "( cd /tmp; pwd )")
 (check (sh-stem->bash '(gfsh (make) (make "test"))) => "( make; make test )")
 
+;; 4.8 当前 shell 命令分组：保留整组边界与末尾分号
+(check (sh-stem->bash '(sh-group (cd "/tmp") (pwd))) => "{ cd /tmp; pwd; }")
+(check
+  (sh-stem->bash '(sh-out "out.txt" (sh-group (echo "a") (echo "b"))))
+  =>
+  "{ echo a; echo b; } > out.txt"
+) ;check
+(check
+  (sh-stem->bash
+    '(sh-or (sh-not (sh-group (false))) (echo "fallback"))
+  ) ;sh-stem->bash
+  =>
+  "! { false; } || echo fallback"
+) ;check
+
 ;; 4.9 for 循环
 (check
   (sh-stem->bash '(sh-for "x" (sh-list "a" "b" "c") (echo (sh-ref "x"))))

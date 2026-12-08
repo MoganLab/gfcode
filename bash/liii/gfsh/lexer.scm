@@ -21,7 +21,7 @@
 
     (define (special-char? c)
       (or (char-whitespace? c)
-        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\! #\" #\' #\`))
+        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\{ #\} #\! #\" #\' #\`))
       ) ;or
     ) ;define
 
@@ -76,6 +76,16 @@
                (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
               ) ;
               (else (loop (+ p 1) depth))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (skip-braced-expansion-in-word text pos len)
+      (let loop
+        ((p (+ pos 2)))
+        (cond ((>= p len) p)
+              ((char=? (string-ref text p) #\}) (+ p 1))
+              (else (loop (+ p 1)))
         ) ;cond
       ) ;let
     ) ;define
@@ -156,6 +166,12 @@
             (char=? (string-ref text (+ p 1)) #\()
           ) ;and
           (loop (skip-subshell-in-word text p len))
+         ) ;
+         ((and (char=? (string-ref text p) #\$)
+            (< (+ p 1) len)
+            (char=? (string-ref text (+ p 1)) #\{)
+          ) ;and
+          (loop (skip-braced-expansion-in-word text p len))
          ) ;
          ((special-char? (string-ref text p))
           (values (classify-word (substring text pos p)) p)
@@ -254,6 +270,8 @@
           ((#\;) (values (list 'SEMI ";") (+ pos 1)))
           ((#\() (values (list 'LPAREN "(") (+ pos 1)))
           ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
+          ((#\{) (values (list 'LBRACE "{") (+ pos 1)))
+          ((#\}) (values (list 'RBRACE "}") (+ pos 1)))
           ((#\!) (values (list 'BANG "!") (+ pos 1)))
           ((#\>)
            (if

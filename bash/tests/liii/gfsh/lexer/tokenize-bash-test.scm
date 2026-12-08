@@ -88,4 +88,21 @@
     (DONE "done"))
 ) ;check
 
+;; 花括号命令分组：花括号是独立 token；未加空格的紧凑形式同样支持
+(check (tokenize-bash "{ echo one; echo two; }")
+  =>
+  '((LBRACE "{")
+    (WORD "echo")
+    (WORD "one")
+    (SEMI ";")
+    (WORD "echo")
+    (WORD "two")
+    (SEMI ";")
+    (RBRACE "}"))
+) ;check
+(check (tokenize-bash "{echo one;}")
+  =>
+  '((LBRACE "{") (WORD "echo") (WORD "one") (SEMI ";") (RBRACE "}"))
+) ;check
+
 (check-report)
