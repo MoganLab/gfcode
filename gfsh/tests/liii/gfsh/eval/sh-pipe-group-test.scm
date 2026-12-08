@@ -32,6 +32,7 @@
 ;; 派生 gf sh 依赖项目根的 gfproject.json 工具注册（同
 ;; gf-external-command-test.scm）：gf test 的 cwd 是 domain 根，
 ;; 先切到项目根再执行，结束后恢复。
+
 (define (find-project-root)
   (let loop
     ((dirs '("." ".." "../.." "../../..")))
@@ -56,8 +57,9 @@
       (lambda ()
         ;; 回归（原报错点）：{ printf 'abc\n'; } | tr 'a-z' 'A-Z'，
         ;; 不得报「管道成员不支持组合子包裹」，整组输出喂下游。
-        (check
-          (sh-stem-eval (bash->sh-stem "{ printf 'abc\\n'; } | tr 'a-z' 'A-Z' > gfsh_pipe_group_left.txt"))
+        (check (sh-stem-eval (bash->sh-stem "{ printf 'abc\\n'; } | tr 'a-z' 'A-Z' > gfsh_pipe_group_left.txt"
+                             ) ;bash->sh-stem
+               ) ;sh-stem-eval
           =>
           0
         ) ;check
@@ -68,8 +70,9 @@
         ) ;when
 
         ;; 分组在管道右侧：printf 'abc\n' | { tr 'a-z' 'A-Z'; }。
-        (check
-          (sh-stem-eval (bash->sh-stem "printf 'abc\\n' | { tr 'a-z' 'A-Z'; } > gfsh_pipe_group_right.txt"))
+        (check (sh-stem-eval (bash->sh-stem "printf 'abc\\n' | { tr 'a-z' 'A-Z'; } > gfsh_pipe_group_right.txt"
+                             ) ;bash->sh-stem
+               ) ;sh-stem-eval
           =>
           0
         ) ;check
@@ -92,10 +95,7 @@
         ) ;check
         (when (file-exists? "gfsh_pipe_group_multi.txt")
           (call-with-input-file "gfsh_pipe_group_multi.txt"
-            (lambda (p)
-              (check (read-line p) => "one")
-              (check (read-line p) => "two")
-            ) ;lambda
+            (lambda (p) (check (read-line p) => "one") (check (read-line p) => "two"))
           ) ;call-with-input-file
         ) ;when
 
@@ -109,9 +109,9 @@
         ;; bash 管道成员在子 shell 执行：分组内 cd/变量变更不外泄。
         (let ((dir-before (getcwd)))
           (check
-            (sh-stem-eval
-              '(sh-pipe (sh-group (cd "..") (sh-set "GFSH_PIPE_GROUP_VAR" "leak"))
-                 (true))
+            (sh-stem-eval '(sh-pipe (sh-group (cd "..")
+                                      (sh-set "GFSH_PIPE_GROUP_VAR" "leak"))
+                             (true))
             ) ;sh-stem-eval
             =>
             0
@@ -121,8 +121,10 @@
         ) ;let
       ) ;lambda
       (lambda ()
-        (cleanup-files '("gfsh_pipe_group_left.txt" "gfsh_pipe_group_right.txt"
-                          "gfsh_pipe_group_multi.txt"))
+        (cleanup-files '("gfsh_pipe_group_left.txt"
+                         "gfsh_pipe_group_right.txt"
+                         "gfsh_pipe_group_multi.txt")
+        ) ;cleanup-files
         (chdir orig-dir)
       ) ;lambda
     ) ;dynamic-wind
