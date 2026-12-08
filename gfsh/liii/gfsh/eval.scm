@@ -32,6 +32,7 @@
     (liii gfsh resolve)
     (liii gfsh lookup)
     (liii gfsh type)
+    (liii gfsh command)
     (liii gfsh scoop)
     (liii gfsh exit)
   ) ;import
@@ -62,31 +63,68 @@
     ;; 临时文件（符号链接风险、嵌套同秒同名冲突、抛错时泄漏）。
     ;; 内建命令不经子进程，用 with-output-to-string 改绑输出流捕获
     ;; （s7 的 current-output-port 非 R7RS parameter，不能 parameterize）。
+    ;; 命令头统一转字符串：command -p 兜底命中时命令头已是绝对路径字符串。
+    (define (head->string head)
+      (cond ((symbol? head) (symbol->string head))
+            ((string? head) head)
+            (else (error 'value-error "gfsh: 命令头必须是符号或字符串" head))
+      ) ;cond
+    ) ;define
+
+    ;; 命令替换里的 command：执行模式剥掉前缀后按内层命令求值（外层仍走
+    ;; 子进程捕获 stdout），并补做安全扫描，防止 $(command rm ...) 绕过
+    ;; sh-check-safety! 的按节点头黑名单；查询/帮助/无命令名/无效选项整体
+    ;; 在本进程求值（command-parse-args 是纯函数，不会重复输出）。
+    (define (eval-command-for-output cmd)
+      (let-values (((status mode p? names message) (command-parse-args (cdr cmd))))
+        (cond ((not (= status 0)) (sh-error-display message) "")
+              ((and (eq? mode 'exec) (pair? names))
+               (let ((expanded (expand-arg-list names)))
+                 (if (null? expanded)
+                   ""
+                   (let ((head-name (car expanded)) (rest (cdr expanded)))
+                     (sh-check-safety! (cons (string->symbol head-name) rest))
+                     (eval-cmd-for-output (cons (or (command-standard-head head-name p?) (string->symbol head-name)) rest)
+                     ) ;eval-cmd-for-output
+                   ) ;let
+                 ) ;if
+               ) ;let
+              ) ;
+              (else (with-output-to-string (lambda () (sh-stem-eval cmd))))
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
     (define (eval-cmd-for-output cmd)
       ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
       (string-trim-right
-        (if (and (pair? cmd) (memq (car cmd) '(cd echo type true false noop exit)))
+        (cond
+         ((and (pair? cmd) (eq? (car cmd) 'command)) (eval-command-for-output cmd))
+         ((and (pair? cmd) (memq (car cmd) '(cd echo type true false noop exit)))
           (with-output-to-string (lambda () (sh-stem-eval cmd)))
-          (let* ((full-cmd
-                   (if (pair? cmd)
-                     (cons (sh-resolve-command-head (symbol->string (car cmd)))
-                       (expand-arg-list (cdr cmd))
-                     ) ;cons
-                     (list (sh-resolve-command-head (symbol->string cmd)))
-                   ) ;if
-                 ) ;full-cmd
-                 (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
-                ) ;
-            (if (either-right? res)
-              (to-right res)
-              ;; 失败时与 bash 一致：取已产生的 stdout，stderr 回显
-              (let ((err (to-left res)))
-                (display (process-error-stderr err) *stderr*)
-                (process-error-stdout err)
-              ) ;let
-            ) ;if
-          ) ;let*
-        ) ;if
+         ) ;
+         (else
+           (let* ((full-cmd
+                    (if (pair? cmd)
+                      (cons (sh-resolve-command-head (head->string (car cmd)))
+                        (expand-arg-list (cdr cmd))
+                      ) ;cons
+                      (list (sh-resolve-command-head (head->string cmd)))
+                    ) ;if
+                  ) ;full-cmd
+                  (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
+                 ) ;
+             (if (either-right? res)
+               (to-right res)
+               ;; 失败时与 bash 一致：取已产生的 stdout，stderr 回显
+               (let ((err (to-left res)))
+                 (display (process-error-stderr err) *stderr*)
+                 (process-error-stdout err)
+               ) ;let
+             ) ;if
+           ) ;let*
+         ) ;else
+        ) ;cond
         char-whitespace?
       ) ;string-trim-right
     ) ;define
@@ -169,6 +207,12 @@
       (and (bare-head? head) (null? (find-executables-in-path head #f)))
     ) ;define
 
+    ;; -p 兜底：当前 PATH 落空时改用平台标准 PATH 解析出的绝对路径作命令头；
+    ;; 未启用 -p、已含路径或标准 PATH 也落空时返回 #f，交常规解析。
+    (define (command-standard-head head p?)
+      (and p? (command-not-found? head) (command-standard-path-executable head))
+    ) ;define
+
     (define (remove-stdout-opts opts)
       (let loop
         ((rem opts) (acc '()))
@@ -238,6 +282,38 @@
       ) ;let
     ) ;define
 
+    ;; command 内建：查询模式（-v/-V）与 --help 在本进程求值并遵循重定向；
+    ;; 执行模式剥掉前缀后重新分派（内建仍在当前 shell 生效），并补做安全
+    ;; 扫描，防止 `command rm` 绕过 sh-check-safety! 的按节点头黑名单。
+    (define (eval-command args opts)
+      (let-values (((status mode p? names message) (command-parse-args args)))
+        (cond ((not (= status 0)) (sh-error-display message) status)
+              ((eq? mode 'help)
+               (eval-builtin-with-opts (lambda () (display message) 0)
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((memq mode '(v V))
+               (eval-builtin-with-opts (lambda () (eval-command-query names mode p?))
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((null? names) 0)
+              (else
+                (let ((head-name (car names)) (rest (cdr names)))
+                  (sh-check-safety! (cons (string->symbol head-name) rest))
+                  (let ((std (command-standard-head head-name p?)))
+                    (if std
+                      (eval-external-command (cons std rest) opts)
+                      (eval-simple-command (string->symbol head-name) rest opts)
+                    ) ;if
+                  ) ;let
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
     (define (eval-simple-command cmd-sym args opts)
       (let ((expanded-args (expand-arg-list args)))
         (case cmd-sym
@@ -252,6 +328,7 @@
             (builtin-scope-opts opts)
           ) ;eval-builtin-with-opts
          ) ;
+         ((command) (eval-command expanded-args opts))
          ((exit) (eval-exit expanded-args))
          ((true noop) 0)
          ((false) 1)
@@ -634,12 +711,29 @@
       (let ((cmd (unwrap-redirects c)) (redir-opts (pipe-member-redirect-opts c)))
         (cond
          ((symbol? cmd)
-          (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+          ;; 手写 stem 里的裸符号 command 等价于 (command)：按内建整节点交给
+          ;; gf sh 子进程，避免被当成外部命令派生而误报 command not found。
+          (if (eq? cmd 'command)
+            (cons
+              (list "gf" "sh" (with-output-to-string (lambda () (write (list cmd)))))
+              redir-opts
+            ) ;cons
+            (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+          ) ;if
          ) ;
          ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
          ;; 序列化后交给 gf sh 子进程（同 sh-bg 的组合子处理），分组内
          ;; cd/变量变更不外泄，整组 stdout 作为该级输出喂下游。
          ((and (pair? cmd) (eq? (car cmd) 'sh-group))
+          (cons
+            (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
+            redir-opts
+          ) ;cons
+         ) ;
+         ;; command 内建：查询模式（-v/-V）与执行模式都无法映射为单级子进程，
+         ;; 整节点序列化后交给 gf sh 子进程求值（与 sh-group 同构；执行模式
+         ;; 在子 shell 中运行，同样对齐 bash 管道成员语义）。
+         ((and (pair? cmd) (eq? (car cmd) 'command))
           (cons
             (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
             redir-opts
@@ -658,10 +752,12 @@
       ) ;let
     ) ;define
 
+    ;; command 也列入本表：管道成员与后台任务需整节点序列化后交给 gf sh
+    ;; 子进程（见 pipe-member->stage / eval-bg），不能直接当外部命令派生。
     (define (sh-special-form? sym)
       (memq sym
         '(sh-and sh-or sh-seq sh-not sh-if sh-pipe sh-bg sh-set sh-for sh-out
-           sh-append sh-err sh-in sh-group gfsh env noop)
+           sh-append sh-err sh-in sh-group gfsh env noop command)
       ) ;memq
     ) ;define
 

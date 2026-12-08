@@ -47,10 +47,12 @@ gfsh/
 │   └── gfsh/
 │       ├── eval.scm           # (liii gfsh eval) 执行引擎主入口与原语分派
 │       ├── builtin.scm        # (liii gfsh builtin) 宿主内建命令（cd、echo 等）
+│       ├── command.scm        # (liii gfsh command) command 内建（剥前缀执行、-v/-V 查询、-p 兜底）
 │       ├── exit.scm           # (liii gfsh exit) exit 内建（异常实现非局部跳转）
 │       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
 │       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
-│       └── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱
+│       ├── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱
+│       └── type.scm           # (liii gfsh type) type 内建（命令类型与执行路径查询）
 └── tests/                     # 单元测试
 ```
 
@@ -88,6 +90,7 @@ gfsh/
    - `eval-cd`：直接修改当前进程的工作目录，状态在后续求值中持续保留；
    - `eval-echo`：支持 `-n`（不换行）、`-e`（转义解析如 `\n`、`\t`）及合并选项 `-ne`；
    - `eval-type`：支持 `-afptP` 选项及多参数，查询 shell keyword、builtin、路径与 PATH 可执行文件；
+   - `eval-command`：`command [-pVv] name [arg ...]` 子集——执行模式剥掉 `command` 前缀后按内层命令重新分派（内建命令仍在当前 shell 生效），`-v`/`-V` 查询模式复用 `type` 的分类与 PATH 查找，`-p` 在当前 PATH 落空时用平台标准 PATH 兜底；选项只在第一个命令名之前识别，`--` 结束选项，`--help` 打印用法；剥掉前缀后补做一次安全扫描，`command rm` 不得绕过沙箱；
    - `eval-exit`：以异常（`gfsh-exit`）实现非局部跳转，从命令树任意嵌套深度立即终止当前 shell 边界并带回退出码（对齐 bash `exit`）；子 shell `( ... )` 与命令替换 `$(...)` 各自捕获隔离，不外泄；
 3. **外部派生**：外部命令（如 `git`、`ls`）通过 `(liii subprocess)` 的 `run` 或 `run-either` 跨平台直接派生执行，返回子进程退出码。
 
@@ -128,6 +131,7 @@ gfsh/
 管道成员可以是简单命令、被重定向包裹的简单命令（`cat f 2>/dev/null | head -n 2`），
 或 `{ A; B; }` 命令分组（`sh-group`，整组序列化后交给 `gf sh` 子进程执行，
 对齐 bash 管道成员的子 shell 语义：分组内 `cd`/变量变更不外泄，整组 stdout 喂下游）。
+`command` 内建成员（查询模式 `-v`/`-V` 无法映射为单级子进程）同样整节点序列化后交给 `gf sh` 子进程求值。
 `run-pipe` 不支持 per-stage 重定向，
 故 `eval-pipe` 自行逐级串联（内存管道），把每级重定向折算为该级 `%run-values` 的 I/O 选项：
 
@@ -160,6 +164,7 @@ bash 里整条管道共享同一个已打开的目标 fd，而内存管道逐级
 ### 3\.4 后台运行求值 (`sh-bg`)
 
 - `(sh-bg cmd)`：使用 `(liii subprocess)` 的 `process-spawn` 异步派生子进程；
+- `command` 内建与组合子一样序列化为 stem 交给 `gf sh` 子进程整体后台执行；
 - 宿主进程将其登记在内部后台进程表中，立即返回退出码 0，不阻塞等待；
 - 进程生命周期由宿主进程管理。
 
