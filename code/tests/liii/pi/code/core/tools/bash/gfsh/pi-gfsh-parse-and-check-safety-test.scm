@@ -42,4 +42,16 @@
   (check-true (string-contains? (cdr res) "strictly prohibited"))
 ) ;let
 
+;; 4. 函数定义不支持：parse-error 且消息明确说明不支持函数定义
+(let ((res (pi-gfsh-parse-and-check-safety "demo() { echo hi; }")))
+  (check-true (pair? res))
+  (check (car res) => 'parse-error)
+  (check-true (string-contains? (cdr res) "function definition is not supported"))
+) ;let
+(let ((res (pi-gfsh-parse-and-check-safety "function demo { echo hi; }")))
+  (check-true (pair? res))
+  (check (car res) => 'parse-error)
+  (check-true (string-contains? (cdr res) "function definition is not supported"))
+) ;let
+
 (check-report)
