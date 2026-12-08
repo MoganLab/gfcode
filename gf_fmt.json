@@ -8,6 +8,7 @@
       ".gf/gfcode/",
       ".gf/tests/",
       "review/",
+      "guard/",
       "app/",
       "web-search/",
       "highlight/",

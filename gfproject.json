@@ -50,6 +50,13 @@
       ],
       "mode": "r7rs"
     },
+    "guard": {
+      "root": "guard/",
+      "depends-on": [
+        "agent", "code"
+      ],
+      "mode": "r7rs"
+    },
     "highlight": {
       "root": "highlight/",
       "depends-on": [],
