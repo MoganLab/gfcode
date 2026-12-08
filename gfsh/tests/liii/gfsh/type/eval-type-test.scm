@@ -50,6 +50,11 @@
   "type is a shell builtin\n"
 ) ;check
 (check
+  (with-output-to-string (lambda () (eval-type '("command"))))
+  =>
+  "command is a shell builtin\n"
+) ;check
+(check
   (with-output-to-string (lambda () (eval-type '("if"))))
   =>
   "if is a shell keyword\n"
