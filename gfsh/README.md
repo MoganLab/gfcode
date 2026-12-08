@@ -47,6 +47,7 @@ gfsh/
 │   └── gfsh/
 │       ├── eval.scm           # (liii gfsh eval) 执行引擎主入口与原语分派
 │       ├── builtin.scm        # (liii gfsh builtin) 宿主内建命令（cd、echo 等）
+│       ├── exit.scm           # (liii gfsh exit) exit 内建（异常实现非局部跳转）
 │       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
 │       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
 │       └── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱
@@ -83,10 +84,11 @@ gfsh/
 单条命令表现为 `(cmd "arg"...)`：
 
 1. **参数展开**：求值前，所有参数先经过 `(liii gfsh state)` 的 `sh-expand-arg`，将包含的 `sh-ref`、`sh-concat`、`sh-cmd` 展开为实际字符串；
-2. **内建分派**：若 `cmd` 为内建命令（如 `cd`、`echo`、`type`），由 `(liii gfsh builtin)` 在宿主进程内直接求值：
+2. **内建分派**：若 `cmd` 为内建命令（如 `cd`、`echo`、`type`、`exit`），由宿主内建模块在进程内直接求值：
    - `eval-cd`：直接修改当前进程的工作目录，状态在后续求值中持续保留；
    - `eval-echo`：支持 `-n`（不换行）、`-e`（转义解析如 `\n`、`\t`）及合并选项 `-ne`；
    - `eval-type`：支持 `-afptP` 选项及多参数，查询 shell keyword、builtin、路径与 PATH 可执行文件；
+   - `eval-exit`：以异常（`gfsh-exit`）实现非局部跳转，从命令树任意嵌套深度立即终止当前 shell 边界并带回退出码（对齐 bash `exit`）；子 shell `( ... )` 与命令替换 `$(...)` 各自捕获隔离，不外泄；
 3. **外部派生**：外部命令（如 `git`、`ls`）通过 `(liii subprocess)` 的 `run` 或 `run-either` 跨平台直接派生执行，返回子进程退出码。
 
 ### 3\.2 命令组合求值

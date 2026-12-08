@@ -33,6 +33,7 @@
     (liii gfsh lookup)
     (liii gfsh type)
     (liii gfsh scoop)
+    (liii gfsh exit)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -64,7 +65,7 @@
     (define (eval-cmd-for-output cmd)
       ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
       (string-trim-right
-        (if (and (pair? cmd) (memq (car cmd) '(cd echo type true false noop)))
+        (if (and (pair? cmd) (memq (car cmd) '(cd echo type true false noop exit)))
           (with-output-to-string (lambda () (sh-stem-eval cmd)))
           (let* ((full-cmd
                    (if (pair? cmd)
@@ -251,6 +252,7 @@
             (builtin-scope-opts opts)
           ) ;eval-builtin-with-opts
          ) ;
+         ((exit) (eval-exit expanded-args))
          ((true noop) 0)
          ((false) 1)
          (else
@@ -807,7 +809,10 @@
     (define (eval-subshell cmds opts)
       (let ((orig-cwd (getcwd)))
         (dynamic-wind (lambda () #f)
-          (lambda () (eval-seq cmds opts))
+          ;; 子 shell 边界：捕获 exit 隔离，不外泄到外层 shell
+          ;; （bash 语义：( exit 42 ) 不影响外部）。cwd 由 dynamic-wind
+          ;; after 恢复，异常跳出时同样执行。
+          (lambda () (call-with-exit-boundary (lambda () (eval-seq cmds opts))))
           (lambda () (chdir orig-cwd))
         ) ;dynamic-wind
       ) ;let
@@ -962,7 +967,9 @@
 
     (define (sh-stem-eval stem)
       (sh-check-safety! stem)
-      (sh-stem-eval-with-opts stem '())
+      ;; 顶层 shell 边界：捕获 exit 内建抛出的 gfsh-exit 异常，
+      ;; 取其携带的退出码作为本次求值的最终退出码。
+      (call-with-exit-boundary (lambda () (sh-stem-eval-with-opts stem '())))
     ) ;define
 
     ;; 读取文件中全部顶层节点：单节点原样返回，多节点包 sh-seq，
