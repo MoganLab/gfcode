@@ -35,6 +35,7 @@
     (liii gfsh command)
     (liii gfsh scoop)
     (liii gfsh exit)
+    (liii gfsh redirect-entry)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -547,7 +548,11 @@
          ((and (opts-mode-key (car rem)) (string? (cadr rem)))
           (loop (cddr rem)
             (cons
-              (cons (cadr rem) (not (eq? (opts-ref opts (opts-mode-key (car rem))) 'append)))
+              (make-redirect-entry (cadr rem)
+                (not
+                  (eq? (opts-ref opts (opts-mode-key (car rem))) 'append)
+                ) ;not
+              ) ;make-redirect-entry
               acc
             ) ;cons
           ) ;loop
@@ -564,15 +569,17 @@
             ;; 覆盖写目标在重定向建立时即截断（bash 在此刻打开 fd），
             ;; 组内后续命令一律追加，整组内容不互相覆盖。
             (for-each
-              (lambda (t) (when (cdr t) (path-write-text (car t) "")))
+              (lambda (t)
+                (when (redirect-entry-written? t)
+                  (path-write-text (redirect-entry-target t) "")
+                ) ;when
+              ) ;lambda
               targets
             ) ;for-each
-            (set! %redirect-frames
-              (cons
-                (map (lambda (t) (cons (car t) (cdr t))) targets)
-                %redirect-frames
-              ) ;cons
-            ) ;set!
+            ;; record 实例直接共享：note-redirect-target! 就地修改字段，
+            ;; 与原点对 set-cdr! 同为就地修改；唯一调用点不复用 targets，
+            ;; 无需像原 map 转存那样隔离。
+            (set! %redirect-frames (cons targets %redirect-frames))
           ) ;lambda
           thunk
           (lambda () (set! %redirect-frames saved))
@@ -585,8 +592,11 @@
       (let loop
         ((frames %redirect-frames))
         (and (pair? frames)
-          (let ((entry (assoc target (car frames))))
-            (if entry (cdr entry) (loop (cdr frames)))
+          (let ((entry
+                  (find (lambda (e) (equal? (redirect-entry-target e) target)) (car frames))
+                ) ;entry
+               ) ;
+            (if entry (redirect-entry-written? entry) (loop (cdr frames)))
           ) ;let
         ) ;and
       ) ;let
@@ -597,8 +607,11 @@
       (let loop
         ((frames %redirect-frames))
         (when (pair? frames)
-          (let ((entry (assoc target (car frames))))
-            (if entry (set-cdr! entry #t) (loop (cdr frames)))
+          (let ((entry
+                  (find (lambda (e) (equal? (redirect-entry-target e) target)) (car frames))
+                ) ;entry
+               ) ;
+            (if entry (redirect-entry-written?-set! entry #t) (loop (cdr frames)))
           ) ;let
         ) ;when
       ) ;let
