@@ -18,7 +18,7 @@
 ;; p? 为 #t 且当前 PATH 落空时，返回平台标准 PATH 解析出的绝对路径；
 ;; 其余情况（未启用 -p、已含路径、标准 PATH 也落空）返回 #f，交常规解析。
 
-(import (scheme base) (liii check) (liii gfsh command))
+(import (scheme base) (liii check) (liii gfsh command-parse))
 
 (check-set-mode! 'report-failed)
 

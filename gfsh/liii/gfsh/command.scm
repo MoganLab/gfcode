@@ -42,146 +42,211 @@
     (srfi srfi-13)
     (liii os)
     (liii string)
+    (liii subprocess)
+    (liii subprocess run)
     (liii gfsh builtin)
     (liii gfsh lookup)
     (liii gfsh scoop)
     (liii gfsh type)
+    (liii gfsh resolve)
+    (liii gfsh state)
+    (liii gfsh exit)
+    (liii gfsh opts)
+    (liii gfsh expand)
+    (liii gfsh redirect-scope)
+    (liii gfsh command-parse)
   ) ;import
-  (export command-parse-args command-standard-path-executable eval-command-query
-    command-standard-head command-not-found?
+  (export command-standard-path-executable eval-command-query
+    eval-simple-command eval-env-command
   ) ;export
   (begin
 
-    ;; 判定命令头是否为裸名（无路径分隔符、非 Windows 盘符前缀）。
-    ;; 与 resolve.scm 的 bare-command-name? 语义一致，复用 lookup 的
-    ;; path-with-dir?（已导出），避免重复实现跨平台判断。
-    (define (bare-head? head)
-      (and (string? head) (not (path-with-dir? head)))
+    ;; 执行外部命令：子进程输出尽量直通终端以保留 TTY 颜色与行尾语义。
+    ;; - 已显式重定向的流（opts 含 :stdout/:stderr）交由底层 run + opts 处理；
+    ;; - 其余情况统一用 tee：子进程 stdout/stderr 既被底层捕获、又回显到
+    ;;   父进程对应流。tee 在 TTY、管道、重定向三种场景下都能让输出可见，
+    ;;   规避了 list 形式命令在 Windows 伪终端下走 os-call/inherit 时 stdout
+    ;;   不直通的问题（见 4_1_ls.sh.stem 在 tmux 内无输出的复现）。
+    (define (ensure-timeout opts)
+      (if (opts-has? opts :timeout)
+        opts
+        (append opts (list :timeout (default-timeout)))
+      ) ;if
     ) ;define
 
-    ;; 裸名命令在 PATH 中无可执行文件时判定为未找到。命中会经 resolve
-    ;; 解析为绝对路径（此时 head 已带路径、bare-head? 为 #f），故此处
-    ;; 只需对仍为裸名的 head 查一次 PATH：落空即报 command not found + 127，
-    ;; 对齐 bash 语义，避免把底层 CreateProcess 的 -2（无符号 4294967294）
-    ;; 原样抛给上层。
-    (define (command-not-found? head)
-      (and (bare-head? head) (null? (find-executables-in-path head #f)))
-    ) ;define
-
-    ;; -p 兜底：当前 PATH 落空时改用平台标准 PATH 解析出的绝对路径作命令头；
-    ;; 未启用 -p、已含路径或标准 PATH 也落空时返回 #f，交常规解析。
-    (define (command-standard-head head p?)
-      (and p? (command-not-found? head) (command-standard-path-executable head))
-    ) ;define
-
-    (define *command-usage* "command: usage: command [-pVv] command [arg ...]")
-
-    (define *command-help*
-      (string-append "command: command [-pVv] command [arg ...]\n"
-        "    Execute a simple command or display information about commands.\n"
-        "\n"
-        "    Runs COMMAND with ARGS suppressing shell function lookup, or display\n"
-        "    information about the specified COMMANDs.\n" "\n" "    Options:\n"
-        "      -p    use a default value for PATH that is guaranteed to find all of\n"
-        "            the standard utilities\n"
-        "      -v    print a description of COMMAND similar to the `type' builtin\n"
-        "      -V    print a more verbose description of each COMMAND\n" "\n"
-        "    Exit Status:\n"
-        "    Returns exit status of COMMAND, or failure if COMMAND is not found.\n"
-      ) ;string-append
-    ) ;define
-
-    ;; 选项参数：至少两个字符且以 - 开头（单个 `-` 视为命令名）。
-    (define (command-option-arg? arg)
-      (and (string? arg) (> (string-length arg) 1) (char=? (string-ref arg 0) #\-))
-    ) ;define
-
-    ;; 解析合并短选项（如 -pv / -Vp）：返回 (values ok? mode p? bad-char)。
-    ;; 同一选项重复出现时以最后一次为准。
-    (define (command-parse-flags flag-str cur-mode cur-p?)
-      (let ((len (string-length flag-str)))
-        (let loop
-          ((i 1) (m cur-mode) (p cur-p?))
-          (if (= i len)
-            (values #t m p #f)
-            (case (string-ref flag-str i)
-                  ((#\p) (loop (+ i 1) m #t))
-                  ((#\v) (loop (+ i 1) 'v p))
-                  ((#\V) (loop (+ i 1) 'V p))
-                  (else (values #f m p (string-ref flag-str i)))
-            ) ;case
-          ) ;if
-        ) ;let
-      ) ;let
-    ) ;define
-
-    (define (command-invalid-option-message bad-char)
-      (string-append "gfsh: command: -"
-        (string bad-char)
-        ": invalid option\n"
-        *command-usage*
-      ) ;string-append
-    ) ;define
-
-    ;; 解析 command 的参数（纯函数：不展开、不产生任何输出），
-    ;; 返回 (values status mode p? names message)：
-    ;;   status  0 正常 / 2 无效选项
-    ;;   mode    'exec 执行 / 'v 简述 / 'V 详述 / 'help 打印帮助
-    ;;   p?      是否启用标准 PATH 兜底
-    ;;   names   选项之后的命令名与参数（原样保留，可含未展开的展开节点）
-    ;;   message 需由调用方输出的文本：无效选项为 stderr 报错（status 2），
-    ;;           'help 为 stdout 帮助，其余为 #f
-    ;; 非字符串参数一律当作命令名/参数（展开节点由调用方负责展开）。
-    (define (command-parse-args args)
+    (define (remove-stdout-opts opts)
       (let loop
-        ((rem args) (mode 'exec) (p? #f) (names '()))
-        (cond ((null? rem) (values 0 mode p? (reverse names) #f))
-              ((and (null? names) (string? (car rem)) (string=? (car rem) "--help"))
-               (values 0 'help p? '() *command-help*)
-              ) ;
-              ((and (null? names) (string? (car rem)) (string=? (car rem) "--"))
-               (values 0 mode p? (cdr rem) #f)
-              ) ;
-              ((and (null? names) (command-option-arg? (car rem)))
-               (let-values (((ok? next-m next-p bad-char) (command-parse-flags (car rem) mode p?)))
-                 (if ok?
-                   (loop (cdr rem) next-m next-p names)
-                   (values 2 mode p? '() (command-invalid-option-message bad-char))
-                 ) ;if
-               ) ;let-values
-              ) ;
-              (else (loop (cdr rem) mode p? (cons (car rem) names)))
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) (reverse acc))
+         ((memq (car rem) '(:stdout :stdout-mode)) (loop (cddr rem) acc))
+         (else
+           (loop (cddr rem) (cons (cadr rem) (cons (car rem) acc)))
+         ) ;else
         ) ;cond
       ) ;let
     ) ;define
 
-    ;; -p 用的平台标准 PATH（不改动宿主 PATH，仅在当前 PATH 落空时兜底）。
-    (define (command-standard-path)
-      (if (os-windows?)
-        (let ((root (or (getenv "SystemRoot") (getenv "WINDIR") "C:\\Windows")))
-          (string-append root "\\system32;" root ";" root "\\System32\\Wbem")
-        ) ;let
-        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-      ) ;if
+    (define (eval-external-command full-cmd opts)
+      (let ((head (and (pair? full-cmd) (car full-cmd))))
+        (cond
+         ((command-not-found? head)
+          (sh-error-display (string-append "gfsh: " head ": command not found"))
+          ;; 已知可由 scoop 提供的命令追加一行安装指引，方便用户一键装好。
+          (let ((hint (sh-scoop-hint head)))
+            (when hint
+              (sh-error-display hint)
+            ) ;when
+          ) ;let
+          127
+         ) ;
+         (else
+           (let ((opts2 (ensure-timeout opts)))
+             (cond
+              ((and (eq? (opts-ref opts2 :stderr) 'stdout) (not (opts-has? opts2 :stdout)))
+               ;; run 只返回退出码，2>&1 的合并文本仍在 stdout
+               ;; 捕获值里；显式捕获并回显，避免序列中前一条
+               ;; 外部命令的输出静默丢失。
+               (let-values (((out err code) (%run-stdio full-cmd (append opts2 (list :stdout 'capture)))))
+                 (display out)
+                 code
+               ) ;let-values
+              ) ;
+              ;; 复合命令已在内存中收集 stdout：捕获并回显，不能重复写盘。
+              ((and (current-builtin-output-port) (opts-has? opts2 :stdout))
+               (let ((capture-opts (scope-stream-opts (append (remove-stdout-opts opts2) (list :stdout 'capture)))
+                     ) ;capture-opts
+                    ) ;
+                 (let-values (((out err code) (%run-stdio full-cmd capture-opts)))
+                   (display out)
+                   code
+                 ) ;let-values
+               ) ;let
+              ) ;
+              ((or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
+               ;; 用 %run-stdio 而非 run：run 会重建 opts 并丢弃
+               ;; :stdout-mode/:stderr-mode，追加模式（>> 与分组内共享 fd
+               ;; 的后续命令）会退化成截断写。
+               (let ((stdio-opts (scope-stream-opts (inherit-unspecified-streams opts2))))
+                 (let-values (((out err code) (%run-stdio full-cmd stdio-opts)))
+                   code
+                 ) ;let-values
+               ) ;let
+              ) ;
+              (else
+                (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
+              ) ;else
+             ) ;cond
+           ) ;let
+         ) ;else
+        ) ;cond
+      ) ;let
     ) ;define
 
-    ;; 在标准 PATH 中查找裸名可执行文件：命中返回绝对路径，落空返回 #f。
-    ;; 含路径分隔符的名字不做查找（尊重调用者显式指定的路径）。
-    (define (command-standard-path-executable name)
-      (and (string? name)
-        (not (path-with-dir? name))
-        (let loop
-          ((dirs (string-split (command-standard-path) (pathsep))))
-          (and (pair? dirs)
-            (or
-              (let ((found (find-dir-executables (car dirs) (name->candidates name) #f)))
-                (and (pair? found) (car found))
-              ) ;let
-              (loop (cdr dirs))
-            ) ;or
+    ;; command 内建：查询模式（-v/-V）与 --help 在本进程求值并遵循重定向；
+    ;; 执行模式剥掉前缀后重新分派（内建仍在当前 shell 生效），并补做安全
+    ;; 扫描，防止 `command rm` 绕过 sh-check-safety! 的按节点头黑名单。
+    ;; ev 为公开的 sh-stem-eval，内含安全扫描。
+    (define (eval-command args opts ev)
+      (let-values (((status mode p? names message) (command-parse-args args)))
+        (cond ((not (= status 0)) (sh-error-display message) status)
+              ((eq? mode 'help)
+               (eval-builtin-with-opts (lambda () (display message) 0)
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((memq mode '(v V))
+               (eval-builtin-with-opts (lambda () (eval-command-query names mode p?))
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((null? names) 0)
+              (else
+                (let ((head-name (car names)) (rest (cdr names)))
+                  (sh-check-safety! (cons (string->symbol head-name) rest))
+                  (let ((std (command-standard-head head-name p?)))
+                    (if std
+                      (eval-external-command (cons std rest) opts)
+                      (eval-simple-command (string->symbol head-name) rest opts ev)
+                    ) ;if
+                  ) ;let
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
+    ;; ev 为公开的 sh-stem-eval，内含安全扫描；展开参数时作为回调传入。
+    (define (eval-simple-command cmd-sym args opts ev)
+      (let ((expanded-args (expand-arg-list args ev)))
+        (case cmd-sym
+         ((cd) (eval-cd expanded-args))
+         ((echo)
+          (eval-builtin-with-opts (lambda () (eval-echo expanded-args))
+            (builtin-scope-opts opts)
+          ) ;eval-builtin-with-opts
+         ) ;
+         ((type)
+          (eval-builtin-with-opts (lambda () (eval-type expanded-args))
+            (builtin-scope-opts opts)
+          ) ;eval-builtin-with-opts
+         ) ;
+         ((command) (eval-command expanded-args opts ev))
+         ((exit) (eval-exit expanded-args))
+         ((true noop) 0)
+         ((false) 1)
+         (else
+           (eval-external-command (cons (sh-resolve-command-head (symbol->string cmd-sym)) expanded-args)
+             opts
+           ) ;eval-external-command
+         ) ;else
+        ) ;case
+      ) ;let
+    ) ;define
+
+    ;; 前缀赋值 KEY=VAL 拆为 ("KEY" . "VAL")；非赋值返回 #f。
+    (define (parse-env-assignment str)
+      (and (string? str)
+        (let ((idx (string-index str #\=)))
+          (and idx
+            (> idx 0)
+            (cons (substring str 0 idx) (substring str (+ idx 1) (string-length str)))
           ) ;and
         ) ;let
       ) ;and
+    ) ;define
+
+    ;; spec 4.5：KEY=VAL cmd 的前缀赋值是 cmd 的临时环境变量，
+    ;; 经 :env 选项传给子进程，不污染宿主环境。
+    ;; 赋值值先展开（FOO=$BAR），再收集到 :env。ev 为公开 sh-stem-eval。
+    (define (eval-env-command args opts ev)
+      (let loop
+        ((rem args) (envs '()))
+        (if (null? rem)
+          0
+          (let* ((cur (car rem))
+                 (expanded
+                   (cond ((string? cur) cur)
+                         ((symbol? cur) (symbol->string cur))
+                         (else (sh-expand-arg cur (lambda (c) (eval-cmd-for-output c ev))))
+                   ) ;cond
+                 ) ;expanded
+                 (assign (parse-env-assignment expanded))
+                ) ;
+            (if assign
+              (loop (cdr rem) (cons assign envs))
+              (let ((cmd-sym (string->symbol expanded))
+                    (sub-args (cdr rem))
+                    (opts2
+                      (if (null? envs) opts (append opts (list :env (reverse envs))))
+                    ) ;opts2
+                   ) ;
+                (eval-simple-command cmd-sym sub-args opts2 ev)
+              ) ;let
+            ) ;if
+          ) ;let*
+        ) ;if
+      ) ;let
     ) ;define
 
     ;; 取 `type -t` 的单词输出（keyword/builtin/file），找不到返回 #f。

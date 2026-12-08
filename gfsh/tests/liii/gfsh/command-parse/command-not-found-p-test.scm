@@ -15,11 +15,11 @@
 ;; boolean?
 ;; 裸名且 PATH 中无可执行文件返回 #t；已含路径或 PATH 中存在可执行文件返回 #f。
 
-(import (scheme base) (liii check) (liii gfsh command))
+(import (scheme base) (liii check) (liii gfsh command-parse))
 
 (check-set-mode! 'report-failed)
 
-;; 肸名且 PATH 中无此命令：返回 #t
+;; 裸名且 PATH 中无此命令：返回 #t
 (check-true (command-not-found? "gfsh_no_such_cmd_xyz"))
 
 ;; 带路径分隔符的命令头不是裸名：返回 #f（不做 PATH 查找）

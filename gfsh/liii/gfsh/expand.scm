@@ -29,7 +29,7 @@
     (liii either)
     (liii gfsh state)
     (liii gfsh resolve)
-    (liii gfsh command)
+    (liii gfsh command-parse)
     (liii gfsh builtin)
     (liii gfsh opts)
   ) ;import
