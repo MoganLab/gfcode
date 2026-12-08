@@ -13,7 +13,10 @@
     (liii path)
     (liii string)
     (liii pi ai config runtime)
+    (liii pi ai message)
+    (liii pi code cli args query)
     (liii pi code core extensions)
+    (liii pi code core session-manager)
     (liii pi code modes flow)
     (liii pi app interactive worker-emit)
     (liii pi code core extension-result)
@@ -128,9 +131,14 @@
             ) ;pi-tui-send-event!
            ) ;
            ((review-ok? final)
-            (pi-tui-send-event! event-chan
-              (list 'extension_command_report (review-ok-report final))
-            ) ;pi-tui-send-event!
+            (let ((report (review-ok-report final)))
+              ;; 主会话只保留最终报告；审查提示词和工具调用不进入后续修复的上下文。
+              (persist-new-messages! sfile
+                '()
+                (list (pi-assistant-message (list (pi-text-block report))))
+              ) ;persist-new-messages!
+              (pi-tui-send-event! event-chan (list 'extension_command_report report))
+            ) ;let
            ) ;
            ;; 结算返回非预期类型（如 retry 再重试）：不报告，仅结算
           ) ;cond
@@ -148,17 +156,20 @@
               ) ;or
             ) ;isolate
            ) ;
-        (isolate (lambda ()
-                   (run-session-flow (review-session-request-parsed result)
-                     (review-session-request-config result)
-                     prompt
-                     (make-tui-emit event-chan)
-                     on-finish
-                     sfile
-                     '()
-                     #f
-                   ) ;run-session-flow
-                 ) ;lambda
+        (isolate
+          (lambda ()
+            ;; 扩展审查在独立上下文中运行。若复用主会话文件，下一轮会重新
+            ;; 加载只读审查提示词，使用户要求的修复仍受“禁止修改”约束。
+            (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
+              (pi-cfg-set (review-session-request-config result) 'extension-context #f)
+              prompt
+              (make-tui-emit event-chan)
+              on-finish
+              #f
+              '()
+              #f
+            ) ;run-session-flow
+          ) ;lambda
         ) ;isolate
       ) ;let
     ) ;define

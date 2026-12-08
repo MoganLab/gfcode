@@ -29,12 +29,16 @@
 ;; handler 抛出异常或返回非 session 请求时投递可读错误，不中断 worker。
 ;; session 请求携带 run-isolated 过程时，会话在该隔离窗口内执行
 ;; （进入/退出各调用一次，异常与降级重试同样受窗口保护）。
+;; 审查上下文不写入主会话；成功时仅将格式化报告持久化，供后续修复读取。
 
 (import (scheme base)
   (liii check)
   (liii go)
+  (liii list)
   (liii path)
+  (liii pi ai message)
   (liii pi code core extensions)
+  (liii pi code core session-manager)
   (liii pi app interactive worker-extension-command)
   (liii pi code core extension-result)
 ) ;import
@@ -222,6 +226,121 @@
     (check exit-count => 1)
     (check (car (car (reverse events))) => 'agent_settled)
   ) ;let
+) ;let*
+
+;; 7. 回归：审查提示词不能污染主会话，只有最终报告进入后续修复的上下文
+(let* ((chan (make-chan 16))
+       (sfile (path->string (path-join (path-temp-dir) "pi-ext-cmd-clean-context-test.jsonl"))
+       ) ;sfile
+       (report "Review report: fix the validation error.")
+       (request-fn (lambda (provider config messages system-prompt tools on-event timeout)
+                     (pi-assistant-message '()
+                       :stop-reason   "error"
+                       :error-message "stop after isolation"
+                     ) ;pi-assistant-message
+                   ) ;lambda
+       ) ;request-fn
+       (command
+         (make-extension-command-def "/review"
+           "review"
+           (lambda (args ctx)
+             (make-review-session-request '((session-timeout . -1)
+                                            (no-skills . #t))
+               (list (cons 'tools '())
+                 (cons 'provider "google")
+                 (cons 'config-dir (path->string (path-temp-dir)))
+                 (cons 'request-fn request-fn)
+               ) ;list
+               "Do not modify the original workspace. Review the following files."
+               (lambda (msgs) (make-review-error "stop after isolation"))
+               #f
+               #f
+               '()
+               '()
+             ) ;make-review-session-request
+           ) ;lambda
+         ) ;make-extension-command-def
+       ) ;command
+      ) ;
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
+  (pi-tui-run-extension-command! command "" '() '() sfile chan)
+  (let ((events (drain chan))
+        (history (if (file-exists? sfile) (read-session-history sfile) '()))
+       ) ;
+    (check (car (car (reverse events))) => 'agent_settled)
+    (check history => '())
+  ) ;let
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
+) ;let*
+
+(let* ((chan (make-chan 16))
+       (sfile (path->string (path-join (path-temp-dir) "pi-ext-cmd-report-context-test.jsonl")
+              ) ;path->string
+       ) ;sfile
+       (report "Review report: fix the validation error.")
+       (request-fn
+         (lambda (provider config messages system-prompt tools on-event timeout)
+           (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
+         ) ;lambda
+       ) ;request-fn
+       (command
+         (make-extension-command-def "/review"
+           "review"
+           (lambda (args ctx)
+             (make-review-session-request '((no-session . #t) (no-skills . #t))
+               (list (cons 'tools '())
+                 (cons 'provider "google")
+                 (cons 'config-dir (path->string (path-temp-dir)))
+                 (cons 'request-fn request-fn)
+               ) ;list
+               "Do not modify the original workspace. Review the following files."
+               (lambda (msgs) (make-review-ok report))
+               #f
+               #f
+               '()
+               '()
+             ) ;make-review-session-request
+           ) ;lambda
+         ) ;make-extension-command-def
+       ) ;command
+      ) ;
+  ;; 避免真实模型请求：请求函数直接返回一条成功 assistant 消息。
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
+  (pi-tui-run-extension-command! command "" '() '() sfile chan)
+  (let ((history (if (file-exists? sfile) (read-session-history sfile) '()))
+        (events (drain chan))
+       ) ;
+    (check-true
+      (pair?
+        (filter
+          (lambda (ev)
+            (and (eq? (car ev) 'extension_command_report) (equal? (cadr ev) report))
+          ) ;lambda
+          events
+        ) ;filter
+      ) ;pair?
+    ) ;check-true
+    (check (length history) => 1)
+    (when (pair? history)
+      (check (cdr (assoc "role" (car history))) => "assistant")
+      (check
+        (cdr
+          (assoc "text" (car (cdr (assoc "content" (car history)))))
+        ) ;cdr
+        =>
+        report
+      ) ;check
+    ) ;when
+  ) ;let
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
 ) ;let*
 
 (check-report)
