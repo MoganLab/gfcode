@@ -22,6 +22,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == '/api/v1/oauth2/token':
             self._send(200, {'access_token': 'B', 'refresh_token': 'rotated', 'expires_in': 3600})
             return
+        if self.path.startswith('/models/go-google:'):
+            key = self.headers.get('x-goog-api-key', 'missing')
+            chunk = {'candidates': [{'content': {'role': 'model', 'parts': [{'text': key}]},
+                                     'finishReason': 'STOP'}]}
+            if ':streamGenerateContent' in self.path:
+                body = ('data: ' + json.dumps(chunk) + '\n\n').encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._send(200, chunk)
+            return
         model = json.loads(payload).get('model', '')
         if model in ('go-openai', 'go-anthropic'):
             key = self.headers.get('x-api-key') or self.headers.get('Authorization', '')

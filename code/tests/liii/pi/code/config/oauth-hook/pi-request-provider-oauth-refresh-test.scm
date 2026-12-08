@@ -156,6 +156,18 @@
   ) ;pi-cfg-merge
 ) ;define
 
+(define (go-stream-header cfg)
+  (response-text (pi-request-provider-stream "gfcode-go-cn"
+                   cfg
+                   (list (pi-user-message "test"))
+                   #f
+                   '()
+                   (lambda args #f)
+                   10
+                 ) ;pi-request-provider-stream
+  ) ;response-text
+) ;define
+
 (define (go-header cfg)
   (response-text (pi-request-provider "gfcode-go-cn"
                    cfg
@@ -199,10 +211,18 @@
              ) ;session
              (first (go-model session "go-openai" "openai-completions" host))
              (second (go-model first "go-anthropic" "anthropic-messages" host))
+             (google (go-model first "go-google" "google-generative-ai" host))
             ) ;
         (check (go-header first) => "Bearer A")
         (check (go-header second) => "A")
+        (check (go-header google) => "A")
+        (check (go-stream-header google) => "A")
         (check ((pi-cfg-ref first 'refresh-oauth-key) first "A") => "B")
+        (check (go-header google) => "B")
+        (check (go-stream-header (go-model second "go-google" "google-generative-ai" host))
+          =>
+          "B"
+        ) ;check
         (check (go-header first) => "Bearer B")
         (check (go-header (go-model first "go-anthropic" "anthropic-messages" host))
           =>
