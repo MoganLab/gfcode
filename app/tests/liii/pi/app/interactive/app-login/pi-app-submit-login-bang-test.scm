@@ -60,10 +60,20 @@
 ) ;define
 
 ;; 构造用于单元测试的最小 mock app
+;; 必须注入 :handler / :bash-handler：否则 make-pi-app 会起后台 agent worker，
+;; 该 worker 异步 resolve-pi-config → pi-auto-activate-default-model! 会把默认
+;; provider（deepseek）写进"当时" GF_CONFIG_DIR 下的 models/providers.json，
+;; 与本文件用例 4 的 /login 白名单写入竞争（读-改-写互相覆盖），导致偶发失败。
 
 (define (make-test-app tmp-dir)
   (let ((term (make-virtual-terminal :width 80 :height 24)))
-    (make-pi-app :terminal term :provider "deepseek" :model "deepseek-chat")
+    (make-pi-app
+      :terminal     term
+      :provider     "deepseek"
+      :model        "deepseek-chat"
+      :handler      (lambda (a m) #t)
+      :bash-handler (lambda args #t)
+    ) ;make-pi-app
   ) ;let
 ) ;define
 
@@ -133,10 +143,11 @@
   (putenv "GF_CONFIG_DIR" tmp)
   (unsetenv "PI_CODING_AGENT_DIR")
   (let* ((app (make-pi-app
-                :terminal (make-virtual-terminal :width 80 :height 24)
-                :provider "deepseek"
-                :model    "deepseek-chat"
-                :handler  (lambda (a m) #t)
+                :terminal     (make-virtual-terminal :width 80 :height 24)
+                :provider     "deepseek"
+                :model        "deepseek-chat"
+                :handler      (lambda (a m) #t)
+                :bash-handler (lambda args #t)
               ) ;make-pi-app
          ) ;app
          (jobs (pi-app-jobs-chan app))
