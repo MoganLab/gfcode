@@ -2,6 +2,7 @@
 (define-library (liii pi app auth browser-oauth)
   (export pi-browser-oauth-login)
   (import (scheme base)
+    (scheme process-context)
     (liii path)
     (liii subprocess)
     (liii sys)
@@ -24,10 +25,19 @@
         (path-join (path-parent (path (library-file))) "loopback.scm")
       ) ;path->string
     ) ;define
+    (define (listener-env)
+      ;; :env replaces the child environment. Windows needs SystemRoot to
+      ;; initialize networking; don't pass unrelated credentials to the helper.
+      (let ((workers '(("GOLDFISH_GO_WORKERS" . "2")))
+            (root (get-environment-variable "SystemRoot"))
+           ) ;
+        (if root (cons (cons "SystemRoot" root) workers) workers)
+      ) ;let
+    ) ;define
     (define (start-listener)
       ;; One network worker and one independent watchdog, even on a single CPU.
       (process-spawn (list (executable) listener-script)
-        :env    '(("GOLDFISH_GO_WORKERS" . "2"))
+        :env    (listener-env)
         :stdin  'pipe
         :stdout 'pipe
         :stderr 'discard
