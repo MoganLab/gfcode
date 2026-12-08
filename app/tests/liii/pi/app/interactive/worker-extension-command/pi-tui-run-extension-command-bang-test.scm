@@ -233,10 +233,12 @@
        (sfile (path->string (path-join (path-temp-dir) "pi-ext-cmd-clean-context-test.jsonl"))
        ) ;sfile
        (report "Review report: fix the validation error.")
-       (request-fn
-         (lambda (provider config messages system-prompt tools on-event timeout)
-           (pi-assistant-message '() :stop-reason "error" :error-message "stop after isolation")
-         ) ;lambda
+       (request-fn (lambda (provider config messages system-prompt tools on-event timeout)
+                     (pi-assistant-message '()
+                       :stop-reason   "error"
+                       :error-message "stop after isolation"
+                     ) ;pi-assistant-message
+                   ) ;lambda
        ) ;request-fn
        (command
          (make-extension-command-def "/review"
@@ -260,7 +262,9 @@
          ) ;make-extension-command-def
        ) ;command
       ) ;
-  (when (file-exists? sfile) (delete-file sfile))
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
   (pi-tui-run-extension-command! command "" '() '() sfile chan)
   (let ((events (drain chan))
         (history (if (file-exists? sfile) (read-session-history sfile) '()))
@@ -305,7 +309,9 @@
        ) ;command
       ) ;
   ;; 避免真实模型请求：请求函数直接返回一条成功 assistant 消息。
-  (when (file-exists? sfile) (delete-file sfile))
+  (when (file-exists? sfile)
+    (delete-file sfile)
+  ) ;when
   (pi-tui-run-extension-command! command "" '() '() sfile chan)
   (let ((history (if (file-exists? sfile) (read-session-history sfile) '()))
         (events (drain chan))
