@@ -51,6 +51,10 @@
     =>
     "gfsh: command not found; try `scoop install main/wget`"
   ) ;check
+  (check (sh-scoop-hint "which")
+    =>
+    "gfsh: command not found; try `scoop install main/which`"
+  ) ;check
   (check (sh-scoop-hint "rg")
     =>
     "gfsh: command not found; try `scoop install main/ripgrep`"
