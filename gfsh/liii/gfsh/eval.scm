@@ -961,6 +961,20 @@
       (let* ((expanded (expand-redirect-target raw-target))
              (target (if (null-device-target? expanded) 'discard expanded))
             ) ;
+        ;; Windows 上 MSYS 风格路径（/c/... /tmp/...）交给 Windows API
+        ;; 会出错或误落到 cwd 下相对路径（如 ./c/...），在重定向里
+        ;; 会误建垃圾目录。此处统一拦截报错，提示用户改用 Windows 风格。
+        ;; 'discard（/dev/null 映射）、'stdout、heredoc 等非字符串目标不受影响。
+        (when (sh-msys-drive-path? target)
+          (error 'value-error
+            (string-append "gfsh: redirect target does not support MSYS-style path: \""
+              target
+              "\"; please use Windows style, e.g. \""
+              (sh-msys-suggest target)
+              "\""
+            ) ;string-append
+          ) ;error
+        ) ;when
         (case op
           ;; 模式显式写出（而非依赖底层缺省），使同 fd 覆盖时能整组替换。
           ((sh-out) (append (stream-opt :stdout target) (list :stdout-mode 'truncate)))

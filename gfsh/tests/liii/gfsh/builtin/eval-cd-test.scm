@@ -31,4 +31,20 @@
   (check (getcwd) => orig-dir)
 ) ;let
 
+;; MSYS 风格路径拦截：仅 Windows 上 cd 不识别 /c/... /tmp/...，
+;; 直接返回 1 并提示改用 Windows 风格，不改 cwd。
+(when (os-windows?)
+  (let ((orig-dir (getcwd)))
+    (check (eval-cd '("/c/Users/darcy")) => 1)
+    (check (getcwd) => orig-dir)
+    (check (eval-cd '("/c")) => 1)
+    (check (getcwd) => orig-dir)
+    (check (eval-cd '("/tmp")) => 1)
+    (check (getcwd) => orig-dir)
+    ;; 正确的 Windows 风格不受影响
+    (check (eval-cd '("C:/")) => 0)
+    (chdir orig-dir)
+  ) ;let
+) ;when
+
 (check-report)

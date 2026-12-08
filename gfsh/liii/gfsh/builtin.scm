@@ -23,6 +23,7 @@
     (liii os)
     (liii path)
     (liii string)
+    (liii gfsh state)
   ) ;import
   (export sh-error-display eval-cd eval-echo eval-builtin-with-opts
     current-builtin-output-port
@@ -48,6 +49,16 @@
         (cond ((not target) (sh-error-display "gfsh: cd: HOME 环境变量未设置") 1)
               ((not (string? target))
                (sh-error-display "gfsh: cd: 目标路径必须是字符串")
+               1
+              ) ;
+              ((sh-msys-drive-path? target)
+               (sh-error-display (string-append "gfsh: cd: MSYS-style path not supported: \""
+                                   target
+                                   "\"; please use Windows style, e.g. \""
+                                   (sh-msys-suggest target)
+                                   "\""
+                                 ) ;string-append
+               ) ;sh-error-display
                1
               ) ;
               (else

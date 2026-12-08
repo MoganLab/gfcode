@@ -16,7 +16,9 @@
 
 (define-library (liii gfsh state)
   (import (scheme base) (scheme char) (srfi srfi-13) (liii os) (liii string))
-  (export sh-var-set! sh-var-ref sh-expand-arg sh-check-safety!)
+  (export sh-var-set! sh-var-ref sh-expand-arg sh-check-safety!
+    sh-msys-drive-path? sh-msys-suggest
+  ) ;export
   (begin
 
     (define *sh-variables* '())
@@ -155,6 +157,64 @@
               (for-each (lambda (sub) (when (pair? sub) (sh-check-safety! sub))) (cdr ast))
               #t
             ) ;else
+      ) ;cond
+    ) ;define
+
+    ;; 判定 MSYS/Git Bash 风格盘符映射路径：/c/... 或 /c
+    ;; （/ + 单字母 + 可选 /与后续路径）。仅做结构判定，不含平台判断——
+    ;; 平台判断由调用方负责，保持函数纯粹便于测试。
+    (define (msys-drive-path? target)
+      (and (string? target)
+        (>= (string-length target) 2)
+        (char=? (string-ref target 0) #\/)
+        (char-alphabetic? (string-ref target 1))
+        (or (= (string-length target) 2) (char=? (string-ref target 2) #\/))
+      ) ;and
+    ) ;define
+
+    ;; Windows 上以 / 开头的路径均为 MSYS/POSIX 风格：/c/... 是盘符映射
+    ;; （chdir 不识别），/tmp/ /usr/... 是虚拟挂载点（无对应 Windows 实体）。
+    ;; 两者交给 Windows API 都会出错或误落到 cwd 下相对路径，故一律拦截。
+    ;; /dev/null 等空设备由重定向层单独映射，不在此处判断。
+    (define (sh-msys-drive-path? target)
+      (and (os-windows?)
+        (string? target)
+        (> (string-length target) 0)
+        (char=? (string-ref target 0) #\/)
+      ) ;and
+    ) ;define
+
+    ;; 常见 MSYS 虚拟挂载点 → 等价 Windows 环境变量。gfsh 不解析挂载表
+    ;; （MSYS/FSTAB 路径跨机器不可移植），只对最常见的临时目录给出
+    ;; 等价语义建议。其余挂载点（/usr 等）无通用映射，提示使用真实路径。
+    (define (msys-mount-suggest target)
+      (let ((lower (string-downcase target)))
+        (cond
+          ;; /tmp 或 /tmp/... → $TMP（Windows 上等价于 %TEMP%）
+          ((or (string=? lower "/tmp") (string-starts? lower "/tmp/"))
+           (string-append "$TMP" (substring target 4 (string-length target)))
+          ) ;
+          ;; 其他挂载点（/usr /etc /var 等）无通用 Windows 映射
+          (else #f)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 针对 MSYS 风格路径给出可读的 Windows 风格建议：
+    ;; /c/Users/x → C:/Users/x，/c → C:/，/tmp/x → $TMP/x，
+    ;; 其余 / 开头路径 → 提示使用真实 Windows 路径。
+    (define (sh-msys-suggest target)
+      (cond
+       ((msys-drive-path? target)
+        (string-append (string (char-upcase (string-ref target 1)) #\:)
+          (if (> (string-length target) 2)
+            (substring target 2 (string-length target))
+            "/"
+          ) ;if
+        ) ;string-append
+       ) ;
+       ((msys-mount-suggest target))
+       (else "no equivalent Windows path; please use a real Windows path")
       ) ;cond
     ) ;define
 
