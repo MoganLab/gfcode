@@ -146,7 +146,10 @@
              ) ;anthropic-request
       (let*-values (((model-id) (pi-cfg-ref config 'model-id))
                     ((model-meta) (pi-cfg-ref config 'model-meta))
-                    ((api-key) (pi-cfg-ref config 'api-key))
+                    ((oauth-key) (pi-cfg-ref config 'request-oauth-key))
+                    ((api-key)
+                     (if (procedure? oauth-key) (oauth-key config) (pi-cfg-ref config 'api-key))
+                    ) ;
                     ((proxy-url) (pi-cfg-ref config 'proxy-url))
                     ((settings) (pi-cfg-ref config 'settings))
                     ((provider) (pi-cfg-ref config 'provider))
