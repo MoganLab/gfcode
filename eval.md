@@ -1,7 +1,7 @@
 # `(liii gfsh eval)` 拆分规划
 
-> 状态：**拆分进行中**（PR0 已落地；剩余拆分合并为单个 PR，见 §7）。
-> 本文所有行号均基于 main HEAD 当前 1106 行版本的 `gfsh/liii/gfsh/eval.scm`，后续每步拆分落地后行号即失效。
+> 状态：**拆分完成**（PR0 与单 PR 合并拆分 PR1 均已落地，见 §7）。
+> 本文行号随拆分落地已失效；eval.scm 现保留约 233 行分发器与入口。
 
 ---
 
@@ -68,16 +68,20 @@
 ## 4. 目标模块划分
 
 ```
-redirect-entry.scm  ← (scheme base)                           5 导出（PR0 已落地）
+redirect-entry.scm  ← (scheme base)                              5 导出（PR0 已落地）
+command-parse.scm   ← os, string, lookup                       4 导出（破 expand↔command 环的叶子库）
 opts.scm            ← (liii os)                              7 导出
-expand.scm          ← state, resolve, subprocess             2 导出（带 ev 回调）
+expand.scm          ← state, resolve, subprocess,
+                      command-parse, builtin, opts          2 导出（带 ev 回调）
 redirect-scope.scm  ← opts, builtin, path, redirect-entry     8 导出
-redirect.scm        ← opts, expand, os                       5 导出
-command.scm         ← opts, expand, redirect-scope,
-                      builtin, type, scoop, lookup           2 导出
-pipe.scm            ← opts, expand, redirect,
-                      redirect-scope, subprocess             1 导出
-job.scm             ← expand, redirect, subprocess           1 导出
+redirect.scm        ← os, string, state, opts                 5 导出（带 cmd-subst 回调）
+command.scm         ← opts, expand, redirect-scope, builtin,
+                      type, scoop, lookup, resolve, state,
+                      exit, subprocess, command-parse        2 导出（带 ev 回调）
+pipe.scm            ← opts, expand, redirect, redirect-scope,
+                      resolve, subprocess, subprocess run    1 导出（带 ev 回调）
+job.scm             ← expand, redirect, resolve,
+                      subprocess                              1 导出（带 ev 回调）
 eval.scm            ← 以上全部                               3 导出（不变）
 ```
 
@@ -237,19 +241,19 @@ PR0 已独立落地；**剩余拆分（原 PR1–PR7）合并为单个 PR 提交
 | # | 内容 | 风险 | 关键验证 |
 | --- | --- | --- | --- |
 | 0 | `redirect-entry.scm`（`<redirect-entry>` record） ✅ 已落地（#156 / 437f935） | 极低（零内部依赖） | 跑通拆分流程；eval.scm 内部 5 处点对/assoc/set-cdr! 换成 record 接线，现有重定向测试全绿 |
-| 1 | **一次性合并 PR**：`opts.scm` → `expand.scm` → `redirect-scope.scm` → `redirect.scm` → `command.scm` → `pipe.scm` → `job.scm` + `eval.scm` 收尾（按依赖序逐模块搬移 + 补测试） | 中 | 见下方分模块验证清单 |
+| 1 | **一次性合并 PR**：`opts.scm` → `expand.scm` → `redirect-scope.scm` → `redirect.scm` → `command.scm` → `pipe.scm` → `job.scm` + `eval.scm` 收尾 ✅ 已落地（按依赖序逐模块搬移 + 补测试，分 7 个 commit） | 中 | 见下方分模块验证清单 |
 
-**单 PR 内分模块验证清单**（按搬移序，每步落地后跑对应针对性测试）：
+**单 PR 内分模块验证清单**（按搬移序，均已落地并针对性测试全绿）：
 
 | 步 | 模块 | 风险 | 关键验证 |
 | --- | --- | --- | --- |
-| 1a | `opts.scm` | 极低（零内部依赖） | 补测节奏与 CI 成本 |
-| 1b | `expand.scm` | **中（唯一改签名 + 安全语义）** | 嵌套命令替换仍被 `sh-check-safety!` 拦截 |
-| 1c | `redirect-scope.scm` | 中（全局栈跨模块） | 嵌套作用域：内层 `2> f` 遮蔽外层同目标 |
-| 1d | `redirect.scm` | 低 | Windows `NUL` / `/dev/null` → `'discard` 分支 |
-| 1e | `command.scm` | 低 | `command not found` → 127 + scoop 提示 |
-| 1f | `pipe.scm` | 低 | 管道不短路（失败级 stdout 仍喂下游）+ per-stage 重定向 |
-| 1g | `job.scm` + `eval.scm` 收尾 | 低 | 后台僵尸回收 |
+| 1a | `opts.scm` ✅ | 极低（零内部依赖） | 7 个测试全绿 |
+| 1b | `expand.scm` ✅ | **中（唯一改签名 + 安全语义）** | 嵌套命令替换仍被 `sh-check-safety!` 拦截（command-builtin / expand 测试） |
+| 1c | `redirect-scope.scm` ✅ | 中（全局栈跨模块） | 8 个测试含嵌套作用域遮蔽 |
+| 1d | `redirect.scm` ✅ | 低 | 5 个测试覆盖 NUL / /dev/null → 'discard |
+| 1e | `command.scm` + `command-parse.scm` ✅ | 低 | command-exec 测试 + 4 个 command-parse 测试；新增叶子库破 expand↔command 环 |
+| 1f | `pipe.scm` ✅ | 低 | 1 个测试覆盖不短路 + pipefail |
+| 1g | `job.scm` + `eval.scm` 收尾 ✅ | 低 | 1 个测试覆盖后台派生；eval.scm 1106 → 233 行 |
 
 > **PR0 说明**（已落地）：原 §3 共享可变状态点出的 `(target . written?)` 点对 +
 `set-cdr!` 语义不直观，先用一个零依赖的 `(liii gfsh redirect-entry)` 库把单帧条目做成
@@ -283,4 +287,4 @@ PR0 已独立落地；**剩余拆分（原 PR1–PR7）合并为单个 PR 提交
 - 不改任何运行时语义（超时、tee、共享 fd、pipefail、127 退出码等全部保持）；
 - 不动 `(liii gfsh eval)` 的对外导出面；
 - 不顺带重构 `gf check`、不调整全局 `max-tree-depth` 阈值；
-- `gfsh/README.md` 的模块结构图仅在新增库落地时补对应一行（PR0 已补 `redirect-entry.scm`），不随拆分进度多次改动；待全部 PR 落地后再一次性校对结构图。
+- `gfsh/README.md` 的模块结构图随每个新库落地补对应一行（redirect-entry / opts / expand / redirect-scope / redirect / command-parse / command / pipe / job 均已补），拆分完成。
