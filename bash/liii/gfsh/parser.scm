@@ -34,6 +34,46 @@
       ) ;let
     ) ;define
 
+    (define (default-value-expansion? str start len)
+      (and (< (+ start 1) len)
+        (char=? (string-ref str start) #\{)
+        (let* ((name-start (+ start 1)) (name-end (find-var-end str name-start len)))
+          (and (> name-end name-start)
+            (< name-end len)
+            (let ((p name-end))
+              (or (memv (string-ref str p) '(#\- #\+ #\= #\?))
+                (and (char=? (string-ref str p) #\:)
+                  (< (+ p 2) len)
+                  (memv (string-ref str (+ p 1)) '(#\- #\+ #\= #\?))
+                ) ;and
+              ) ;or
+            ) ;let
+          ) ;and
+        ) ;let*
+      ) ;and
+    ) ;define
+
+    (define (find-braced-expansion-end str start len)
+      (let loop
+        ((p start))
+        (cond ((>= p len) (error 'value-error "gfsh: unclosed ${...} expansion"))
+              ((char=? (string-ref str p) #\}) p)
+              (else (loop (+ p 1)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (unsupported-default-value-error! str start len)
+      (let ((end (find-braced-expansion-end str (+ start 1) len)))
+        (error 'value-error
+          (string-append "gfsh: unsupported syntax: "
+            (substring str (- start 1) (+ end 1))
+            " (default-value syntax is not supported)"
+          ) ;string-append
+        ) ;error
+      ) ;let
+    ) ;define
+
     (define (find-var-end str start len)
       (let loop
         ((p start))
@@ -63,6 +103,11 @@
                        ) ;
                    (loop (+ end-p 1) (cons (list 'sh-cmd cmd-ast) acc))
                  ) ;let*
+                ) ;
+                ((and (char=? (string-ref str pos) #\$)
+                   (default-value-expansion? str (+ pos 1) len)
+                 ) ;and
+                 (unsupported-default-value-error! str (+ pos 1) len)
                 ) ;
                 ((char=? (string-ref str pos) #\$)
                  (let* ((end-p (find-var-end str (+ pos 1) len))

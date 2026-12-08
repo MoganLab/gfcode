@@ -143,6 +143,22 @@
 ;; export 后跟非赋值 token：可读 value-error 而非 substring 原生崩溃
 (check-catch 'value-error (bash->sh-stem "export FOO"))
 (check (bash->sh-stem "echo $HOME") => '(echo (sh-ref "HOME")))
+;; 默认值展开不属于 gfsh 的 bash 子集：解析阶段明确拒绝，不静默改写
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "echo ${HOME:-fallback}")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: unsupported syntax: ${HOME:-fallback} (default-value syntax is not supported)"
+  ) ;check
+) ;let
+(check-catch 'value-error (bash->sh-stem "echo ${HOME-fallback}"))
+(check-catch 'value-error (bash->sh-stem "echo \"${HOME:=fallback}\""))
 (check (bash->sh-stem "ls $DIR/$SUB")
   =>
   '(ls (sh-concat (sh-ref "DIR") "/" (sh-ref "SUB")))

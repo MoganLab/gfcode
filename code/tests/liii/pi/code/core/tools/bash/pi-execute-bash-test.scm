@@ -359,6 +359,20 @@
   ) ;check-true
 ) ;let-values
 
+;; gfsh 模式运行时异常：只输出简洁错误，不泄漏 Scheme stack trace
+(let-values (((out is-err)
+              (pi-execute-bash '(("command"
+                                  . "echo \"$GFSH_TEST_UNBOUND_VARIABLE\""))
+                :gfsh? #t
+              ) ;pi-execute-bash
+             ) ;
+            ) ;
+  (check is-err => #t)
+  (check-true (string-contains? out "GFSH_TEST_UNBOUND_VARIABLE: unbound variable")
+  ) ;check-true
+  (check-false (string-contains? out "Stack trace:"))
+) ;let-values
+
 ;; gfsh 模式超时出错：明确标明 gfsh execution error
 (let-values (((out is-err)
               (pi-execute-bash '(("command" . "echo test"))

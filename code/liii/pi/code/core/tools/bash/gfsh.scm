@@ -97,7 +97,7 @@
               (bp "tools/sh")
               "-e"
               (string-append "(import (scheme base) (scheme process-context) (liii gfsh tool)) "
-                "(exit (run-gfsh-cli (list \"-c\" "
+                "(exit (run-gfsh-cli-safely (list \"-c\" "
                 (object->string command)
                 ")))"
               ) ;string-append

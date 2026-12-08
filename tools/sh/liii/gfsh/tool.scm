@@ -28,7 +28,7 @@
     (liii gfsh stem)
     (liii gfsh eval)
   ) ;import
-  (export gfsh-main run-gfsh-cli main)
+  (export gfsh-main run-gfsh-cli run-gfsh-cli-safely main)
   (begin
 
     ;; 跳过命令行里的 "sh" / "sh.exe" 子命令前缀（或 gf run liii.gfsh.tool），
@@ -168,20 +168,26 @@
     ;; 错误（写 *stderr*，避免 Windows 宿主 current-error-port 的
     ;; 退出码 127 问题）+ 退出码 1，不把 Scheme 栈轨迹砸给用户。
     ;; run-gfsh-cli 本身不兜底，security-error 等拦截语义对调用方保持可感知。
+    (define (run-gfsh-cli-safely args)
+      (guard
+        (e
+         (#t
+           (let ((msg (if (error-object? e) (error-object-message e) e)))
+             (unless (and (string? msg) (string-starts? msg "gfsh: "))
+               (display "gfsh error: " *stderr*)
+             ) ;unless
+             (display msg *stderr*)
+           ) ;let
+           (newline *stderr*)
+           1
+         ) ;
+        ) ;e
+        (run-gfsh-cli args)
+      ) ;guard
+    ) ;define
+
     (define (gfsh-main)
-      (let ((args (strip-sh-prefix (cdr (command-line)))))
-        (guard
-          (e
-           (#t
-             (display "gfsh error: " *stderr*)
-             (display (if (error-object? e) (error-object-message e) e) *stderr*)
-             (newline *stderr*)
-             1
-           ) ;
-          ) ;e
-          (run-gfsh-cli args)
-        ) ;guard
-      ) ;let
+      (run-gfsh-cli-safely (strip-sh-prefix (cdr (command-line))))
     ) ;define
 
     ;; gf 子命令入口：gf 加载本库后在 rootlet 调用 main。

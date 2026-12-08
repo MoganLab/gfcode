@@ -66,7 +66,15 @@
         (error 'value-error "gfsh: 变量名必须是字符串" key)
       ) ;unless
       (let ((local (assoc key *sh-variables*)))
-        (if local (cdr local) (or (getenv key) ""))
+        (if local
+          (cdr local)
+          (let ((value (getenv key)))
+            (if value
+              value
+              (error 'value-error (string-append "gfsh: " key ": unbound variable") key)
+            ) ;if
+          ) ;let
+        ) ;if
       ) ;let
     ) ;define
 
