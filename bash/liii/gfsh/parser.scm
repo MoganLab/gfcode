@@ -292,18 +292,48 @@
       ) ;if
     ) ;define
 
+    ;; 函数定义识别：bash 的 `name() {...}` 与 `function name {...}` 两种
+    ;; 形式均不被 gfsh 支持。$() 命令替换与 $((...)) 算术展开的 ( 已被
+    ;; lexer 在词内吞掉，不会单独成 token，故 WORD 后紧跟 LPAREN 必为
+    ;; 函数定义；`function` 作为命令首词亦为函数定义保留字形式。
+    (define (function-definition? tokens)
+      (cond
+       ((and (pair? tokens)
+          (eq? (token-type (car tokens)) 'WORD)
+          (string=? (token-val (car tokens)) "function")
+        ) ;and
+        #t
+       ) ;
+       ((and (pair? tokens)
+          (eq? (token-type (car tokens)) 'WORD)
+          (pair? (cdr tokens))
+          (eq? (token-type (cadr tokens)) 'LPAREN)
+        ) ;and
+        #t
+       ) ;
+       (else #f)
+      ) ;cond
+    ) ;define
+
     (define (parse-primary tokens)
       (if (null? tokens)
         (error "unexpected end of input")
         (let ((tok (car tokens)))
-          (case (token-type tok)
-                ((IF) (parse-if tokens))
-                ((FOR) (parse-for tokens))
-                ((WHILE) (parse-while tokens))
-                ((LPAREN) (parse-subshell tokens))
-                ((LBRACE) (parse-command-group-with-redirs tokens))
-                (else (parse-simple-or-env tokens))
-          ) ;case
+          (cond ((function-definition? tokens)
+                 (error 'value-error
+                   "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+                 ) ;error
+                ) ;
+                (else (case (token-type tok)
+                            ((IF) (parse-if tokens))
+                            ((FOR) (parse-for tokens))
+                            ((WHILE) (parse-while tokens))
+                            ((LPAREN) (parse-subshell tokens))
+                            ((LBRACE) (parse-command-group-with-redirs tokens))
+                            (else (parse-simple-or-env tokens))
+                      ) ;case
+                ) ;else
+          ) ;cond
         ) ;let
       ) ;if
     ) ;define

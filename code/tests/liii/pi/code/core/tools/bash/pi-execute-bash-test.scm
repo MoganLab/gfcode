@@ -345,6 +345,24 @@
   (check-true (string-contains? out "缺少循环变量"))
 ) ;let-values
 
+;; gfsh 模式函数定义不支持：parse error 且消息明确说明不支持函数定义
+(let-values (((out is-err)
+              (pi-execute-bash '(("command" . "demo() { echo hi; }")) :gfsh? #t)
+             ) ;
+            ) ;
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh parse error:"))
+  (check-true (string-contains? out "function definition is not supported"))
+) ;let-values
+(let-values (((out is-err)
+              (pi-execute-bash '(("command" . "function demo { echo hi; }")) :gfsh? #t)
+             ) ;
+            ) ;
+  (check is-err => #t)
+  (check-true (string-contains? out "gfsh parse error:"))
+  (check-true (string-contains? out "function definition is not supported"))
+) ;let-values
+
 ;; gfsh 模式安全沙箱拦截：明确标明 gfsh execution error
 (let-values (((out is-err) (pi-execute-bash '(("command" . "rm -rf /test")) :gfsh? #t)))
   (check is-err => #t)

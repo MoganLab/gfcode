@@ -295,4 +295,36 @@
 (check (bash->sh-stem "cd ~user") => '(cd "~user"))
 (check (bash->sh-stem "cd ~user/git") => '(cd "~user/git"))
 
+;; 4.12 函数定义不支持：name() { ... } 与 function name { ... }
+;; 两种形式均明确报可读 value-error，而非模糊的 "expected word or string token"
+(check-catch 'value-error (bash->sh-stem "demo() { echo hi; }"))
+(check-catch 'value-error (bash->sh-stem "function demo { echo hi; }"))
+(check-catch 'value-error (bash->sh-stem "demo() {\n  echo hi\n}"))
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "demo() { echo hi; }")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+  ) ;check
+) ;let
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "function demo { echo hi; }")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+  ) ;check
+) ;let
+
 (check-report)
