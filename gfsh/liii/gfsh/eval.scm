@@ -146,7 +146,11 @@
 
     (define (eval-redirect op args opts)
       (let* ((cmd (cadr args))
-             (own-opts (redirect-opts op (car args) (lambda (cmd) (eval-cmd-for-output cmd sh-stem-eval))))
+             (own-opts (redirect-opts op
+                         (car args)
+                         (lambda (cmd) (eval-cmd-for-output cmd sh-stem-eval))
+                       ) ;redirect-opts
+             ) ;own-opts
              (new-opts (append own-opts opts))
             ) ;
         ;; 本层重定向引入的文件目标开启新作用域：命令自带的重定向遮蔽外层

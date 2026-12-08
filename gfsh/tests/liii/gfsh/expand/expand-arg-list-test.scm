@@ -18,7 +18,12 @@
 ;; 展开后的字符串参数列表，保持原顺序；sh-cmd 的输出按空白分词后
 ;; 逐词并入。
 
-(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh expand) (liii gfsh state))
+(import (scheme base)
+  (liii check)
+  (liii gfsh eval)
+  (liii gfsh expand)
+  (liii gfsh state)
+) ;import
 
 (check-set-mode! 'report-failed)
 

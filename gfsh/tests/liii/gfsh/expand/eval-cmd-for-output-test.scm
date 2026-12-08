@@ -18,7 +18,13 @@
 ;; string?
 ;; 命令的标准输出文本，尾部空白（含换行）被剔除。
 
-(import (scheme base) (liii check) (liii string) (liii gfsh eval) (liii gfsh expand) (liii gfsh state))
+(import (scheme base)
+  (liii check)
+  (liii string)
+  (liii gfsh eval)
+  (liii gfsh expand)
+  (liii gfsh state)
+) ;import
 
 (check-set-mode! 'report-failed)
 

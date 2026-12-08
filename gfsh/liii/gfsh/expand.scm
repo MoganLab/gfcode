@@ -81,7 +81,9 @@
                    ""
                    (let ((head-name (car expanded)) (rest (cdr expanded)))
                      (sh-check-safety! (cons (string->symbol head-name) rest))
-                     (eval-cmd-for-output (cons (or (command-standard-head head-name p?) (string->symbol head-name)) rest) ev)
+                     (eval-cmd-for-output (cons (or (command-standard-head head-name p?) (string->symbol head-name)) rest)
+                       ev
+                     ) ;eval-cmd-for-output
                    ) ;let
                  ) ;if
                ) ;let
@@ -139,7 +141,9 @@
               (let ((words (eval-and-split-output (cadr arg) ev)))
                 (loop (cdr rem) (append (reverse words) acc))
               ) ;let
-              (loop (cdr rem) (cons (sh-expand-arg arg (lambda (c) (eval-cmd-for-output c ev))) acc))
+              (loop (cdr rem)
+                (cons (sh-expand-arg arg (lambda (c) (eval-cmd-for-output c ev))) acc)
+              ) ;loop
             ) ;if
           ) ;let
         ) ;if
