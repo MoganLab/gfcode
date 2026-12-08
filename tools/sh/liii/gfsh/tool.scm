@@ -173,8 +173,12 @@
         (guard
           (e
            (#t
-             (display "gfsh error: " *stderr*)
-             (display (if (error-object? e) (error-object-message e) e) *stderr*)
+             (let ((msg (if (error-object? e) (error-object-message e) e)))
+               (unless (and (string? msg) (string-starts? msg "gfsh: "))
+                 (display "gfsh error: " *stderr*)
+               ) ;unless
+               (display msg *stderr*)
+             ) ;let
              (newline *stderr*)
              1
            ) ;

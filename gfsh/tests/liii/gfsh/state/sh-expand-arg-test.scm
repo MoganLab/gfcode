@@ -15,7 +15,8 @@
 ;; 返回值
 ;; -----
 ;; string?
-;; 展开后的字符串。
+;; 展开后的字符串；引用未定义变量时抛出 value-error，错误信息为
+;; "gfsh: KEY: unbound variable"。
 
 (import (scheme base) (liii check) (liii gfsh state))
 
@@ -40,5 +41,10 @@
 
 ;; 展开普通字符串
 (check (sh-expand-arg "plain_text" (lambda (cmd) "")) => "plain_text")
+
+;; 未定义变量在展开阶段直接报错，不能静默变为空字符串
+(check-catch 'value-error
+  (sh-expand-arg '(sh-ref "GFSH_UNDEFINED_ARG_12345") (lambda (cmd) ""))
+) ;check-catch
 
 (check-report)
