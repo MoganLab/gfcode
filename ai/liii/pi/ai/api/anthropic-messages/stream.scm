@@ -14,6 +14,7 @@
     (liii pi ai abort)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai keyring)
     (liii pi ai time)
     (liii pi ai retry)
     (liii pi ai limits)
@@ -343,7 +344,11 @@
              ) ;anthropic-request-stream
       (let* ((model-id (pi-cfg-ref config 'model-id))
              (model-meta (pi-cfg-ref config 'model-meta))
-             (api-key (pi-cfg-ref config 'api-key))
+             (api-key (if (equal? (pi-cfg-ref config 'provider) "gfcode-go-cn")
+                        (pi-request-api-key config)
+                        (pi-cfg-ref config 'api-key)
+                      ) ;if
+             ) ;api-key
              (proxy-url (pi-cfg-ref config 'proxy-url))
              (base-url
                (cond ((pi-model-metadata? model-meta) (pi-model-metadata-base-url model-meta))

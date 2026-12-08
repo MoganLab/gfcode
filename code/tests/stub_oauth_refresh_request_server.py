@@ -18,7 +18,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler API)
         length = int(self.headers.get("content-length") or 0)
-        self.rfile.read(length)
+        payload = self.rfile.read(length)
+        if self.path == '/api/v1/oauth2/token':
+            self._send(200, {'access_token': 'B', 'refresh_token': 'rotated', 'expires_in': 3600})
+            return
+        model = json.loads(payload).get('model', '')
+        if model in ('go-openai', 'go-anthropic'):
+            key = self.headers.get('x-api-key') or self.headers.get('Authorization', '')
+            if model == 'go-anthropic':
+                self._send(200, {'id': 'msg-test', 'type': 'message', 'role': 'assistant',
+                                 'model': model, 'stop_reason': 'end_turn',
+                                 'content': [{'type': 'text', 'text': key}],
+                                 'usage': {'input_tokens': 1, 'output_tokens': 1}})
+            else:
+                self._send(200, {'id': 'chat-test', 'model': model, 'choices': [{
+                    'message': {'role': 'assistant', 'content': key}, 'finish_reason': 'stop'}]})
+            return
         if self.headers.get("Authorization") != "Bearer stub-access-token-2":
             self._send(401, {"error": {"message": "expired access token"}})
             return

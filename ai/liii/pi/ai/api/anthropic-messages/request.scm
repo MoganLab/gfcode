@@ -16,6 +16,7 @@
     (liii time)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai keyring)
     (liii pi ai message)
     (liii pi ai api anthropic-messages core)
     (liii pi ai api anthropic-messages thinking)
@@ -146,7 +147,12 @@
              ) ;anthropic-request
       (let*-values (((model-id) (pi-cfg-ref config 'model-id))
                     ((model-meta) (pi-cfg-ref config 'model-meta))
-                    ((api-key) (pi-cfg-ref config 'api-key))
+                    ((api-key)
+                     (if (equal? (pi-cfg-ref config 'provider) "gfcode-go-cn")
+                       (pi-request-api-key config)
+                       (pi-cfg-ref config 'api-key)
+                     ) ;if
+                    ) ;
                     ((proxy-url) (pi-cfg-ref config 'proxy-url))
                     ((settings) (pi-cfg-ref config 'settings))
                     ((provider) (pi-cfg-ref config 'provider))

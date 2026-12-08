@@ -145,6 +145,75 @@
   (process-kill proc)
 ) ;let*
 
+;; 用回环服务回显真正收到的认证头，而不是断言配置快照。
+
+(define (go-model cfg model api host)
+  (pi-cfg-merge cfg
+    (list (cons 'model-id model)
+      (cons 'provider-api api)
+      (cons 'model-meta (pi-model-metadata model model "gfcode-go-cn" host 4096 128))
+    ) ;list
+  ) ;pi-cfg-merge
+) ;define
+
+(define (go-header cfg)
+  (response-text (pi-request-provider "gfcode-go-cn"
+                   cfg
+                   (list (pi-user-message "test"))
+                   #f
+                   '()
+                   10
+                 ) ;pi-request-provider
+  ) ;response-text
+) ;define
+
+(let* ((proc (process-spawn (list "python3" stub-file) :stdout 'pipe))
+       (host
+         (string-append "http://127.0.0.1:"
+           (number->string (parse-port-line (process-read-line proc)))
+         ) ;string-append
+       ) ;host
+      ) ;
+  (dynamic-wind
+    (lambda ()
+      (pi-save-auth-oauth! "gfcode-go-cn"
+        "A"
+        "refresh"
+        (+ (pi-current-time-millis) 3600000)
+        host
+        TMP-DIR
+      ) ;pi-save-auth-oauth!
+    ) ;lambda
+    (lambda ()
+      (let* ((session
+               (pi-sync-oauth-refresh-hook
+                 (make-pi-config
+                   :provider   "gfcode-go-cn"
+                   :config-dir TMP-DIR
+                   :api-key    "A"
+                   :extras
+                   (list (cons 'request-key (lambda (cfg) "static-key")))
+                 ) ;make-pi-config
+                 '()
+               ) ;pi-sync-oauth-refresh-hook
+             ) ;session
+             (first (go-model session "go-openai" "openai-completions" host))
+             (second (go-model first "go-anthropic" "anthropic-messages" host))
+            ) ;
+        (check (go-header first) => "Bearer A")
+        (check (go-header second) => "A")
+        (check ((pi-cfg-ref first 'refresh-oauth-key) first "A") => "B")
+        (check (go-header first) => "Bearer B")
+        (check (go-header (go-model first "go-anthropic" "anthropic-messages" host))
+          =>
+          "B"
+        ) ;check
+      ) ;let*
+    ) ;lambda
+    (lambda () (process-kill proc))
+  ) ;dynamic-wind
+) ;let*
+
 (rmtree TMP-DIR)
 
 (check-report)
