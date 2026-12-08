@@ -47,8 +47,32 @@
     (liii gfsh scoop)
     (liii gfsh type)
   ) ;import
-  (export command-parse-args command-standard-path-executable eval-command-query)
+  (export command-parse-args command-standard-path-executable eval-command-query
+    command-standard-head command-not-found?
+  ) ;export
   (begin
+
+    ;; 判定命令头是否为裸名（无路径分隔符、非 Windows 盘符前缀）。
+    ;; 与 resolve.scm 的 bare-command-name? 语义一致，复用 lookup 的
+    ;; path-with-dir?（已导出），避免重复实现跨平台判断。
+    (define (bare-head? head)
+      (and (string? head) (not (path-with-dir? head)))
+    ) ;define
+
+    ;; 裸名命令在 PATH 中无可执行文件时判定为未找到。命中会经 resolve
+    ;; 解析为绝对路径（此时 head 已带路径、bare-head? 为 #f），故此处
+    ;; 只需对仍为裸名的 head 查一次 PATH：落空即报 command not found + 127，
+    ;; 对齐 bash 语义，避免把底层 CreateProcess 的 -2（无符号 4294967294）
+    ;; 原样抛给上层。
+    (define (command-not-found? head)
+      (and (bare-head? head) (null? (find-executables-in-path head #f)))
+    ) ;define
+
+    ;; -p 兜底：当前 PATH 落空时改用平台标准 PATH 解析出的绝对路径作命令头；
+    ;; 未启用 -p、已含路径或标准 PATH 也落空时返回 #f，交常规解析。
+    (define (command-standard-head head p?)
+      (and p? (command-not-found? head) (command-standard-path-executable head))
+    ) ;define
 
     (define *command-usage* "command: usage: command [-pVv] command [arg ...]")
 

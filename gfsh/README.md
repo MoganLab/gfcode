@@ -51,6 +51,7 @@ gfsh/
 │       ├── exit.scm           # (liii gfsh exit) exit 内建（异常实现非局部跳转）
 │       ├── redirect-entry.scm # (liii gfsh redirect-entry) 重定向作用域栈的单帧条目（record）
 │       ├── opts.scm           # (liii gfsh opts) opts plist 纯工具（取值/查询/子集/合并/模式映射/超时）
+│       ├── expand.scm         # (liii gfsh expand) 命令替换与参数展开（带 ev 回调，破展开↔求值环）
 │       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
 │       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
 │       ├── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱
