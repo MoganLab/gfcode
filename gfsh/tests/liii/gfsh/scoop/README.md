@@ -31,7 +31,7 @@ Windows 上常用 GNU/Unix 命令常由 [scoop](https://scoop.sh) 的 main bucke
 
 - 仅 Windows 生效，非 Windows 平台恒返回 #f（这些命令在 Unix 上通常随系统提供）。
 - 命令→包映射取自 scoop main bucket 的实际 manifest（gawk/file/sed/grep/
-  gzip/make/diffutils/patch/wget/curl/tar/jq/less/ripgrep/uutils-findutils/
+  gzip/make/diffutils/patch/wget/which/curl/tar/jq/less/ripgrep/uutils-findutils/
   uutils-coreutils），只列实际存在的包，不臆造。
 - `find` 不在此表：它由 `(liii gfsh resolve)` 的专用提示
   `sh-find-resolution-message` 处理（含 "Windows native find.exe is
