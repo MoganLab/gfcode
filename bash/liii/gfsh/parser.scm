@@ -88,11 +88,30 @@
       ) ;let
     ) ;define
 
-    (define (parse-word-elements str)
+    ;; bash 波浪号展开：仅在词首（pos=0）的 ~ 触发。
+    ;; 支持 ~ 与 ~/rest；~user 需 getpwnam 查找，gfsh 不支持，
+    ;; 不命中即保留为字面量（与 bash 中该用户不存在时一致）。
+    ;; 引号内 ~ 不展开：lexer 的 STRING 走 parse-word-elements 时
+    ;; 传 tilde?=#f（与 bash 一致），WORD 传 #t。单引号产 SQUOTE
+    ;; 不经此函数，天然不展开。
+    (define (tilde-prefix? str pos tilde?)
+      (and tilde?
+        (= pos 0)
+        (char=? (string-ref str pos) #\~)
+        (or (= (string-length str) 1) (char=? (string-ref str (+ pos 1)) #\/))
+      ) ;and
+    ) ;define
+
+    (define (parse-word-elements str tilde?)
       (let ((len (string-length str)))
         (let loop
           ((pos 0) (acc '()))
           (cond ((>= pos len) (reverse acc))
+                ((tilde-prefix? str pos tilde?)
+                 ;; ~ 展开成节点；~/rest 中的 /rest 仍走后续 lit 段拼接，
+                 ;; 多段时由 parse-word-or-string 自然包成 sh-concat。
+                 (loop (+ pos 1) (cons (list 'sh-tilde) acc))
+                ) ;
                 ((and (char=? (string-ref str pos) #\$)
                    (< (+ pos 1) len)
                    (char=? (string-ref str (+ pos 1)) #\()
@@ -141,8 +160,17 @@
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
          ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
-         ((STRING WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
-          (let ((elems (parse-word-elements val)))
+         ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
+         ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
+          (let ((elems (parse-word-elements val #t)))
+            (cond ((null? elems) "")
+                  ((null? (cdr elems)) (car elems))
+                  (else (cons 'sh-concat elems))
+            ) ;cond
+          ) ;let
+         ) ;
+         ((STRING)
+          (let ((elems (parse-word-elements val #f)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
                   (else (cons 'sh-concat elems))

@@ -185,4 +185,17 @@
   "for x in $(seq 1 10); do echo $x; done"
 ) ;check
 
+;; sh-tilde 还原为 ~（与 bash->sh-stem 往返一致）
+(check (sh-stem->bash '(cd (sh-tilde))) => "cd ~")
+(check
+  (sh-stem->bash '(cd (sh-concat (sh-tilde) "/git")))
+  =>
+  "cd ~/git"
+) ;check
+(check
+  (sh-stem->bash '(ls (sh-concat (sh-tilde) "/a/b")))
+  =>
+  "ls ~/a/b"
+) ;check
+
 (check-report)

@@ -56,6 +56,7 @@
       (let ((op (car node)) (args (cdr node)))
         (case op
          ((sh-ref) (string-append "$" (car args)))
+         ((sh-tilde) "~")
          ((sh-concat) (apply string-append (map format-concat-item args)))
          ((sh-cmd) (string-append "$(" (sh-stem->bash (car args)) ")"))
          (else (error "unknown arg node" node))
