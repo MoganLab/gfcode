@@ -6,11 +6,13 @@
 
 (define-library (liii pi app interactive views thinking)
   (export make-thinking-card thinking-card-append-line!
-    thinking-card-set-hidden! thinking-card? thinking-card-component?
+    thinking-card-set-hidden! thinking-card-toggle-hidden! thinking-card?
+    thinking-card-component?
   ) ;export
   (import (scheme base)
     (liii list)
     (liii tui component)
+    (liii tui mouse)
     (liii pi app interactive views cache)
     (liii pi app interactive views theme)
     (liii pi app interactive views wrap)
@@ -70,7 +72,20 @@
                    (%make-render-cache #f '())
                  ) ;%make-thinking-card
              ) ;st
-             (card (make-component :render (lambda (self width) (%render-thinking-card st width)))
+             (card
+               (make-component
+                 :render (lambda (self width) (%render-thinking-card st width))
+                 :handle-mouse
+                 (lambda (self ev)
+                   (if (and (mouse-event-click? ev) (eq? (mouse-event-button ev) 'left))
+                     (begin
+                       (%thinking-card-hidden-set! st (not (%thinking-card-hidden st)))
+                       #t
+                     ) ;begin
+                     #f
+                   ) ;if
+                 ) ;lambda
+               ) ;make-component
              ) ;card
             ) ;
         (component-data-set! card st)
@@ -83,6 +98,13 @@
         (%thinking-card-lines-set! st
           (append (%thinking-card-lines st) (list (sanitize-display-text line)))
         ) ;%thinking-card-lines-set!
+      ) ;let
+    ) ;define
+
+    ;; 鼠标左键点击切换思考卡片折叠状态。
+    (define (thinking-card-toggle-hidden! card)
+      (let ((st (component-data card)))
+        (%thinking-card-hidden-set! st (not (%thinking-card-hidden st)))
       ) ;let
     ) ;define
 
