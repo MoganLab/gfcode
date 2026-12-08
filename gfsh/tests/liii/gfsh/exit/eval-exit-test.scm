@@ -16,12 +16,15 @@
 ;; 不返回。抛出 gfsh-exit 异常携带退出码，由 shell 边界捕获。
 ;; 退出码语义：无参数→0；N→N mod 256；非数字参数→2。
 
-(import (scheme base) (scheme write) (scheme file)
+(import (scheme base)
+  (scheme write)
+  (scheme file)
   (liii check)
   (liii os)
   (liii gfsh eval)
   (liii gfsh state)
-  (liii gfsh parser))
+  (liii gfsh parser)
+) ;import
 (check-set-mode! 'report-failed)
 
 ;; 基础：exit N 返回 N，后续命令不执行（sh-stem 参数一律为 string 字面量）
@@ -42,13 +45,23 @@
 
 ;; 子 shell 隔离：( exit 42 ) 不外泄，外部继续
 (check (sh-stem-eval '(gfsh (exit "42"))) => 42)
-(check (sh-stem-eval '(sh-seq (gfsh (exit "42")) (echo "after"))) => 0)
-(check (sh-stem-eval '(sh-and (gfsh (exit "42")) (echo "after"))) => 42)
+(check
+  (sh-stem-eval '(sh-seq (gfsh (exit "42")) (echo "after")))
+  =>
+  0
+) ;check
+(check
+  (sh-stem-eval '(sh-and (gfsh (exit "42")) (echo "after")))
+  =>
+  42
+) ;check
 
 ;; 命令替换隔离：$(exit 42) 产出空字符串
 (check
-  (sh-stem-eval '(sh-out "tmp_exit_subst.txt"
-                   (printf (sh-concat "[" (sh-cmd (exit "42")) "]"))))
+  (sh-stem-eval
+    '(sh-out "tmp_exit_subst.txt"
+       (printf (sh-concat "[" (sh-cmd (exit "42")) "]")))
+  ) ;sh-stem-eval
   =>
   0
 ) ;check
@@ -67,11 +80,7 @@
 (check (sh-stem-eval (bash->sh-stem "( exit 42 ); echo after")) => 0)
 
 ;; type exit 报告为 shell builtin（type.scm 的 *type-builtins* 含 exit）
-(check
-  (sh-stem-eval '(sh-out "tmp_exit_type.txt" (type "exit")))
-  =>
-  0
-) ;check
+(check (sh-stem-eval '(sh-out "tmp_exit_type.txt" (type "exit"))) => 0)
 (when (file-exists? "tmp_exit_type.txt")
   (call-with-input-file "tmp_exit_type.txt"
     (lambda (p) (check (read-line p) => "exit is a shell builtin"))
