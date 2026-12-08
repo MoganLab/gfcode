@@ -134,6 +134,7 @@
                   ) ;redirect-opts
             opts
           ) ;append
+          ev
         ) ;eval-pipe-outer-opts
         opts
       ) ;if

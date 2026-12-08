@@ -56,6 +56,7 @@ gfsh/
 │       ├── redirect-scope.scm # (liii gfsh redirect-scope) 重定向作用域栈（共享 fd 语义）
 │       ├── redirect.scm      # (liii gfsh redirect) 节点→流选项纯映射（> >> 2> 2>&1 < <<）
 │       ├── pipe.scm          # (liii gfsh pipe) 内存管道逐级串联（pipefail 语义，带 ev 回调）
+│       ├── job.scm           # (liii gfsh job) 后台任务（sh-bg 异步派生 + 僵尸回收）
 │       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
 │       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
 │       ├── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱

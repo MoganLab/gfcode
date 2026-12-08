@@ -24,7 +24,6 @@
     (liii string)
     (liii subprocess)
     (liii subprocess run)
-    (srfi srfi-1)
     (liii gfsh builtin)
     (liii gfsh state)
     (liii gfsh resolve)
@@ -38,6 +37,7 @@
     (liii gfsh redirect-scope)
     (liii gfsh redirect)
     (liii gfsh pipe)
+    (liii gfsh job)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -90,42 +90,6 @@
             (loop (cdr cur) (sh-stem-eval-with-opts body opts))
           ) ;begin
         ) ;if
-      ) ;let
-    ) ;define
-
-    ;; 后台进程表：每次派生前回收已结束进程并 close 释放句柄，
-    ;; 避免僵尸进程累积（spec 4.4 宿主统一管理生命周期）。
-    (define *bg-processes* '())
-
-    (define (reap-bg-processes!)
-      (set! *bg-processes*
-        (filter
-          (lambda (p) (if (process-poll p) (begin (process-close p) #f) #t))
-          *bg-processes*
-        ) ;filter
-      ) ;set!
-    ) ;define
-
-    ;; sh-bg：简单命令直接异步派生；组合子（spec 4.4 的 A && B &）
-    ;; 序列化为 stem 交给 gf sh 子进程整体后台执行，不再展开阶段崩溃。
-    (define (eval-bg cmd opts)
-      (reap-bg-processes!)
-      (let ((full-cmd
-              (cond
-               ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
-                (cons (sh-resolve-command-head (symbol->string (car cmd)))
-                  (expand-arg-list (cdr cmd) sh-stem-eval)
-                ) ;cons
-               ) ;
-               ((and (pair? cmd) (sh-special-form? (car cmd)))
-                (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
-               ) ;
-               (else (error 'value-error "gfsh: sh-bg 操作数必须是命令节点" cmd))
-              ) ;cond
-            ) ;full-cmd
-           ) ;
-        (set! *bg-processes* (cons (process-spawn full-cmd) *bg-processes*))
-        0
       ) ;let
     ) ;define
 
@@ -221,7 +185,7 @@
          ) ;
          ((sh-set) (sh-var-set! (car args) (cadr args)) 0)
          ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
-         ((sh-bg) (eval-bg (car args) opts))
+         ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
          ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
          ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
          ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
