@@ -9,7 +9,8 @@
 ;; 参数
 ;; ----
 ;; 成员 : pair?
-;; 简单命令，或被 sh-out/sh-append/sh-err/sh-in 包裹的简单命令。
+;; 简单命令，或被 sh-out/sh-append/sh-err/sh-in 包裹的简单命令；
+;; sh-group 分组成员见 sh-pipe-group-test.scm。
 ;;
 ;; 返回值
 ;; -----
@@ -18,7 +19,7 @@
 ;; 成员 2> f 的 stderr 落盘、不直通终端；成员 < f / heredoc 的输入来自
 ;; 文件或字符串而非上游管道；管道外层 2> / < 作为缺省下发给每一级，
 ;; 成员自带的同名重定向优先；同一目标文件被多级写入时首级截断、其余追加。
-;; 成员内层为组合子（sh-and 等）时抛 value-error。
+;; 成员内层为组合子（sh-and 等，sh-group 除外）时抛 value-error。
 
 (import (scheme base)
   (scheme file)

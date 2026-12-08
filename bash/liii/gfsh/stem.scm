@@ -248,6 +248,9 @@
          ) ;
          ((sh-list) (string-join (map format-arg-string args) " "))
          ((gfsh) (string-append "( " (string-join (map sh-stem->bash args) "; ") " )"))
+         ((sh-group)
+          (string-append "{ " (string-join (map sh-stem->bash args) "; ") "; }")
+         ) ;
          ((gf) (format-simple-command "gf" args))
          ((env) (format-env-args args))
          (else (format-simple-command (symbol->string op) args))

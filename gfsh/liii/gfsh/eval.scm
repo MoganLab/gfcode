@@ -168,6 +168,19 @@
       (and (bare-head? head) (null? (find-executables-in-path head #f)))
     ) ;define
 
+    (define (remove-stdout-opts opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) (reverse acc))
+         ((memq (car rem) '(:stdout :stdout-mode)) (loop (cddr rem) acc))
+         (else
+           (loop (cddr rem) (cons (cadr rem) (cons (car rem) acc)))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (eval-external-command full-cmd opts)
       (let ((head (and (pair? full-cmd) (car full-cmd))))
         (cond
@@ -193,8 +206,26 @@
                  code
                ) ;let-values
               ) ;
+              ;; 复合命令已在内存中收集 stdout：捕获并回显，不能重复写盘。
+              ((and (current-builtin-output-port) (opts-has? opts2 :stdout))
+               (let ((capture-opts (scope-stream-opts (append (remove-stdout-opts opts2) (list :stdout 'capture)))
+                     ) ;capture-opts
+                    ) ;
+                 (let-values (((out err code) (%run-stdio full-cmd capture-opts)))
+                   (display out)
+                   code
+                 ) ;let-values
+               ) ;let
+              ) ;
               ((or (opts-has? opts2 :stdout) (opts-has? opts2 :stderr))
-               (apply run (cons full-cmd opts2))
+               ;; 用 %run-stdio 而非 run：run 会重建 opts 并丢弃
+               ;; :stdout-mode/:stderr-mode，追加模式（>> 与分组内共享 fd
+               ;; 的后续命令）会退化成截断写。
+               (let ((stdio-opts (scope-stream-opts (inherit-unspecified-streams opts2))))
+                 (let-values (((out err code) (%run-stdio full-cmd stdio-opts)))
+                   code
+                 ) ;let-values
+               ) ;let
               ) ;
               (else
                 (apply run (cons full-cmd (append opts2 (list :stdout 'tee :stderr 'tee))))
@@ -210,8 +241,16 @@
       (let ((expanded-args (expand-arg-list args)))
         (case cmd-sym
          ((cd) (eval-cd expanded-args))
-         ((echo) (eval-builtin-with-opts (lambda () (eval-echo expanded-args)) opts))
-         ((type) (eval-builtin-with-opts (lambda () (eval-type expanded-args)) opts))
+         ((echo)
+          (eval-builtin-with-opts (lambda () (eval-echo expanded-args))
+            (builtin-scope-opts opts)
+          ) ;eval-builtin-with-opts
+         ) ;
+         ((type)
+          (eval-builtin-with-opts (lambda () (eval-type expanded-args))
+            (builtin-scope-opts opts)
+          ) ;eval-builtin-with-opts
+         ) ;
          ((true noop) 0)
          ((false) 1)
          (else
@@ -410,6 +449,143 @@
       ) ;let
     ) ;define
 
+    ;; 重定向作用域栈（最内层在前）：每帧登记本层重定向节点引入的文件目标
+    ;; 及其是否已落盘。bash 里 { A; B; } 2> f 在重定向建立时就打开（截断）
+    ;; 目标，整组共享同一个已打开的 fd；而 gfsh 逐条命令独立派生——若每条都
+    ;; 按 2> 的截断模式重新打开同一文件，后一条会抹掉前一条的输出（顺序相关
+    ;; 异常）。故在作用域入口按模式预置目标，并记下已落盘的目标，其后的同目标
+    ;; 命令改用追加模式。
+    ;; 查找只认「声明该目标的最内层帧」，故命令自带的重定向会遮蔽外层同目标，
+    ;; 与 bash「靠后写的重定向独立生效」一致。
+    (define %redirect-frames '())
+
+    ;; 本层重定向引入的文件目标及是否覆盖写（> / 2> 为 truncate，>> 为 append）。
+    (define (redirect-scope-targets opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) (reverse acc))
+         ((and (opts-mode-key (car rem)) (string? (cadr rem)))
+          (loop (cddr rem)
+            (cons
+              (cons (cadr rem) (not (eq? (opts-ref opts (opts-mode-key (car rem))) 'append)))
+              acc
+            ) ;cons
+          ) ;loop
+         ) ;
+         (else (loop (cddr rem) acc))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (call-with-redirect-frame targets thunk)
+      (let ((saved %redirect-frames))
+        (dynamic-wind
+          (lambda ()
+            ;; 覆盖写目标在重定向建立时即截断（bash 在此刻打开 fd），
+            ;; 组内后续命令一律追加，整组内容不互相覆盖。
+            (for-each
+              (lambda (t) (when (cdr t) (path-write-text (car t) "")))
+              targets
+            ) ;for-each
+            (set! %redirect-frames
+              (cons
+                (map (lambda (t) (cons (car t) (cdr t))) targets)
+                %redirect-frames
+              ) ;cons
+            ) ;set!
+          ) ;lambda
+          thunk
+          (lambda () (set! %redirect-frames saved))
+        ) ;dynamic-wind
+      ) ;let
+    ) ;define
+
+    ;; 目标在当前作用域内是否已落盘（只看声明它的最内层帧）。
+    (define (redirect-target-written? target)
+      (let loop
+        ((frames %redirect-frames))
+        (and (pair? frames)
+          (let ((entry (assoc target (car frames))))
+            (if entry (cdr entry) (loop (cdr frames)))
+          ) ;let
+        ) ;and
+      ) ;let
+    ) ;define
+
+    ;; 登记目标已落盘（同样只标记声明它的最内层帧）。
+    (define (note-redirect-target! target)
+      (let loop
+        ((frames %redirect-frames))
+        (when (pair? frames)
+          (let ((entry (assoc target (car frames))))
+            (if entry (set-cdr! entry #t) (loop (cdr frames)))
+          ) ;let
+        ) ;when
+      ) ;let
+    ) ;define
+
+    (define (note-opts-targets! opts)
+      (for-each note-redirect-target! (opts-file-targets opts))
+    ) ;define
+
+    ;; opts 中当前作用域已落盘的文件目标改追加模式（共享 fd 语义）。
+    ;; 其余选项原样透传，不做合并或剔除；逐对 append 保序累加，末尾直接返回
+    ;; acc（若再 reverse 会把 key/value 倒位，产出底层认不出的坏 plist）。
+    (define (opts-append-written opts)
+      (let loop
+        ((rem opts) (acc '()))
+        (cond
+         ((or (null? rem) (null? (cdr rem))) acc)
+         ((and (opts-mode-key (car rem))
+            (string? (cadr rem))
+            (redirect-target-written? (cadr rem))
+          ) ;and
+          (loop (cddr rem)
+            (append acc (list (car rem) (cadr rem) (opts-mode-key (car rem)) 'append))
+          ) ;loop
+         ) ;
+         (else
+           (loop (cddr rem) (append acc (list (car rem) (cadr rem))))
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 子进程派生前按作用域调整流选项，并登记本次实际落盘的目标。
+    (define (scope-stream-opts opts)
+      (let ((adjusted (opts-append-written opts)))
+        (note-opts-targets! adjusted)
+        adjusted
+      ) ;let
+    ) ;define
+
+    ;; 内建命令只有 :stdout 会真正打开文件（且仅在没有共享输出端口时）；
+    ;; 内建错误信息直接写 *stderr*，不经 :stderr 重定向，故不登记 stderr 目标。
+    (define (builtin-scope-opts opts)
+      (if (current-builtin-output-port)
+        opts
+        (let ((adjusted (opts-append-written opts)))
+          (let ((out (opts-ref adjusted :stdout)))
+            (when (string? out)
+              (note-redirect-target! out)
+            ) ;when
+          ) ;let
+          adjusted
+        ) ;let
+      ) ;if
+    ) ;define
+
+    ;; 未显式指定的流补 'inherit，对齐 run 的缺省（run 重建 opts 时会给未指定
+    ;; 的 stdout/stderr 补 'inherit；%run-values 的缺省是 'capture，直接换用会
+    ;; 把另一路输出吞掉）。
+    (define (inherit-unspecified-streams opts)
+      (append opts
+        (if (opts-has? opts :stdout) '() (list :stdout 'inherit))
+        (if (opts-has? opts :stderr) '() (list :stderr 'inherit))
+      ) ;append
+    ) ;define
+
     ;; opts 里指向文件的流目标（符号目标如 'stdout/'discard/'tee 不落盘）。
     (define (opts-file-targets opts)
       (let loop
@@ -445,17 +621,27 @@
       ) ;let
     ) ;define
 
-    ;; 展开管道成员：返回 (命令list . 该级重定向opts)。
+    ;; 展开管道成员：返回 (管道级 . 该级重定向opts)。管道级为命令 list
+    ;; （简单命令，由 eval-pipe-stage 交给 %run-values）或 stem 节点
+    ;; （sh-group 分组，由 eval-pipe-stage 在本进程求值）。
     ;; run-pipe 不支持 per-stage 重定向，故在这里把成员自带的重定向
-    ;; 折算成该级 opts，由 eval-pipe-stage 交给 %run-values。
-    ;; 剥完重定向后仍是组合子（sh-and/sh-pipe/gfsh 子 shell 等）无法映射
-    ;; 为单级子进程，明确报可读 value-error，而非在展开阶段抛难读的
-    ;; unknown arg expansion node。
+    ;; 折算成该级 opts。剥完重定向后仍是其他组合子（sh-and/sh-pipe/gfsh
+    ;; 子 shell 等）无法映射为单级子进程，明确报可读 value-error，
+    ;; 而非在展开阶段抛难读的 unknown arg expansion node。
     (define (pipe-member->stage c)
       (let ((cmd (unwrap-redirects c)) (redir-opts (pipe-member-redirect-opts c)))
         (cond
          ((symbol? cmd)
           (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+         ) ;
+         ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
+         ;; 序列化后交给 gf sh 子进程（同 sh-bg 的组合子处理），分组内
+         ;; cd/变量变更不外泄，整组 stdout 作为该级输出喂下游。
+         ((and (pair? cmd) (eq? (car cmd) 'sh-group))
+          (cons
+            (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
+            redir-opts
+          ) ;cons
          ) ;
          ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
           (cons
@@ -473,7 +659,7 @@
     (define (sh-special-form? sym)
       (memq sym
         '(sh-and sh-or sh-seq sh-not sh-if sh-pipe sh-bg sh-set sh-for sh-out
-           sh-append sh-err sh-in gfsh env noop)
+           sh-append sh-err sh-in sh-group gfsh env noop)
       ) ;memq
     ) ;define
 
@@ -493,7 +679,8 @@
                          (list :timeout timeout :stdout 'capture :stderr 'tee)
                        ) ;append
              ) ;defaults
-             (run-opts (merge-opts stage-opts defaults))
+             ;; 逐级派生同样受分组作用域约束：外层分组已写过该目标时改追加。
+             (run-opts (scope-stream-opts (merge-opts stage-opts defaults)))
             ) ;
         (let-values (((out err code) (apply %run-values (cons cmd-list run-opts))))
           (cons (if stdout-set? "" out) code)
@@ -542,10 +729,12 @@
             (begin
               (cond
                ((string? out)
-                (if (eq? (opts-ref opts :stdout-mode) 'append)
+                ;; 外层重定向已在作用域入口截断过目标，末尾输出统一追加。
+                (if (or (eq? (opts-ref opts :stdout-mode) 'append) (redirect-target-written? out))
                   (path-append-text out last-text)
                   (path-write-text out last-text)
                 ) ;if
+                (note-redirect-target! out)
                ) ;
                ((eq? out 'discard) #f)
                (else (display last-text))
@@ -678,8 +867,58 @@
       ) ;let*
     ) ;define
 
+    ;; 整组在内存端口收集输出，结束时一次写盘。内建与外部命令共享
+    ;; 当前端口，避免 Windows 上文件端口与子进程各自偏移造成输出覆盖。
+    (define (eval-compound-with-output-port cmd opts)
+      (let* ((out (opts-ref opts :stdout))
+             ;; 当前作用域已写过该目标时改追加，避免抹掉同组前一条命令的输出。
+             (mode (if (redirect-target-written? out) 'append (opts-ref opts :stdout-mode)))
+             (port #f)
+             (original #f)
+            ) ;
+        (dynamic-wind (lambda ()
+                        (set! port (open-output-string))
+                        (set! original (current-output-port))
+                        (set! (current-output-port) port)
+                      ) ;lambda
+          (lambda ()
+            (parameterize ((current-builtin-output-port port))
+              (let ((code (sh-stem-eval-with-opts cmd opts)) (text (get-output-string port)))
+                (if (eq? mode 'append) (path-append-text out text) (path-write-text out text))
+                (note-redirect-target! out)
+                code
+              ) ;let
+            ) ;parameterize
+          ) ;lambda
+          (lambda () (set! (current-output-port) original) (close-output-port port))
+        ) ;dynamic-wind
+      ) ;let*
+    ) ;define
+
+    (define (redirect-compound? cmd op new-opts)
+      (and (pair? cmd)
+        (memq (car cmd) '(sh-seq sh-group sh-and sh-or sh-not sh-if gfsh sh-for))
+        (memq op '(sh-out sh-append))
+        (string? (opts-ref new-opts :stdout))
+      ) ;and
+    ) ;define
+
     (define (eval-redirect op args opts)
-      (sh-stem-eval-with-opts (cadr args) (append (redirect-opts op (car args)) opts))
+      (let* ((cmd (cadr args))
+             (own-opts (redirect-opts op (car args)))
+             (new-opts (append own-opts opts))
+            ) ;
+        ;; 本层重定向引入的文件目标开启新作用域：命令自带的重定向遮蔽外层
+        ;; 同目标（bash 语义），外层共享 fd 的追加记录不受其影响。
+        (call-with-redirect-frame (redirect-scope-targets own-opts)
+          (lambda ()
+            (if (redirect-compound? cmd op new-opts)
+              (eval-compound-with-output-port cmd new-opts)
+              (sh-stem-eval-with-opts cmd new-opts)
+            ) ;if
+          ) ;lambda
+        ) ;call-with-redirect-frame
+      ) ;let*
     ) ;define
 
     ;; 安全检查只在公开入口（sh-stem-eval）做一次性全树扫描；
@@ -693,7 +932,7 @@
       (let ((op (car stem)) (args (cdr stem)))
         (case op
          ((noop) 0)
-         ((sh-seq) (eval-seq args opts))
+         ((sh-seq sh-group) (eval-seq args opts))
          ((sh-and) (eval-and args opts))
          ((sh-or) (eval-or args opts))
          ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))

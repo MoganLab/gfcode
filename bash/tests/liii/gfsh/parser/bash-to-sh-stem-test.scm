@@ -178,6 +178,41 @@
 (check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
 (check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
 
+;; 4.8 当前 shell 命令分组：保留 sh-group 边界，不隔离 cwd 或变量
+(check (bash->sh-stem "{ cd /tmp; pwd; }") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{echo one;echo two;}")
+  =>
+  '(sh-group (echo "one") (echo "two"))
+) ;check
+(check (bash->sh-stem "{ echo one; } && { echo two; }")
+  =>
+  '(sh-and (sh-group (echo "one")) (sh-group (echo "two")))
+) ;check
+(check (bash->sh-stem "! { false; } || echo fallback")
+  =>
+  '(sh-or (sh-not (sh-group (false))) (echo "fallback"))
+) ;check
+(check (bash->sh-stem "{ echo a; echo b; } > out.txt")
+  =>
+  '(sh-out "out.txt" (sh-group (echo "a") (echo "b")))
+) ;check
+(check (bash->sh-stem "{\n cd /tmp\n pwd\n}") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{ { echo inner; }; }")
+  =>
+  '(sh-group (sh-group (echo "inner")))
+) ;check
+(check (bash->sh-stem "{ echo a; echo b; } >> out.txt")
+  =>
+  '(sh-append "out.txt" (sh-group (echo "a") (echo "b")))
+) ;check
+(check (bash->sh-stem "{ cat; } < in.txt")
+  =>
+  '(sh-in "in.txt" (sh-group (cat)))
+) ;check
+(check-catch 'value-error (bash->sh-stem "{ echo one;"))
+(check-catch 'value-error (bash->sh-stem "{ echo one }"))
+(check-catch 'value-error (bash->sh-stem "{ true; } trailing"))
+
 ;; 4.9 for 循环
 (check (bash->sh-stem "for x in a b c; do echo $x; done")
   =>

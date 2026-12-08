@@ -80,6 +80,7 @@ bash/
 | `A \|\| B` | `(sh-or A B)` | 短路或，前项失败才执行后项 |
 | `A ; B` | `(sh-seq A B)` | 顺序执行全部命令，取末条结果 |
 | `A \| B` | `(sh-pipe A B)` | 管道连接 |
+| `{ A; B; }` | `(sh-group A B)` | 当前 shell 命令分组，保留 cd 与变量变更 |
 | `if A; then B; else C; fi` | `(sh-if A B C)` | 条件分支 |
 | `! A` | `(sh-not A)` | 逻辑非，反转命令退出码 |
 
@@ -97,6 +98,7 @@ bash/
 | `! true` | `(sh-not (true))` |
 
 约定：
+- `sh-group` 顺序执行一个及以上命令并返回末条退出码，不创建子 shell；`}` 前必须有 `;` 或换行，支持嵌套及整组重定向；
 - 组合子（`sh-and`、`sh-or`、`sh-seq`、`sh-pipe`、`sh-if`、`sh-not`）以 symbol 出现在操作符位置；
 - `sh-if` 始终三元，固定为「条件 / then / else」。Bash 中缺省 else 分支时用原语 `(noop)` 占位，表示「什么都不做」；
 - `sh-not` 接受单一命令或 `sh-pipe` 为操作数；Bash 中 `!` 优先级高于 `&&`/`||`、低于管道，例如 `! A && B` 解析为 `(sh-and (sh-not A) B)`；
@@ -258,7 +260,7 @@ Bash 的子shell `( A; B )` 映射为 `(gf "sh" ...)`。
 
 | 类别 | 原语 | 语法作用 |
 | --- | --- | --- |
-| 命令组合 | `sh-and`、`sh-or`、`sh-seq`、`sh-pipe`、`sh-if`、`sh-not` | 命令之间的逻辑与管道连接 |
+| 命令组合 | `sh-and`、`sh-or`、`sh-seq`、`sh-pipe`、`sh-if`、`sh-not`、`sh-group` | 命令之间的逻辑、管道连接与当前 shell 分组 |
 | 重定向 | `sh-out`、`sh-append`、`sh-err`、`sh-in`、`sh-heredoc` | 输入输出重定向与多行内容 |
 | 后台运行 | `sh-bg` | 后台异步执行标记 |
 | 变量与替换 | `sh-set`、`sh-ref`、`sh-concat`、`sh-cmd` | 变量写入、引用、拼接与命令替换 |
