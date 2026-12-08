@@ -35,6 +35,8 @@
   (liii pi ai dispatch)
   (liii pi ai time)
   (liii pi code config oauth-hook)
+  (only (liii pi code config) resolve-pi-config)
+  (liii pi code cli args)
   (liii pi ai auth)
 ) ;import
 
@@ -195,21 +197,19 @@
         host
         TMP-DIR
       ) ;pi-save-auth-oauth!
+      (path-mkdir (path-join TMP-DIR "models/gfcode-go-cn") :parents #t :exist-ok #t)
+      (path-write-text (path-join TMP-DIR "models/gfcode-go-cn/go-openai.json")
+        (string-append "{\"api\":\"openai-completions\",\"baseUrl\":\"" host "\"}")
+      ) ;path-write-text
     ) ;lambda
     (lambda ()
-      (let* ((session
-               (pi-sync-oauth-refresh-hook
-                 (make-pi-config
-                   :provider   "gfcode-go-cn"
-                   :config-dir TMP-DIR
-                   :api-key    "A"
-                   :extras
-                   (list (cons 'request-key (lambda (cfg) "static-key")))
-                 ) ;make-pi-config
-                 '()
-               ) ;pi-sync-oauth-refresh-hook
+      (let* ((session (resolve-pi-config (parse-pi-args '("--provider"
+                                                          "gfcode-go-cn"
+                                                          "--model" "go-openai"))
+                        (list (cons "PI_CODING_AGENT_DIR" TMP-DIR))
+                      ) ;resolve-pi-config
              ) ;session
-             (first (go-model session "go-openai" "openai-completions" host))
+             (first session)
              (second (go-model first "go-anthropic" "anthropic-messages" host))
              (google (go-model first "go-google" "google-generative-ai" host))
             ) ;

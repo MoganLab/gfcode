@@ -27,10 +27,7 @@
       (let ((hook (pi-cfg-ref config 'request-key))
             (oauth-hook (pi-cfg-ref config 'request-oauth-key))
            ) ;
-        (cond ((equal? (pi-cfg-ref config 'provider) "gfcode-go-cn")
-               (and (procedure? oauth-hook) (oauth-hook config))
-              ) ;
-              ((procedure? hook) (hook config))
+        (cond ((procedure? hook) (hook config))
               ((procedure? oauth-hook) (oauth-hook config))
               (else (pi-cfg-ref config 'api-key))
         ) ;cond
@@ -39,9 +36,7 @@
 
     ;; 是否启用 429/403 自动换 key：由扩展是否注入 rotate-key 钩子决定。
     (define (pi-key-rotation? config)
-      (and (not (equal? (pi-cfg-ref config 'provider) "gfcode-go-cn"))
-        (procedure? (pi-cfg-ref config 'rotate-key))
-      ) ;and
+      (procedure? (pi-cfg-ref config 'rotate-key))
     ) ;define
 
     ;; 429/403 后请求换 key：
