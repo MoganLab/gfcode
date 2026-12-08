@@ -36,6 +36,7 @@
     (liii gfsh scoop)
     (liii gfsh exit)
     (liii gfsh redirect-entry)
+    (liii gfsh opts)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -151,40 +152,12 @@
       ) ;let
     ) ;define
 
-    ;; 查询 opts plist 中某 key 的值，未声明返回 #f。
-    (define (opts-ref opts key)
-      (let loop
-        ((rem opts))
-        (cond
-         ((or (null? rem) (null? (cdr rem))) #f)
-         ((eq? (car rem) key) (cadr rem))
-         (else (loop (cddr rem)))
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    ;; 检查 opts plist 中是否已声明某 key。
-    (define (opts-has? opts key)
-      (let loop
-        ((rem opts))
-        (and (pair? rem) (pair? (cdr rem)) (or (eq? (car rem) key) (loop (cddr rem))))
-      ) ;let
-    ) ;define
-
     ;; 执行外部命令：子进程输出尽量直通终端以保留 TTY 颜色与行尾语义。
     ;; - 已显式重定向的流（opts 含 :stdout/:stderr）交由底层 run + opts 处理；
     ;; - 其余情况统一用 tee：子进程 stdout/stderr 既被底层捕获、又回显到
     ;;   父进程对应流。tee 在 TTY、管道、重定向三种场景下都能让输出可见，
     ;;   规避了 list 形式命令在 Windows 伪终端下走 os-call/inherit 时 stdout
     ;;   不直通的问题（见 4_1_ls.sh.stem 在 tmux 内无输出的复现）。
-    ;; 默认子进程超时（秒）：防止外部命令挂起永久阻塞 Agent 后端。
-    ;; 可用 GFSH_TIMEOUT 环境变量覆盖；opts 已声明 :timeout 时不叠加。
-    (define (default-timeout)
-      (let ((v (getenv "GFSH_TIMEOUT")))
-        (if (and v (string->number v)) (string->number v) 3600)
-      ) ;let
-    ) ;define
-
     (define (ensure-timeout opts)
       (if (opts-has? opts :timeout)
         opts
@@ -452,18 +425,6 @@
       (if (redirect-node? node) (unwrap-redirects (caddr node)) node)
     ) ;define
 
-    ;; 取 opts plist 中指定 key 的子集（保持原顺序）。
-    (define (filter-opts opts keys)
-      (let loop
-        ((rem opts) (acc '()))
-        (cond
-         ((or (null? rem) (null? (cdr rem))) (reverse acc))
-         ((memq (car rem) keys) (loop (cddr rem) (cons (cadr rem) (cons (car rem) acc))))
-         (else (loop (cddr rem) acc))
-        ) ;cond
-      ) ;let
-    ) ;define
-
     ;; 重定向节点 → 底层流选项。空设备（/dev/null、NUL）映射来的
     ;; 'discard 对 stdout/stderr 直接可用，stdin 则用底层的 'null。
     (define (stream-opt key target)
@@ -484,32 +445,6 @@
         ) ;merge-redirect-opts
         '()
       ) ;if
-    ) ;define
-
-    ;; opts plist 按键覆盖合并（base 优先，fallback 补缺），保持 base 顺序。
-    ;; 底层 %keyword-value 取首个 key，故不能直接 append 两份 opts：
-    ;; 内层的 :stdout-mode 'append 会串到外层的覆盖写上（bash 里同一 fd
-    ;; 靠后写的重定向生效，AST 里靠后写的在外层）。
-    (define (merge-opts base fallback)
-      (let loop
-        ((rem fallback) (acc base))
-        (cond
-         ((or (null? rem) (null? (cdr rem))) acc)
-         ((opts-has? base (car rem)) (loop (cddr rem) acc))
-         (else
-           (loop (cddr rem) (append acc (list (car rem) (cadr rem))))
-         ) ;else
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    ;; 重定向的主选项 → 模式选项。模式必须跟随主选项一起覆盖，
-    ;; 否则内层的 :stdout-mode 'append 会串到外层的覆盖写上。
-    (define (opts-mode-key key)
-      (cond ((eq? key :stdout) :stdout-mode)
-            ((eq? key :stderr) :stderr-mode)
-            (else #f)
-      ) ;cond
     ) ;define
 
     ;; 按 fd 覆盖合并重定向 opts：base（外层/bash 里靠后写的）优先，
@@ -666,16 +601,6 @@
           adjusted
         ) ;let
       ) ;if
-    ) ;define
-
-    ;; 未显式指定的流补 'inherit，对齐 run 的缺省（run 重建 opts 时会给未指定
-    ;; 的 stdout/stderr 补 'inherit；%run-values 的缺省是 'capture，直接换用会
-    ;; 把另一路输出吞掉）。
-    (define (inherit-unspecified-streams opts)
-      (append opts
-        (if (opts-has? opts :stdout) '() (list :stdout 'inherit))
-        (if (opts-has? opts :stderr) '() (list :stderr 'inherit))
-      ) ;append
     ) ;define
 
     ;; opts 里指向文件的流目标（符号目标如 'stdout/'discard/'tee 不落盘）。
