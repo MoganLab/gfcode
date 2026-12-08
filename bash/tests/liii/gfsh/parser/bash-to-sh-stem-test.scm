@@ -178,6 +178,41 @@
 (check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
 (check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
 
+;; 4.8 当前 shell 命令分组：保留 sh-group 边界，不隔离 cwd 或变量
+(check (bash->sh-stem "{ cd /tmp; pwd; }") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{echo one;echo two;}")
+  =>
+  '(sh-group (echo "one") (echo "two"))
+) ;check
+(check (bash->sh-stem "{ echo one; } && { echo two; }")
+  =>
+  '(sh-and (sh-group (echo "one")) (sh-group (echo "two")))
+) ;check
+(check (bash->sh-stem "! { false; } || echo fallback")
+  =>
+  '(sh-or (sh-not (sh-group (false))) (echo "fallback"))
+) ;check
+(check (bash->sh-stem "{ echo a; echo b; } > out.txt")
+  =>
+  '(sh-out "out.txt" (sh-group (echo "a") (echo "b")))
+) ;check
+(check (bash->sh-stem "{\n cd /tmp\n pwd\n}") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{ { echo inner; }; }")
+  =>
+  '(sh-group (sh-group (echo "inner")))
+) ;check
+(check (bash->sh-stem "{ echo a; echo b; } >> out.txt")
+  =>
+  '(sh-append "out.txt" (sh-group (echo "a") (echo "b")))
+) ;check
+(check (bash->sh-stem "{ cat; } < in.txt")
+  =>
+  '(sh-in "in.txt" (sh-group (cat)))
+) ;check
+(check-catch 'value-error (bash->sh-stem "{ echo one;"))
+(check-catch 'value-error (bash->sh-stem "{ echo one }"))
+(check-catch 'value-error (bash->sh-stem "{ true; } trailing"))
+
 ;; 4.9 for 循环
 (check (bash->sh-stem "for x in a b c; do echo $x; done")
   =>
@@ -245,5 +280,51 @@
 (check (bash->sh-stem "type in") => '(type "in"))
 (check (bash->sh-stem "type do") => '(type "do"))
 (check (bash->sh-stem "type done") => '(type "done"))
+
+;; 4.11 波浪号展开：词首 ~ 标记为 sh-tilde，~/rest 包成 sh-concat
+(check (bash->sh-stem "cd ~") => '(cd (sh-tilde)))
+(check (bash->sh-stem "cd ~/git") => '(cd (sh-concat (sh-tilde) "/git")))
+(check (bash->sh-stem "ls ~/a/b") => '(ls (sh-concat (sh-tilde) "/a/b")))
+(check (bash->sh-stem "echo ~") => '(echo (sh-tilde)))
+;; 引号内 ~ 不展开（lexer 产 STRING/SQUOTE，不走 parse-word-elements）
+(check (bash->sh-stem "echo \"~\"") => '(echo "~"))
+(check (bash->sh-stem "echo '~'") => '(echo "~"))
+;; ~ 不在词首：保留字面量
+(check (bash->sh-stem "echo a~b") => '(echo "a~b"))
+;; ~user 不支持：保留字面量（graceful 降级，与 bash 中该用户不存在时一致）
+(check (bash->sh-stem "cd ~user") => '(cd "~user"))
+(check (bash->sh-stem "cd ~user/git") => '(cd "~user/git"))
+
+;; 4.12 函数定义不支持：name() { ... } 与 function name { ... }
+;; 两种形式均明确报可读 value-error，而非模糊的 "expected word or string token"
+(check-catch 'value-error (bash->sh-stem "demo() { echo hi; }"))
+(check-catch 'value-error (bash->sh-stem "function demo { echo hi; }"))
+(check-catch 'value-error (bash->sh-stem "demo() {\n  echo hi\n}"))
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "demo() { echo hi; }")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+  ) ;check
+) ;let
+(let ((msg
+        (guard
+          (e (#t (if (error-object? e) (error-object-message e) e)))
+          (bash->sh-stem "function demo { echo hi; }")
+          #f
+        ) ;guard
+      ) ;msg
+     ) ;
+  (check msg
+    =>
+    "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+  ) ;check
+) ;let
 
 (check-report)

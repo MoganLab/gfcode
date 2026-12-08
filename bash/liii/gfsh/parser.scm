@@ -88,11 +88,30 @@
       ) ;let
     ) ;define
 
-    (define (parse-word-elements str)
+    ;; bash 波浪号展开：仅在词首（pos=0）的 ~ 触发。
+    ;; 支持 ~ 与 ~/rest；~user 需 getpwnam 查找，gfsh 不支持，
+    ;; 不命中即保留为字面量（与 bash 中该用户不存在时一致）。
+    ;; 引号内 ~ 不展开：lexer 的 STRING 走 parse-word-elements 时
+    ;; 传 tilde?=#f（与 bash 一致），WORD 传 #t。单引号产 SQUOTE
+    ;; 不经此函数，天然不展开。
+    (define (tilde-prefix? str pos tilde?)
+      (and tilde?
+        (= pos 0)
+        (char=? (string-ref str pos) #\~)
+        (or (= (string-length str) 1) (char=? (string-ref str (+ pos 1)) #\/))
+      ) ;and
+    ) ;define
+
+    (define (parse-word-elements str tilde?)
       (let ((len (string-length str)))
         (let loop
           ((pos 0) (acc '()))
           (cond ((>= pos len) (reverse acc))
+                ((tilde-prefix? str pos tilde?)
+                 ;; ~ 展开成节点；~/rest 中的 /rest 仍走后续 lit 段拼接，
+                 ;; 多段时由 parse-word-or-string 自然包成 sh-concat。
+                 (loop (+ pos 1) (cons (list 'sh-tilde) acc))
+                ) ;
                 ((and (char=? (string-ref str pos) #\$)
                    (< (+ pos 1) len)
                    (char=? (string-ref str (+ pos 1)) #\()
@@ -141,8 +160,17 @@
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
          ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
-         ((STRING WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
-          (let ((elems (parse-word-elements val)))
+         ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
+         ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
+          (let ((elems (parse-word-elements val #t)))
+            (cond ((null? elems) "")
+                  ((null? (cdr elems)) (car elems))
+                  (else (cons 'sh-concat elems))
+            ) ;cond
+          ) ;let
+         ) ;
+         ((STRING)
+          (let ((elems (parse-word-elements val #f)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
                   (else (cons 'sh-concat elems))
@@ -156,13 +184,13 @@
     ) ;define
 
     (define (block-terminator? type)
-      (memq type '(THEN ELSE FI DO DONE RPAREN))
+      (memq type '(THEN ELSE FI DO DONE RPAREN RBRACE))
     ) ;define
 
     (define (parse-tokens tokens)
       (let-values (((ast rem) (parse-seq tokens)))
         (unless (null? rem)
-          (error "unexpected trailing tokens" rem)
+          (error 'value-error "gfsh: unexpected trailing tokens" rem)
         ) ;unless
         ast
       ) ;let-values
@@ -264,17 +292,48 @@
       ) ;if
     ) ;define
 
+    ;; 函数定义识别：bash 的 `name() {...}` 与 `function name {...}` 两种
+    ;; 形式均不被 gfsh 支持。$() 命令替换与 $((...)) 算术展开的 ( 已被
+    ;; lexer 在词内吞掉，不会单独成 token，故 WORD 后紧跟 LPAREN 必为
+    ;; 函数定义；`function` 作为命令首词亦为函数定义保留字形式。
+    (define (function-definition? tokens)
+      (cond
+       ((and (pair? tokens)
+          (eq? (token-type (car tokens)) 'WORD)
+          (string=? (token-val (car tokens)) "function")
+        ) ;and
+        #t
+       ) ;
+       ((and (pair? tokens)
+          (eq? (token-type (car tokens)) 'WORD)
+          (pair? (cdr tokens))
+          (eq? (token-type (cadr tokens)) 'LPAREN)
+        ) ;and
+        #t
+       ) ;
+       (else #f)
+      ) ;cond
+    ) ;define
+
     (define (parse-primary tokens)
       (if (null? tokens)
         (error "unexpected end of input")
         (let ((tok (car tokens)))
-          (case (token-type tok)
-                ((IF) (parse-if tokens))
-                ((FOR) (parse-for tokens))
-                ((WHILE) (parse-while tokens))
-                ((LPAREN) (parse-subshell tokens))
-                (else (parse-simple-or-env tokens))
-          ) ;case
+          (cond ((function-definition? tokens)
+                 (error 'value-error
+                   "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
+                 ) ;error
+                ) ;
+                (else (case (token-type tok)
+                            ((IF) (parse-if tokens))
+                            ((FOR) (parse-for tokens))
+                            ((WHILE) (parse-while tokens))
+                            ((LPAREN) (parse-subshell tokens))
+                            ((LBRACE) (parse-command-group-with-redirs tokens))
+                            (else (parse-simple-or-env tokens))
+                      ) ;case
+                ) ;else
+          ) ;cond
         ) ;let
       ) ;if
     ) ;define
@@ -391,6 +450,43 @@
       ) ;let
     ) ;define
 
+    (define (token-before tokens rem)
+      (let loop
+        ((cur tokens) (prev #f))
+        (if (eq? cur rem) prev (loop (cdr cur) (car cur)))
+      ) ;let
+    ) ;define
+
+    ;; 花括号分组在当前 shell 执行，不隔离 cwd 或变量。
+    ;; 用 sh-group 保留结构边界，整组重定向时不会退化为只重定向末条命令。
+    (define (parse-command-group tokens)
+      (let-values (((body rem) (parse-seq (cdr tokens))))
+        (unless
+          (and (not (null? rem)) (eq? (token-type (car rem)) 'RBRACE))
+          (error 'value-error "gfsh: 命令分组缺少 '}'" tokens)
+        ) ;unless
+        (when (eq? (car body) 'noop)
+          (error 'value-error "gfsh: 命令分组不能为空" tokens)
+        ) ;when
+        (let ((last-tok (token-before tokens rem)))
+          (unless (and last-tok (memq (token-type last-tok) '(SEMI NEWLINE)))
+            (error 'value-error "gfsh: 命令分组的 '}' 前需要 ';' 或换行" tokens)
+          ) ;unless
+        ) ;let
+        (values
+          (cons 'sh-group (if (eq? (car body) 'sh-seq) (cdr body) (list body)))
+          (cdr rem)
+        ) ;values
+      ) ;let-values
+    ) ;define
+
+    ;; 分组后的重定向作用于整组。其余复合命令的重定向解析可沿用同一入口。
+    (define (parse-command-group-with-redirs tokens)
+      (let-values (((group rem) (parse-command-group tokens)))
+        (parse-redirection-tail rem group)
+      ) ;let-values
+    ) ;define
+
     (define (assignment-str? str)
       (let ((eq-idx (string-index str #\=)))
         (and eq-idx (> eq-idx 0))
@@ -417,12 +513,37 @@
       ) ;let
     ) ;define
 
+    (define (redirect-op-and-target cur)
+      (case (token-type (car cur))
+            ((GT) (list 'sh-out (token-val (redirect-target-tok cur ">")) 2))
+            ((GTGT) (list 'sh-append (token-val (redirect-target-tok cur ">>")) 2))
+            ((ERR_GT) (list 'sh-err (token-val (redirect-target-tok cur "2>")) 2))
+            ((ERR_STDOUT) (list 'sh-err ''stdout 1))
+            ((LT) (list 'sh-in (token-val (redirect-target-tok cur "<")) 2))
+            ((HEREDOC) (list 'sh-in (list 'sh-heredoc (token-val (car cur))) 1))
+            (else #f)
+      ) ;case
+    ) ;define
+
+    (define (parse-redirection-tail tokens base-ast)
+      (let loop
+        ((cur tokens) (redirs '()))
+        (let ((r (and (not (null? cur)) (redirect-op-and-target cur))))
+          (if r
+            (loop (list-tail cur (caddr r)) (cons (list (car r) (cadr r)) redirs))
+            (values (apply-redirs redirs base-ast) cur)
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define (parse-simple-or-env tokens)
       (let loop
         ((cur tokens) (words '()) (redirs '()))
         (if
           (or (null? cur)
-            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN))
+            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN
+                                            RBRACE))
             (and (null? words) (memq (token-type (car cur)) '(THEN ELSE FI DO
                                                                DONE)))
           ) ;or

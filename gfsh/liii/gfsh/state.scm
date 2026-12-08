@@ -78,12 +78,27 @@
       ) ;let
     ) ;define
 
+    ;; 波浪号展开：~ 在执行阶段按平台取 home 变量，
+    ;; 解析阶段只标记为 (sh-tilde) 节点（与 sh-ref 同属展开语义，
+    ;; 平台判断集中在执行层，保持 AST 平台无关）。
+    ;; Windows 取 USERPROFILE，其它取 HOME；未设置/为空时报可读错误
+    ;; （与 sh-ref 的 unbound variable、eval-cd 的 HOME 未设置一致）。
+    (define (expand-tilde)
+      (let* ((var (if (os-windows?) "USERPROFILE" "HOME")) (home (getenv var)))
+        (if (and home (not (string=? home "")))
+          home
+          (error 'value-error (string-append "gfsh: ~: " var " 环境变量未设置"))
+        ) ;if
+      ) ;let*
+    ) ;define
+
     (define (sh-expand-arg arg eval-cmd-proc)
       (cond ((string? arg) arg)
             ((pair? arg)
              (let ((op (car arg)) (args (cdr arg)))
                (case op
                 ((sh-ref) (sh-var-ref (car args)))
+                ((sh-tilde) (expand-tilde))
                 ((sh-concat)
                  (apply string-append (map (lambda (x) (sh-expand-arg x eval-cmd-proc)) args))
                 ) ;

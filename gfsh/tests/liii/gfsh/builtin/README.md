@@ -35,4 +35,5 @@
 ### 二、重定向与错误输出
 
 - `eval-builtin-with-opts` - 按 :stdout/:stdout-mode 重定向执行内建命令
+- `current-builtin-output-port` - 复合命令重定向期间共享的内建输出端口参数
 - `sh-error-display` - 向宿主 stderr（*stderr*）输出错误信息
