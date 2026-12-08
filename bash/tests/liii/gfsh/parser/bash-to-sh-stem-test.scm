@@ -281,4 +281,18 @@
 (check (bash->sh-stem "type do") => '(type "do"))
 (check (bash->sh-stem "type done") => '(type "done"))
 
+;; 4.11 波浪号展开：词首 ~ 标记为 sh-tilde，~/rest 包成 sh-concat
+(check (bash->sh-stem "cd ~") => '(cd (sh-tilde)))
+(check (bash->sh-stem "cd ~/git") => '(cd (sh-concat (sh-tilde) "/git")))
+(check (bash->sh-stem "ls ~/a/b") => '(ls (sh-concat (sh-tilde) "/a/b")))
+(check (bash->sh-stem "echo ~") => '(echo (sh-tilde)))
+;; 引号内 ~ 不展开（lexer 产 STRING/SQUOTE，不走 parse-word-elements）
+(check (bash->sh-stem "echo \"~\"") => '(echo "~"))
+(check (bash->sh-stem "echo '~'") => '(echo "~"))
+;; ~ 不在词首：保留字面量
+(check (bash->sh-stem "echo a~b") => '(echo "a~b"))
+;; ~user 不支持：保留字面量（graceful 降级，与 bash 中该用户不存在时一致）
+(check (bash->sh-stem "cd ~user") => '(cd "~user"))
+(check (bash->sh-stem "cd ~user/git") => '(cd "~user/git"))
+
 (check-report)

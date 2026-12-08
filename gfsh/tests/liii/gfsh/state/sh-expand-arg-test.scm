@@ -18,7 +18,7 @@
 ;; 展开后的字符串；引用未定义变量时抛出 value-error，错误信息为
 ;; "gfsh: KEY: unbound variable"。
 
-(import (scheme base) (liii check) (liii gfsh state))
+(import (scheme base) (liii check) (liii os) (liii gfsh state))
 
 (check-set-mode! 'report-failed)
 
@@ -46,5 +46,21 @@
 (check-catch 'value-error
   (sh-expand-arg '(sh-ref "GFSH_UNDEFINED_ARG_12345") (lambda (cmd) ""))
 ) ;check-catch
+
+;; sh-tilde 展开为平台 home 变量：Windows 取 USERPROFILE，其它取 HOME
+;; 解析阶段只标记 (sh-tilde)，执行阶段在此按平台取值。
+(let* ((var (if (os-windows?) "USERPROFILE" "HOME")) (orig (getenv var)))
+  (putenv var "/tmp/gfsh-tilde-home")
+  (check (sh-expand-arg '(sh-tilde) (lambda (cmd) "")) => "/tmp/gfsh-tilde-home")
+  (check (sh-expand-arg '(sh-concat (sh-tilde) "/git") (lambda (cmd) ""))
+    =>
+    "/tmp/gfsh-tilde-home/git"
+  ) ;check
+  ;; home 变量未设置/为空时报可读 value-error
+  (putenv var "")
+  (check-catch 'value-error (sh-expand-arg '(sh-tilde) (lambda (cmd) "")))
+  ;; 恢复原值：原未设置则 unsetenv，避免残留空串污染后续测试
+  (if orig (putenv var orig) (unsetenv var))
+) ;let*
 
 (check-report)
