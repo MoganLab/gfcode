@@ -18,7 +18,7 @@
 ;; 成员自带的重定向 opts plist；无包裹返回空。
 ;; 同 fd 重复时外层整组覆盖内层（含模式选项），不残留内层 append 模式。
 
-(import (scheme base) (liii check) (liii gfsh redirect))
+(import (scheme base) (liii check) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 

@@ -22,7 +22,7 @@
   (liii check)
   (liii string)
   (liii gfsh eval)
-  (liii gfsh expand)
+  (liii gfsh eval expand)
   (liii gfsh state)
 ) ;import
 

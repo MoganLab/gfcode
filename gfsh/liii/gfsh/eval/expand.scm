@@ -20,7 +20,7 @@
 ;; sh-stem-eval（内含 sh-check-safety!），不能误传 sh-stem-eval-with-opts
 ;; ——命令替换里的嵌套命令也要过安全扫描，否则 $(rm -rf /) 会绕过检查。
 
-(define-library (liii gfsh expand)
+(define-library (liii gfsh eval expand)
   (import (scheme base)
     (scheme char)
     (scheme write)

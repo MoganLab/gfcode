@@ -15,7 +15,7 @@
 ;; boolean?
 ;; 节点为 (op target cmd) 形式的重定向包裹返回 #t，否则 #f。
 
-(import (scheme base) (liii check) (liii gfsh redirect))
+(import (scheme base) (liii check) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 

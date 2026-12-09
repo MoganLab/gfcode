@@ -19,7 +19,7 @@
 ;; integer?
 ;; 管道退出码：中途命令失败不短路，取首个失败码（pipefail 语义）。
 
-(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh pipe))
+(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh eval pipe))
 
 (check-set-mode! 'report-failed)
 

@@ -24,7 +24,7 @@
 ;;
 ;; ev 由调用方传入（公开 sh-stem-eval），展开参数与重定向目标时作命令替换回调。
 
-(define-library (liii gfsh pipe)
+(define-library (liii gfsh eval pipe)
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
@@ -32,9 +32,9 @@
     (liii subprocess)
     (liii subprocess run)
     (liii gfsh opts)
-    (liii gfsh expand)
+    (liii gfsh eval expand)
     (liii gfsh redirect-scope)
-    (liii gfsh redirect)
+    (liii gfsh eval redirect)
     (liii gfsh resolve)
   ) ;import
   (export eval-pipe-node)

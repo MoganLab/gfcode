@@ -21,14 +21,14 @@
 ;; 不阻塞等待；进程生命周期由宿主统一管理（每次派生前回收已结束进程）。
 ;; ev 由调用方传入（公开 sh-stem-eval），展开参数时作为回调。
 
-(define-library (liii gfsh job)
+(define-library (liii gfsh eval job)
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
     (liii subprocess)
     (liii gfsh resolve)
-    (liii gfsh expand)
-    (liii gfsh redirect)
+    (liii gfsh eval expand)
+    (liii gfsh eval redirect)
   ) ;import
   (export eval-bg)
   (begin
