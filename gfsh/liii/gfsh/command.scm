@@ -14,25 +14,20 @@
 ;; limitations under the License.
 ;;
 
-;; gfsh `command` 内建命令实现：bash `command [-pVv] name [arg ...]` 子集。
+;; gfsh 简单命令分派：内建分派（cd/echo/type/command/exit/true/false/noop）
+;; + 外部命令派生 + KEY=VAL 前缀赋值执行。
 ;;
-;; 语义要点（对照 bash 5.2 实测）：
-;; - 执行模式（无 -v/-V）：剥掉 command 前缀后按内层命令正常分派。gfsh 没有
-;;   shell 函数与别名，「抑制函数查找」天然成立；内建命令仍在当前 shell 生效
-;;   （`command cd /` 保留 cwd 变更）。
-;; - 查询模式 -v：打印命令名（内建/关键字）或可执行文件路径，找不到静默；
-;;   -V：打印 `name is ...` 详述，找不到向 stderr 报 not found。
-;;   两者都复用 (liii gfsh builtin type) 的分类与 PATH 查找，不重复实现。
-;; - 选项只在第一个命令名之前识别（`command ls -v` 的 -v 属于 ls）；
-;;   `--` 结束选项；`--help` 打印用法。
-;; - -p：bash 用编译期默认 PATH 保证找到标准工具；gfsh 无编译期 PATH，改为
-;;   「当前 PATH 落空时用平台标准 PATH 兜底」，不改动宿主环境变量。
-;; - 退出码：执行模式返回内层命令退出码（找不到 127）；无命令名 0；
-;;   无效选项 2；查询模式多名字时只要有一个能找到即 0，全部找不到才 1
-;;   （bash 5.2 实测语义，找不到的名字静默跳过）。
+;; `command` 内建命令本体（参数解析、-v/-V 查询、执行模式入口）已拆到
+;; (liii gfsh builtin command) 子库。本库只保留通用分派与执行基础设施，
+;; 并为子库注入执行模式的 dispatch 回调（封装标准 PATH 兜底命中走外部
+;; 派生、其余走内建分派），打破 builtin command ↔ command 的循环依赖。
 ;;
-;; 安全：`command rm` 会绕过 sh-check-safety! 的「按节点头匹配」黑名单，
-;; 故调用方（eval.scm）在剥掉前缀后必须对内层命令补做一次安全扫描。
+;; `command` 内建语义要点（对照 bash 5.2 实测，详见子库）：
+;; - 执行模式剥掉 command 前缀后按内层命令重新分派，内建仍在当前 shell
+;;   生效（`command cd /` 保留 cwd 变更）；`command rm` 不得绕过安全沙箱，
+;;   子库在剥掉前缀后对内层命令补做 sh-check-safety! 扫描。
+;; - -v/-V 查询复用 (liii gfsh builtin type) 的分类与 PATH 查找。
+;; - -p：当前 PATH 落空时用平台标准 PATH 兜底，不改动宿主环境变量。
 
 (define-library (liii gfsh command)
   (import (scheme base)
@@ -45,16 +40,16 @@
     (liii subprocess)
     (liii subprocess run)
     (liii gfsh builtin)
+    (liii gfsh builtin command)
+    (liii gfsh builtin type)
     (liii gfsh lookup)
     (liii gfsh scoop)
-    (liii gfsh builtin type)
     (liii gfsh resolve)
     (liii gfsh state)
     (liii gfsh exit)
     (liii gfsh opts)
     (liii gfsh expand)
     (liii gfsh redirect-scope)
-    (liii gfsh command-parse)
   ) ;import
   (export command-standard-path-executable eval-command-query
     eval-simple-command eval-env-command
@@ -143,37 +138,16 @@
       ) ;let
     ) ;define
 
-    ;; command 内建：查询模式（-v/-V）与 --help 在本进程求值并遵循重定向；
-    ;; 执行模式剥掉前缀后重新分派（内建仍在当前 shell 生效），并补做安全
-    ;; 扫描，防止 `command rm` 绕过 sh-check-safety! 的按节点头黑名单。
-    ;; ev 为公开的 sh-stem-eval，内含安全扫描。
-    (define (eval-command args opts ev)
-      (let-values (((status mode p? names message) (command-parse-args args)))
-        (cond ((not (= status 0)) (sh-error-display message) status)
-              ((eq? mode 'help)
-               (eval-builtin-with-opts (lambda () (display message) 0)
-                 (builtin-scope-opts opts)
-               ) ;eval-builtin-with-opts
-              ) ;
-              ((memq mode '(v V))
-               (eval-builtin-with-opts (lambda () (eval-command-query names mode p?))
-                 (builtin-scope-opts opts)
-               ) ;eval-builtin-with-opts
-              ) ;
-              ((null? names) 0)
-              (else
-                (let ((head-name (car names)) (rest (cdr names)))
-                  (sh-check-safety! (cons (string->symbol head-name) rest))
-                  (let ((std (command-standard-head head-name p?)))
-                    (if std
-                      (eval-external-command (cons std rest) opts)
-                      (eval-simple-command (string->symbol head-name) rest opts ev)
-                    ) ;if
-                  ) ;let
-                ) ;let
-              ) ;else
-        ) ;cond
-      ) ;let-values
+    ;; command 内建执行模式的分派回调：由 (liii gfsh builtin command) 的
+    ;; eval-command 注入。std 为 -p 兜底命中的绝对路径或 #f；命中走外部
+    ;; 派生，否则按内建/外部正常分派。封装在此处以打破与子库的循环依赖
+    ;; （子库不 import 本库，故执行模式经此闭包回调到 eval-external-command
+    ;; / eval-simple-command）。ev 仍传给 eval-simple-command 用于命令替换。
+    (define (command-exec-dispatch head-name rest opts std ev)
+      (if std
+        (eval-external-command (cons std rest) opts)
+        (eval-simple-command (string->symbol head-name) rest opts ev)
+      ) ;if
     ) ;define
 
     ;; ev 为公开的 sh-stem-eval，内含安全扫描；展开参数时作为回调传入。
@@ -191,7 +165,15 @@
             (builtin-scope-opts opts)
           ) ;eval-builtin-with-opts
          ) ;
-         ((command) (eval-command expanded-args opts ev))
+         ((command)
+          (eval-command expanded-args
+            opts
+            ev
+            (lambda (head-name rest opts2 std)
+              (command-exec-dispatch head-name rest opts2 std ev)
+            ) ;lambda
+          ) ;eval-command
+         ) ;
          ((exit) (eval-exit expanded-args))
          ((true noop) 0)
          ((false) 1)
@@ -247,80 +229,6 @@
           ) ;let*
         ) ;if
       ) ;let
-    ) ;define
-
-    ;; 取 `type -t` 的单词输出（keyword/builtin/file），找不到返回 #f。
-    ;; -t 模式对未找到的命令保持静默，故可安全用于存在性判定。
-    ;; 一律用 `--` 终止 type 自身的选项解析：待查名字可能形如 -v
-    ;; （`command -v ls -v`），否则会被 type 当成自己的选项而报错。
-    (define (command-type-kind name)
-      (let ((out (with-output-to-string (lambda () (eval-type (list "-t" "--" name))))))
-        (if (string-null? out) #f (string-trim-right out char-whitespace?))
-      ) ;let
-    ) ;define
-
-    ;; 取 `type -p` 的路径输出（仅在 kind 为 file 时调用）。
-    (define (command-type-path name)
-      (string-trim-right
-        (with-output-to-string (lambda () (eval-type (list "-p" "--" name))))
-        char-whitespace?
-      ) ;string-trim-right
-    ) ;define
-
-    ;; 描述单个命令名，返回是否找到。-p 兜底命中时按 file 处理。
-    (define (command-describe-one name mode p?)
-      (let* ((kind (command-type-kind name))
-             (std (and (not kind) p? (command-standard-path-executable name)))
-             (kind (or kind (and std "file")))
-            ) ;
-        (if (not kind)
-          (begin
-            (when (eq? mode 'V)
-              (sh-error-display (string-append "gfsh: command: " name ": not found"))
-              (let ((hint (sh-scoop-hint name)))
-                (when hint
-                  (sh-error-display hint)
-                ) ;when
-              ) ;let
-            ) ;when
-            #f
-          ) ;begin
-          (begin
-            (case mode
-             ((v)
-              (display (if (string=? kind "file") (or std (command-type-path name)) name))
-              (newline)
-             ) ;
-             (else
-               (if std
-                 (begin
-                   (display (string-append name " is " std))
-                   (newline)
-                 ) ;begin
-                 (eval-type (list "--" name))
-               ) ;if
-             ) ;else
-            ) ;case
-            #t
-          ) ;begin
-        ) ;if
-      ) ;let*
-    ) ;define
-
-    ;; 查询模式（-v/-V）入口：names 须为已展开的字符串列表。
-    ;; 无命令名时返回 0（对齐 bash）；多名字时只要有一个能找到即 0，
-    ;; 全部找不到才 1（找不到的名字静默跳过，-V 另报 not found）。
-    (define (eval-command-query names mode p?)
-      (if (null? names)
-        0
-        (let loop
-          ((rem names) (found? #f))
-          (if (null? rem)
-            (if found? 0 1)
-            (loop (cdr rem) (or (command-describe-one (car rem) mode p?) found?))
-          ) ;if
-        ) ;let
-      ) ;if
     ) ;define
 
   ) ;begin

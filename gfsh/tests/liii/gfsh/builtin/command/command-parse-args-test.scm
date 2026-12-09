@@ -25,7 +25,7 @@
   (scheme write)
   (liii check)
   (liii string)
-  (liii gfsh command-parse)
+  (liii gfsh builtin command)
 ) ;import
 
 (check-set-mode! 'report-failed)

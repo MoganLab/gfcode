@@ -23,7 +23,7 @@
   (liii os)
   (liii string)
   (liii gfsh lookup)
-  (liii gfsh command-parse)
+  (liii gfsh builtin command)
 ) ;import
 
 (check-set-mode! 'report-failed)
