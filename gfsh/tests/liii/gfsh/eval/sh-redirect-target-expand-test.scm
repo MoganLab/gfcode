@@ -34,7 +34,9 @@
 (let ((out-dir (os-temp-dir)) (fname "gfsh_redirect_var_out.txt"))
   (sh-var-set! "GFSH_RD_VAR" (string-append out-dir "/" fname))
   ;; 清理可能残留的同名字面文件（修复前会创建名为 $GFSH_RD_VAR 的文件）
-  (when (file-exists? "$GFSH_RD_VAR") (delete-file "$GFSH_RD_VAR"))
+  (when (file-exists? "$GFSH_RD_VAR")
+    (delete-file "$GFSH_RD_VAR")
+  ) ;when
   (when (file-exists? (string-append out-dir "/" fname))
     (delete-file (string-append out-dir "/" fname))
   ) ;when
@@ -53,17 +55,22 @@
 ;; 双引号拼接形式 > "$VAR/sub"：sh-concat 节点展开后落盘
 (let ((out-dir (os-temp-dir)))
   (sh-var-set! "GFSH_RD_DIR" out-dir)
-  (when (file-exists? "$GFSH_RD_DIR") (delete-file "$GFSH_RD_DIR"))
+  (when (file-exists? "$GFSH_RD_DIR")
+    (delete-file "$GFSH_RD_DIR")
+  ) ;when
   (when (file-exists? (string-append out-dir "/gfsh_redirect_var_sub.txt"))
     (delete-file (string-append out-dir "/gfsh_redirect_var_sub.txt"))
   ) ;when
-  (check
-    (sh-stem-eval (bash->sh-stem "echo hi > \"$GFSH_RD_DIR/gfsh_redirect_var_sub.txt\""))
+  (check (sh-stem-eval (bash->sh-stem "echo hi > \"$GFSH_RD_DIR/gfsh_redirect_var_sub.txt\"")
+         ) ;sh-stem-eval
     =>
     0
   ) ;check
   (check (file-exists? "$GFSH_RD_DIR") => #f)
-  (check (file-exists? (string-append out-dir "/gfsh_redirect_var_sub.txt")) => #t)
+  (check (file-exists? (string-append out-dir "/gfsh_redirect_var_sub.txt"))
+    =>
+    #t
+  ) ;check
   (call-with-input-file (string-append out-dir "/gfsh_redirect_var_sub.txt")
     (lambda (p) (check (read-line p) => "hi"))
   ) ;call-with-input-file
@@ -73,14 +80,19 @@
 ;; 2> $ERR 与 < $IN：stderr 重定向与 stdin 重定向目标同样展开
 (let ((out-dir (os-temp-dir)))
   (sh-var-set! "GFSH_RD_ERR" (string-append out-dir "/gfsh_redirect_var_err.txt"))
-  (when (file-exists? "$GFSH_RD_ERR") (delete-file "$GFSH_RD_ERR"))
+  (when (file-exists? "$GFSH_RD_ERR")
+    (delete-file "$GFSH_RD_ERR")
+  ) ;when
   (when (file-exists? (string-append out-dir "/gfsh_redirect_var_err.txt"))
     (delete-file (string-append out-dir "/gfsh_redirect_var_err.txt"))
   ) ;when
   ;; ls .missing 的 stderr 进入展开后的 err 文件（ls 对不存在的文件返回 2）
   (check (sh-stem-eval (bash->sh-stem "ls .missing 2> $GFSH_RD_ERR")) => 2)
   (check (file-exists? "$GFSH_RD_ERR") => #f)
-  (check (file-exists? (string-append out-dir "/gfsh_redirect_var_err.txt")) => #t)
+  (check (file-exists? (string-append out-dir "/gfsh_redirect_var_err.txt"))
+    =>
+    #t
+  ) ;check
   (delete-file (string-append out-dir "/gfsh_redirect_var_err.txt"))
 ) ;let
 
