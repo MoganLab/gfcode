@@ -5,6 +5,10 @@
     (liii uuid)
     (liii tui)
     (liii tui component)
+    (liii tui mouse)
+    (liii tui clipboard)
+    (liii pi app interactive app-mouse)
+    (only (liii pi app interactive views theme) %fg-title %fg-accent %ansi-reset)
     (liii web-browser)
     (liii pi app auth browser-oauth)
     (liii pi app interactive state)
@@ -33,6 +37,28 @@
     (define (retry-open url)
       (catch #t (lambda () (web-browser-open url)) (lambda args #f))
     ) ;define
+    (define (login-lines width url manual?)
+      (append (list (string-append %fg-title "Browser sign-in" %ansi-reset "  ·  gfcode-go-cn")
+                ""
+              ) ;list
+        (if url
+          (append (wrap-text (if manual?
+                               "Browser did not open. Paste this link into your browser:"
+                               "Complete sign-in in your browser. No window? Open this link:"
+                             ) ;if
+                    width
+                  ) ;wrap-text
+            (list url "")
+            (wrap-text (string-append %fg-accent "C: copy link" %ansi-reset
+                         "   Enter: reopen   Esc: cancel"
+                       ) ;string-append
+              width
+            ) ;wrap-text
+          ) ;append
+          (list "Starting the local callback listener…" "" "Esc: cancel")
+        ) ;if
+      ) ;append
+    ) ;define
     (define (%show-browser-login! app dir close!)
       (let* ((id (uuid4))
              (cancel (make-chan))
@@ -40,35 +66,27 @@
              (manual? #f)
              (view
                (make-component
-                 :render
-                 (lambda (comp width)
-                   (cond ((not url)
-                          '("Preparing browser login and starting the local callback listener…"
-                            "Esc to cancel")
-                         ) ;
-                         (else (list (if manual?
-                                       "Browser launcher failed. Open the login page manually:"
-                                       "Browser launcher started. If no window appears, open:"
-                                     ) ;if
-                                 url
-                                 "Enter to retry · Esc to cancel"
-                               ) ;list
-                         ) ;else
-                   ) ;cond
-                 ) ;lambda
+                 :render (lambda (comp width) (login-lines width url manual?))
                  :handle-input
                  (lambda (comp key)
-                   (case key
-                    ((escape ctrl-c) (close!) #t)
-                    ((enter)
-                     (when url
-                       (set! manual? (not (retry-open url)))
-                       (pi-app-render! app)
-                     ) ;when
-                     #t
-                    ) ;
-                    (else #f)
-                   ) ;case
+                   (cond ((mouse-event? key) (pi-app-handle-selection-mouse! app key))
+                         ((member key '("c" "C"))
+                          (when url
+                            (clipboard-copy! (pi-app-term app) url)
+                            (pi-app-flash! app "Link copied")
+                          ) ;when
+                          #t
+                         ) ;
+                         ((memq key '(escape ctrl-c)) (close!) #t)
+                         ((eq? key 'enter)
+                          (when url
+                            (set! manual? (not (retry-open url)))
+                            (pi-app-render! app)
+                          ) ;when
+                          #t
+                         ) ;
+                         (else #f)
+                   ) ;cond
                  ) ;lambda
                ) ;make-component
              ) ;view
@@ -76,10 +94,11 @@
         (component-data-set! view
           (list 'browser-login
             id
-            (lambda () (chan-close! cancel))
+            (lambda () (pi-app-selection-clear! app) (chan-close! cancel))
             (lambda (link opened?) (set! url link) (set! manual? (not opened?)))
           ) ;list
         ) ;component-data-set!
+        (pi-app-selection-clear! app)
         (editor-set-focused! (pi-app-editor app) #f)
         (%pi-app-active-selector-set! app view)
         (go (%browser-login-worker id dir (pi-app-event-chan app) cancel))
