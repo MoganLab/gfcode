@@ -7,6 +7,7 @@
 (define-library (gfcode web-search deepseek)
   (import (scheme base)
     (liii string)
+    (only (liii unicode) utf8-sequence-length utf8-substring)
     (liii list)
     (liii json)
     (liii pi code core tools read)
@@ -161,14 +162,14 @@
 
     (define (%truncate-str str max-bytes)
       (if (> (string-length str) max-bytes)
-        (let boundary
-          ((end max-bytes))
-          ;; end indexes the first omitted byte. Skip back over UTF-8 continuation bytes.
-          (if
-            (and (> end 0) (<= 128 (char->integer (string-ref str end)) 191))
-            (boundary (- end 1))
-            (string-append (substring str 0 end) "\n[...truncated]")
-          ) ;if
+        (let loop
+          ((offset 0) (chars 0))
+          (let ((width (utf8-sequence-length (char->integer (string-ref str offset)))))
+            (if (and width (<= (+ offset width) max-bytes))
+              (loop (+ offset width) (+ chars 1))
+              (string-append (utf8-substring str 0 chars) "\n[...truncated]")
+            ) ;if
+          ) ;let
         ) ;let
         str
       ) ;if
