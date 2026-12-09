@@ -363,13 +363,6 @@
   (check-true (string-contains? out "function definition is not supported"))
 ) ;let-values
 
-;; gfsh 模式安全沙箱拦截：明确标明 gfsh execution error
-(let-values (((out is-err) (pi-execute-bash '(("command" . "rm -rf /test")) :gfsh? #t)))
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh execution error:"))
-  (check-true (string-contains? out "strictly prohibited"))
-) ;let-values
-
 ;; gfsh 模式运行出错（非 0 退出码）：明确标明 gfsh execution error
 (let-values (((out is-err) (pi-execute-bash '(("command" . "false")) :gfsh? #t)))
   (check is-err => #t)

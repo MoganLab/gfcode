@@ -16,8 +16,8 @@
 
 (define-library (liii gfsh state)
   (import (scheme base) (scheme char) (liii os) (liii string))
-  (export sh-var-set! sh-var-ref sh-expand-arg
-    sh-msys-drive-path? sh-msys-suggest
+  (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
+    sh-msys-suggest
   ) ;export
   (begin
 
