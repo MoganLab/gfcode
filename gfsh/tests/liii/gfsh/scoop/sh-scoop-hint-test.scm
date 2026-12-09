@@ -83,6 +83,12 @@
     "gfsh: command not found; try `scoop install main/uutils-coreutils`"
   ) ;check
 
+  ;; trashy 包提供 trash 命令（rm 的安全替代，guard 会提示改用 trash）
+  (check (sh-scoop-hint "trash")
+    =>
+    "gfsh: command not found; try `scoop install main/trashy`"
+  ) ;check
+
   ;; 大小写与 .exe 后缀归一：RM.exe ≡ rm
   (check (sh-scoop-hint "RM.exe")
     =>

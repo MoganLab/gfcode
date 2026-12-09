@@ -23,7 +23,7 @@
 ;;   随系统提供，不存在 scoop）。
 ;; - 命令→包映射取自 scoop main bucket 的实际 manifest（gawk/file/sed/
 ;;   grep/gzip/make/diffutils/patch/wget/which/curl/tar/jq/less/ripgrep/
-;;   uutils-findutils/uutils-coreutils），只列实际存在的包，不臆造。
+;;   uutils-findutils/uutils-coreutils/trashy），只列实际存在的包，不臆造。
 ;; - find 有专用提示（resolve.scm 的 sh-find-resolution-message，含
 ;;   "Windows native find.exe is incompatible" 说明），此处不再覆盖 find，
 ;;   避免一次 not found 输出两段提示。xargs/locate 同属 uutils-findutils，
@@ -121,6 +121,10 @@
         ("ln" . "uutils-coreutils")
         ("ls" . "uutils-coreutils")
         ("dir" . "uutils-coreutils")
+        ;; trash：trashy 包提供的系统回收站命令，rm 的安全替代
+        ;; （guard 的 block.bash.rm 规则会提示改用 trash）。
+        ;; 安装后提供 trash.exe，故映射键为 trash、包名为 trashy。
+        ("trash" . "trashy")
         ("date" . "uutils-coreutils")
         ("df" . "uutils-coreutils")
         ("du" . "uutils-coreutils")

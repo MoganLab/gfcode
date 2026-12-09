@@ -87,7 +87,10 @@
         ) ;blocked
        ) ;
     (check (cdr (assq 'action blocked)) => 'block)
-    (check (cdr (assq 'reason blocked)) => "禁止执行 rm 命令")
+    (check (cdr (assq 'reason blocked))
+      =>
+      "禁止执行 rm 命令，请改用 trash 命令移到回收站"
+    ) ;check
   ) ;let
   (check
     (cdr
@@ -129,7 +132,10 @@
          ) ;allowed-msg
         ) ;
     (check (pi-tool-result-message-is-error blocked-msg) => #t)
-    (check (pi-extract-tool-result-text blocked-msg) => "禁止执行 rm 命令")
+    (check (pi-extract-tool-result-text blocked-msg)
+      =>
+      "禁止执行 rm 命令，请改用 trash 命令移到回收站"
+    ) ;check
     (check (length executed) => 1)
     (check (pi-tool-result-message-is-error allowed-msg) => #f)
     (check (caar executed) => "bash")

@@ -47,7 +47,7 @@
   "priority": 20,
   "command": "rm",
   "dynamicArgs": "block",
-  "reason": "禁止执行 rm 命令"
+  "reason": "禁止执行 rm 命令，请改用 trash 命令移到回收站"
 }
 ```
 
