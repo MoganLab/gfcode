@@ -159,9 +159,17 @@
       ) ;let
     ) ;define
 
-    (define (%truncate-str str max-chars)
-      (if (> (string-length str) max-chars)
-        (string-append (substring str 0 max-chars) "\n[...truncated]")
+    (define (%truncate-str str max-bytes)
+      (if (> (string-length str) max-bytes)
+        (let boundary
+          ((end max-bytes))
+          ;; end indexes the first omitted byte. Skip back over UTF-8 continuation bytes.
+          (if
+            (and (> end 0) (<= 128 (char->integer (string-ref str end)) 191))
+            (boundary (- end 1))
+            (string-append (substring str 0 end) "\n[...truncated]")
+          ) ;if
+        ) ;let
         str
       ) ;if
     ) ;define
