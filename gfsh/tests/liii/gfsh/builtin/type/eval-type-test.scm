@@ -19,7 +19,7 @@
   (scheme write)
   (liii check)
   (liii string)
-  (liii gfsh type)
+  (liii gfsh builtin type)
 ) ;import
 
 (check-set-mode! 'report-failed)

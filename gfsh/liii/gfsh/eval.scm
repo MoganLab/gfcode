@@ -28,7 +28,7 @@
     (liii gfsh state)
     (liii gfsh resolve)
     (liii gfsh lookup)
-    (liii gfsh type)
+    (liii gfsh builtin type)
     (liii gfsh command)
     (liii gfsh scoop)
     (liii gfsh exit)
