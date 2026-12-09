@@ -110,6 +110,21 @@
       ) ;let*
     ) ;define
 
+    (define (completion-menu-lines app menu w)
+      (if menu
+        (let* ((lines (%pi-split-lines (component-render menu w)))
+               (ctx (cdr (assoc 'context (%pi-app-completion app))))
+              ) ;
+          ;; @ 菜单占五个候选行和一个滚动提示行，短列表从顶部开始显示。
+          (if (eq? (car ctx) 'at-file)
+            (append lines (make-list (max 0 (- 6 (length lines))) ""))
+            lines
+          ) ;if
+        ) ;let*
+        '()
+      ) ;if
+    ) ;define
+
     ;; 计算整帧内容与光标位置：
     ;; 返回 (values frame-lines cursor)
     (define (pi-app-frame-lines app)
@@ -135,7 +150,7 @@
                ) ;append
              ) ;footer-lines
              (menu (and (not active-selector) (pi-app-completion-menu app)))
-             (menu-lines (if menu (%pi-split-lines (component-render menu w)) '()))
+             (menu-lines (completion-menu-lines app menu w))
              (n-footer (length footer-lines))
              (n-menu (length menu-lines))
              (add-queued!
