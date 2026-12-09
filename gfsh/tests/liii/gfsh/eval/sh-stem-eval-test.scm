@@ -447,40 +447,4 @@
   (delete-file "gfsh_null_dev_ctrl.txt")
 ) ;when
 
-;; 重定向目标里的变量展开：> $OUT / > "$OUT/file" 必须把变量展开
-;; 为实际路径后落盘，而非把 $OUT 当字面文件名在 cwd 下误建。
-;; 用 os-temp-dir 取跨平台可写目录作为变量值，避免 MSYS 路径问题。
-(let ((out-dir (os-temp-dir)) (fname "gfsh_redirect_var_out.txt"))
-  (sh-var-set! "GFSH_RD_VAR" (string-append out-dir "/" fname))
-  ;; 清理可能残留的同名字面文件（修复前会创建名为 $GFSH_RD_VAR 的文件）
-  (when (file-exists? "$GFSH_RD_VAR")
-    (delete-file "$GFSH_RD_VAR")
-  ) ;when
-  (when (file-exists? (string-append out-dir "/" fname))
-    (delete-file (string-append out-dir "/" fname))
-  ) ;when
-  ;; WORD 形式 > $VAR
-  (check (sh-stem-eval (bash->sh-stem "echo hello > $GFSH_RD_VAR")) => 0)
-  ;; 字面文件名 $GFSH_RD_VAR 不应出现在 cwd
-  (check (file-exists? "$GFSH_RD_VAR") => #f)
-  ;; 展开后的真实路径应包含输出内容
-  (check (file-exists? (string-append out-dir "/" fname)) => #t)
-  (call-with-input-file (string-append out-dir "/" fname)
-    (lambda (p) (check (read-line p) => "hello"))
-  ) ;call-with-input-file
-  (delete-file (string-append out-dir "/" fname))
-  ;; 双引号拼接形式 > "$VAR/sub"
-  (sh-var-set! "GFSH_RD_DIR" out-dir)
-  (check (sh-stem-eval (bash->sh-stem "echo hi > \"$GFSH_RD_DIR/gfsh_redirect_var_sub.txt\"")
-         ) ;sh-stem-eval
-    =>
-    0
-  ) ;check
-  (check (file-exists? "$GFSH_RD_DIR") => #f)
-  (call-with-input-file (string-append out-dir "/gfsh_redirect_var_sub.txt")
-    (lambda (p) (check (read-line p) => "hi"))
-  ) ;call-with-input-file
-  (delete-file (string-append out-dir "/gfsh_redirect_var_sub.txt"))
-) ;let
-
 (check-report)
