@@ -25,6 +25,7 @@
   '(("id" . "m")
     ("reasoning" . true)
     ("thinkingLevelMap"
+     ("off" . "disabled")
      ("low" . "low")
      ("medium" . null)
      ("high" . "high")
@@ -33,7 +34,10 @@
 ) ;define
 
 (define OPENAI
-  '(("id" . "m") ("reasoning" . true) ("compat" ("thinkingFormat" . "openai")))
+  '(("id" . "m")
+    ("reasoning" . true)
+    ("thinkingLevelMap" ("medium" . "low"))
+    ("compat" ("thinkingFormat" . "openai")))
 ) ;define
 
 (define QWEN-EFFORT
@@ -42,6 +46,7 @@
     ("thinkingLevelMap"
      ("minimal" . null)
      ("low" . "low")
+     ("off" . "disabled")
      ("medium" . "medium")
      ("high" . null)
      ("xhigh" . "xhigh")
@@ -65,6 +70,7 @@
 (define QWEN-NO-EFFORT
   '(("id" . "m")
     ("reasoning" . true)
+    ("thinkingLevelMap" ("off" . "disabled") ("high" . "enabled"))
     ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . false)))
 ) ;define
 
@@ -83,7 +89,7 @@
 ) ;check
 
 ;; openai：只写 reasoning_effort
-(check (openai-thinking-request-params OPENAI "low")
+(check (openai-thinking-request-params OPENAI "medium")
   =>
   '(("reasoning_effort" . "low"))
 ) ;check
@@ -100,11 +106,8 @@
   '(("enable_thinking" . #t) ("reasoning_effort" . "xhigh"))
 ) ;check
 
-;; qwen 格式：thinkingLevelMap 映射为 null 的级别回退原始级别（high→high）
-(check (openai-thinking-request-params QWEN-EFFORT "high")
-  =>
-  '(("enable_thinking" . #t) ("reasoning_effort" . "high"))
-) ;check
+;; qwen 格式：映射为 null 时不发送任何思考参数。
+(check (openai-thinking-request-params QWEN-EFFORT "high") => '())
 
 ;; qwen 格式（deepseek/glm fallback 映射）：high→high、max→max
 (check (openai-thinking-request-params QWEN-FALLBACK "high")

@@ -53,7 +53,7 @@
   "{\"api\":\"openai-completions\",\"baseUrl\":\"http://127.0.0.1:1\",\"models\":[\"one\"]}"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "models" "stub" "one.json"))
-  "{\"id\":\"one\",\"name\":\"one\",\"reasoning\":true}"
+  "{\"id\":\"one\",\"name\":\"one\",\"reasoning\":true,\"thinkingLevelMap\":{\"low\":\"low\",\"high\":\"high\"}}"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "settings.json"))
   "{\"defaultThinkingLevel\":\"low\"}"

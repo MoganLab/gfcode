@@ -29,7 +29,12 @@
 
 ;; 1. 带具体等级参数直接设置
 (let* ((vterm (make-virtual-terminal :width 80 :height 24))
-       (app (make-pi-app :terminal vterm :supports-thinking #t))
+       (app (make-pi-app
+              :terminal                  vterm
+              :supports-thinking         #t
+              :available-thinking-levels '("medium" "high")
+            ) ;make-pi-app
+       ) ;app
       ) ;
   (pi-app-submit-thinking! app "/thinking high")
   (check (pi-app-thinking-level app) => "high")
@@ -48,5 +53,22 @@
   (pi-app-submit-thinking! app "/thinking")
   (check-true (and (pi-app-active-selector app) #t))
 ) ;let*
+
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :available-thinking-levels '("medium")
+           ) ;make-pi-app
+      ) ;app
+     ) ;
+  (for-each
+    (lambda (level)
+      (pi-app-submit-thinking! app (string-append "/thinking " level))
+      (check (pi-app-thinking-level app) => "medium")
+      (check (chan-try-recv! (pi-app-request-selection-chan app) #f) => #f)
+      (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+    ) ;lambda
+    '("high" "xhigh" "max")
+  ) ;for-each
+) ;let
 
 (check-report)

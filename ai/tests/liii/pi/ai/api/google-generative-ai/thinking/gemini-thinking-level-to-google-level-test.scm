@@ -23,8 +23,8 @@
 (check (gemini-thinking-level->google-level "low") => "LOW")
 (check (gemini-thinking-level->google-level "medium") => "MEDIUM")
 (check (gemini-thinking-level->google-level "high") => "HIGH")
-(check (gemini-thinking-level->google-level "xhigh") => "HIGH")
-(check (gemini-thinking-level->google-level "max") => "HIGH")
+(check (gemini-thinking-level->google-level "xhigh") => #f)
+(check (gemini-thinking-level->google-level "max") => #f)
 (check (gemini-thinking-level->google-level "off") => #f)
 (check (gemini-thinking-level->google-level "unknown") => #f)
 

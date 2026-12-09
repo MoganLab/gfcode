@@ -80,6 +80,11 @@
          ("input" "text" "image"))
         (("id" . "gemini-3-flash-preview")
          ("name" . "Gemini 3 Flash Preview")
+         ("thinkingLevelMap"
+          ("minimal" . "MINIMAL")
+          ("low" . "LOW")
+          ("medium" . "MEDIUM")
+          ("high" . "HIGH"))
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -157,6 +162,10 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.8-flash")
          ("name" . "Gemini 3.8 Flash")
+         ("thinkingLevelMap"
+          ("low" . "LOW")
+          ("medium" . "MEDIUM")
+          ("high" . "HIGH"))
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)

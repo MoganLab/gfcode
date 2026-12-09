@@ -159,14 +159,19 @@
                        (model-id (pi-cfg-ref cfg 'model-id))
                        (models-store (or (pi-cfg-ref cfg 'models-store) '()))
                        (available (pi-model-available-thinking-levels models-store provider model-id))
-                       (clamped (pi-clamp-thinking-level level available))
+                       (clamped (and (pair? available) (pi-clamp-thinking-level level available)))
                       ) ;
                   (if (equal? clamped level)
                     (values (%cfg-explicit-thinking cfg level) '())
                     (values (%cfg-explicit-thinking cfg clamped)
                       (list (string-append "Session state thinking level \""
-                              level "\" is not supported by \"" provider "/"
-                              model-id "\"; using \"" clamped "\""
+                              level
+                              "\" is not supported by \""
+                              provider
+                              "/"
+                              model-id
+                              "\"; using "
+                              (or clamped "no thinking parameter")
                             ) ;string-append
                       ) ;list
                     ) ;values

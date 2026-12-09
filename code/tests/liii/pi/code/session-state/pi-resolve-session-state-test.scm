@@ -114,12 +114,17 @@
 ;; 3. 恢复用户主动设置的 thinking_level_change：保留显式覆盖标记，
 ;;    自动 clamp 不凭空生成用户意图（CLI 显式 --thinking 优先，不应用状态值）
 (let* ((state (list (cons 'thinkingLevel "high")))
-       (base (list (cons 'provider "stub")
-               (cons 'model-id "one")
-               (cons 'models-store '())
-               (cons 'thinking-level "medium")
-               (cons 'thinking-level-explicit? #f)
-             ) ;list
+       (base
+         (list (cons 'provider "stub")
+           (cons 'model-id "one")
+           (cons 'models-store
+             '((stub (models ((id . "one")
+                              (reasoning . true)
+                              (thinkingLevelMap (high . "high"))))))
+           ) ;cons
+           (cons 'thinking-level "medium")
+           (cons 'thinking-level-explicit? #f)
+         ) ;list
        ) ;base
       ) ;
   (let-values (((cfg warnings) (pi-resolve-session-state base state '())))

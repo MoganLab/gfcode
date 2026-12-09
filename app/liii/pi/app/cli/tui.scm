@@ -69,6 +69,7 @@
           ;; Agent Skills：/skill: 命令开关（默认开启）
           (if settings (pi-settings-enable-skill-commands settings) #t)
           (and (pi-cfg-ref cfg 'thinking-level-explicit?) #t)
+          (pi-model-available-thinking-levels models-store provider model-id)
         ) ;list
       ) ;let*
     ) ;define
@@ -106,6 +107,7 @@
               (and (string? (pi-args-ref parsed 'thinking-level))
                 (not (string-null? (string-trim-both (pi-args-ref parsed 'thinking-level))))
               ) ;and
+              '()
             ) ;list
           ) ;let
         ) ;lambda

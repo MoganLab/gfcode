@@ -87,6 +87,7 @@
   '(("id" . "deepseek-ai/deepseek-v4.1-flash-1017-maas")
     ("reasoning" . true)
     ("thinkingLevelMap"
+     ("off" . "disabled")
      ("low" . "low")
      ("medium" . null)
      ("high" . "high")
@@ -99,6 +100,7 @@
 (define OPENAI-MODEL
   '(("id" . "reasoning-model")
     ("reasoning" . true)
+    ("thinkingLevelMap" ("high" . "high"))
     ("compat" ("thinkingFormat" . "openai")))
 ) ;define
 

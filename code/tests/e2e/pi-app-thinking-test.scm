@@ -32,7 +32,13 @@
 ;; cycle 切换 app 会话级 thinking level，同步 footer 标签与编辑器边框色
 ;; -----------------------------------------------------------------------------
 (let* ((vterm (make-virtual-terminal :width 80 :height 24))
-       (app (make-pi-app :terminal vterm :thinking-level "off" :supports-thinking #t))
+       (app (make-pi-app
+              :available-thinking-levels '("off" "minimal")
+              :terminal                  vterm
+              :thinking-level            "off"
+              :supports-thinking         #t
+            ) ;make-pi-app
+       ) ;app
        (ed (pi-app-editor app))
       ) ;
   (check (pi-app-thinking-level app) => "off")
@@ -59,7 +65,7 @@
       ) ;app
      ) ;
   (check (pi-app-cycle-thinking! app) => #f)
-  (check (pi-app-thinking-level app) => "off")
+  (check (pi-app-thinking-level app) => #f)
 ) ;let
 
 ;; 同步 handler 路径：runner 收到的 cfg 已被 app 当前 level 覆盖
@@ -74,10 +80,11 @@
                 ) ;make-tui-agent-handler
        ) ;handler
        (app (make-pi-app
-              :terminal          vterm
-              :handler           handler
-              :thinking-level    "high"
-              :supports-thinking #t
+              :terminal                  vterm
+              :handler                   handler
+              :available-thinking-levels '("high")
+              :thinking-level            "high"
+              :supports-thinking         #t
             ) ;make-pi-app
        ) ;app
       ) ;
@@ -90,11 +97,12 @@
        (received '())
        (app
          (make-pi-app
-           :terminal       vterm
-           :handler        (lambda (a msg) (set! received (cons msg received)))
-           :thinking-level "off"
-           :default-thinking-level "off"
-           :supports-thinking      #t
+           :terminal vterm
+           :handler  (lambda (a msg) (set! received (cons msg received)))
+           :available-thinking-levels '("off" "minimal")
+           :thinking-level            "off"
+           :default-thinking-level    "off"
+           :supports-thinking         #t
          ) ;make-pi-app
        ) ;app
       ) ;
@@ -130,10 +138,11 @@
 
 ;; Escape 取消选择器，不改变当前级别
 (let ((app (make-pi-app
-             :terminal          (make-virtual-terminal 100 40)
-             :handler           (lambda (a m) #t)
-             :thinking-level    "medium"
-             :supports-thinking #t
+             :terminal                  (make-virtual-terminal 100 40)
+             :handler                   (lambda (a m) #t)
+             :available-thinking-levels '("medium")
+             :thinking-level            "medium"
+             :supports-thinking         #t
            ) ;make-pi-app
       ) ;app
      ) ;
@@ -146,10 +155,11 @@
 
 ;; /thinking <level> 大小写不敏感直接设置；非法值显示可用级别
 (let ((app (make-pi-app
-             :terminal          (make-virtual-terminal 120 40)
-             :handler           (lambda (a m) #t)
-             :thinking-level    "off"
-             :supports-thinking #t
+             :terminal                  (make-virtual-terminal 120 40)
+             :handler                   (lambda (a m) #t)
+             :thinking-level            "off"
+             :available-thinking-levels '("off" "high")
+             :supports-thinking         #t
            ) ;make-pi-app
       ) ;app
      ) ;
@@ -162,7 +172,7 @@
   (check-true
     (string-contains?
       (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
-      "Unknown thinking level \"bogus\". Available levels: off, minimal, low, medium, high, xhigh, max."
+      "Unknown thinking level \"bogus\". Available levels: off, high."
     ) ;string-contains?
   ) ;check-true
 ) ;let
@@ -171,11 +181,12 @@
 (let* ((saved '())
        (app
          (make-pi-app
-           :terminal               (make-virtual-terminal 120 50)
-           :handler                (lambda (a m) #t)
-           :thinking-level         "off"
-           :default-thinking-level "off"
-           :supports-thinking      #t
+           :terminal                  (make-virtual-terminal 120 50)
+           :handler                   (lambda (a m) #t)
+           :available-thinking-levels '("off" "minimal")
+           :thinking-level            "off"
+           :default-thinking-level    "off"
+           :supports-thinking         #t
            :on-save-thinking-level
            (lambda (level) (set! saved (cons level saved)))
          ) ;make-pi-app
@@ -199,10 +210,11 @@
 
 ;; 不支持 thinking 的模型仅允许 off
 (let ((app (make-pi-app
-             :terminal          (make-virtual-terminal 120 40)
-             :handler           (lambda (a m) #t)
-             :thinking-level    "off"
-             :supports-thinking #f
+             :terminal                  (make-virtual-terminal 120 40)
+             :handler                   (lambda (a m) #t)
+             :available-thinking-levels '("off")
+             :thinking-level            "off"
+             :supports-thinking         #f
            ) ;make-pi-app
       ) ;app
      ) ;

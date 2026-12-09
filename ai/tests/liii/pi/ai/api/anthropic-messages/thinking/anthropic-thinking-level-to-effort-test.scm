@@ -15,15 +15,13 @@
 ;; string | #f
 ;; 对应的 effort 档位；级别为 off 或未知值时返回 #f。
 ;;
-;; 说明
-;; ----
-;; effort 没有 minimal 档，minimal 映射为 low。
+;; effort 不推断 minimal 的协议值。
 
 (import (liii check) (liii pi ai api anthropic-messages thinking))
 
 (check-set-mode! 'report-failed)
 
-(check (anthropic-thinking-level->effort "minimal") => "low")
+(check (anthropic-thinking-level->effort "minimal") => #f)
 (check (anthropic-thinking-level->effort "low") => "low")
 (check (anthropic-thinking-level->effort "medium") => "medium")
 (check (anthropic-thinking-level->effort "high") => "high")

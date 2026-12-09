@@ -44,6 +44,7 @@
     (liii pi app interactive state)
     (liii pi app interactive render)
     (liii pi app interactive thinking)
+    (only (liii pi ai thinking) pi-clamp-thinking-level)
     (liii pi app interactive working)
     (liii pi app interactive worker)
     (liii pi app interactive worker-spawn)
@@ -259,11 +260,11 @@
              (pending-box (make-container))
              (doc (make-container))
              (branch (detect-git-branch))
-             (tl (or thinking-level "off"))
-             (available-levels (or available-thinking-levels
-                                 (if supports-thinking pi-thinking-levels '("off"))
-                               ) ;or
-             ) ;available-levels
+             (available-levels (or available-thinking-levels '()))
+             (tl (and (pair? available-levels)
+                   (pi-clamp-thinking-level thinking-level available-levels)
+                 ) ;and
+             ) ;tl
              ;; 默认级别：settings.json 里的原始值（未配置时为 #f，由 medium 兜底）
              (default-level default-thinking-level)
              (actual-tokens

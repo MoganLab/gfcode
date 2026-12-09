@@ -16,6 +16,7 @@
     (liii time)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai thinking)
     (liii pi ai retry)
     (liii pi ai limits)
     (liii pi ai log)
@@ -309,7 +310,7 @@
              (contents (gemini-build-contents messages model-id (or provider "google")))
              (raw-req-body (gemini-build-request-body contents system-instruction tool-decls)
              ) ;raw-req-body
-             (thinking-lvl (pi-cfg-ref config 'thinking-level))
+             (thinking-lvl (pi-request-thinking-target config))
              (req-body (gemini-inject-thinking-config raw-req-body thinking-lvl))
              (req-json-str (json->string req-body))
              (proxy-alist

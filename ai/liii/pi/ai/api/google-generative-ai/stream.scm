@@ -17,6 +17,7 @@
     (liii pi ai config retry)
     (liii pi ai config settings)
     (liii pi ai config runtime)
+    (liii pi ai thinking)
     (liii pi ai retry)
     (liii pi ai limits)
     (liii pi ai log)
@@ -115,7 +116,7 @@
              (tool-decls (gemini-build-tool-declarations eff-tool-names tool-resolver))
              (contents (gemini-build-contents messages model-id (or provider "google")))
              (raw-req-body (gemini-build-request-body contents sys-inst tool-decls))
-             (thinking-lvl (pi-cfg-ref config 'thinking-level))
+             (thinking-lvl (pi-request-thinking-target config))
              (req-body (gemini-inject-thinking-config raw-req-body thinking-lvl))
              (proxy-alist
                (if (and (string? proxy-url) (not (string-null? proxy-url)))

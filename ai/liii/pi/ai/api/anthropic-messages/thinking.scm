@@ -59,7 +59,7 @@
 
     ;; 自适应思考的 effort 档位；off 或未知级别返回 #f
     (define (anthropic-thinking-level->effort level)
-      (cond ((or (equal? level "minimal") (equal? level "low")) "low")
+      (cond ((equal? level "low") "low")
             ((equal? level "medium") "medium")
             ((equal? level "high") "high")
             ((equal? level "xhigh") "xhigh")
@@ -120,16 +120,6 @@
       ) ;let
     ) ;define
 
-    ;; Opus / Sonnet 4.6 没有 xhigh 档（Opus 4.7 起才有），降为 high
-    (define (%effort-for-model model-id effort)
-      (let ((v (%claude-version model-id)))
-        (if (and (equal? effort "xhigh") v (= (cadr v) 4) (= (caddr v) 6))
-          "high"
-          effort
-        ) ;if
-      ) ;let
-    ) ;define
-
     (define (%body-model-id req-body)
       (let ((p (or (assoc "model" req-body) (assoc 'model req-body))))
         (and p (cdr p))
@@ -143,12 +133,7 @@
       (let ((effort (anthropic-thinking-level->effort level)))
         (if effort
           (cons (cons "thinking" (list (cons "type" "adaptive") (cons "display" "summarized")))
-            (cons
-              (cons "output_config"
-                (list (cons "effort" (%effort-for-model (%body-model-id req-body) effort)))
-              ) ;cons
-              req-body
-            ) ;cons
+            (cons (cons "output_config" (list (cons "effort" effort))) req-body)
           ) ;cons
           req-body
         ) ;if

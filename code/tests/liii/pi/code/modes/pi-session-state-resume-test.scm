@@ -98,9 +98,9 @@
       ;; 未显式指定 --provider/--model/--thinking 时，状态覆盖 cfg 默认值
       (check (pi-cfg-ref merged 'provider) => "minimax-cn")
       (check (pi-cfg-ref merged 'model-id) => "MiniMax-M3.1-Flash")
-      (check (pi-cfg-ref merged 'thinking-level) => "high")
+      (check (pi-cfg-ref merged 'thinking-level) => #f)
       (check (pi-cfg-ref merged 'api-key) => "fixture-minimax-key")
-      (check warnings => '())
+      (check (length warnings) => 1)
     ) ;let-values
   ) ;let-values
   ;; pi-load-session-state：--session-file 命中的会话直接返回投影状态
