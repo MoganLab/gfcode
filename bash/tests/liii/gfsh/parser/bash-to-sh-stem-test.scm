@@ -81,6 +81,30 @@
 (check (bash->sh-stem "wc -l < in.txt") => '(sh-in "in.txt" (wc "-l")))
 (check (bash->sh-stem "cmd > /dev/null") => '(sh-out "/dev/null" (cmd)))
 (check (bash->sh-stem "cmd > f 2> g") => '(sh-err "g" (sh-out "f" (cmd))))
+
+;; 重定向目标里的变量/命令替换与普通参数一样展开为节点，
+;; 执行时再展开为实际路径，而非把 $OUT 当字面文件名落盘。
+(check (bash->sh-stem "echo hi > $OUT") => '(sh-out (sh-ref "OUT") (echo "hi")))
+(check (bash->sh-stem "echo hi > \"$OUT/file\"")
+  =>
+  '(sh-out (sh-concat (sh-ref "OUT") "/file") (echo "hi"))
+) ;check
+(check (bash->sh-stem "echo hi > $OUT/$SUB.txt")
+  =>
+  '(sh-out (sh-concat (sh-ref "OUT") "/" (sh-ref "SUB") ".txt") (echo "hi"))
+) ;check
+(check (bash->sh-stem "make 2> $ERR") => '(sh-err (sh-ref "ERR") (make)))
+(check (bash->sh-stem "wc -l < $IN") => '(sh-in (sh-ref "IN") (wc "-l")))
+;; 单引号内变量不展开：保留为字面字符串
+(check (bash->sh-stem "echo hi > '$OUT'") => '(sh-out "$OUT" (echo "hi")))
+(check (bash->sh-stem "echo hi > $(mktemp)")
+  =>
+  '(sh-out (sh-cmd (mktemp)) (echo "hi"))
+) ;check
+(check (bash->sh-stem "cmd > f 2> $G")
+  =>
+  '(sh-err (sh-ref "G") (sh-out "f" (cmd)))
+) ;check
 (check (bash->sh-stem "cat <<EOF\nline1\nline2\nEOF")
   =>
   '(sh-in (sh-heredoc "line1\nline2\n") (cat))
