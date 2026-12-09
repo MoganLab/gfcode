@@ -1,22 +1,12 @@
-# (liii gfsh command) command 内建与简单命令执行
+# (liii gfsh command) 简单命令分派与前缀赋值
 
-实现 gfsh `command` 内建命令的查询/执行分派，以及简单命令与 `KEY=VAL` 前缀赋值执行。
+实现简单命令的内建分派（cd/echo/type/command/exit/true/false/noop）+外部命令派生，以及 `KEY=VAL` 前缀赋值执行。
 
-- `command` 内建：bash `command [-pVv] name [arg ...]` 子集。
-  - 执行模式：剥掉 `command` 前缀后按内层命令重新分派（gfsh 无 shell 函数与别名，
-    「抑制函数查找」天然成立；内建命令仍在当前 shell 生效）。
-  - 查询模式：`-v` 打印命令名或可执行文件路径（找不到静默），`-V` 打印
-    `name is ...` 详述（找不到报 not found）；分类与 PATH 查找复用
-    `(liii gfsh builtin type)`。
-  - `-p`：当前 PATH 落空时用平台标准 PATH 兜底，不改动宿主环境变量。
-  - 选项只在第一个命令名之前识别；`--` 结束选项；`--help` 打印用法。
-- 简单命令执行 `eval-simple-command`：内建分派（cd/echo/type/command/exit/
-  true/false/noop）+ 外部命令派生。
+- 简单命令执行 `eval-simple-command`：内建分派 + 外部命令派生。`command` 符号经 `(liii gfsh builtin command)` 的 `eval-command` 求值，并注入 `dispatch` 回调（封装标准 PATH 兜底命中走外部派生、其余走内建分派），打破与子库的循环依赖。
 - 前缀赋值 `eval-env-command`：`KEY=VAL cmd` 的临时环境变量经 `:env` 传给子进程。
+- `eval-command-query`、`command-standard-path-executable` 等由 `(liii gfsh builtin command)` 重新导出（command 内建本体与参数解析已并入该子库）。
 
-> 参数解析（`command-parse-args`）与命令头查找（`command-standard-head` /
-> `command-standard-path-executable` / `command-not-found?`）已拆到
-> `(liii gfsh command-parse)`，以打破 `expand ↔ command` 循环依赖。
+> command 内建本体（参数解析 `command-parse-args`、查询 `eval-command-query`、执行入口 `eval-command`、命令头查找 `command-standard-head` / `command-standard-path-executable` / `command-not-found?`）在 `(liii gfsh builtin command)` 子库；原独立的 `(liii gfsh command-parse)` 已并入该子库。
 
 使用时导入：
 
@@ -46,6 +36,6 @@
 - `eval-simple-command` - 内建分派 + 外部命令派生
 - `eval-env-command` - `KEY=VAL cmd` 前缀赋值（spec 4.5）
 
-### 三、标准 PATH 兜底（转引自 command-parse）
+### 三、标准 PATH 兜底（转引自 builtin command）
 
 - `command-standard-path-executable` - 在平台标准 PATH 中查找裸名可执行文件

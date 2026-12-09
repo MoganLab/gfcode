@@ -15,7 +15,7 @@
 ;; boolean?
 ;; 裸名且 PATH 中无可执行文件返回 #t；已含路径或 PATH 中存在可执行文件返回 #f。
 
-(import (scheme base) (liii check) (liii gfsh command-parse))
+(import (scheme base) (liii check) (liii gfsh builtin command))
 
 (check-set-mode! 'report-failed)
 

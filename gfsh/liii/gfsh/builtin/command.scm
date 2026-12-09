@@ -10,48 +10,44 @@
 ;; Unless required by applicable law or agreed to in writing, software
 ;; distributed under the License is distributed on an "AS IS" BASIS,
 ;; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-;; See the License for the specific language governing permissions and limitations
-;; under the License.
+;; See the License for the specific language governing permissions and
+;; limitations under the License.
 ;;
 
-;; command 内建的参数解析与命令头解析（零依赖叶子模块）。
-;;
-;; 从 (liii gfsh command) 拆出的纯解析/查找簇：command-parse-args 与
-;; command-standard-head 等被 (liii gfsh expand) 的命令替换用到，若留在
-;; command（依赖 expand）会形成 expand ↔ command 环。故独立成无内部依赖的
-;; 叶子库，供 expand 与 command 同时依赖。
+;; gfsh `command` 内建命令实现：bash `command [-pVv] name [arg ...]` 子集，
+;; 含参数解析与命令头查找（原 (liii gfsh command-parse) 已并入）。
+;; 执行模式经 dispatch 回调分派，打破与 (liii gfsh command) 的循环依赖。
+;; 语义/安全/循环依赖/各函数细节见 tests/liii/gfsh/builtin/command/README.md。
 
-(define-library (liii gfsh command-parse)
+(define-library (liii gfsh builtin command)
   (import (scheme base)
     (scheme char)
     (scheme write)
+    (srfi srfi-1)
+    (srfi srfi-13)
     (liii os)
     (liii string)
+    (liii gfsh builtin)
+    (liii gfsh builtin type)
     (liii gfsh lookup)
+    (liii gfsh redirect-scope)
+    (liii gfsh state)
+    (liii gfsh scoop)
   ) ;import
-  (export command-parse-args command-standard-path-executable
-    command-standard-head command-not-found?
+  (export command-parse-args command-standard-head
+    command-standard-path-executable command-not-found? eval-command
+    eval-command-query
   ) ;export
   (begin
 
-    ;; 判定命令头是否为裸名（无路径分隔符、非 Windows 盘符前缀）。
-    ;; 与 resolve.scm 的 bare-command-name? 语义一致，复用 lookup 的
-    ;; path-with-dir?（已导出），避免重复实现跨平台判断。
     (define (bare-head? head)
       (and (string? head) (not (path-with-dir? head)))
     ) ;define
 
-    ;; 裸名命令在 PATH 中无可执行文件时判定为未找到。命中会经 resolve
-    ;; 解析为绝对路径（此时 head 已带路径、bare-head? 为 #f），故此处
-    ;; 只需对仍为裸名的 head 查一次 PATH：落空即报 command not found + 127，
-    ;; 对齐 bash 语义，避免把底层 CreateProcess 的 -2（无符号 4294967294）
-    ;; 原样抛给上层。
     (define (command-not-found? head)
       (and (bare-head? head) (null? (find-executables-in-path head #f)))
     ) ;define
 
-    ;; -p 兜底：当前 PATH 落空时改用平台标准 PATH 解析出的绝对路径作命令头；
-    ;; 未启用 -p、已含路径或标准 PATH 也落空时返回 #f，交常规解析。
     (define (command-standard-head head p?)
       (and p? (command-not-found? head) (command-standard-path-executable head))
     ) ;define
@@ -73,13 +69,10 @@
       ) ;string-append
     ) ;define
 
-    ;; 选项参数：至少两个字符且以 - 开头（单个 `-` 视为命令名）。
     (define (command-option-arg? arg)
       (and (string? arg) (> (string-length arg) 1) (char=? (string-ref arg 0) #\-))
     ) ;define
 
-    ;; 解析合并短选项（如 -pv / -Vp）：返回 (values ok? mode p? bad-char)。
-    ;; 同一选项重复出现时以最后一次为准。
     (define (command-parse-flags flag-str cur-mode cur-p?)
       (let ((len (string-length flag-str)))
         (let loop
@@ -105,15 +98,6 @@
       ) ;string-append
     ) ;define
 
-    ;; 解析 command 的参数（纯函数：不展开、不产生任何输出），
-    ;; 返回 (values status mode p? names message)：
-    ;;   status  0 正常 / 2 无效选项
-    ;;   mode    'exec 执行 / 'v 简述 / 'V 详述 / 'help 打印帮助
-    ;;   p?      是否启用标准 PATH 兜底
-    ;;   names   选项之后的命令名与参数（原样保留，可含未展开的展开节点）
-    ;;   message 需由调用方输出的文本：无效选项为 stderr 报错（status 2），
-    ;;           'help 为 stdout 帮助，其余为 #f
-    ;; 非字符串参数一律当作命令名/参数（展开节点由调用方负责展开）。
     (define (command-parse-args args)
       (let loop
         ((rem args) (mode 'exec) (p? #f) (names '()))
@@ -137,7 +121,6 @@
       ) ;let
     ) ;define
 
-    ;; -p 用的平台标准 PATH（不改动宿主 PATH，仅在当前 PATH 落空时兜底）。
     (define (command-standard-path)
       (if (os-windows?)
         (let ((root (or (getenv "SystemRoot") (getenv "WINDIR") "C:\\Windows")))
@@ -147,8 +130,6 @@
       ) ;if
     ) ;define
 
-    ;; 在标准 PATH 中查找裸名可执行文件：命中返回绝对路径，落空返回 #f。
-    ;; 含路径分隔符的名字不做查找（尊重调用者显式指定的路径）。
     (define (command-standard-path-executable name)
       (and (string? name)
         (not (path-with-dir? name))
@@ -164,6 +145,97 @@
           ) ;and
         ) ;let
       ) ;and
+    ) ;define
+
+    (define (eval-command args opts ev dispatch)
+      (let-values (((status mode p? names message) (command-parse-args args)))
+        (cond ((not (= status 0)) (sh-error-display message) status)
+              ((eq? mode 'help)
+               (eval-builtin-with-opts (lambda () (display message) 0)
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((memq mode '(v V))
+               (eval-builtin-with-opts (lambda () (eval-command-query names mode p?))
+                 (builtin-scope-opts opts)
+               ) ;eval-builtin-with-opts
+              ) ;
+              ((null? names) 0)
+              (else
+                (let ((head-name (car names)) (rest (cdr names)))
+                  (sh-check-safety! (cons (string->symbol head-name) rest))
+                  (let ((std (command-standard-head head-name p?)))
+                    (dispatch head-name rest opts std)
+                  ) ;let
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
+    (define (command-type-kind name)
+      (let ((out (with-output-to-string (lambda () (eval-type (list "-t" "--" name))))))
+        (if (string-null? out) #f (string-trim-right out char-whitespace?))
+      ) ;let
+    ) ;define
+
+    (define (command-type-path name)
+      (string-trim-right
+        (with-output-to-string (lambda () (eval-type (list "-p" "--" name))))
+        char-whitespace?
+      ) ;string-trim-right
+    ) ;define
+
+    (define (command-describe-one name mode p?)
+      (let* ((kind (command-type-kind name))
+             (std (and (not kind) p? (command-standard-path-executable name)))
+             (kind (or kind (and std "file")))
+            ) ;
+        (if (not kind)
+          (begin
+            (when (eq? mode 'V)
+              (sh-error-display (string-append "gfsh: command: " name ": not found"))
+              (let ((hint (sh-scoop-hint name)))
+                (when hint
+                  (sh-error-display hint)
+                ) ;when
+              ) ;let
+            ) ;when
+            #f
+          ) ;begin
+          (begin
+            (case mode
+             ((v)
+              (display (if (string=? kind "file") (or std (command-type-path name)) name))
+              (newline)
+             ) ;
+             (else
+               (if std
+                 (begin
+                   (display (string-append name " is " std))
+                   (newline)
+                 ) ;begin
+                 (eval-type (list "--" name))
+               ) ;if
+             ) ;else
+            ) ;case
+            #t
+          ) ;begin
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (eval-command-query names mode p?)
+      (if (null? names)
+        0
+        (let loop
+          ((rem names) (found? #f))
+          (if (null? rem)
+            (if found? 0 1)
+            (loop (cdr rem) (or (command-describe-one (car rem) mode p?) found?))
+          ) ;if
+        ) ;let
+      ) ;if
     ) ;define
 
   ) ;begin
