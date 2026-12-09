@@ -34,8 +34,9 @@
     (liii gfsh state)
     (liii gfsh scoop)
   ) ;import
-  (export command-parse-args command-standard-head command-standard-path-executable
-    command-not-found? eval-command eval-command-query
+  (export command-parse-args command-standard-head
+    command-standard-path-executable command-not-found? eval-command
+    eval-command-query
   ) ;export
   (begin
 
