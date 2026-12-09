@@ -36,15 +36,22 @@
 (define %no-such "gfsh_no_such_cmd_xyz")
 
 ;; 捕获 (退出码 . stdout)，opts 为 '()、ev 用查询路径不需要的 #f
+
 (define (run args)
   (let ((code #f))
-    (let ((out (with-output-to-string (lambda () (set! code (eval-command args '() #f (lambda args 0)))))))
+    (let ((out
+            (with-output-to-string
+              (lambda () (set! code (eval-command args '() #f (lambda args 0))))
+            ) ;with-output-to-string
+          ) ;out
+         ) ;
       (cons code out)
     ) ;let
   ) ;let
 ) ;define
 
 ;; 捕获 (退出码 . stderr)
+
 (define (run-stderr args)
   (let ((saved *stderr*) (code #f))
     (dynamic-wind (lambda () (set! *stderr* (open-output-string)))
@@ -59,11 +66,14 @@
 
 ;; 执行模式：记录 dispatch 收到的 (head-name rest opts std)，
 ;; 返回固定退出码 7 以便断言 eval-command 的返回值。
+
 (define %dispatch-calls '())
+
 (define (recording-dispatch head-name rest opts std)
   (set! %dispatch-calls (cons (list head-name rest opts std) %dispatch-calls))
   7
 ) ;define
+
 (define (run-exec args)
   (set! %dispatch-calls '())
   (let ((code (eval-command args '() #f recording-dispatch)))
@@ -86,7 +96,10 @@
 ;; 3. --help：帮助写 stdout，退出码 0
 (let ((res (run '("--help"))))
   (check (car res) => 0)
-  (check (string-starts? (cdr res) "command: command [-pVv] command [arg ...]") => #t)
+  (check (string-starts? (cdr res) "command: command [-pVv] command [arg ...]")
+    =>
+    #t
+  ) ;check
 ) ;let
 
 ;; 4. 查询模式 -v：委托 eval-command-query，打印命令名
