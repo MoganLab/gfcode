@@ -29,7 +29,7 @@
 ;; - -v/-V 查询复用 (liii gfsh builtin type) 的分类与 PATH 查找。
 ;; - -p：当前 PATH 落空时用平台标准 PATH 兜底，不改动宿主环境变量。
 
-(define-library (liii gfsh command)
+(define-library (liii gfsh eval command)
   (import (scheme base)
     (scheme char)
     (scheme write)
@@ -48,7 +48,7 @@
     (liii gfsh state)
     (liii gfsh exit)
     (liii gfsh opts)
-    (liii gfsh expand)
+    (liii gfsh eval expand)
     (liii gfsh redirect-scope)
   ) ;import
   (export command-standard-path-executable eval-command-query

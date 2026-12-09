@@ -15,7 +15,7 @@
 
 ### 二、opts 映射
 
-- `redirect-opts` - 单条重定向 → 底层 I/O opts（> >> 2> 2>&1 < <<）
+- `redirect-opts` - 单条重定向 → 底层 I/O opts（\> \>\> 2\> 2\>&1 \< \<\<）
 - `pipe-member-redirect-opts` - 收集管道成员自带的重定向 opts
 
 ### 三、特殊形式

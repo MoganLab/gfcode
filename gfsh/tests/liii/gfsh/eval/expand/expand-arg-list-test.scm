@@ -21,7 +21,7 @@
 (import (scheme base)
   (liii check)
   (liii gfsh eval)
-  (liii gfsh expand)
+  (liii gfsh eval expand)
   (liii gfsh state)
 ) ;import
 

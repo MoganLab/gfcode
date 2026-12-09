@@ -21,7 +21,7 @@
 ;; integer?
 ;; 命令退出码：内建返回各自退出码，外部命令返回子进程退出码。
 
-(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh command))
+(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh eval command))
 
 (check-set-mode! 'report-failed)
 

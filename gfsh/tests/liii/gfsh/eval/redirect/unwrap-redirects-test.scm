@@ -14,7 +14,7 @@
 ;; -----
 ;; 剥掉所有外层重定向包裹后的命令节点；非包裹节点原样返回。
 
-(import (scheme base) (liii check) (liii gfsh redirect))
+(import (scheme base) (liii check) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 

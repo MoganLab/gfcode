@@ -20,7 +20,7 @@
 ;; list?
 ;; 底层 I/O opts plist（:stdout/:stderr/:stdin + 模式选项）。
 
-(import (scheme base) (liii check) (liii gfsh redirect))
+(import (scheme base) (liii check) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 

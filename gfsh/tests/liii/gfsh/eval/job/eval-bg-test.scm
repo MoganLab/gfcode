@@ -18,7 +18,7 @@
 ;; -----
 ;; integer? 固定返回 0（不阻塞等待子进程）。
 
-(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh job))
+(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh eval job))
 
 (check-set-mode! 'report-failed)
 

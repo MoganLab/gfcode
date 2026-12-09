@@ -16,7 +16,7 @@
 ;; sym 属于 sh 组合子 / 重定向 / 内部标记 / command 等特殊形式时返回 #t，
 ;; 否则返回 #f（普通命令可作外部命令派生）。
 
-(import (scheme base) (liii check) (liii gfsh redirect))
+(import (scheme base) (liii check) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 

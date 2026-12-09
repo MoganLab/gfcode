@@ -20,7 +20,7 @@
 ;; 共用同一套映射，保证两处语义一致。目标展开经 sh-expand-arg，回调由调用方
 ;; 传入（ev = sh-stem-eval），避免本模块反向依赖 eval/expand 形成环。
 
-(define-library (liii gfsh redirect)
+(define-library (liii gfsh eval redirect)
   (import (scheme base)
     (scheme char)
     (liii os)

@@ -19,7 +19,7 @@
 ;; integer?
 ;; 命令退出码；无命令名（全是赋值）时返回 0。
 
-(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh command))
+(import (scheme base) (liii check) (liii gfsh eval) (liii gfsh eval command))
 
 (check-set-mode! 'report-failed)
 
