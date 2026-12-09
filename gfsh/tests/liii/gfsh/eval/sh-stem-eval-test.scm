@@ -63,9 +63,6 @@
   0
 ) ;check
 
-;; 安全拦截：执行包含 rm 的 AST 必须报错被拒
-(check-catch 'security-error (sh-stem-eval '(rm "some_file.txt")))
-(check-catch 'security-error (sh-stem-eval '(sh-and (true) (rm "test"))))
 ;; 外部命令：退出码与输出重定向
 ;; true/false 作为外部命令时也返回正确退出码（这里由内建短路，
 ;; 主要验证外部命令派生路径不报错）

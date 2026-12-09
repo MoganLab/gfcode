@@ -4,7 +4,7 @@
 
 ## 设计背景
 
-`define-library` 不支持循环 import。展开簇与求值簇存在依赖环：`eval-cmd-for-output` 需要调公开的 `sh-stem-eval`（命令替换里的嵌套命令也要过安全扫描），而求值簇（command/pipe/job 等）又依赖展开。破环关键：导出函数带 `ev` 回调参数，`ev` 必须是公开的 `sh-stem-eval`（内含 `sh-check-safety!`），不能误传 `sh-stem-eval-with-opts`——否则 `$(rm -rf /)` 这类嵌套载荷会绕过安全检查。
+`define-library` 不支持循环 import。展开簇与求值簇存在依赖环：`eval-cmd-for-output` 需要调公开的 `sh-stem-eval`，而求值簇（command/pipe/job 等）又依赖展开。破环关键：导出函数带 `ev` 回调参数，`ev` 必须是公开的 `sh-stem-eval`，不能误传 `sh-stem-eval-with-opts`——后者不含顶层 shell 边界处理（exit 捕获）。
 
 ## 函数分类索引
 

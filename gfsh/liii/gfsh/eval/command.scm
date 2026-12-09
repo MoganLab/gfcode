@@ -24,8 +24,7 @@
 ;;
 ;; `command` 内建语义要点（对照 bash 5.2 实测，详见子库）：
 ;; - 执行模式剥掉 command 前缀后按内层命令重新分派，内建仍在当前 shell
-;;   生效（`command cd /` 保留 cwd 变更）；`command rm` 不得绕过安全沙箱，
-;;   子库在剥掉前缀后对内层命令补做 sh-check-safety! 扫描。
+;;   生效（`command cd /` 保留 cwd 变更）。
 ;; - -v/-V 查询复用 (liii gfsh builtin type) 的分类与 PATH 查找。
 ;; - -p：当前 PATH 落空时用平台标准 PATH 兜底，不改动宿主环境变量。
 

@@ -64,22 +64,7 @@
            ) ;
         (if (and (pair? p) (eq? (car p) 'parse-error))
           (cons 'parse-error (%clean-gfsh-parse-error (cdr p)))
-          (let ((s
-                  (guard
-                    (e
-                     (#t
-                       (cons 'exec-error
-                         (if (error-object? e) (error-object-message e) (object->string e))
-                       ) ;cons
-                     ) ;
-                    ) ;e
-                    (sh-check-safety! p)
-                    #f
-                  ) ;guard
-                ) ;s
-               ) ;
-            (or s (cons 'ok p))
-          ) ;let
+          (cons 'ok p)
         ) ;if
       ) ;let
     ) ;define

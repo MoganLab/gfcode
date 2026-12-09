@@ -16,10 +16,6 @@
 
 ;; 示例2：执行组合命令
 (sh-stem-eval '(sh-and (echo "step 1") (echo "step 2")))
-
-;; 示例3：安全沙箱（拦截 rm 命令）
-(sh-stem-eval '(rm "-rf" "temp"))
-;; => 触发安全异常，拒绝执行并指引使用 trash
 ```
 
 ## 函数分类索引

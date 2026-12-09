@@ -10,18 +10,6 @@
 - **-p 兜底**：bash 用编译期默认 PATH 保证找到标准工具；gfsh 无编译期 PATH，改为「当前 PATH 落空时用平台标准 PATH 兜底」，不改动宿主环境变量。
 - **退出码**：执行模式返回内层命令退出码（找不到 127）；无命令名 0；无效选项 2；查询模式多名字时只要有一个能找到即 0，全部找不到才 1（bash 5.2 实测语义，找不到的名字静默跳过）。
 
-## 安全
-
-`command rm` 会绕过 `sh-check-safety!` 的「按节点头匹配」黑名单，故执行模式在剥掉前缀后对内层命令补做一次安全扫描（见下方 `eval-command`）。各场景对齐实测：
-
-| 场景                              | 行为                       |
-| --------------------------------- | -------------------------- |
-| `command` + 危险命令              | security-error             |
-| `command -p` + 危险命令           | security-error             |
-| 嵌套 `command command` + 危险命令 | security-error             |
-| 命令替换中的 `command` + 危险命令 | security-error             |
-| `command -v` 查询危险命令         | 允许（查询模式不执行命令） |
-
 ## 循环依赖处理
 
 执行模式需调用 `(liii gfsh command)` 的通用分派（`eval-simple-command` / `eval-external-command`），而后者又回调本库的 `eval-command`。为打破环，执行模式经 `dispatch` 回调注入：调用方（`(liii gfsh command)` 的 `eval-simple-command`）传入闭包，封装标准 PATH 兜底命中走 `eval-external-command`、其余走 `eval-simple-command` 的分派，本库不直接 import `(liii gfsh command)`。`ev` 仍为公开 `sh-stem-eval`，用于展开参数时的命令替换回调。

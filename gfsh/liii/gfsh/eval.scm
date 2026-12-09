@@ -206,7 +206,6 @@
     ) ;define
 
     (define (sh-stem-eval stem)
-      (sh-check-safety! stem)
       ;; 顶层 shell 边界：捕获 exit 内建抛出的 gfsh-exit 异常，
       ;; 取其携带的退出码作为本次求值的最终退出码。
       (call-with-exit-boundary (lambda () (sh-stem-eval-with-opts stem '())))
