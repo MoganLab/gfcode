@@ -163,7 +163,7 @@
                  (flush-output-port)
                  (emergency-exit 0)
                 ) ;
-                (value (emergency-exit 1))
+                ((eq? value 'denied) (emergency-exit 3))
                 (else (loop))
           ) ;cond
         ) ;let

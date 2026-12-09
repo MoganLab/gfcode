@@ -36,6 +36,8 @@
   (liii tempfile)
   (liii tui)
   (liii tui component)
+  (liii tui clipboard)
+  (liii tui mouse)
   (liii pi ai auth)
   (liii pi ai config credential)
   (liii pi app interactive state)
@@ -145,6 +147,35 @@
          ) ;
       (pi-app-show-login-oauth! app "gfcode-go-cn" dir)
       (let* ((old (pi-app-active-selector app)) (id (cadr (component-data old))))
+        ;; The URL is one logical row even when only its prefix fits on screen.
+        (let* ((url (string-append "https://example.test/authorize?state=" (make-string 140 #\x))
+               ) ;url
+               (vt (pi-app-term app))
+               (copied (osc52-copy-sequence url))
+              ) ;
+          (%login-event! app (list 'browser_login id 'waiting url #f))
+          (let-values (((frame cursor) (pi-app-frame-lines app)))
+            (let ((row (list-index (lambda (line) (equal? line url)) frame)))
+              (check-true (integer? row))
+              (when row
+                (for-each (lambda (type col)
+                            (pi-app-handle-input! app (make-mouse-event type 'left col row #f #f #f))
+                          ) ;lambda
+                  '(press drag release)
+                  '(0 79 79)
+                ) ;for-each
+                (check-true (and (member copied (virtual-terminal-raw vt)) #t))
+              ) ;when
+            ) ;let
+          ) ;let-values
+          (define (copy-count)
+            (count (lambda (s) (equal? s copied)) (virtual-terminal-raw vt))
+          ) ;define
+          (let ((before (copy-count)))
+            (pi-app-handle-input! app "c")
+            (check (copy-count) => (+ 1 before))
+          ) ;let
+        ) ;let*
         (component-handle-input old 'escape)
         (check-false (pi-app-active-selector app))
         (pi-app-show-login-oauth! app "gfcode-go-cn" dir)

@@ -5,6 +5,10 @@
     (liii uuid)
     (liii tui)
     (liii tui component)
+    (liii tui mouse)
+    (liii tui clipboard)
+    (liii pi app interactive app-mouse)
+    (only (liii pi app interactive views theme) %fg-title %fg-accent %ansi-reset)
     (liii web-browser)
     (liii pi app auth browser-oauth)
     (liii pi app interactive state)
@@ -13,7 +17,7 @@
   ) ;import
   (begin
     (define (%browser-login-worker id dir events cancel)
-      (let ((ok
+      (let ((result
               (catch #t
                 (lambda ()
                   (pi-browser-oauth-login dir
@@ -23,12 +27,37 @@
                     (lambda () (chan-closed? cancel))
                   ) ;pi-browser-oauth-login
                 ) ;lambda
-                (lambda args #f)
+                pi-browser-oauth-error-message
               ) ;catch
-            ) ;ok
+            ) ;result
            ) ;
-        (chan-send! events (list 'browser_login id 'done ok) 1000)
+        (chan-send! events (list 'browser_login id 'done result) 1000)
       ) ;let
+    ) ;define
+    (define (retry-open url)
+      (catch #t (lambda () (web-browser-open url)) (lambda args #f))
+    ) ;define
+    (define (login-lines width url manual?)
+      (append (list (string-append %fg-title "Browser sign-in" %ansi-reset "  ·  gfcode-go-cn")
+                ""
+              ) ;list
+        (if url
+          (append (wrap-text (if manual?
+                               "Browser did not open. Paste this link into your browser:"
+                               "Complete sign-in in your browser. No window? Open this link:"
+                             ) ;if
+                    width
+                  ) ;wrap-text
+            (list url "")
+            (wrap-text (string-append %fg-accent "C: copy link" %ansi-reset
+                         "   Enter: reopen   Esc: cancel"
+                       ) ;string-append
+              width
+            ) ;wrap-text
+          ) ;append
+          (list "Starting the local callback listener…" "" "Esc: cancel")
+        ) ;if
+      ) ;append
     ) ;define
     (define (%show-browser-login! app dir close!)
       (let* ((id (uuid4))
@@ -37,25 +66,27 @@
              (manual? #f)
              (view
                (make-component
-                 :render
-                 (lambda (comp width)
-                   (append '("Waiting for gfcode-go-cn browser login…")
-                     (if manual? (list url) '())
-                     '("Enter to open login page · Esc to cancel")
-                   ) ;append
-                 ) ;lambda
+                 :render (lambda (comp width) (login-lines width url manual?))
                  :handle-input
                  (lambda (comp key)
-                   (case key
-                    ((escape ctrl-c) (close!) #t)
-                    ((enter)
-                     (when url
-                       (catch #t (lambda () (web-browser-open url)) (lambda args #f))
-                     ) ;when
-                     #t
-                    ) ;
-                    (else #f)
-                   ) ;case
+                   (cond ((mouse-event? key) (pi-app-handle-selection-mouse! app key))
+                         ((member key '("c" "C"))
+                          (when url
+                            (clipboard-copy! (pi-app-term app) url)
+                            (pi-app-flash! app "Link copied")
+                          ) ;when
+                          #t
+                         ) ;
+                         ((memq key '(escape ctrl-c)) (close!) #t)
+                         ((eq? key 'enter)
+                          (when url
+                            (set! manual? (not (retry-open url)))
+                            (pi-app-render! app)
+                          ) ;when
+                          #t
+                         ) ;
+                         (else #f)
+                   ) ;cond
                  ) ;lambda
                ) ;make-component
              ) ;view
@@ -63,10 +94,11 @@
         (component-data-set! view
           (list 'browser-login
             id
-            (lambda () (chan-close! cancel))
+            (lambda () (pi-app-selection-clear! app) (chan-close! cancel))
             (lambda (link opened?) (set! url link) (set! manual? (not opened?)))
           ) ;list
         ) ;component-data-set!
+        (pi-app-selection-clear! app)
         (editor-set-focused! (pi-app-editor app) #f)
         (%pi-app-active-selector-set! app view)
         (go (%browser-login-worker id dir (pi-app-event-chan app) cancel))
@@ -85,9 +117,9 @@
                  (%pi-app-active-selector-set! app #f)
                  (editor-set-focused! (pi-app-editor app) #t)
                  (container-add! (%pi-app-chat app)
-                   (make-assistant-card (if (list-ref ev 3)
+                   (make-assistant-card (if (eq? #t (list-ref ev 3))
                                           "Saved OAuth credential for gfcode-go-cn"
-                                          "Browser login failed; check the configured OAuth site or retry."
+                                          (list-ref ev 3)
                                         ) ;if
                    ) ;make-assistant-card
                  ) ;container-add!

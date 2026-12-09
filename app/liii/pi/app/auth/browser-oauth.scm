@@ -1,6 +1,6 @@
 ;; Shared browser login; neither UI receives credentials or callback URLs.
 (define-library (liii pi app auth browser-oauth)
-  (export pi-browser-oauth-login)
+  (export pi-browser-oauth-login pi-browser-oauth-error-message)
   (import (scheme base)
     (scheme process-context)
     (liii path)
@@ -15,6 +15,67 @@
     (liii pi code config oauth-site)
   ) ;import
   (begin
+    ;; Only render known diagnostics, never exception text: it can contain
+    ;; the authorization URL, a code, or the token endpoint's response body.
+    (define (pi-browser-oauth-error-message tag details)
+      (string-append "Browser login: "
+        (case tag
+         ((oauth-site-error) "invalid or missing baseUrl in models/gfcode-go-cn.json.")
+         ((oauth-spawn-error) "could not start the local callback listener process.")
+         ((oauth-port-error)
+          "the callback listener did not report a valid port on 127.0.0.1."
+         ) ;
+         ((oauth-prepare-error) "could not prepare the authorization URL.")
+         ((oauth-pipe-error)
+          "could not initialize the callback listener over its input pipe."
+         ) ;
+         ((oauth-callback-error)
+          "the local listener stopped before returning an authorization code."
+         ) ;
+         ((oauth-denied) "the provider returned an authorization error to the callback.")
+         ((oauth-timeout) "timed out waiting for the browser callback on 127.0.0.1.")
+         ((oauth-cancelled) "cancelled.")
+         ((oauth-transport-error)
+          "could not reach the token endpoint to exchange the authorization code."
+         ) ;
+         ((oauth-http-error)
+          (let ((status (and (pair? details) (pair? (cdr details)) (cadr details))))
+            (if (and (integer? status) (<= 100 status 599))
+              (string-append "token endpoint returned HTTP " (number->string status) ".")
+              "token endpoint rejected the authorization code."
+            ) ;if
+          ) ;let
+         ) ;
+         ((oauth-response-error)
+          "token endpoint returned an invalid credential response."
+         ) ;
+         ((oauth-save-error)
+          "could not save the OAuth credential; check config directory permissions."
+         ) ;
+         (else "unexpected internal error during browser login.")
+        ) ;case
+      ) ;string-append
+    ) ;define
+    (define-syntax at-stage
+      (syntax-rules ()
+        ((_ tag expr)
+         (catch #t
+           (lambda () expr)
+           (lambda args (error tag "Browser login stage failed"))
+         ) ;catch
+        ) ;
+      ) ;syntax-rules
+    ) ;define-syntax
+    (define (listener-port child)
+      (let* ((line (process-read-line child))
+             (port (and (string? line) (string->number line)))
+            ) ;
+        (unless (and (integer? port) (exact? port) (<= 1 port 65535))
+          (error 'oauth-port-error "Missing listener port")
+        ) ;unless
+        (number->string port)
+      ) ;let*
+    ) ;define
     (define (check-active! cancelled?)
       (when (cancelled?)
         (error 'oauth-cancelled "Login cancelled")
@@ -52,7 +113,15 @@
         ) ;when
         (let ((status (process-poll child)))
           (cond ((not status) (sleep 0.05) (loop))
-                ((zero? status) (process-read-line child))
+                ((zero? status)
+                 (let ((code (process-read-line child)))
+                   (unless (and (string? code) (> (string-length code) 0))
+                     (error 'oauth-callback-error "Missing authorization code")
+                   ) ;unless
+                   code
+                 ) ;let
+                ) ;
+                ((= status 3) (error 'oauth-denied "Authorization error"))
                 (else (error 'oauth-callback-error "No authorization received"))
           ) ;cond
         ) ;let
@@ -82,18 +151,21 @@
                (save! store!)
                (timeout-ms 180000)
              ) ;pi-browser-oauth-login
-      (let* ((site (pi-oauth-site dir))
+      (let* ((site (at-stage 'oauth-site-error (pi-oauth-site dir)))
              (deadline (+ (pi-current-time-millis) timeout-ms))
-             (child (start-listener))
+             (child (at-stage 'oauth-spawn-error (start-listener)))
             ) ;
         (dynamic-wind (lambda () #f)
           (lambda ()
-            (let* ((port (process-read-line child))
+            (let* ((port (at-stage 'oauth-port-error (listener-port child)))
                    (redirect (string-append "http://127.0.0.1:" port "/callback"))
-                   (session (pi-oauth-browser-authorization site redirect))
+                   (session (at-stage 'oauth-prepare-error (pi-oauth-browser-authorization site redirect))
+                   ) ;session
                    (url (cdr (assoc 'url session)))
                   ) ;
-              (process-write child (string-append (cdr (assoc 'state session)) "\n"))
+              (at-stage 'oauth-pipe-error
+                (process-write child (string-append (cdr (assoc 'state session)) "\n"))
+              ) ;at-stage
               (check-active! cancelled?)
               (let ((opened (catch #t (lambda () (open! url)) (lambda args #f))))
                 (notify! url opened)
@@ -102,7 +174,7 @@
                      (cred (exchange! site code redirect (cdr (assoc 'verifier session))))
                     ) ;
                 (check-active! cancelled?)
-                (unless (save! dir site cred)
+                (unless (at-stage 'oauth-save-error (save! dir site cred))
                   (error 'oauth-save-error "Credential not saved")
                 ) ;unless
                 #t

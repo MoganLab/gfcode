@@ -11,6 +11,7 @@
     (liii base)
     (liii string)
     (liii path)
+    (only (liii sys) stdout-tty?)
     (liii list)
     (liii error)
     (liii pi ai auth)
@@ -277,10 +278,15 @@
           (lambda ()
             (pi-browser-oauth-login (if (pair? opt-args) (car opt-args) (gf-get-config-dir))
               (lambda (url opened?)
-                (display "Waiting for browser authorization…\n")
-                (unless opened?
-                  (display (string-append "Open this login page: " url "\n"))
-                ) ;unless
+                (display (if opened?
+                           "Browser launcher started; waiting for the local callback.\n"
+                           "Browser launcher failed; waiting for manual authorization.\n"
+                         ) ;if
+                ) ;display
+                (when (or (not opened?) (stdout-tty?))
+                  (display (string-append "If no browser window appears, open this login page: " url "\n")
+                  ) ;display
+                ) ;when
                 (flush-output-port)
               ) ;lambda
               (lambda () #f)
@@ -288,8 +294,8 @@
             (display "Saved OAuth credential for gfcode-go-cn\n")
             0
           ) ;lambda
-          (lambda args
-            (display-stderr "Browser login failed; check models/gfcode-go-cn.json baseUrl or retry.\n"
+          (lambda (tag details)
+            (display-stderr (string-append (pi-browser-oauth-error-message tag details) "\n")
             ) ;display-stderr
             1
           ) ;lambda
