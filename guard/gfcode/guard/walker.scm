@@ -137,13 +137,17 @@
       (walk-node (car nodes))
     ) ;define
 
+    (define (redirect-target-stdout? target)
+      (or (eq? target 'stdout) (equal? target ''stdout))
+    ) ;define
+
     (define (walk-redirect nodes)
       (unless (= (length nodes) 2)
         (analysis-error "invalid redirect sh-stem node")
       ) ;unless
       (let ((target-calls
               (if
-                (or (eq? (car nodes) 'stdout)
+                (or (redirect-target-stdout? (car nodes))
                   (and (pair? (car nodes)) (eq? (caar nodes) 'sh-heredoc))
                 ) ;or
                 '()
