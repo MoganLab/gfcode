@@ -40,7 +40,7 @@
               (begin
                 (%pi-app-completion-set! app #f)
                 (case (cadr r)
-                      ((items) (install-items! app ed s (cddr r)))
+                      ((items) (install-items! app ed (cddr s) (cddr r)))
                       ((unavailable)
                        (when (jobs 'warn?)
                          (pi-app-flash! app "@ search requires fd or fdfind")
@@ -64,13 +64,14 @@
         ) ;when
       ) ;when
     ) ;define
-    (define (request-files! app ed req)
+    (define (request-files! app ed req previous-menu)
       (let ((query (pi-app-completion-query app)))
         (if query
           (install-items! app ed req (query req))
           (let ((id ((%pi-app-completion-jobs app) 'request req)))
             (when id
-              (%pi-app-completion-set! app (append `((menu . #f) (id . ,id)) req))
+              (%pi-app-completion-set! app (append `((menu . ,previous-menu)
+                                                     (id . ,id)) req))
             ) ;when
           ) ;let
         ) ;if
@@ -142,12 +143,22 @@
                         (cwd . ,(pi-app-completion-cwd app)))
                  ) ;req
                  (menu (and ctx (menu-for app ctx)))
+                 (previous-menu
+                   (and ctx
+                     (eq? (car ctx) 'at-file)
+                     (pair? old)
+                     (eq? (car (field old 'context)) 'at-file)
+                     (field old 'menu)
+                   ) ;and
+                 ) ;previous-menu
                 ) ;
             (cancel! app)
             (unless (pi-app-active-selector app)
               (cond
                 (menu (%pi-app-completion-set! app (cons (cons 'menu menu) req)))
-                ((and ctx (memq (car ctx) '(at-file path))) (request-files! app ed req))
+                ((and ctx (memq (car ctx) '(at-file path)))
+                 (request-files! app ed req previous-menu)
+                ) ;
               ) ;cond
             ) ;unless
           ) ;let*
@@ -158,7 +169,10 @@
       (let ((menu (pi-app-completion-menu app)))
         (cond ((and (not menu) (eq? key 'tab)) (completion-update! app ed 'tab) #t)
               ((and menu (memq key '(tab enter)))
-               (accept! app ed (and (eq? key 'enter) submit!))
+               ;; 刷新中的菜单仅用于显示，不能用旧候选替换新查询。
+               (unless (assoc 'id (%pi-app-completion app))
+                 (accept! app ed (and (eq? key 'enter) submit!))
+               ) ;unless
                #t
               ) ;
               ((and (%pi-app-completion app) (eq? key 'escape)) (cancel! app) #t)

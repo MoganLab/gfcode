@@ -14,10 +14,58 @@
   (liii tui)
   (liii pi app interactive app)
   (liii pi app interactive state)
+  (liii pi app interactive render)
   (liii pi app interactive app-completion)
   (liii pi app interactive completion-jobs)
 ) ;import
 (check-set-mode! 'report-failed)
+(let* ((now 0)
+       (ready '(items ((value . "one") (label . "one"))))
+       (jobs
+         (make-completion-jobs (lambda () now)
+           (lambda (id req) (lambda (op) (and (eq? op 'poll) ready)))
+         ) ;make-completion-jobs
+       ) ;jobs
+       (app (make-pi-app :terminal (make-virtual-terminal) :completion-jobs jobs))
+      ) ;
+  (define (input-row)
+    (call-with-values (lambda () (pi-app-frame-lines app))
+      (lambda (lines cursor) (cdr cursor))
+    ) ;call-with-values
+  ) ;define
+  (pi-app-handle-input! app "@a")
+  (set! now 20)
+  (check-true (completion-poll! app))
+  (let ((menu (pi-app-completion-menu app)) (row (input-row)))
+    (check (select-list-items menu) => '(((value . "one") (label . "one"))))
+    (set! ready '(items ((value . "two") (label . "two"))))
+    (pi-app-handle-input! app "b")
+    (check (pi-app-completion-menu app) => menu)
+    (pi-app-handle-input! app 'enter)
+    (check (editor-text (pi-app-editor app)) => "@ab")
+    (set! now 40)
+    (check-true (completion-poll! app))
+    (set! menu (pi-app-completion-menu app))
+    (check (select-list-items menu) => '(((value . "two") (label . "two"))))
+    (set! ready
+      '(items ((value . "three") (label . "three"))
+         ((value . "four") (label . "four")))
+    ) ;set!
+    (pi-app-handle-input! app 'backspace)
+    (check (pi-app-completion-menu app) => menu)
+    (set! now 60)
+    (check-true (completion-poll! app))
+    (check (select-list-items (pi-app-completion-menu app)) => (cdr ready))
+    (check (input-row) => row)
+    (set! ready '(items))
+    (pi-app-handle-input! app "z")
+    (check (input-row) => row)
+    (set! now 80)
+    (completion-poll! app)
+    (check (pi-app-completion-menu app) => #f)
+  ) ;let
+) ;let*
+
 (let* ((now 0)
        (ready '(unavailable))
        (jobs
