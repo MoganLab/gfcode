@@ -16,9 +16,10 @@
 
 ;; gfsh `type` 内建命令实现：按 PATH（与内建/关键字）解析命令头，
 ;; Windows 上裸名 find 经 sh-lookup-find-path 解析为 GNU find。
-;; 从 (liii gfsh builtin) 拆出，保持 builtin.scm 在行数上限内。
+;; 从 (liii gfsh builtin) 拆出，归入其子库 (liii gfsh builtin type)，
+;; 保持 builtin.scm 在行数上限内。
 
-(define-library (liii gfsh type)
+(define-library (liii gfsh builtin type)
   (import (scheme base)
     (scheme char)
     (scheme write)

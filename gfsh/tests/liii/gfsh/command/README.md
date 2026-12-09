@@ -7,7 +7,7 @@
     「抑制函数查找」天然成立；内建命令仍在当前 shell 生效）。
   - 查询模式：`-v` 打印命令名或可执行文件路径（找不到静默），`-V` 打印
     `name is ...` 详述（找不到报 not found）；分类与 PATH 查找复用
-    `(liii gfsh type)`。
+    `(liii gfsh builtin type)`。
   - `-p`：当前 PATH 落空时用平台标准 PATH 兜底，不改动宿主环境变量。
   - 选项只在第一个命令名之前识别；`--` 结束选项；`--help` 打印用法。
 - 简单命令执行 `eval-simple-command`：内建分派（cd/echo/type/command/exit/

@@ -22,7 +22,7 @@
 ;;   （`command cd /` 保留 cwd 变更）。
 ;; - 查询模式 -v：打印命令名（内建/关键字）或可执行文件路径，找不到静默；
 ;;   -V：打印 `name is ...` 详述，找不到向 stderr 报 not found。
-;;   两者都复用 (liii gfsh type) 的分类与 PATH 查找，不重复实现。
+;;   两者都复用 (liii gfsh builtin type) 的分类与 PATH 查找，不重复实现。
 ;; - 选项只在第一个命令名之前识别（`command ls -v` 的 -v 属于 ls）；
 ;;   `--` 结束选项；`--help` 打印用法。
 ;; - -p：bash 用编译期默认 PATH 保证找到标准工具；gfsh 无编译期 PATH，改为
@@ -47,7 +47,7 @@
     (liii gfsh builtin)
     (liii gfsh lookup)
     (liii gfsh scoop)
-    (liii gfsh type)
+    (liii gfsh builtin type)
     (liii gfsh resolve)
     (liii gfsh state)
     (liii gfsh exit)
