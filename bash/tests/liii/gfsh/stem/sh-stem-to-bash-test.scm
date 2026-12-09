@@ -67,6 +67,20 @@
   =>
   "cmd > f 2> g"
 ) ;check
+;; 重定向目标为变量/拼接节点：还原为 $OUT / $OUT/file 形式
+(check (sh-stem->bash '(sh-out (sh-ref "OUT") (echo "hi"))) => "echo hi > $OUT")
+(check
+  (sh-stem->bash '(sh-out (sh-concat (sh-ref "OUT") "/file") (echo "hi")))
+  =>
+  "echo hi > $OUT/file"
+) ;check
+(check (sh-stem->bash '(sh-err (sh-ref "ERR") (make))) => "make 2> $ERR")
+(check (sh-stem->bash '(sh-in (sh-ref "IN") (wc "-l"))) => "wc -l < $IN")
+(check
+  (sh-stem->bash '(sh-out (sh-cmd (mktemp)) (echo "hi")))
+  =>
+  "echo hi > $(mktemp)"
+) ;check
 (check (sh-stem->bash '(sh-in (sh-heredoc "line1\nline2\n") (cat)))
   =>
   "cat <<EOF\nline1\nline2\nEOF"
