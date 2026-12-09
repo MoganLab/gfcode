@@ -17,9 +17,22 @@
         (envKeys "DEEPSEEK_API_KEY"))
     ) ;define
 
+    ;; DeepSeek Flash：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap"
+        ("off" . "disabled")
+        ("minimal" . null)
+        ("low" . "low")
+        ("medium" . null)
+        ("high" . "high")
+        ("max" . "max"))
+    ) ;define
+
     (define PI_DEEPSEEK_BUILTIN_MODELS
-      '((("id" . "deepseek-v4-flash")
+      `((("id" . "deepseek-v4-flash")
          ("name" . "DeepSeek V4 Flash")
+         ,%thinking-map
+         ("compat" ("thinkingFormat" . "deepseek"))
          ("baseUrl" . "https://api.deepseek.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
@@ -27,6 +40,8 @@
          ("input" "text"))
         (("id" . "deepseek-v4-flash-vision-exp")
          ("name" . "DeepSeek V4 Flash Vision Exp")
+         ,%thinking-map
+         ("compat" ("thinkingFormat" . "deepseek"))
          ("baseUrl" . "https://api.deepseek.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
@@ -34,6 +49,8 @@
          ("input" "text" "image"))
         (("id" . "deepseek-v4-pro")
          ("name" . "DeepSeek V4 Pro")
+         ,%thinking-map
+         ("compat" ("thinkingFormat" . "deepseek"))
          ("baseUrl" . "https://api.deepseek.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
@@ -41,18 +58,13 @@
          ("input" "text"))
         (("id" . "deepseek-flash")
          ("name" . "DeepSeek V4.1 Flash")
+         ,%thinking-map
          ("api" . "openai-completions")
          ("baseUrl" . "https://api.deepseek.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("max" . "max"))
          ("compat"
           ("thinkingFormat" . "deepseek")
           ("requiresReasoningContentOnAssistantMessages" . #t)

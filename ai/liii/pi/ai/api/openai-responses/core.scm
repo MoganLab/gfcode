@@ -177,28 +177,52 @@
                (provider #f)
                (model-id #f)
                (api "openai-responses")
+               (raw-body #f)
              ) ;responses-parse-response
       (if (not (json-object? json-data))
         (pi-assistant-message (list (pi-text-block ""))
-          :stop-reason   "error"
-          :usage         (responses-map-usage '())
-          :error-message "Invalid JSON response from OpenAI Responses API"
-          :provider      provider
-          :model         model-id
-          :api           api
+          :stop-reason "error"
+          :usage       (responses-map-usage '())
+          :error-message
+          (if
+            (and (string? raw-body) (not (string-null? (string-trim-both raw-body))))
+            (string-append "HTTP " (number->string status-code) ": " raw-body)
+            "Invalid JSON response from OpenAI Responses API"
+          ) ;if
+          :provider provider
+          :model    model-id
+          :api      api
         ) ;pi-assistant-message
         (let* ((err (%val "error" json-data #f))
                (usage (responses-map-usage (%val "usage" json-data '())))
+               (http-error? (and (>= status-code 400) (< status-code 600)))
               ) ;
-          (if (pair? err)
-            (pi-assistant-message (list (pi-text-block ""))
-              :stop-reason   "error"
-              :usage         usage
-              :error-message (%val "message" err "OpenAI Responses API error")
-              :provider      provider
-              :model         model-id
-              :api           api
-            ) ;pi-assistant-message
+          (if http-error?
+            (let* ((detail (and (pair? err) (%val "message" err #f)))
+                   (text
+                     (if
+                       (and (string? detail) (not (string-null? (string-trim-both detail))))
+                       (string-append "HTTP " (number->string status-code) ": " detail)
+                       (if
+                         (and (string? raw-body) (not (string-null? (string-trim-both raw-body))))
+                         (string-append "HTTP " (number->string status-code) ": " raw-body)
+                         (string-append "HTTP "
+                           (number->string status-code)
+                           " OpenAI Responses API error"
+                         ) ;string-append
+                       ) ;if
+                     ) ;if
+                   ) ;text
+                  ) ;
+              (pi-assistant-message (list (pi-text-block ""))
+                :stop-reason   "error"
+                :usage         usage
+                :error-message text
+                :provider      provider
+                :model         model-id
+                :api           api
+              ) ;pi-assistant-message
+            ) ;let*
             (let* ((status (%val "status" json-data "completed"))
                    (output (%val "output" json-data #()))
                    (blocks (%extract-blocks output))

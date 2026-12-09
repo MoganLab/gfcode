@@ -38,9 +38,15 @@
       ) ;pi-quota-error-result
     ) ;define
 
+    ;; Kimi K3.1 Pro：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap" ("low" . "low") ("high" . "high") ("max" . "max"))
+    ) ;define
+
     (define PI_KIMI_CODING_BUILTIN_MODELS
-      '((("id" . "k3")
+      `((("id" . "k3")
          ("name" . "Kimi K3")
+         ,%thinking-map
          ("baseUrl" . "https://api.kimi.com/coding")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -48,6 +54,7 @@
          ("input" "text" "image"))
         (("id" . "k3.1-pro")
          ("name" . "Kimi K3.1 Pro")
+         ,%thinking-map
          ("baseUrl" . "https://api.kimi.com/coding")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -55,6 +62,7 @@
          ("input" "text" "image"))
         (("id" . "k3-256k")
          ("name" . "Kimi K3-256K")
+         ,%thinking-map
          ("baseUrl" . "https://api.kimi.com/coding")
          ("contextWindow" . 262144)
          ("maxTokens" . 131072)
@@ -62,6 +70,7 @@
          ("input" "text" "image"))
         (("id" . "kimi-for-coding")
          ("name" . "Kimi K2.7 Code")
+         ,%thinking-map
          ("baseUrl" . "https://api.kimi.com/coding")
          ("contextWindow" . 262144)
          ("maxTokens" . 32768)
@@ -69,6 +78,7 @@
          ("input" "text" "image"))
         (("id" . "kimi-for-coding-highspeed")
          ("name" . "Kimi For Coding HighSpeed")
+         ,%thinking-map
          ("baseUrl" . "https://api.kimi.com/coding")
          ("contextWindow" . 262144)
          ("maxTokens" . 32768)

@@ -86,11 +86,6 @@
   (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "thinkingFormat") => "qwen")
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "medium") => "medium")
-  (check (thinking-map-ref m "xhigh") => "xhigh")
-  (check (thinking-map-ref m "high") => 'null)
-  (check (thinking-map-ref m "max") => 'null)
 ) ;let
 
 ;; deepseek-v4-pro：effort fallback map
@@ -99,9 +94,6 @@
   (check (cdr (assoc "maxTokens" m)) => 384000)
   (check (cdr (assoc "input" m)) => '("text"))
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "low") => 'null)
 ) ;let
 
 ;; glm-5.2：effort fallback map
@@ -109,8 +101,6 @@
   (check (cdr (assoc "contextWindow" m)) => 1000000)
   (check (cdr (assoc "maxTokens" m)) => 131072)
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
 ) ;let
 
 ;; qwen4-max：对齐 qwen3.8 系列映射（effort ['low','medium','xhigh']）
@@ -122,11 +112,6 @@
   (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "thinkingFormat") => "qwen")
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "medium") => "medium")
-  (check (thinking-map-ref m "xhigh") => "xhigh")
-  (check (thinking-map-ref m "high") => 'null)
-  (check (thinking-map-ref m "max") => 'null)
 ) ;let
 
 ;; deepseek-v4.1-flash：effort ['low','high','max']，多模态输入
@@ -137,10 +122,6 @@
   (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "thinkingFormat") => "qwen")
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "medium") => 'null)
 ) ;let
 
 ;; deepseek-v4.1-flash-1017：与 deepseek-v4.1-flash 同规格（1M/384K/多模态），
@@ -152,10 +133,6 @@
   (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "thinkingFormat") => "qwen")
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "medium") => 'null)
 ) ;let
 
 ;; glm-5.3：effort ['low','high','max']（普通团队订阅可用，与 prime 同族）
@@ -165,10 +142,6 @@
   (check (cdr (assoc "maxTokens" m)) => 131072)
   (check (cdr (assoc "input" m)) => '("text"))
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "medium") => 'null)
 ) ;let
 
 ;; glm-5.3-prime：effort ['low','high','max']（需更高订阅，对齐 glm-5.3 同族）
@@ -178,10 +151,6 @@
   (check (cdr (assoc "maxTokens" m)) => 131072)
   (check (cdr (assoc "input" m)) => '("text"))
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "medium") => 'null)
 ) ;let
 
 ;; kimi-k3.1-pro-prime：effort ['low','high','max']，1M 上下文 + 多模态
@@ -191,10 +160,21 @@
   (check (cdr (assoc "maxTokens" m)) => 32768)
   (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "supportsReasoningEffort") => #t)
-  (check (thinking-map-ref m "low") => "low")
-  (check (thinking-map-ref m "high") => "high")
-  (check (thinking-map-ref m "max") => "max")
-  (check (thinking-map-ref m "medium") => 'null)
 ) ;let
+
+(for-each
+  (lambda (m)
+    (check (cdr (assoc "thinkingLevelMap" m))
+      =>
+      '(("minimal" . null)
+        ("low" . "low")
+        ("medium" . "medium")
+        ("high" . null)
+        ("xhigh" . "xhigh")
+        ("max" . null))
+    ) ;check
+  ) ;lambda
+  PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS
+) ;for-each
 
 (check-report)

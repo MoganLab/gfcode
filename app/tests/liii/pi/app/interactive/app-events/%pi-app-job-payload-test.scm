@@ -23,10 +23,11 @@
 
 ;; 1. 验证组装的载荷格式与字段（用户未显式设置等级时标记为 #f）
 (let* ((app (make-pi-app
-              :terminal       (make-virtual-terminal :width 80 :height 24)
-              :provider       "openai"
-              :model          "gpt-5"
-              :thinking-level "high"
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :provider "openai"
+              :model    "gpt-5"
+              :available-thinking-levels '("high")
+              :thinking-level            "high"
             ) ;make-pi-app
        ) ;app
        (payload (%pi-app-job-payload app "hello worker"))
@@ -40,7 +41,8 @@
               :provider       "all-in-one"
               :model          "coding-fast"
               :thinking-level "high"
-              :thinking-level-explicit #t
+              :available-thinking-levels '("high")
+              :thinking-level-explicit   #t
             ) ;make-pi-app
        ) ;app
        (payload (%pi-app-job-payload app "cli explicit"))

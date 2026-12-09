@@ -323,7 +323,7 @@
        (env `(("PI_CODING_AGENT_DIR" . ,FIXTURE_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
-  (check (pi-cfg-ref cfg 'thinking-level) => "off")
+  (check (pi-cfg-ref cfg 'thinking-level) => "low")
 ) ;let*
 
 ;; 无 settings、无 CLI 时使用 DeepSeek Flash；medium 收敛为该模型支持的 high。
@@ -364,7 +364,7 @@
       ) ;
   (check (pi-cfg-ref cfg 'model-id) => "plain-model")
   (check (pi-cfg-ref cfg 'supports-thinking) => #f)
-  (check (pi-cfg-ref cfg 'thinking-level) => "off")
+  (check (pi-cfg-ref cfg 'thinking-level) => #f)
 ) ;let*
 
 ;; 14. 严格匹配下正常命中：内置目录模型不被误判

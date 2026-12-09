@@ -46,9 +46,20 @@
       ) ;if
     ) ;define
 
+    ;; MiniMax M4：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap"
+        ("low" . "low")
+        ("medium" . "medium")
+        ("high" . "high")
+        ("xhigh" . "xhigh")
+        ("max" . "max"))
+    ) ;define
+
     (define PI_MINIMAX_CN_BUILTIN_MODELS
-      '((("id" . "MiniMax-M4")
+      `((("id" . "MiniMax-M4")
          ("name" . "MiniMax M4")
+         ,%thinking-map
          ("baseUrl" . "https://api.minimax.cn/anthropic")
          ("contextWindow" . 1000000)
          ("maxTokens" . 4096)
@@ -56,6 +67,7 @@
          ("input" "text" "image"))
         (("id" . "MiniMax-M3.1-Flash")
          ("name" . "MiniMax-M3.1-Flash")
+         ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 1000000)
          ("maxTokens" . 524288)
@@ -63,6 +75,7 @@
          ("input" "text"))
         (("id" . "MiniMax-M3")
          ("name" . "MiniMax-M3")
+         ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 1048576)
          ("maxTokens" . 512000)
@@ -70,6 +83,7 @@
          ("input" "text" "image"))
         (("id" . "MiniMax-M2.7")
          ("name" . "MiniMax-M2.7")
+         ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 204800)
          ("maxTokens" . 131072)
@@ -77,6 +91,7 @@
          ("input" "text"))
         (("id" . "MiniMax-M2.7-highspeed")
          ("name" . "MiniMax-M2.7-highspeed")
+         ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 204800)
          ("maxTokens" . 131072)

@@ -44,6 +44,7 @@
     (liii pi app interactive state)
     (liii pi app interactive render)
     (liii pi app interactive thinking)
+    (liii pi ai thinking)
     (only (liii pi ai thinking) pi-clamp-thinking-level)
     (liii pi app interactive working)
     (liii pi app interactive worker)
@@ -265,8 +266,6 @@
                    (pi-clamp-thinking-level thinking-level available-levels)
                  ) ;and
              ) ;tl
-             ;; 默认级别：settings.json 里的原始值（未配置时为 #f，由 medium 兜底）
-             (default-level default-thinking-level)
              (actual-tokens
                (or tokens
                  (if (and session-file (string? session-file) (file-exists? session-file))
@@ -323,7 +322,7 @@
                     tl
                     supports-thinking
                     available-levels
-                    default-level
+                    default-thinking-level
                     on-save-thinking-level
                     model-thinking-levels
                     #f

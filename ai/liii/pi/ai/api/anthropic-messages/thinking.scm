@@ -141,10 +141,25 @@
     ) ;define
 
     (define (anthropic-inject-thinking req-body level)
-      (if (anthropic-adaptive-thinking-model? (%body-model-id req-body))
-        (%inject-adaptive-thinking req-body level)
-        (%inject-budget-thinking req-body level)
-      ) ;if
+      (let ((model-id (%body-model-id req-body)))
+        (cond
+         ((or (not (string? level)) (string=? level "off")) req-body)
+         ((string=? model-id "MiniMax-M3.1-Flash")
+          (let ((effort (anthropic-thinking-level->effort level)))
+            (if effort
+              (cons (cons "output_config" (list (cons "effort" effort)))
+                (%inject-budget-thinking req-body level)
+              ) ;cons
+              req-body
+            ) ;if
+          ) ;let
+         ) ;
+         ((anthropic-adaptive-thinking-model? model-id)
+          (%inject-adaptive-thinking req-body level)
+         ) ;
+         (else (%inject-budget-thinking req-body level))
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (%inject-budget-thinking req-body level)

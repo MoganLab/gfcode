@@ -83,7 +83,9 @@
     ) ;define
 
     (define (pi-app-cycle-thinking! app)
-      (if (pair? (pi-app-available-thinking-levels app))
+      (if (and (pair? (pi-app-available-thinking-levels app))
+            (pi-app-supports-thinking? app)
+          ) ;and
         (let ((next (pi-next-thinking-level (pi-app-thinking-level app)
                       (pi-app-available-thinking-levels app)
                     ) ;pi-next-thinking-level

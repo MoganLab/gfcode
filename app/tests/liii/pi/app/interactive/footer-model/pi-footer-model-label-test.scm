@@ -46,6 +46,8 @@
 
 ;; 来自原 pi-app-thinking-test.scm 的 footer 标签断言。
 ;; 与上面相同的 medium/off/kimi/high 断言合并去重，仅保留新增覆盖。
-(check (pi-footer-model-label "glm-5.3" "" #t) => "glm-5.3 • thinking off")
+(check (pi-footer-model-label "glm-5.3" "" #t) => "glm-5.3")
+
+(check (pi-footer-model-label "m" #f #t) => "m")
 
 (check-report)

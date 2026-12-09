@@ -151,11 +151,9 @@
     (define (pi-app-apply-model-ui! app model)
       (let* ((provider (%model-ref model 'provider))
              (model-id (%model-ref model 'id))
-             (supports (and (%model-ref model 'reasoning) #t))
-             ;; 模型列表已经过显式映射解析。
+             (supports? (and (%model-ref model 'reasoning) #t))
+             ;; 目录投影已按显式映射解析；不能因 reasoning 为假而补 off。
              (available (or (%model-ref model 'thinking-levels) '()))
-             ;; 级别解析（对齐上游 _getThinkingLevelForModelSwitch）：
-             ;; per-model 覆盖 > 全局默认 > 当前会话级别 > 默认级别（medium）
              (requested (or (%app-model-thinking-level app provider model-id)
                           (pi-app-default-thinking-level app)
                           pi-default-thinking-level
@@ -165,10 +163,10 @@
             ) ;
         (%pi-app-provider-set! app provider)
         (%pi-app-model-set! app model-id)
-        (%pi-app-supports-thinking?-set! app supports)
+        (%pi-app-supports-thinking?-set! app supports?)
         (%pi-app-available-thinking-levels-set! app available)
         (let ((cw (%model-ref model 'contextWindow)))
-          (pi-footer-set-model! (%pi-app-footer app) provider model-id supports cw)
+          (pi-footer-set-model! (%pi-app-footer app) provider model-id supports? cw)
         ) ;let
         ;; 切模后的等级来自 per-model / 全局默认 / 会话值，不是本次显式覆盖
         (%pi-app-thinking-level-explicit?-set! app #f)

@@ -13,19 +13,21 @@
 ;; 返回值
 ;; ----
 ;; list?
-;; 按统一顺序排列的有效映射键；没有映射时为空列表。
+;; 按统一顺序排列的档位；没有映射时 reasoning 模型使用全部档位。
 
 (import (liii check) (liii pi ai thinking))
 (check-set-mode! 'report-failed)
 (check (pi-model-thinking-levels '()) => '())
-(check (pi-model-thinking-levels '((reasoning . #t))) => '())
+(check (pi-model-thinking-levels '((reasoning . #t))) => pi-thinking-levels)
 (check (pi-model-thinking-levels '((reasoning . false))) => '())
-(check
-  (pi-model-thinking-levels '((reasoning . #t)
-                              (thinkingLevelMap (medium . "low")))
-  ) ;pi-model-thinking-levels
+(check (pi-model-thinking-levels '((reasoning . #t) (thinkingLevelMap)))
   =>
-  '("medium")
+  pi-thinking-levels
+) ;check
+(check
+  (pi-model-thinking-levels '((reasoning . #t) (thinkingLevelMap (low . "low"))))
+  =>
+  '("low")
 ) ;check
 (check
   (pi-model-thinking-levels '(("reasoning" . #t)

@@ -356,7 +356,7 @@
                        :api      "openai-responses"
                      ) ;pi-assistant-message
                      (responses-parse-response parsed-json status provider
-                       model-id "openai-responses"
+                       model-id "openai-responses" body-str
                      ) ;responses-parse-response
                    ) ;if
                  ) ;let*

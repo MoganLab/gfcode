@@ -1,5 +1,5 @@
 ;; pi-model-thinking-target
-;; 查找统一档位的显式协议目标。
+;; 查找统一档位的协议目标。无映射时 reasoning 模型返回同名档位。
 ;;
 ;; 语法
 ;; ----
@@ -26,7 +26,7 @@
   =>
   "low"
 ) ;check
-(check (pi-model-thinking-target '((reasoning . true)) "max") => #f)
+(check (pi-model-thinking-target '((reasoning . true)) "max") => "max")
 (check
   (guard (e (else 'invalid))
     (pi-model-thinking-target '((reasoning . true)

@@ -10,7 +10,7 @@
 ;; - pi-thinking-levels：级别全集（对齐上游 EXTENDED_THINKING_LEVELS）
 ;; - pi-default-thinking-level：默认级别（对齐上游 DEFAULT_THINKING_LEVEL）
 ;; - pi-model-thinking-levels：按模型能力得出可用级别集
-;;   七档一律只认显式映射；reasoning 为假时仅允许已映射的 off。
+;;   若没有声明映射，reasoning 模型默认接受全部档位；映射一旦声明则只接受其中非 null 档位。
 ;; - pi-clamp-thinking-level：把请求级别收敛到最近的支持级别
 ;;   （对齐上游 clampThinkingLevel：先向高找，再向低找）
 ;; - pi-resolve-thinking-level：按「CLI > per-model > 全局 > 默认」解析生效级别
@@ -100,21 +100,26 @@
     ) ;define
 
     (define (pi-model-thinking-target model level)
-      (let ((mapping (%entry-ref model "thinkingLevelMap")))
-        (cond
-         ((or (not mapping) (not (pi-thinking-level? level))) #f)
-         ((not (list? mapping)) (error "Invalid thinkingLevelMap" mapping))
-         (else
-           (let ((value (%entry-ref mapping level)))
-             (cond ((or (not value) (eq? value 'null)) #f)
-                   ((not (%non-empty-string? value))
-                    (error "Invalid thinkingLevelMap value" level value)
-                   ) ;
-                   ((or (equal? level "off") (pi-model-supports-reasoning? model)) value)
-                   (else #f)
-             ) ;cond
-           ) ;let
-         ) ;else
+      (let ((effective-mapping (%entry-ref model "thinkingLevelMap")))
+        (cond ((not (pair? model)) #f)
+              ((not (pi-thinking-level? level)) #f)
+              ((or (not effective-mapping) (null? effective-mapping))
+               (and (pi-model-supports-reasoning? model) level)
+              ) ;
+              ((not (list? effective-mapping))
+               (error "Invalid thinkingLevelMap" effective-mapping)
+              ) ;
+              (else
+                (let ((value (%entry-ref effective-mapping level)))
+                  (cond ((or (not value) (eq? value 'null)) #f)
+                        ((not (%non-empty-string? value))
+                         (error "Invalid thinkingLevelMap value" level value)
+                        ) ;
+                        ((or (equal? level "off") (pi-model-supports-reasoning? model)) value)
+                        (else #f)
+                  ) ;cond
+                ) ;let
+              ) ;else
         ) ;cond
       ) ;let
     ) ;define

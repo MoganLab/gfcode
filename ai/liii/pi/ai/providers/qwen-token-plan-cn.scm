@@ -41,180 +41,131 @@
     ;; 内置模型目录：团队订阅中国区 TEXT_MODELS 快照（仅保留 qwen3.8 系列）。
     ;; 每条记录含 id/name/baseUrl/contextWindow/maxTokens/reasoning/input/compat
     ;; /thinkingLevelMap 字段，供 openai-thinking-request-params 取思考格式与映射。
+    ;; Qwen4 Max：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap"
+        ("minimal" . null)
+        ("low" . "low")
+        ("medium" . "medium")
+        ("high" . null)
+        ("xhigh" . "xhigh")
+        ("max" . null))
+    ) ;define
+
     (define PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS
-      '((("id" . "deepseek-v4-pro")
+      `((("id" . "deepseek-v4-pro")
          ("name" . "DeepSeek V4 Pro")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
          ("reasoning" . #t)
          ("input" "text")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . null)
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼新上线：DeepSeek V4.1 Flash（对齐 models.dev
         ;; alibaba-token-plan-cn 的 reasoning effort ['low','high','max'] 与上下文规格）
         (("id" . "deepseek-v4.1-flash")
          ("name" . "DeepSeek V4.1 Flash")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼新版快照：DeepSeek V4.1 Flash 1017（与 deepseek-v4.1-flash
         ;; 同规格：1M 上下文 / 384K maxTokens / 多模态，reasoning effort
         ;; ['low','high','max']，其余档位映射为 null）
         (("id" . "deepseek-v4.1-flash-1017")
          ("name" . "DeepSeek V4.1 Flash 1017")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         (("id" . "glm-5.2")
          ("name" . "GLM-5.2")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . null)
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼上线：GLM-5.3（普通团队订阅可用，reasoning effort 对齐
         ;; 同族 ['low','high','max']，上下文 1M / maxTokens 131072）
         (("id" . "glm-5.3")
          ("name" . "GLM-5.3")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼新上线：GLM-5.3 Prime（Prime 通道，需更高订阅，reasoning effort
         ;; 对齐同族 glm-5.3 的 ['low','high','max']，上下文规格沿用 glm-5.3）
         (("id" . "glm-5.3-prime")
          ("name" . "GLM-5.3 Prime")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼新上线：Kimi K3.1 Pro Prime（Prime 通道，always-on 思考；
         ;; reasoning effort ['low','high','max']，1M 上下文 + 多模态输入）
         (("id" . "kimi-k3.1-pro-prime")
          ("name" . "Kimi K3.1 Pro Prime")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 32768)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . null)
-          ("high" . "high")
-          ("xhigh" . null)
-          ("max" . "max")))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         (("id" . "qwen3.8-flash")
          ("name" . "Qwen3.8 Flash")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . "medium")
-          ("high" . null)
-          ("xhigh" . "xhigh")
-          ("max" . null)))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         (("id" . "qwen3.8-max")
          ("name" . "Qwen3.8 Max")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . "medium")
-          ("high" . null)
-          ("xhigh" . "xhigh")
-          ("max" . null)))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         ;; 阿里云百炼新上线：Qwen4 Max 旗舰（qwen4-max-preview 的正式版，
         ;; reasoning effort ['low','medium','xhigh']，对齐 qwen3.8 系列映射）
         (("id" . "qwen4-max")
          ("name" . "Qwen4 Max")
+         ,%thinking-map
          ("baseUrl"
           . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 262144)
          ("reasoning" . #t)
          ("input" "text" "image")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))
-         ("thinkingLevelMap"
-          ("minimal" . null)
-          ("low" . "low")
-          ("medium" . "medium")
-          ("high" . null)
-          ("xhigh" . "xhigh")
-          ("max" . null))))
+         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t))))
     ) ;define
 
     ;; 「额度耗尽」识别：

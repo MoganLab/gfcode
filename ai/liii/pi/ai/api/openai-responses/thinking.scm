@@ -23,10 +23,13 @@
              ) ;target
              (compat (%val model "compat" '()))
             ) ;
-        (if (and target
-              (equal? (%val compat "thinkingFormat" "openai") "openai")
-              (pi-json-true? (%val compat "supportsReasoningEffort" #t))
-            ) ;and
+        ;; 没有显式关闭编码时使用服务端默认值，不发送非法 effort="off"。
+        (if
+          (and target
+            (not (and (equal? target "off") (null? (%val model "thinkingLevelMap" '()))))
+            (equal? (%val compat "thinkingFormat" "openai") "openai")
+            (pi-json-true? (%val compat "supportsReasoningEffort" #t))
+          ) ;and
           (list
             (list "reasoning"
               (cons "effort" target)
