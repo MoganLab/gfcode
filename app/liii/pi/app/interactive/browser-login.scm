@@ -13,7 +13,7 @@
   ) ;import
   (begin
     (define (%browser-login-worker id dir events cancel)
-      (let ((ok
+      (let ((result
               (catch #t
                 (lambda ()
                   (pi-browser-oauth-login dir
@@ -23,12 +23,15 @@
                     (lambda () (chan-closed? cancel))
                   ) ;pi-browser-oauth-login
                 ) ;lambda
-                (lambda args #f)
+                pi-browser-oauth-error-message
               ) ;catch
-            ) ;ok
+            ) ;result
            ) ;
-        (chan-send! events (list 'browser_login id 'done ok) 1000)
+        (chan-send! events (list 'browser_login id 'done result) 1000)
       ) ;let
+    ) ;define
+    (define (retry-open url)
+      (catch #t (lambda () (web-browser-open url)) (lambda args #f))
     ) ;define
     (define (%show-browser-login! app dir close!)
       (let* ((id (uuid4))
@@ -39,10 +42,19 @@
                (make-component
                  :render
                  (lambda (comp width)
-                   (append '("Waiting for gfcode-go-cn browser login…")
-                     (if manual? (list url) '())
-                     '("Enter to open login page · Esc to cancel")
-                   ) ;append
+                   (cond ((not url)
+                          '("Preparing browser login and starting the local callback listener…"
+                            "Esc to cancel")
+                         ) ;
+                         (else (list (if manual?
+                                       "Browser launcher failed. Open the login page manually:"
+                                       "Browser launcher started. If no window appears, open:"
+                                     ) ;if
+                                 url
+                                 "Enter to retry · Esc to cancel"
+                               ) ;list
+                         ) ;else
+                   ) ;cond
                  ) ;lambda
                  :handle-input
                  (lambda (comp key)
@@ -50,7 +62,8 @@
                     ((escape ctrl-c) (close!) #t)
                     ((enter)
                      (when url
-                       (catch #t (lambda () (web-browser-open url)) (lambda args #f))
+                       (set! manual? (not (retry-open url)))
+                       (pi-app-render! app)
                      ) ;when
                      #t
                     ) ;
@@ -85,9 +98,9 @@
                  (%pi-app-active-selector-set! app #f)
                  (editor-set-focused! (pi-app-editor app) #t)
                  (container-add! (%pi-app-chat app)
-                   (make-assistant-card (if (list-ref ev 3)
+                   (make-assistant-card (if (eq? #t (list-ref ev 3))
                                           "Saved OAuth credential for gfcode-go-cn"
-                                          "Browser login failed; check the configured OAuth site or retry."
+                                          (list-ref ev 3)
                                         ) ;if
                    ) ;make-assistant-card
                  ) ;container-add!

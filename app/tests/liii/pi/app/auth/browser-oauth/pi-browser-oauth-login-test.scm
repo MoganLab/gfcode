@@ -70,6 +70,23 @@
         (login (lambda args (set! saved (+ saved 1)) #t))
       ) ;check-true
       (check-catch 'oauth-save-error (login (lambda args #f)))
+      (check-catch 'oauth-denied
+        (pi-browser-oauth-login dir
+          (lambda args #t)
+          (lambda () #f)
+          (lambda (url)
+            (http-get (string-append (field url "redirect_uri")
+                        "?state="
+                        (field url "state")
+                        "&error=access_denied"
+                      ) ;string-append
+            ) ;http-get
+            #t
+          ) ;lambda
+          exchange!
+          (lambda args (error "unexpected save"))
+        ) ;pi-browser-oauth-login
+      ) ;check-catch
       (check-catch 'oauth-timeout
         (pi-browser-oauth-login dir
           (lambda args #t)
