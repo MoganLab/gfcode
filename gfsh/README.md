@@ -47,18 +47,19 @@ gfsh/
 │   └── gfsh/
 │       ├── eval.scm           # (liii gfsh eval) 执行引擎主入口与原语分派
 │       ├── builtin.scm        # (liii gfsh builtin) 宿主内建命令（cd、echo 等）
-│       ├── command.scm        # (liii gfsh command) command 内建查询与简单命令执行（内建分派+外部派生+前缀赋值）
-│       ├── command-parse.scm  # (liii gfsh command-parse) command 参数解析与命令头查找（叶子库，破 expand↔command 环）
 │       ├── exit.scm           # (liii gfsh exit) exit 内建（异常实现非局部跳转）
 │       ├── builtin/
-│       │   └── type.scm       # (liii gfsh builtin type) type 内建（命令类型与执行路径查询）
+│       │   ├── type.scm       # (liii gfsh builtin type) type 内建（命令类型与执行路径查询）
+│       │   └── command.scm    # (liii gfsh builtin command) command 内建（参数解析/查询/执行入口，含原 command-parse）
+│       ├── eval/
+│       │   ├── expand.scm     # (liii gfsh eval expand) 命令替换与参数展开（带 ev 回调，破展开↔求值环）
+│       │   ├── redirect.scm   # (liii gfsh eval redirect) 节点→流选项纯映射（> >> 2> 2>&1 < <<）
+│       │   ├── command.scm    # (liii gfsh eval command) 简单命令分派（内建分派+外部派生+前缀赋值，注入 dispatch 回调）
+│       │   ├── pipe.scm       # (liii gfsh eval pipe) 内存管道逐级串联（pipefail 语义，带 ev 回调）
+│       │   └── job.scm        # (liii gfsh eval job) 后台任务（sh-bg 异步派生 + 僵尸回收）
 │       ├── redirect-entry.scm # (liii gfsh redirect-entry) 重定向作用域栈的单帧条目（record）
 │       ├── opts.scm           # (liii gfsh opts) opts plist 纯工具（取值/查询/子集/合并/模式映射/超时）
-│       ├── expand.scm         # (liii gfsh expand) 命令替换与参数展开（带 ev 回调，破展开↔求值环）
 │       ├── redirect-scope.scm # (liii gfsh redirect-scope) 重定向作用域栈（共享 fd 语义）
-│       ├── redirect.scm      # (liii gfsh redirect) 节点→流选项纯映射（> >> 2> 2>&1 < <<）
-│       ├── pipe.scm          # (liii gfsh pipe) 内存管道逐级串联（pipefail 语义，带 ev 回调）
-│       ├── job.scm           # (liii gfsh job) 后台任务（sh-bg 异步派生 + 僵尸回收）
 │       ├── resolve.scm        # (liii gfsh resolve) Windows 上裸名 find 指向 scoop 的 GNU find
 │       ├── scoop.scm          # (liii gfsh scoop) 命令未找到时的 scoop 安装指引
 │       └── state.scm          # (liii gfsh state) 变量表管理、参数展开与安全沙箱

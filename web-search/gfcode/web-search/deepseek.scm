@@ -7,6 +7,7 @@
 (define-library (gfcode web-search deepseek)
   (import (scheme base)
     (liii string)
+    (only (liii unicode) utf8-sequence-length utf8-substring)
     (liii list)
     (liii json)
     (liii pi code core tools read)
@@ -159,9 +160,17 @@
       ) ;let
     ) ;define
 
-    (define (%truncate-str str max-chars)
-      (if (> (string-length str) max-chars)
-        (string-append (substring str 0 max-chars) "\n[...truncated]")
+    (define (%truncate-str str max-bytes)
+      (if (> (string-length str) max-bytes)
+        (let loop
+          ((offset 0) (chars 0))
+          (let ((width (utf8-sequence-length (char->integer (string-ref str offset)))))
+            (if (and width (<= (+ offset width) max-bytes))
+              (loop (+ offset width) (+ chars 1))
+              (string-append (utf8-substring str 0 chars) "\n[...truncated]")
+            ) ;if
+          ) ;let
+        ) ;let
         str
       ) ;if
     ) ;define

@@ -72,12 +72,17 @@
     ) ;define
 
     ;; 重定向目标同样需要安全引号：ls > my file.txt 中 file.txt
-    ;; 会变成参数而非文件名的一部分。
+    ;; 会变成参数而非文件名的一部分。变量/命令替换等 AST 节点
+    ;; （sh-ref/sh-concat/sh-cmd）复用 format-arg-string 走同一格式化路径。
+    ;; (quote stdout) 等 quote 节点需先于 pair? 分支判定，否则会被
+    ;; format-arg-string 当未知 arg 节点报错。
     (define (format-redirect-target target)
-      (cond ((string? target) (format-arg-string target))
-            ((and (pair? target) (eq? (car target) 'quote)) (symbol->string (cadr target)))
-            ((symbol? target) (symbol->string target))
-            (else (error 'value-error "gfsh: 未知重定向目标" target))
+      (cond
+       ((and (pair? target) (eq? (car target) 'quote)) (symbol->string (cadr target)))
+       ((string? target) (format-arg-string target))
+       ((pair? target) (format-arg-string target))
+       ((symbol? target) (symbol->string target))
+       (else (error 'value-error "gfsh: 未知重定向目标" target))
       ) ;cond
     ) ;define
 
