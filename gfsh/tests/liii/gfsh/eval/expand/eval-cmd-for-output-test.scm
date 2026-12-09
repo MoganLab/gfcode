@@ -43,11 +43,6 @@
   #f
 ) ;check
 
-;; 安全关键：嵌套 command rm 仍被 sh-check-safety! 拦截
-(check-catch 'security-error
-  (eval-cmd-for-output '(command "rm" "-rf" "x") sh-stem-eval)
-) ;check-catch
-
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (eval-cmd-for-output '(echo "x")))
 (check-catch 'wrong-number-of-args

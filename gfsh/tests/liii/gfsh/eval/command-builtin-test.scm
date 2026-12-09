@@ -1,7 +1,7 @@
 ;; command 内建命令
 ;; 验证 sh-stem-eval 对 command 节点的分派：执行模式剥掉前缀后重新分派
 ;; （内建命令仍在当前 shell 生效）、-v/-V 查询、`--`/`--help`/无效选项，
-;; 以及命令替换、管道与后台成员；`command rm` 不得绕过安全沙箱。
+;; 以及命令替换、管道与后台成员。
 ;;
 ;; 语法
 ;; ----
@@ -16,8 +16,7 @@
 ;; -----
 ;; integer?
 ;; 执行模式返回内层命令退出码（找不到为 127）；无命令名返回 0；无效选项返回 2；
-;; 查询模式多名字时只要有一个能找到即 0，全部找不到才 1；命中 rm 黑名单时抛
-;; security-error。
+;; 查询模式多名字时只要有一个能找到即 0，全部找不到才 1。
 
 (import (scheme base)
   (scheme file)
@@ -176,13 +175,7 @@
 ;; 9. type 集成：command 登记为内建
 (check (run-stem '(type "command")) => (cons 0 "command is a shell builtin\n"))
 
-;; 10. 安全沙箱：command 前缀不得绕过 rm 黑名单（查询模式不执行命令，不拦截）
-(check-catch 'security-error (sh-stem-eval '(command "rm" "-rf" "x")))
-(check-catch 'security-error (sh-stem-eval '(command "-p" "rm")))
-(check-catch 'security-error (sh-stem-eval '(command "command" "rm")))
-(check-catch 'security-error
-  (sh-stem-eval '(echo (sh-cmd (command "rm" "-rf" "x"))))
-) ;check-catch
+;; 10. command 前缀与查询模式：查询模式不执行命令，返回退出码
 (check (integer? (sh-stem-eval '(command "-v" "rm"))) => #t)
 
 ;; 11. 管道与后台成员：整节点交给 gf sh 子进程求值

@@ -17,8 +17,8 @@
 ;; 命令替换与参数展开：从 eval.scm 抽出的展开簇。
 ;;
 ;; 破环关键（环 2：展开 → 求值）：导出函数带 ev 回调参数，ev 必须是公开的
-;; sh-stem-eval（内含 sh-check-safety!），不能误传 sh-stem-eval-with-opts
-;; ——命令替换里的嵌套命令也要过安全扫描，否则 $(rm -rf /) 会绕过检查。
+;; sh-stem-eval，不能误传 sh-stem-eval-with-opts——命令替换里的嵌套命令
+;; 也要走完整求值流程（含顶层边界处理）。
 
 (define-library (liii gfsh eval expand)
   (import (scheme base)
@@ -69,8 +69,7 @@
     ) ;define
 
     ;; 命令替换里的 command：执行模式剥掉前缀后按内层命令求值（外层仍走
-    ;; 子进程捕获 stdout），并补做安全扫描，防止 $(command rm ...) 绕过
-    ;; sh-check-safety! 的按节点头黑名单；查询/帮助/无命令名/无效选项整体
+    ;; 子进程捕获 stdout）；查询/帮助/无命令名/无效选项整体
     ;; 在本进程求值（command-parse-args 是纯函数，不会重复输出）。
     (define (eval-command-for-output cmd ev)
       (let-values (((status mode p? names message) (command-parse-args (cdr cmd))))
@@ -80,7 +79,6 @@
                  (if (null? expanded)
                    ""
                    (let ((head-name (car expanded)) (rest (cdr expanded)))
-                     (sh-check-safety! (cons (string->symbol head-name) rest))
                      (eval-cmd-for-output (cons (or (command-standard-head head-name p?) (string->symbol head-name)) rest)
                        ev
                      ) ;eval-cmd-for-output

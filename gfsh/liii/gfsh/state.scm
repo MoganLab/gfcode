@@ -15,9 +15,9 @@
 ;;
 
 (define-library (liii gfsh state)
-  (import (scheme base) (scheme char) (srfi srfi-13) (liii os) (liii string))
-  (export sh-var-set! sh-var-ref sh-expand-arg sh-check-safety!
-    sh-msys-drive-path? sh-msys-suggest
+  (import (scheme base) (scheme char) (liii os) (liii string))
+  (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
+    sh-msys-suggest
   ) ;export
   (begin
 
@@ -110,53 +110,6 @@
              ) ;let
             ) ;
             (else (error "invalid argument to expand" arg))
-      ) ;cond
-    ) ;define
-
-    (define (prohibited-rm-error!)
-      (error 'security-error
-        "gfsh security error: 'rm' command is strictly prohibited for safety. Please use 'trash' instead (e.g. run 'scoop install trash' on Windows)."
-      ) ;error
-    ) ;define
-
-    ;; 命令名规范化后再匹配黑名单：去路径前缀、折叠大小写、
-    ;; 去 Windows 可执行后缀（rm.exe 与 rm 等价，PATHEXT 使两者都能执行）。
-    (define (canonical-command-name name)
-      (let* ((sep-idx (max (or (string-index-right name #\\) -1)
-                        (or (string-index-right name #\/) -1)
-                      ) ;max
-             ) ;sep-idx
-             (base (if (>= sep-idx 0) (substring name (+ sep-idx 1) (string-length name)) name)
-             ) ;base
-             (lower (string-downcase base))
-             (dot (string-index-right lower #\.))
-            ) ;
-        (if
-          (and dot
-            (member (substring lower (+ dot 1) (string-length lower))
-              '("exe" "cmd" "bat" "com")
-            ) ;member
-          ) ;and
-          (substring lower 0 dot)
-          lower
-        ) ;if
-      ) ;let*
-    ) ;define
-
-    (define (rm-command-name? head)
-      (cond ((symbol? head) (rm-command-name? (symbol->string head)))
-            ((string? head) (string=? (canonical-command-name head) "rm"))
-            (else #f)
-      ) ;cond
-    ) ;define
-
-    (define (sh-check-safety! ast)
-      (cond ((not (pair? ast)) #t)
-            ((rm-command-name? (car ast)) (prohibited-rm-error!))
-            (else
-              (for-each (lambda (sub) (when (pair? sub) (sh-check-safety! sub))) (cdr ast))
-              #t
-            ) ;else
       ) ;cond
     ) ;define
 

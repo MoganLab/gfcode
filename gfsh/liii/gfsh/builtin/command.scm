@@ -31,7 +31,6 @@
     (liii gfsh builtin type)
     (liii gfsh lookup)
     (liii gfsh redirect-scope)
-    (liii gfsh state)
     (liii gfsh scoop)
   ) ;import
   (export command-parse-args command-standard-head
@@ -163,7 +162,6 @@
               ((null? names) 0)
               (else
                 (let ((head-name (car names)) (rest (cdr names)))
-                  (sh-check-safety! (cons (string->symbol head-name) rest))
                   (let ((std (command-standard-head head-name p?)))
                     (dispatch head-name rest opts std)
                   ) ;let
