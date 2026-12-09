@@ -19,16 +19,16 @@
   (begin
 
     (define (gemini-thinking-level->google-level level)
-      (cond ((equal? level "minimal") "MINIMAL")
-            ((equal? level "low") "LOW")
-            ((equal? level "medium") "MEDIUM")
-            ((or (equal? level "high") (equal? level "xhigh") (equal? level "max")) "HIGH")
-            (else #f)
-      ) ;cond
+      (and (string? level)
+        (let ((target (string-upcase level)))
+          (and (member target '("MINIMAL" "LOW" "MEDIUM" "HIGH")) target)
+        ) ;let
+      ) ;and
     ) ;define
 
-    (define (gemini-build-thinking-config level)
-      (let ((api-level (and (string? level) (gemini-thinking-level->google-level level))))
+    (define (gemini-build-thinking-config target)
+      (let ((api-level (and (string? target) (gemini-thinking-level->google-level target)))
+           ) ;
         (if api-level
           (list (cons "thinkingConfig"
                   (list (cons "includeThoughts" #t) (cons "thinkingLevel" api-level))
@@ -39,8 +39,8 @@
       ) ;let
     ) ;define
 
-    (define (gemini-inject-thinking-config req-body level)
-      (let ((tc (gemini-build-thinking-config level)))
+    (define (gemini-inject-thinking-config req-body target)
+      (let ((tc (gemini-build-thinking-config target)))
         (if tc (append req-body (list (cons "generationConfig" tc))) req-body)
       ) ;let
     ) ;define

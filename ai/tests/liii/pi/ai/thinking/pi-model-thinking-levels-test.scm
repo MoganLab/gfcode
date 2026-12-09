@@ -1,5 +1,5 @@
 ;; pi-model-thinking-levels
-;; 按模型元数据条目得出可用的思考级别列表。
+;; 只列出模型显式映射的思考档位。
 ;;
 ;; 语法
 ;; ----
@@ -13,61 +13,59 @@
 ;; 返回值
 ;; ----
 ;; list?
-;; 该模型所支持的思考级别字符串列表。
+;; 按统一顺序排列的档位；没有映射时 reasoning 模型使用全部档位。
 
 (import (liii check) (liii pi ai thinking))
-
 (check-set-mode! 'report-failed)
-
-;; 1. reasoning 为假：只支持 off
-(check (pi-model-thinking-levels '(("id" . "plain") ("reasoning" . #f)))
+(check (pi-model-thinking-levels '()) => '())
+(check (pi-model-thinking-levels '((reasoning . #t))) => pi-thinking-levels)
+(check (pi-model-thinking-levels '((reasoning . false))) => '())
+(check (pi-model-thinking-levels '((reasoning . #t) (thinkingLevelMap)))
+  =>
+  pi-thinking-levels
+) ;check
+(check
+  (pi-model-thinking-levels '((reasoning . #t) (thinkingLevelMap (low . "low"))))
+  =>
+  '("low")
+) ;check
+(check
+  (pi-model-thinking-levels '(("reasoning" . #t)
+                              ("thinkingLevelMap"
+                               ("high" . null)
+                               ("medium" . "low")))
+  ) ;pi-model-thinking-levels
+  =>
+  '("medium")
+) ;check
+(check
+  (pi-model-thinking-levels '((reasoning . #f)
+                              (thinkingLevelMap (off . "off") (medium . "low")))
+  ) ;pi-model-thinking-levels
   =>
   '("off")
 ) ;check
-(check (pi-model-thinking-levels '(("id" . "plain") ("reasoning" . false)))
+;; 高档位遵循同一规则：按统一顺序返回，不要求映射目标与键同名。
+(check
+  (pi-model-thinking-levels '((reasoning . true)
+                              (thinkingLevelMap (max . "high") (xhigh . "low")))
+  ) ;pi-model-thinking-levels
   =>
-  '("off")
+  '("xhigh" "max")
 ) ;check
-
-;; 2. reasoning 为真：默认支持 off 到 high
-(check (pi-model-thinking-levels '(("id" . "smart") ("reasoning" . #t)))
+(check
+  (pi-model-thinking-levels '((reasoning . true)
+                              (thinkingLevelMap (xhigh . null) (max . "high")))
+  ) ;pi-model-thinking-levels
   =>
-  '("off" "minimal" "low" "medium" "high")
+  '("max")
 ) ;check
-
-;; 3. 条目缺失 reasoning 字段：按不支持处理
-(check (pi-model-thinking-levels '(("id" . "unknown"))) => '("off"))
-
-;; 4. thinkingLevelMap 映射为 null 的级别不支持
-
-(define %model-null-map
-  (list (cons "id" "m")
-    (cons "reasoning" #t)
-    (cons "thinkingLevelMap" (list (cons "medium" 'null)))
-  ) ;list
-) ;define
-(check (pi-model-thinking-levels %model-null-map)
+(check
+  (pi-model-thinking-levels '((reasoning . true)
+                              (thinkingLevelMap (xhigh . "high")))
+  ) ;pi-model-thinking-levels
   =>
-  '("off" "minimal" "low" "high")
-) ;check
-
-;; 5. xhigh/max 需要显式映射才支持
-
-(define %model-max-map
-  (list (cons "id" "m")
-    (cons "reasoning" #t)
-    (cons "thinkingLevelMap" (list (cons "max" "max")))
-  ) ;list
-) ;define
-(check (pi-model-thinking-levels %model-max-map)
-  =>
-  '("off" "minimal" "low" "medium" "high" "max")
-) ;check
-
-;; 6. 符号键与字符串键等价
-(check (pi-model-thinking-levels '((id . "m") (reasoning . #t)))
-  =>
-  '("off" "minimal" "low" "medium" "high")
+  '("xhigh")
 ) ;check
 
 (check-report)

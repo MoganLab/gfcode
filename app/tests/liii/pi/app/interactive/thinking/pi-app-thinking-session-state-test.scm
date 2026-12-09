@@ -32,7 +32,8 @@
               :provider       "google"
               :model          "gemini-2.5-pro"
               :thinking-level "medium"
-              :default-thinking-level "medium"
+              :default-thinking-level    "medium"
+              :available-thinking-levels '("off" "medium" "high")
             ) ;list
       kwargs
     ) ;append

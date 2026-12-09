@@ -83,7 +83,9 @@
     ) ;define
 
     (define (pi-app-cycle-thinking! app)
-      (if (pi-app-supports-thinking? app)
+      (if (and (pair? (pi-app-available-thinking-levels app))
+            (pi-app-supports-thinking? app)
+          ) ;and
         (let ((next (pi-next-thinking-level (pi-app-thinking-level app)
                       (pi-app-available-thinking-levels app)
                     ) ;pi-next-thinking-level
@@ -99,6 +101,9 @@
     (define (%select-thinking-level! app level persist?)
       (catch #t
         (lambda ()
+          (unless (member level (pi-app-available-thinking-levels app))
+            (error "Unsupported thinking level" level)
+          ) ;unless
           (%apply-thinking-level! app level)
           (when persist?
             (let ((save (%pi-app-on-save-thinking-level app)))

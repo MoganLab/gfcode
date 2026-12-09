@@ -18,10 +18,10 @@
     (define (pi-footer-model-label model-id thinking-level supports-thinking?)
       (if supports-thinking?
         (let ((tl (if (string? thinking-level) (string-trim-both thinking-level) "")))
-          (if (or (string-null? tl) (string=? tl "off"))
-            (string-append model-id " • thinking off")
-            (string-append model-id " • " tl)
-          ) ;if
+          (cond ((string-null? tl) model-id)
+                ((string=? tl "off") (string-append model-id " • thinking off"))
+                (else (string-append model-id " • " tl))
+          ) ;cond
         ) ;let
         model-id
       ) ;if

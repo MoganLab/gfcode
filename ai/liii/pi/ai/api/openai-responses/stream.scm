@@ -151,7 +151,9 @@
                    (string-append "Request failed: " err-text)
                  ) ;if
                 ) ;
-                ((not (string-null? acc-body)) (%extract-responses-err-msg acc-body status))
+                ((not (string-null? body))
+                 (string-append "HTTP " (number->string status) ": " body)
+                ) ;
                 (else (string-append "HTTP " (number->string status) " stream error"))
                ) ;cond
              ) ;err-msg

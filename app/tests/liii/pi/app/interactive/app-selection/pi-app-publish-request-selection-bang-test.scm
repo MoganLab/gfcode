@@ -26,10 +26,11 @@
 
 ;; 1. 发布一次快照：通道收到 (provider model thinking-level explicit?)
 (let* ((app (make-pi-app
-              :terminal       (make-virtual-terminal :width 80 :height 24)
-              :provider       "google"
-              :model          "gemini-3.8-flash"
-              :thinking-level "high"
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :provider "google"
+              :model    "gemini-3.8-flash"
+              :available-thinking-levels '("high")
+              :thinking-level            "high"
             ) ;make-pi-app
        ) ;app
       ) ;
@@ -42,10 +43,11 @@
 
 ;; 2. 连续发布两次：latest-wins，通道里只剩最后一项
 (let* ((app (make-pi-app
-              :terminal       (make-virtual-terminal :width 80 :height 24)
-              :provider       "google"
-              :model          "A"
-              :thinking-level "medium"
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :provider "google"
+              :model    "A"
+              :available-thinking-levels '("medium")
+              :thinking-level            "medium"
             ) ;make-pi-app
        ) ;app
       ) ;

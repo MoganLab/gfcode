@@ -73,4 +73,31 @@
   (rmtree tmp-dir #t)
 ) ;let
 
+;; 内联白名单条目的 thinkingLevelMap 也可由同名模型文件覆盖。
+(let ((tmp-dir (path->string (path-join (path-temp-dir) "pi-user-thinking-map-test")))
+     ) ;
+  (when (file-exists? tmp-dir)
+    (rmtree tmp-dir #t)
+  ) ;when
+  (path-mkdir tmp-dir :parents #t :exist-ok #t)
+  (path-mkdir (path->string (path-join tmp-dir "models" "test-prov"))
+    :parents  #t
+    :exist-ok #t
+  ) ;path-mkdir
+  (path-write-text (path->string (path-join tmp-dir "models" "test-prov.json"))
+    "{\"name\":\"Test Prov\",\"baseUrl\":\"https://example.com/v1\",\"models\":[{\"id\":\"gpt-test\",\"reasoning\":true,\"thinkingLevelMap\":{\"low\":\"low\",\"high\":\"high\"}}]}"
+  ) ;path-write-text
+  (path-write-text (path->string (path-join tmp-dir "models" "test-prov" "gpt-test.json"))
+    "{\"thinkingLevelMap\":{\"low\":\"low\",\"medium\":\"medium\",\"high\":\"high\",\"max\":\"max\"}}"
+  ) ;path-write-text
+  (let ((models (pi-user-provider-models tmp-dir "test-prov")))
+    (check (length models) => 1)
+    (let ((mapping (cdr (assoc "thinkingLevelMap" (car models)))))
+      (check (pair? mapping) => #t)
+      (check (cdr (assoc "max" mapping)) => "max")
+    ) ;let
+  ) ;let
+  (rmtree tmp-dir #t)
+) ;let
+
 (check-report)

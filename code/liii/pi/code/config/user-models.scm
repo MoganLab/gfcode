@@ -190,7 +190,9 @@
        ((pair? m-spec)
         (let* ((m-id (pi-user-dict-ref m-spec "id" ""))
                (base (or (%find-builtin builtin m-id) '()))
-               (merged (%compose-model p-fields base m-spec))
+               (inline (%compose-model p-fields base m-spec))
+               (file (%model-file config-dir p-id m-id))
+               (merged (if (pair? file) (%merge-fields inline file) inline))
               ) ;
           (and merged (%with-id m-id merged))
         ) ;let*

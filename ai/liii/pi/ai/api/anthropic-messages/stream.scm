@@ -14,6 +14,7 @@
     (liii pi ai abort)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai thinking)
     (liii pi ai time)
     (liii pi ai retry)
     (liii pi ai limits)
@@ -373,7 +374,7 @@
              (ant-msgs (anthropic-build-messages messages))
              (raw-req-body (%build-req-body model-id ant-msgs system-instruction tool-decls max-tokens)
              ) ;raw-req-body
-             (thinking-lvl (pi-cfg-ref config 'thinking-level))
+             (thinking-lvl (pi-request-thinking-target config))
              (req-body (anthropic-inject-thinking raw-req-body thinking-lvl))
              (req-json-str (json->string req-body))
              (headers (%build-headers api-key))

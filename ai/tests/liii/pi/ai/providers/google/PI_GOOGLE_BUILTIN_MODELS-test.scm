@@ -44,4 +44,21 @@
   (check (cdr (assoc "input" model)) => '("text" "image"))
 ) ;let
 
+(let ((model (find-model PI_GOOGLE_BUILTIN_MODELS "gemini-3.8-flash")))
+  (check (cdr (assoc "thinkingLevelMap" model))
+    =>
+    '(("low" . "LOW") ("medium" . "MEDIUM") ("high" . "HIGH"))
+  ) ;check
+) ;let
+
+(for-each
+  (lambda (model)
+    (check (cdr (assoc "thinkingLevelMap" model))
+      =>
+      '(("low" . "LOW") ("medium" . "MEDIUM") ("high" . "HIGH"))
+    ) ;check
+  ) ;lambda
+  PI_GOOGLE_BUILTIN_MODELS
+) ;for-each
+
 (check-report)

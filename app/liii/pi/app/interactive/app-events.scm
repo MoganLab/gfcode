@@ -284,27 +284,18 @@
     ) ;define
 
     (define (%pi-app-handle-models-updated! app ev)
-      ;; worker reload_models 成功后回灌主 app：按新白名单重建 models/default-model
-      ;; 并重渲（对齐上游 completeProviderAuthentication 中 updateAvailableProviderCount
-      ;; + footer.invalidate + requestRender）。重建全程 catch，失败只记日志不崩溃。
-      (catch #t
-        (lambda ()
-          (let ((dir-str (and (> (length ev) 1) (cadr ev))))
-            (let-values (((models default-model)
-                          (if (and (string? dir-str) (not (string-null? dir-str)))
-                            (pi-app-model-catalog dir-str)
-                            (pi-app-model-catalog)
-                          ) ;if
-                         ) ;
-                        ) ;
-              (%pi-app-models-set! app models)
-              (%pi-app-default-model-set! app default-model)
-            ) ;let-values
-            (pi-app-render! app)
-          ) ;let
-        ) ;lambda
-        (lambda args #f)
-      ) ;catch
+      (let-values (((models default-model)
+                    (if (and (> (length ev) 1) (cadr ev))
+                      (pi-app-model-catalog (cadr ev))
+                      (pi-app-model-catalog)
+                    ) ;if
+                   ) ;
+                  ) ;
+        (%pi-app-models-set! app models)
+        (%pi-app-default-model-set! app default-model)
+        (pi-app-refresh-thinking! app models)
+        (pi-app-render! app)
+      ) ;let-values
     ) ;define
 
     (define (%pi-app-handle-event! app ev)

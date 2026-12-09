@@ -10,9 +10,7 @@
 ;; - pi-thinking-levels：级别全集（对齐上游 EXTENDED_THINKING_LEVELS）
 ;; - pi-default-thinking-level：默认级别（对齐上游 DEFAULT_THINKING_LEVEL）
 ;; - pi-model-thinking-levels：按模型能力得出可用级别集
-;;   （对齐上游 getSupportedThinkingLevels：reasoning 为假只支持 off；
-;;    thinkingLevelMap 中映射为 null 的级别不支持；
-;;    xhigh/max 需要目录里给出显式映射）
+;;   若没有声明映射，reasoning 模型默认接受全部档位；映射一旦声明则只接受其中非 null 档位。
 ;; - pi-clamp-thinking-level：把请求级别收敛到最近的支持级别
 ;;   （对齐上游 clampThinkingLevel：先向高找，再向低找）
 ;; - pi-resolve-thinking-level：按「CLI > per-model > 全局 > 默认」解析生效级别
@@ -20,9 +18,15 @@
 (define-library (liii pi ai thinking)
   (export pi-thinking-levels pi-default-thinking-level pi-thinking-level?
     pi-json-true? pi-model-supports-reasoning? pi-model-thinking-levels
-    pi-clamp-thinking-level pi-resolve-thinking-level
+    pi-model-thinking-target pi-clamp-thinking-level pi-resolve-thinking-level
+    pi-request-thinking-target
   ) ;export
-  (import (scheme base) (liii list) (liii string))
+  (import (scheme base)
+    (liii list)
+    (liii string)
+    (liii pi ai config runtime)
+    (liii pi ai models catalog)
+  ) ;import
   (begin
 
     ;; 级别全集：off → max，由弱到强
@@ -95,27 +99,52 @@
       ) ;if
     ) ;define
 
-    ;; 模型可用级别集：入参为模型目录条目 alist
-    ;; - reasoning 为假（模型不支持思考）时只支持 off
-    ;; - thinkingLevelMap 中映射为 null（JSON null）的级别不支持
-    ;; - xhigh/max 需要 thinkingLevelMap 里有显式映射才支持
+    (define (pi-model-thinking-target model level)
+      (let ((effective-mapping (%entry-ref model "thinkingLevelMap")))
+        (cond ((not (pair? model)) #f)
+              ((not (pi-thinking-level? level)) #f)
+              ((or (not effective-mapping) (null? effective-mapping))
+               (and (pi-model-supports-reasoning? model) level)
+              ) ;
+              ((not (list? effective-mapping))
+               (error "Invalid thinkingLevelMap" effective-mapping)
+              ) ;
+              (else
+                (let ((value (%entry-ref effective-mapping level)))
+                  (cond ((or (not value) (eq? value 'null)) #f)
+                        ((not (%non-empty-string? value))
+                         (error "Invalid thinkingLevelMap value" level value)
+                        ) ;
+                        ((or (equal? level "off") (pi-model-supports-reasoning? model)) value)
+                        (else #f)
+                  ) ;cond
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (pi-request-thinking-target cfg)
+      (let* ((models (pi-catalog-provider-models (pi-cfg-ref cfg 'models-store '())
+                       (pi-cfg-ref cfg 'provider)
+                     ) ;pi-catalog-provider-models
+             ) ;models
+             (id (pi-cfg-ref cfg 'model-id))
+             (model
+               (find (lambda (m) (equal? (%entry-ref m "id") id)) models)
+             ) ;model
+            ) ;
+        (and model
+          (pi-model-supports-reasoning? model)
+          (pi-model-thinking-target model (pi-cfg-ref cfg 'thinking-level))
+        ) ;and
+      ) ;let*
+    ) ;define
+
     (define (pi-model-thinking-levels model)
-      (if (pi-model-supports-reasoning? model)
-        (let ((level-map (%entry-ref model "thinkingLevelMap")))
-          (filter
-            (lambda (level)
-              (let ((mapped (%entry-ref level-map level)))
-                (cond ((eq? mapped 'null) #f)
-                      ((or (string=? level "xhigh") (string=? level "max")) (not (eq? mapped #f)))
-                      (else #t)
-                ) ;cond
-              ) ;let
-            ) ;lambda
-            pi-thinking-levels
-          ) ;filter
-        ) ;let
-        '("off")
-      ) ;if
+      (filter (lambda (level) (pi-model-thinking-target model level))
+        pi-thinking-levels
+      ) ;filter
     ) ;define
 
     ;; 从 idx 起向更低档扫描可用级别（找不到时取可用集首项）
@@ -167,7 +196,9 @@
                        ) ;cond
             ) ;requested
            ) ;
-        (pi-clamp-thinking-level requested available-levels)
+        (and (pair? available-levels)
+          (pi-clamp-thinking-level requested available-levels)
+        ) ;and
       ) ;let
     ) ;define
 

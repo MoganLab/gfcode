@@ -37,8 +37,7 @@
       (%model-supports-thinking? models-store provider model-id)
     ) ;define
 
-    ;; 模型可用思考级别集（对齐上游 getSupportedThinkingLevels）：
-    ;; 目录条目缺失时返回全集（对齐上游：无模型信息时返回全集级别）
+    ;; 目录中没有匹配模型或模型条目时，不猜测可用档位。
     (define (pi-model-available-thinking-levels models-store provider model-id)
       (let ((model
               (find (lambda (entry) (equal? (json-dict-ref entry "id" #f) model-id))
@@ -46,7 +45,7 @@
               ) ;find
             ) ;model
            ) ;
-        (if model (pi-model-thinking-levels model) pi-thinking-levels)
+        (if model (pi-model-thinking-levels model) '())
       ) ;let
     ) ;define
 

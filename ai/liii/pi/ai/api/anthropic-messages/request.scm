@@ -16,6 +16,7 @@
     (liii time)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai thinking)
     (liii pi ai message)
     (liii pi ai api anthropic-messages core)
     (liii pi ai api anthropic-messages thinking)
@@ -186,7 +187,7 @@
                        system-instruction tool-decls max-tokens
                      ) ;anthropic-build-request-body
                     ) ;
-                    ((thinking-lvl) (pi-cfg-ref config 'thinking-level))
+                    ((thinking-lvl) (pi-request-thinking-target config))
                     ((req-body) (anthropic-inject-thinking raw-body thinking-lvl))
                     ((req-json-str) (json->string req-body))
                     ((headers) (%build-anthropic-headers api-key))

@@ -104,7 +104,7 @@
 ;;    thinking 收敛为 off 属于模型切换的联动，不单独记录 thinking_level_change
 (let ((app (make-test-app)))
   (pi-app-submit! app "/model text-bison-99")
-  (check (pi-app-thinking-level app) => "off")
+  (check (pi-app-thinking-level app) => #f)
   (check (chan-try-recv! (pi-app-jobs-chan app) #f)
     =>
     '(session_state "model_change"
@@ -159,7 +159,7 @@
   ;; 但仍发布运行时选择快照，供 Worker 请求前应用
   (check (chan-try-recv! (pi-app-request-selection-chan app) #f)
     =>
-    '("all-in-one" "coding-fast" "high" #f)
+    '("all-in-one" "coding-fast" #f #f)
   ) ;check
 ) ;let*
 

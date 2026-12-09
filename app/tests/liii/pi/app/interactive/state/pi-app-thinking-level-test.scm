@@ -23,6 +23,7 @@
 (let* ((app (make-pi-app
               :terminal       (make-virtual-terminal :width 80 :height 24)
               :thinking-level "medium"
+              :available-thinking-levels '("medium")
             ) ;make-pi-app
        ) ;app
        (lvl (pi-app-thinking-level app))

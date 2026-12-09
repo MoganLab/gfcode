@@ -42,7 +42,8 @@
   (check (pi-model-thinking-levels model) => '("off" "low" "high" "max"))
   (check (field "thinkingLevelMap")
     =>
-    '(("minimal" . null)
+    '(("off" . "disabled")
+      ("minimal" . null)
       ("low" . "low")
       ("medium" . null)
       ("high" . "high")

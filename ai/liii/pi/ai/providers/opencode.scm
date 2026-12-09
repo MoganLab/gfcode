@@ -36,9 +36,15 @@
       ) ;pi-quota-error-result
     ) ;define
 
+    ;; GLM-5.3 (Go)：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap" ("low" . "low") ("high" . "high") ("max" . "max"))
+    ) ;define
+
     (define PI_OPENCODE_BUILTIN_MODELS
-      '((("id" . "deepseek-v4.1-flash")
+      `((("id" . "deepseek-v4.1-flash")
          ("name" . "DeepSeek V4.1 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
@@ -46,6 +52,7 @@
          ("input" "text" "image"))
         (("id" . "deepseek-v4-pro")
          ("name" . "DeepSeek V4 Pro")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 384000)
@@ -53,6 +60,7 @@
          ("input" "text"))
         (("id" . "glm-5.3-flash")
          ("name" . "GLM-5.3-Flash")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -60,6 +68,7 @@
          ("input" "text" "image"))
         (("id" . "glm-5.3")
          ("name" . "GLM-5.3")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -67,6 +76,7 @@
          ("input" "text"))
         (("id" . "glm-5.2")
          ("name" . "GLM-5.2")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -74,6 +84,7 @@
          ("input" "text"))
         (("id" . "kimi-k3.1-pro")
          ("name" . "Kimi K3.1 Pro")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -81,6 +92,7 @@
          ("input" "text" "image"))
         (("id" . "kimi-k3")
          ("name" . "Kimi K3")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -88,6 +100,7 @@
          ("input" "text" "image"))
         (("id" . "kimi-k2.7-code")
          ("name" . "Kimi K2.7 Code")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 262144)
          ("maxTokens" . 262144)
@@ -95,6 +108,7 @@
          ("input" "text" "image"))
         (("id" . "minimax-m3.1-flash")
          ("name" . "MiniMax M3.1 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 512000)
@@ -102,6 +116,7 @@
          ("input" "text" "image"))
         (("id" . "minimax-m3")
          ("name" . "MiniMax-M3")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -109,6 +124,7 @@
          ("input" "text" "image"))
         (("id" . "mimo-v2.6-flash")
          ("name" . "MiMo-V2.6-Flash")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -116,6 +132,7 @@
          ("input" "text" "image"))
         (("id" . "mimo-v2.6-pro")
          ("name" . "MiMo-V2.6-Pro")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -123,6 +140,7 @@
          ("input" "text"))
         (("id" . "qwen3.8-max")
          ("name" . "Qwen3.8 Max")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -130,6 +148,7 @@
          ("input" "text" "image"))
         (("id" . "qwen3.8-flash")
          ("name" . "Qwen3.8 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -137,6 +156,7 @@
          ("input" "text" "image"))
         (("id" . "qwen3.7-plus")
          ("name" . "Qwen3.7 Plus")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 65536)
@@ -144,6 +164,7 @@
          ("input" "text" "image"))
         (("id" . "longcat-2.0")
          ("name" . "LongCat-2.0")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -151,6 +172,7 @@
          ("input" "text"))
         (("id" . "gpt-5.6-luna")
          ("name" . "GPT-5.6 Luna")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1050000)
          ("maxTokens" . 128000)
@@ -158,6 +180,7 @@
          ("input" "text" "image"))
         (("id" . "gpt-6-luna")
          ("name" . "GPT-6 Luna")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1050000)
          ("maxTokens" . 128000)
@@ -165,6 +188,7 @@
          ("input" "text" "image"))
         (("id" . "claude-haiku-5-5")
          ("name" . "Claude Haiku 5.5")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 128000)
@@ -172,6 +196,7 @@
          ("input" "text" "image"))
         (("id" . "grok-4.7")
          ("name" . "Grok 4.7")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 500000)
          ("maxTokens" . 500000)
@@ -179,6 +204,7 @@
          ("input" "text" "image"))
         (("id" . "step-5-preview")
          ("name" . "Step 5 Preview")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1000000)
          ("maxTokens" . 65536)
@@ -186,6 +212,7 @@
          ("input" "text" "image"))
         (("id" . "hy4")
          ("name" . "Hy4")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -193,6 +220,7 @@
          ("input" "text" "image"))
         (("id" . "hy3")
          ("name" . "Hy3")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 256000)
          ("maxTokens" . 128000)
@@ -200,6 +228,7 @@
          ("input" "text"))
         (("id" . "beam-free")
          ("name" . "Beam Free")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 131072)
@@ -207,6 +236,7 @@
          ("input" "text"))
         (("id" . "iceman-contributor-free")
          ("name" . "Iceman Contributor Free")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 262144)
          ("maxTokens" . 131072)
@@ -214,6 +244,7 @@
          ("input" "text"))
         (("id" . "crouton-alpha-free")
          ("name" . "Crouton Alpha Free")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 270000)
@@ -221,6 +252,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-4-argon")
          ("name" . "Gemini 4 Argon")
+         ,%thinking-map
          ("baseUrl" . "https://opencode.ai/zen/go/v1")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)

@@ -139,24 +139,31 @@
     ;; 恢复到用户主动设置的等级时保留显式覆盖语义；自动 clamp 产生的
     ;; off 不得凭空生成新的用户意图。
     (define (%apply-resume-thinking! app state)
-      (let ((level (%resume-ref state 'thinkingLevel)))
+      (let* ((level (%resume-ref state 'thinkingLevel))
+             (valid? (and (string? level) (member level (pi-app-available-thinking-levels app)))
+             ) ;valid?
+            ) ;
         (cond ((not (string? level)) #f)
+              ((not valid?)
+               (%pi-app-thinking-level-explicit?-set! app #f)
+               (string-append "thinking level \""
+                 level
+                 "\" unsupported by this model; keeping \""
+                 (or (pi-app-thinking-level app) "unset")
+                 "\""
+               ) ;string-append
+              ) ;
               ((not (pi-app-supports-thinking? app))
                (pi-app-apply-thinking-level-ui! app "off")
                (%pi-app-thinking-level-explicit?-set! app #f)
                (string-append "thinking level \"" level "\" unsupported; using \"off\"")
               ) ;
-              ((member level pi-thinking-levels)
-               (%pi-app-thinking-level-explicit?-set! app #t)
-               (pi-app-apply-thinking-level-ui! app level)
-               #f
-              ) ;
-              (else (pi-app-apply-thinking-level-ui! app "off")
-                (%pi-app-thinking-level-explicit?-set! app #f)
-                (string-append "unknown thinking level \"" level "\"; using \"off\"")
+              (else (%pi-app-thinking-level-explicit?-set! app #t)
+                (pi-app-apply-thinking-level-ui! app level)
+                #f
               ) ;else
         ) ;cond
-      ) ;let
+      ) ;let*
     ) ;define
 
     ;; 元供应商伪模型会话：assistant 消息里记的是上一轮实际服务的物理节点，

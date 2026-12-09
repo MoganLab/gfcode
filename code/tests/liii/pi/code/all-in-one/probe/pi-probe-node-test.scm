@@ -99,7 +99,7 @@
   "{\"id\":\"other\",\"name\":\"other\"}"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "models" "kimi1" "kimi-k3.json"))
-  "{\"id\":\"kimi-k3\",\"name\":\"kimi-k3\",\"reasoning\":true,\"contextWindow\":262144}"
+  "{\"id\":\"kimi-k3\",\"name\":\"kimi-k3\",\"reasoning\":true,\"thinkingLevelMap\":{\"low\":\"low\",\"high\":\"high\",\"max\":\"max\"},\"contextWindow\":262144}"
 ) ;path-write-text
 
 (define (reset-log!)

@@ -115,7 +115,7 @@
         ) ;with-config-dir
       ) ;info
      ) ;
-  (check (list-ref info 2) => "minimal")
+  (check (list-ref info 2) => "low")
 ) ;let
 
 ;; 空配置下，页脚与 worker 首轮请求从同一目录解析，且未走异常兜底。

@@ -35,9 +35,18 @@
       ) ;let
     ) ;define
 
+    ;; Gemini 4 Argon：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap"
+        ("low" . "LOW")
+        ("medium" . "MEDIUM")
+        ("high" . "HIGH"))
+    ) ;define
+
     (define PI_GOOGLE_BUILTIN_MODELS
-      '((("id" . "deep-research-max-preview-04-2026")
+      `((("id" . "deep-research-max-preview-04-2026")
          ("name" . "Deep Research Max Preview (Apr-21-2026)")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 131072)
          ("maxTokens" . 65536)
@@ -45,6 +54,7 @@
          ("input" "text" "image"))
         (("id" . "deep-research-preview-04-2026")
          ("name" . "Deep Research Preview (Apr-21-2026)")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 131072)
          ("maxTokens" . 65536)
@@ -52,6 +62,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-2.5-computer-use-preview-10-2025")
          ("name" . "Gemini 2.5 Computer Use Preview 10-2025")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 131072)
          ("maxTokens" . 65536)
@@ -59,6 +70,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-2.5-flash")
          ("name" . "Gemini 2.5 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -66,6 +78,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-2.5-flash-lite")
          ("name" . "Gemini 2.5 Flash-Lite")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -73,6 +86,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-2.5-pro")
          ("name" . "Gemini 2.5 Pro")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -80,6 +94,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3-flash-preview")
          ("name" . "Gemini 3 Flash Preview")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -87,6 +102,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-flash-lite")
          ("name" . "Gemini 3.1 Flash Lite")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -94,6 +110,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-flash-lite-image")
          ("name" . "Nano Banana 2 Lite")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 65536)
          ("maxTokens" . 65536)
@@ -101,6 +118,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-flash-lite-preview")
          ("name" . "Gemini 3.1 Flash Lite Preview")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -108,6 +126,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-flash-live-preview")
          ("name" . "Gemini 3.1 Flash Live Preview")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 131072)
          ("maxTokens" . 65536)
@@ -115,6 +134,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-pro-preview")
          ("name" . "Gemini 3.1 Pro Preview")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -122,6 +142,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.1-pro-preview-customtools")
          ("name" . "Gemini 3.1 Pro Preview Custom Tools")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -129,6 +150,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.5-flash")
          ("name" . "Gemini 3.5 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -136,6 +158,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.5-flash-lite")
          ("name" . "Gemini 3.5 Flash Lite")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -143,6 +166,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.6-flash")
          ("name" . "Gemini 3.6 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -150,6 +174,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.7-flash")
          ("name" . "Gemini 3.7 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -157,6 +182,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-3.8-flash")
          ("name" . "Gemini 3.8 Flash")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -164,6 +190,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-4-argon")
          ("name" . "Gemini 4 Argon")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 32768)
@@ -171,6 +198,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-4-hydrogen")
          ("name" . "Gemini 4 Hydrogen")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 32768)
@@ -178,6 +206,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-flash-latest")
          ("name" . "Gemini Flash Latest")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -185,6 +214,7 @@
          ("input" "text" "image"))
         (("id" . "gemini-flash-lite-latest")
          ("name" . "Gemini Flash-Lite Latest")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 1048576)
          ("maxTokens" . 65536)
@@ -192,6 +222,7 @@
          ("input" "text" "image"))
         (("id" . "gemma-4-26b-a4b-it")
          ("name" . "Gemma 4 26B A4B IT")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 262144)
          ("maxTokens" . 32768)
@@ -199,6 +230,7 @@
          ("input" "text" "image"))
         (("id" . "gemma-4-31b-it")
          ("name" . "Gemma 4 31B IT")
+         ,%thinking-map
          ("baseUrl" . "https://generativelanguage.googleapis.com/v1beta")
          ("contextWindow" . 262144)
          ("maxTokens" . 32768)

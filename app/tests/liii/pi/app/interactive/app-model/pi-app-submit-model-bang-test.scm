@@ -33,16 +33,19 @@
   (list (list (cons 'provider "google")
           (cons 'id "gemini-2.5-pro")
           (cons 'name "Gemini 2.5 Pro")
+          (list 'thinking-levels "medium" "high")
           (cons 'reasoning #t)
         ) ;list
     (list (cons 'provider "google")
       (cons 'id "gemini-3-flash-preview")
       (cons 'name "Gemini 3 Flash Preview")
+      (list 'thinking-levels "medium" "high")
       (cons 'reasoning #t)
     ) ;list
     (list (cons 'provider "zai")
       (cons 'id "glm-5")
       (cons 'name "GLM 5")
+      (list 'thinking-levels "medium" "high")
       (cons 'reasoning #t)
     ) ;list
     (list (cons 'provider "google")
@@ -56,13 +59,14 @@
 (define (make-test-app . kwargs)
   (apply make-pi-app
     (append (list
-              :terminal       (make-virtual-terminal :width 100 :height 40)
-              :handler        (lambda (a msg) #t)
-              :provider       "google"
-              :model          "gemini-2.5-pro"
-              :models         %test-models
-              :thinking-level "high"
-              :default-thinking-level "medium"
+              :terminal (make-virtual-terminal :width 100 :height 40)
+              :handler  (lambda (a msg) #t)
+              :provider "google"
+              :model    "gemini-2.5-pro"
+              :models   %test-models
+              :available-thinking-levels '("medium" "high")
+              :thinking-level            "high"
+              :default-thinking-level    "medium"
             ) ;list
       kwargs
     ) ;append
@@ -143,13 +147,15 @@
   ) ;check
 ) ;let
 
-;; 切换到不支持 reasoning 的模型：supports/可用级别/thinking 收敛为 off。
+;; 模型不提供 thinkingLevelMap 的列表条目不可推导档位。
 (let ((app (make-test-app)))
   (check (pi-app-thinking-level app) => "high")
+  (check (pi-app-available-thinking-levels app) => '("medium" "high"))
+  (check (pi-app-supports-thinking? app) => #t)
   (pi-app-submit! app "/model text-bison-99")
   (check (pi-app-supports-thinking? app) => #f)
-  (check (pi-app-thinking-level app) => "off")
-  (check (pi-app-available-thinking-levels app) => '("off"))
+  (check (pi-app-thinking-level app) => #f)
+  (check (pi-app-available-thinking-levels app) => '())
   (pi-app-render! app)
   (let ((plain
           (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")

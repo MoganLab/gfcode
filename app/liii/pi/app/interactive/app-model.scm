@@ -8,7 +8,7 @@
 ;; （对齐上游 handleModelCommand + session.setModel）
 (define-library (liii pi app interactive app-model)
   (export pi-app-model-command? pi-app-submit-model! pi-app-apply-model-ui!
-    pi-app-model-catalog
+    pi-app-model-catalog pi-app-refresh-thinking!
   ) ;export
   (import (scheme base)
     (scheme char)
@@ -151,30 +151,22 @@
     (define (pi-app-apply-model-ui! app model)
       (let* ((provider (%model-ref model 'provider))
              (model-id (%model-ref model 'id))
-             (supports (and (%model-ref model 'reasoning) #t))
-             ;; 新模型的可用级别：模型条目自带时以其为准，否则按 reasoning 布尔推导
-             (available (or (%model-ref model 'thinking-levels)
-                          (if supports pi-thinking-levels '("off"))
-                        ) ;or
-             ) ;available
-             ;; 级别解析（对齐上游 _getThinkingLevelForModelSwitch）：
-             ;; per-model 覆盖 > 全局默认 > 当前会话级别 > 默认级别（medium）
+             (supports? (and (%model-ref model 'reasoning) #t))
+             ;; 目录投影已按显式映射解析；不能因 reasoning 为假而补 off。
+             (available (or (%model-ref model 'thinking-levels) '()))
              (requested (or (%app-model-thinking-level app provider model-id)
                           (pi-app-default-thinking-level app)
-                          (pi-app-thinking-level app)
                           pi-default-thinking-level
                         ) ;or
              ) ;requested
-             (new-tl (pi-clamp-thinking-level requested available))
+             (new-tl (and (pair? available) (pi-clamp-thinking-level requested available)))
             ) ;
         (%pi-app-provider-set! app provider)
         (%pi-app-model-set! app model-id)
-        (%pi-app-supports-thinking?-set! app supports)
-        (%pi-app-available-thinking-levels-set! app
-          (if supports pi-thinking-levels '("off"))
-        ) ;%pi-app-available-thinking-levels-set!
+        (%pi-app-supports-thinking?-set! app supports?)
+        (%pi-app-available-thinking-levels-set! app available)
         (let ((cw (%model-ref model 'contextWindow)))
-          (pi-footer-set-model! (%pi-app-footer app) provider model-id supports cw)
+          (pi-footer-set-model! (%pi-app-footer app) provider model-id supports? cw)
         ) ;let
         ;; 切模后的等级来自 per-model / 全局默认 / 会话值，不是本次显式覆盖
         (%pi-app-thinking-level-explicit?-set! app #f)
@@ -237,6 +229,26 @@
         ) ;make-model-selector
       ) ;%pi-app-active-selector-set!
       (pi-app-render! app)
+    ) ;define
+
+    ;; 重建思考能力后发布请求快照；提取为独立入口避免事件分发器超行数限制。
+    (define (pi-app-refresh-thinking! app models)
+      (let* ((provider (pi-app-provider app))
+             (id (pi-app-model app))
+             (current
+               (find
+                 (lambda (m)
+                   (and (equal? provider (%model-ref m 'provider)) (equal? id (%model-ref m 'id)))
+                 ) ;lambda
+                 models
+               ) ;find
+             ) ;current
+            ) ;
+        (pi-app-apply-model-ui! app
+          (or current (list (cons 'provider provider) (cons 'id id)))
+        ) ;pi-app-apply-model-ui!
+        (pi-app-publish-request-selection! app)
+      ) ;let*
     ) ;define
 
     ;; /model：无参数开选择器；精确引用直接切换；否则回退选择器并预填搜索词

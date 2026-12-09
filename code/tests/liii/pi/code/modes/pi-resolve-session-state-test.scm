@@ -95,7 +95,7 @@
     (check (pi-cfg-ref merged 'model-id) => "MiniMax-M3.1-Flash")
     (check (pi-cfg-ref merged 'api-key) => "fixture-minimax-key")
     (check (pi-cfg-ref merged 'thinking-level) => "high")
-    (check warnings => '())
+    (check (length warnings) => 0)
     ;; 原 cfg 不被破坏
     (check (pi-cfg-ref cfg 'provider) => "google")
   ) ;let-values
@@ -117,9 +117,9 @@
   (let-values (((merged warnings) (pi-resolve-session-state cfg state parsed)))
     (check (pi-cfg-ref merged 'provider) => "minimax-cn")
     (check (pi-cfg-ref merged 'model-id) => "MiniMax-M3.1-Flash")
-    ;; 模型被显式参数锁定，但 thinking 仍按状态应用
+    ;; 显式模型已声明映射，状态中的档位进入请求
     (check (pi-cfg-ref merged 'thinking-level) => "high")
-    (check warnings => '())
+    (check (length warnings) => 0)
   ) ;let-values
 ) ;let*
 
@@ -231,7 +231,7 @@
   (let-values (((merged warnings) (pi-resolve-session-state cfg state (parse-pi-args '()))))
     (check (pi-cfg-ref merged 'model-id) => "plain-1")
     (check (pi-cfg-ref merged 'supports-thinking) => #f)
-    (check (pi-cfg-ref merged 'thinking-level) => "off")
+    (check (pi-cfg-ref merged 'thinking-level) => #f)
     (check (length warnings) => 1)
   ) ;let-values
 ) ;let*

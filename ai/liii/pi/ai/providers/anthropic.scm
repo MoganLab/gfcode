@@ -19,9 +19,20 @@
 
     ;; 当前在售的 Claude 模型（2026-11，以 GET /v1/models 为准）：
     ;; 上下文 1M、单次输出上限 128K，均支持图片输入与自适应思考。
+    ;; Claude Opus 5.5：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap"
+        ("low" . "low")
+        ("medium" . "medium")
+        ("high" . "high")
+        ("xhigh" . "xhigh")
+        ("max" . "max"))
+    ) ;define
+
     (define PI_ANTHROPIC_BUILTIN_MODELS
-      '((("id" . "claude-opus-5-5")
+      `((("id" . "claude-opus-5-5")
          ("name" . "Claude Opus 5.5")
+         ,%thinking-map
          ("baseUrl" . "https://api.anthropic.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 128000)
@@ -29,6 +40,7 @@
          ("input" "text" "image"))
         (("id" . "claude-sonnet-5-5")
          ("name" . "Claude Sonnet 5.5")
+         ,%thinking-map
          ("baseUrl" . "https://api.anthropic.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 128000)
@@ -36,6 +48,7 @@
          ("input" "text" "image"))
         (("id" . "claude-haiku-5-5")
          ("name" . "Claude Haiku 5.5")
+         ,%thinking-map
          ("baseUrl" . "https://api.anthropic.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 128000)
@@ -43,6 +56,7 @@
          ("input" "text" "image"))
         (("id" . "claude-fable-5-2")
          ("name" . "Claude Fable 5.2")
+         ,%thinking-map
          ("baseUrl" . "https://api.anthropic.com")
          ("contextWindow" . 1000000)
          ("maxTokens" . 128000)

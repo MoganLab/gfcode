@@ -2,6 +2,22 @@
 ;; responses-map-usage
 ;; responses-parse-response
 ;; 把 OpenAI Responses API 响应映射为内部 assistant message。
+;;
+;; 语法
+;; ----
+;; (responses-map-stop-reason status)
+;; (responses-map-usage usage-meta)
+;; (responses-parse-response json-data status-code [provider model-id api raw-body])
+;;
+;; 参数
+;; ----
+;; status : Responses 响应状态。usage-meta : usage 对象。json-data : JSON 对象。
+;; status-code : HTTP 状态码。raw-body : 可选原始响应正文，用于保留服务端错误详情。
+;;
+;; 返回值
+;; ----
+;; 分别返回 stopReason 字符串、标准 usage alist 或 assistant message。
+;; HTTP 4xx/5xx 时保留状态码与服务端错误详情。
 
 (import (liii check) (liii pi ai api openai-responses) (liii pi ai message))
 
@@ -14,6 +30,21 @@
 (check (responses-map-stop-reason "failed") => "error")
 (check (responses-map-stop-reason "toolUse") => "toolUse")
 (check (responses-map-stop-reason #f) => "error")
+
+;; 400 错误响应：保留 HTTP 状态码与服务端错误详情
+(let ((resp
+        (responses-parse-response '(("error" ("message" . "bad model")))
+          400
+          #f
+          #f
+          "openai-responses"
+          "{\"error\":{\"message\":\"bad model\"}}"
+        ) ;responses-parse-response
+      ) ;resp
+     ) ;
+  (check (pi-assistant-message-stop-reason resp) => "error")
+  (check (pi-assistant-message-error-message resp) => "HTTP 400: bad model")
+) ;let
 
 ;; responses-map-usage 字段对齐
 (let ((usage
@@ -98,7 +129,7 @@
        (resp (responses-parse-response json-data 400))
       ) ;
   (check (pi-assistant-message-stop-reason resp) => "error")
-  (check (pi-assistant-message-error-message resp) => "bad model")
+  (check (pi-assistant-message-error-message resp) => "HTTP 400: bad model")
 ) ;let*
 
 ;; 非 JSON 响应

@@ -90,7 +90,7 @@
     },
     "thinkingLevelMap": {
       "type": "object",
-      "description": "思考档位映射：内部档位（off/minimal/low/medium/high/xhigh/max）到该模型实际档位名的映射；null 表示该档位不可用",
+      "description": "思考档位映射：内部档位（off/minimal/low/medium/high/xhigh/max）到该模型实际档位名的映射；缺键与 null 都表示该档位不可用；没有映射就没有可选档位，不自动补 off",
       "properties": {
         "off": {
           "anyOf": [

@@ -44,9 +44,15 @@
       ) ;pi-quota-error-result
     ) ;define
 
+    ;; GLM-5.3：该供应商的内置模型共用同一档位表。
+    (define %thinking-map
+      '("thinkingLevelMap" ("low" . "low") ("high" . "high") ("max" . "max"))
+    ) ;define
+
     (define PI_ZAI_CODING_CN_BUILTIN_MODELS
-      '((("id" . "glm-4.6v")
+      `((("id" . "glm-4.6v")
          ("name" . "GLM-4.6V")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 128000)
          ("maxTokens" . 32768)
@@ -54,6 +60,7 @@
          ("input" "text" "image"))
         (("id" . "glm-4.7")
          ("name" . "GLM-4.7")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 204800)
          ("maxTokens" . 131072)
@@ -61,6 +68,7 @@
          ("input" "text"))
         (("id" . "glm-5-turbo")
          ("name" . "GLM-5-Turbo")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 200000)
          ("maxTokens" . 131072)
@@ -68,6 +76,7 @@
          ("input" "text"))
         (("id" . "glm-5.1")
          ("name" . "GLM-5.1")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 200000)
          ("maxTokens" . 131072)
@@ -75,6 +84,7 @@
          ("input" "text"))
         (("id" . "glm-5.2")
          ("name" . "GLM-5.2")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -82,6 +92,7 @@
          ("input" "text"))
         (("id" . "glm-5.2-highspeed")
          ("name" . "GLM-5.2 Highspeed")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -89,6 +100,7 @@
          ("input" "text"))
         (("id" . "glm-5.3")
          ("name" . "GLM-5.3")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -96,6 +108,7 @@
          ("input" "text"))
         (("id" . "glm-5.3-flash")
          ("name" . "GLM-5.3-Flash")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -103,6 +116,7 @@
          ("input" "text" "image"))
         (("id" . "glm-5.3-highspeed")
          ("name" . "GLM-5.3 Highspeed")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)
@@ -110,6 +124,7 @@
          ("input" "text"))
         (("id" . "glm-5v-turbo")
          ("name" . "GLM-5V-Turbo")
+         ,%thinking-map
          ("baseUrl" . "https://open.bigmodel.cn/api/coding/paas/v4")
          ("contextWindow" . 200000)
          ("maxTokens" . 131072)

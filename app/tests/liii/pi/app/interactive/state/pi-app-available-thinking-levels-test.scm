@@ -19,12 +19,12 @@
 
 (check-set-mode! 'report-failed)
 
-;; 1. 验证获取到的思考级别为非空列表
+;; 1. 验证获取到的思考级别为空列表
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (levels (pi-app-available-thinking-levels app))
       ) ;
   (check-true (list? levels))
-  (check-true (pair? levels))
+  (check levels => '())
 ) ;let*
 
 (check-report)

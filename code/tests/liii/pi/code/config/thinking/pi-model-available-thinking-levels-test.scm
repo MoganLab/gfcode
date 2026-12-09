@@ -36,15 +36,9 @@
 
 (check (pi-model-available-thinking-levels CATALOG "google" "no-reasoning")
   =>
-  '("off")
+  '()
 ) ;check
-(check (pi-model-available-thinking-levels CATALOG "google" "missing")
-  =>
-  pi-thinking-levels
-) ;check
-(check (pi-model-available-thinking-levels '() "google" "missing")
-  =>
-  pi-thinking-levels
-) ;check
+(check (pi-model-available-thinking-levels CATALOG "google" "missing") => '())
+(check (pi-model-available-thinking-levels '() "google" "missing") => '())
 
 (check-report)

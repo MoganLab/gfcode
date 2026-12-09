@@ -84,16 +84,11 @@
   (check (map car res) => '("thinking" "output_config" "model" "max_tokens"))
 ) ;let*
 
-;; 自适应思考模型：minimal 映射为 low
+;; 自适应编码器不推断 minimal 的 effort 值
 (let* ((body '(("model" . "claude-haiku-5-5") ("max_tokens" . 1024)))
        (res (anthropic-inject-thinking body "minimal"))
       ) ;
-  (check
-    (cdr (assoc "effort" (cdr (assoc "output_config" res))))
-    =>
-    "low"
-  ) ;check
-  (check (cdr (assoc "max_tokens" res)) => 1024)
+  (check res => body)
 ) ;let*
 
 ;; 自适应思考模型：off 时不注入 thinking 与 output_config
@@ -103,7 +98,7 @@
   (check res => body)
 ) ;let*
 
-;; Opus 4.6 没有 xhigh 档，降为 high；Opus 4.8 保留 xhigh
+;; 编码器不再根据相似型号改写已解析的目标。
 (let ((effort-of
         (lambda (model)
           (let ((res (anthropic-inject-thinking (list (cons "model" model) (cons "max_tokens" 8192))
@@ -116,7 +111,7 @@
         ) ;lambda
       ) ;effort-of
      ) ;
-  (check (effort-of "claude-opus-4-6") => "high")
+  (check (effort-of "claude-opus-4-6") => "xhigh")
   (check (effort-of "claude-opus-4-8") => "xhigh")
 ) ;let
 
