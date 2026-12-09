@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gfcode/guard/rule.schema.json",
+  "title": "Guard rule",
+  "description": "一条 Guard 规则：什么样的工具调用会命中，命中后产生 allow 还是 block。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "effect", "reason"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "稳定且层内唯一的规则 ID。用户/项目层可用相同 ID 覆盖上层规则。同 ID 在激活集合展平时不可重复。"
+    },
+    "effect": {
+      "type": "string",
+      "enum": ["allow", "block"],
+      "description": "命中时建议的外部效果。"
+    },
+    "priority": {
+      "type": "integer",
+      "default": 0,
+      "description": "命中记录的优先级；数值越大优先级越高。裁决时取最高优先级，其内有 block 则最终 block。"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "default": "bash",
+      "description": "该规则作用于哪个工具：'bash' / 'edit' / 'write' 等。缺省为 'bash'。"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "要匹配的命令名（bash 维度）；匹配前规范化路径、大小写和 Windows 可执行后缀。缺省表示任意命令。取 '*' 显式表示任意命令。仅对 tool='bash' 有意义。"
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "静态参数必须逐项、完整相等；缺省（不写该字段）表示不限制完整参数。仅对 tool='bash' 有意义。"
+    },
+    "subcommand": {
+      "type": "string",
+      "minLength": 1,
+      "description": "可选的首个非选项子命令条件，例如 git 的 reset。仅对 tool='bash' 有意义。"
+    },
+    "requiredOptions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "必须全部出现的选项。仅对 tool='bash' 有意义。"
+    },
+    "forbiddenOptions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "出现任一项就不满足该规则。仅对 tool='bash' 有意义。"
+    },
+    "dynamicArgs": {
+      "type": "string",
+      "enum": ["allow", "block"],
+      "description": "动态参数条件；含动态参数时只有 'block' 的规则可匹配。block 规则缺省 'block'，allow 规则缺省 'allow'。仅对 tool='bash' 有意义。"
+    },
+    "writes": {
+      "type": "boolean",
+      "default": false,
+      "description": "对 tool='bash'：仅匹配被标记为写文件的 invocation（重定向 > / >> 等）。缺省 false 表示不关心。仅对 tool='bash' 有意义。"
+    },
+    "pathPrefix": {
+      "type": "string",
+      "minLength": 1,
+      "description": "路径前缀条件。对 edit/write 匹配其 path 参数；对 bash 匹配重定向目标路径。路径规范化为绝对路径后做前缀比较；'.' 表示工作区(cwd)内。缺省表示不限制路径（任意路径都命中）。"
+    },
+    "pathPrefixNegate": {
+      "type": "boolean",
+      "default": false,
+      "description": "对 pathPrefix 取反：true 表示目标路径不在该前缀内才命中（用于“工作区外”等场景）。需与 pathPrefix 同时出现。"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "命中记录携带的人类可读原因，可直接用于 block reason。"
+    }
+  },
+  "examples": [
+    {
+      "id": "block.bash.rm",
+      "effect": "block",
+      "priority": 20,
+      "tool": "bash",
+      "command": "rm",
+      "dynamicArgs": "block",
+      "reason": "禁止执行 rm 命令，请改用 trash 命令移到回收站"
+    },
+    {
+      "id": "example.echo-hello-world",
+      "effect": "block",
+      "priority": 0,
+      "command": "echo",
+      "args": ["Hello World"],
+      "dynamicArgs": "block",
+      "reason": "Guard example: echo \"Hello World\" is blocked"
+    }
+  ]
+}

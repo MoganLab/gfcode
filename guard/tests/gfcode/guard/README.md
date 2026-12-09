@@ -1,15 +1,36 @@
-# (gfcode guard) 模块函数分类索引
+# (gfcode guard index)：插件入口与模块索引
 
-`(gfcode guard)` 是 Guard 插件的单文件入口，通过现有扩展发现与加载机制注册 `tool_call` 监听器。
+`(gfcode guard index)` 是 Guard 唯一的扩展入口，文件为 `guard/gfcode/guard/index.scm`。扩展发现机制规定：某目录存在 `index.scm` 时只把它作为入口，同目录其余 `.scm` 为内部子库，不会被单独加载。这与 `review`、`web-search` 的包结构一致。
 
-当前仅提供最小插件闭环：精确拦截 bash 命令 `echo "Hello World"`，其他工具调用继续执行。不包含 AST 分析、JSON 配置或路径策略。
+> 历史教训：曾一度把内部子库放进 `guard/gfcode/guard/` 却保留单文件入口 `guard/gfcode/guard.scm`，导致 6 个子库被当成独立扩展加载、报 `unbound variable extension`（`gf pi --help` 出现 WARN）。包入口是修复该问题的必要条件。
 
-使用时由扩展加载器调用：
-
-```scheme
-(import (gfcode guard))
-```
+本分支在七模块拆分基础上裁剪为精简版：内置默认 policy 仅启用一个 `default` 集合，该集合通过 rule-id 字符串引用内置规则库 `resources/rules/block.bash.rm.json`，拦截 bash 的 `rm` 命令。rule-id 引用机制已落地（去 `resources/rules/<id>.json` 读文件加载）。
 
 ## 扩展入口
 
-- `extension` - 注册 Guard 的 `tool_call` 监听器，返回 `"guard-loaded"`。
+```scheme
+(import (gfcode guard index))
+(extension api)       ; => "guard-loaded"
+(extension api ctx)   ; => "guard-loaded"
+```
+
+`extension` 不返回 decision；后续工具调用由监听器返回 continue 或 block。监听器使用扩展上下文的 cwd 加载项目策略；没有上下文时使用 `"."`。
+
+## 内部模块
+
+| 模块                          | 职责                                           | 文档                                             |
+| ----------------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| `(gfcode guard types)`        | policy、rule、violation、decision 核心数据模型 | [types/README.md](types/README.md)               |
+| `(gfcode guard config)`       | 三层 JSON 读取、校验、按 ID 合并及配置错误状态 | [config/README.md](config/README.md)             |
+| `(gfcode guard walker)`       | 无副作用的 sh-stem 全树遍历和动态性标记        | [walker/README.md](walker/README.md)             |
+| `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
+| `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
+| `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
+
+这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
+
+## 默认行为
+
+内置默认 policy 启用 `default` 集合，经 rule-id 引用 `block.bash.rm` 规则，拦截 bash 的 `rm` 命令，其他未命中命令 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。
+
+Guard 不实现审批 UI、yolo、路径策略或完整操作系统沙箱。
