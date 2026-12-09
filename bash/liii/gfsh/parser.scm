@@ -513,13 +513,21 @@
       ) ;let
     ) ;define
 
+    ;; 重定向目标与普通参数走同一展开路径（parse-word-or-string），
+    ;; 使 > $OUT / > "$OUT/file" 里的变量/命令替换展开为 sh-ref/sh-concat
+    ;; 节点，执行层再展开为实际路径；否则 $OUT 会被当字面文件名落盘。
+    ;; HEREDOC 目标是 here-document 正文，不作变量展开，保持原样。
     (define (redirect-op-and-target cur)
       (case (token-type (car cur))
-            ((GT) (list 'sh-out (token-val (redirect-target-tok cur ">")) 2))
-            ((GTGT) (list 'sh-append (token-val (redirect-target-tok cur ">>")) 2))
-            ((ERR_GT) (list 'sh-err (token-val (redirect-target-tok cur "2>")) 2))
+            ((GT) (list 'sh-out (parse-word-or-string (redirect-target-tok cur ">")) 2))
+            ((GTGT)
+             (list 'sh-append (parse-word-or-string (redirect-target-tok cur ">>")) 2)
+            ) ;
+            ((ERR_GT)
+             (list 'sh-err (parse-word-or-string (redirect-target-tok cur "2>")) 2)
+            ) ;
             ((ERR_STDOUT) (list 'sh-err ''stdout 1))
-            ((LT) (list 'sh-in (token-val (redirect-target-tok cur "<")) 2))
+            ((LT) (list 'sh-in (parse-word-or-string (redirect-target-tok cur "<")) 2))
             ((HEREDOC) (list 'sh-in (list 'sh-heredoc (token-val (car cur))) 1))
             (else #f)
       ) ;case
@@ -553,17 +561,20 @@
           (case (token-type (car cur))
                 ((GT)
                  (let ((tok (redirect-target-tok cur ">")))
-                   (loop (cddr cur) words (cons (list 'sh-out (token-val tok)) redirs))
+                   (loop (cddr cur) words (cons (list 'sh-out (parse-word-or-string tok)) redirs))
                  ) ;let
                 ) ;
                 ((GTGT)
                  (let ((tok (redirect-target-tok cur ">>")))
-                   (loop (cddr cur) words (cons (list 'sh-append (token-val tok)) redirs))
+                   (loop (cddr cur)
+                     words
+                     (cons (list 'sh-append (parse-word-or-string tok)) redirs)
+                   ) ;loop
                  ) ;let
                 ) ;
                 ((ERR_GT)
                  (let ((tok (redirect-target-tok cur "2>")))
-                   (loop (cddr cur) words (cons (list 'sh-err (token-val tok)) redirs))
+                   (loop (cddr cur) words (cons (list 'sh-err (parse-word-or-string tok)) redirs))
                  ) ;let
                 ) ;
                 ((ERR_STDOUT)
@@ -571,7 +582,7 @@
                 ) ;
                 ((LT)
                  (let ((tok (redirect-target-tok cur "<")))
-                   (loop (cddr cur) words (cons (list 'sh-in (token-val tok)) redirs))
+                   (loop (cddr cur) words (cons (list 'sh-in (parse-word-or-string tok)) redirs))
                  ) ;let
                 ) ;
                 ((HEREDOC)
