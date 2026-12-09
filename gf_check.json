@@ -17,10 +17,6 @@
       {
         "path": "bash/liii/gfsh/parser.scm",
         "reason": "bash 递归下降解析器核心"
-      },
-      {
-        "path": "gfsh/liii/gfsh/eval.scm",
-        "reason": "sh-stem 调度执行核心"
       }
     ]
   }
