@@ -14,7 +14,7 @@
 ;; 抓取到的页面数据，包含 title、url 与 content 字段。
 ;;
 ;; opt-max-chars : integer?（可选）
-;; 页面正文最大字符数，缺省为 2000。
+;; 页面正文最大字节数，缺省为 2000。截断时仅保留完整 UTF-8 字符。
 ;;
 ;; 返回值
 ;; ----
@@ -52,9 +52,18 @@
   (check-true (string-contains? out "### T"))
 ) ;let
 
-;; 3. 正文超长时截断
-(let ((out (deepseek-append-fetched-page "" (page "T" "https://u" "0123456789") 5)))
-  (check-true (string-contains? out "[...truncated]"))
-) ;let
+(define (check-body content limit expected)
+  (check (deepseek-append-fetched-page "" (page "T" "https://u" content) limit)
+    =>
+    (string-append "## Fetched Pages\n\n### T\nhttps://u\n" expected)
+  ) ;check
+) ;define
+
+(check-body "中" 2 "\n[...truncated]")
+(check-body "中😀x" 6 "中\n[...truncated]")
+(check-body "中😀x" 7 "中😀\n[...truncated]")
+(check-body "中😀" 7 "中😀")
+(check-body "abc" 2 "ab\n[...truncated]")
+(check-body "abc" 5 "abc")
 
 (check-report)
