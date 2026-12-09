@@ -1,0 +1,9 @@
+{
+  "ruleSets": {
+    "default": {
+      "description": "默认防护：禁止破坏性 shell 命令",
+      "rules": ["block.bash.rm"]
+    }
+  },
+  "enabledRuleSets": ["default"]
+}

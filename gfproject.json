@@ -53,7 +53,7 @@
     "guard": {
       "root": "guard/",
       "depends-on": [
-        "agent", "code"
+        "agent", "code", "bash"
       ],
       "mode": "r7rs"
     },

@@ -1,0 +1,204 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+(define-library (gfcode guard walker)
+  (import (scheme base) (scheme char) (liii error) (liii list) (srfi srfi-13))
+  (export sh-guard-walk)
+  (begin
+
+    (define (analysis-error message)
+      (error 'sh-guard-analysis-error message)
+    ) ;define
+
+    (define (require-node ast)
+      (unless (and (pair? ast) (symbol? (car ast)))
+        (analysis-error "invalid sh-stem node")
+      ) ;unless
+    ) ;define
+
+    (define (walk-word word)
+      (cond ((or (string? word) (symbol? word)) '())
+            ((pair? word)
+             (case (car word)
+                   ((sh-ref sh-tilde) '())
+                   ((sh-cmd)
+                    (unless (= (length word) 2)
+                      (analysis-error "invalid sh-cmd node")
+                    ) ;unless
+                    (walk-node (cadr word))
+                   ) ;
+                   ((sh-concat) (append-map walk-word (cdr word)))
+                   (else (analysis-error "invalid dynamic word"))
+             ) ;case
+            ) ;
+            (else (analysis-error "invalid command word"))
+      ) ;cond
+    ) ;define
+
+    (define (dynamic-word? word)
+      (cond ((or (string? word) (symbol? word)) #f)
+            ((memq (car word) '(sh-ref sh-tilde sh-cmd)) #t)
+            ((eq? (car word) 'sh-concat) (any dynamic-word? (cdr word)))
+            (else #t)
+      ) ;cond
+    ) ;define
+
+    (define (static-word word)
+      (if (or (string? word) (symbol? word))
+        (if (symbol? word) (symbol->string word) word)
+        (begin
+          (walk-word word)
+          #f
+        ) ;begin
+      ) ;if
+    ) ;define
+
+    (define (make-invocation head args)
+      (let ((command (static-word head)))
+        (unless (and command (not (string-prefix? "$" command)))
+          (analysis-error "dynamic command name cannot be analyzed safely")
+        ) ;unless
+        (let ((nested (append-map walk-word args)))
+          (cons (list (cons 'command command)
+                  (cons 'args (map static-word args))
+                  (cons 'dynamic-command? #f)
+                  (cons 'dynamic-args? (any dynamic-word? args))
+                ) ;list
+            nested
+          ) ;cons
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (assignment-word? word)
+      (and (string? word)
+        (let loop
+          ((chars (string->list word)) (first? #t))
+          (cond ((null? chars) #f)
+                ((char=? (car chars) #\=) (not first?))
+                ((or (char-alphabetic? (car chars))
+                   (and first? (char=? (car chars) #\_))
+                   (and (not first?) (char-numeric? (car chars)))
+                   (and (not first?) (char=? (car chars) #\_))
+                 ) ;or
+                 (loop (cdr chars) #f)
+                ) ;
+                (else #f)
+          ) ;cond
+        ) ;let
+      ) ;and
+    ) ;define
+
+    (define (env-command-args args)
+      (let loop
+        ((rest args))
+        (cond ((null? rest) '())
+              ((assignment-word? (car rest)) (loop (cdr rest)))
+              ((string=? (car rest) "--") (cdr rest))
+              ((member (car rest) '("-i" "--ignore-environment")) (loop (cdr rest)))
+              ((member (car rest) '("-u" "--unset"))
+               (if (pair? (cdr rest))
+                 (loop (cddr rest))
+                 (analysis-error "env -u requires a name")
+               ) ;if
+              ) ;
+              ((and (string? (car rest)) (string-prefix? "--unset=" (car rest)))
+               (loop (cdr rest))
+              ) ;
+              ((and (string? (car rest)) (string-prefix? "-" (car rest)))
+               (analysis-error "unsupported env option")
+              ) ;
+              (else rest)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (walk-simple ast)
+      (let ((words (if (eq? (car ast) 'env) (env-command-args (cdr ast)) ast)))
+        (if (null? words) '() (make-invocation (car words) (cdr words)))
+      ) ;let
+    ) ;define
+
+    (define (walk-words words)
+      (append-map walk-word words)
+    ) ;define
+
+    (define (walk-body-nodes nodes)
+      (append-map walk-node nodes)
+    ) ;define
+
+    (define (walk-unary nodes)
+      (unless (= (length nodes) 1)
+        (analysis-error "invalid unary sh-stem node")
+      ) ;unless
+      (walk-node (car nodes))
+    ) ;define
+
+    (define (walk-redirect nodes)
+      (unless (= (length nodes) 2)
+        (analysis-error "invalid redirect sh-stem node")
+      ) ;unless
+      (let ((target-calls
+              (if
+                (or (eq? (car nodes) 'stdout)
+                  (and (pair? (car nodes)) (eq? (caar nodes) 'sh-heredoc))
+                ) ;or
+                '()
+                (walk-word (car nodes))
+              ) ;if
+            ) ;target-calls
+           ) ;
+        (append target-calls (walk-node (cadr nodes)))
+      ) ;let
+    ) ;define
+
+    (define (walk-for nodes)
+      (unless (and (= (length nodes) 3) (string? (car nodes)))
+        (analysis-error "invalid sh-for node")
+      ) ;unless
+      (let ((words (cadr nodes)))
+        (unless (and (pair? words) (eq? (car words) 'sh-list))
+          (analysis-error "invalid sh-for word list")
+        ) ;unless
+        (append (walk-words (cdr words)) (walk-node (caddr nodes)))
+      ) ;let
+    ) ;define
+
+    (define (walk-set nodes)
+      (unless (and (= (length nodes) 2) (string? (car nodes)))
+        (analysis-error "invalid sh-set node")
+      ) ;unless
+      (walk-word (cadr nodes))
+    ) ;define
+
+    (define (walk-node ast)
+      (require-node ast)
+      (case (car ast)
+            ((noop) '())
+            ((sh-and sh-or sh-seq sh-pipe gfsh sh-group) (walk-body-nodes (cdr ast)))
+            ((sh-not sh-bg) (walk-unary (cdr ast)))
+            ((sh-if)
+             (unless (= (length (cdr ast)) 3)
+               (analysis-error "invalid sh-if node")
+             ) ;unless
+             (walk-body-nodes (cdr ast))
+            ) ;
+            ((sh-out sh-append sh-err sh-in) (walk-redirect (cdr ast)))
+            ((sh-for) (walk-for (cdr ast)))
+            ((sh-set) (walk-set (cdr ast)))
+            ((sh-cmd sh-ref sh-tilde sh-concat sh-list sh-heredoc)
+             (analysis-error "word node used as a command")
+            ) ;
+            (else (walk-simple ast))
+      ) ;case
+    ) ;define
+
+    (define (sh-guard-walk ast)
+      (walk-node ast)
+    ) ;define
+
+  ) ;begin
+) ;define-library

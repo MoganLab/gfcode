@@ -1,5 +1,6 @@
 ;; extension
-;; 注册 Guard 的 tool_call 监听器，提供最小的执行前拦截示例。
+;; 注册 Guard 的 tool_call 监听器，按内置默认 policy 拦截危险命令。
+;; 入口为包形式 (gfcode guard index)，对应 guard/gfcode/guard/index.scm。
 ;;
 ;; 语法
 ;; ----
@@ -16,8 +17,9 @@
 ;; 返回值
 ;; ----
 ;; string?
-;; 加载标记 "guard-loaded"。精确匹配 bash 命令 echo "Hello World" 时，
-;; 监听器返回 block；其他工具调用返回 continue。
+;; 加载标记 "guard-loaded"。内置默认 policy 的 default 集合经 rule-id
+;; 引用 resources/rules/block.bash.rm.json，命中 bash rm 命令时返回 block；
+;; 其他工具调用返回 continue。
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
@@ -35,9 +37,9 @@
 
 (define (get-guard-path)
   (path->string
-    (path-resolve (if (path-exists? (path "gfcode/guard.scm"))
-                    (path "gfcode/guard.scm")
-                    (path "../gfcode/guard.scm")
+    (path-resolve (if (path-exists? (path "gfcode/guard/index.scm"))
+                    (path "gfcode/guard/index.scm")
+                    (path "../gfcode/guard/index.scm")
                   ) ;if
     ) ;path-resolve
   ) ;path->string
@@ -45,11 +47,13 @@
 
 (define (discover-guard-extension)
   (let* ((guard-path (path (get-guard-path)))
-         (gfcode-dir (path-parent guard-path))
+         (gfcode-dir (path-parent (path-parent guard-path)))
          (entries (pi-scan-extension-dir gfcode-dir))
         ) ;
+    ;; 包内子库（ast/config/policy/...）不得作为独立扩展被发现。
+    (check (length entries) => 1)
     (find
-      (lambda (entry) (equal? (cdr (assq 'name entry)) '(gfcode guard)))
+      (lambda (entry) (equal? (cdr (assq 'name entry)) '(gfcode guard index)))
       entries
     ) ;find
   ) ;let*
@@ -66,7 +70,8 @@
   ) ;list
 ) ;define
 
-;; 1. 通过现有 discovery/loader 发现并加载单文件 (gfcode guard) 扩展。
+;; 1. 通过现有 discovery/loader 发现并加载包入口 (gfcode guard index) 扩展。
+;; 断言扫描结果只有 index 一个入口，内部子库不得被单独发现。
 (let* ((api (make-extension-api))
        (entry (discover-guard-extension))
        (res (pi-load-extension entry api))
@@ -75,27 +80,20 @@
   (check (cdr (assq 'status res)) => 'ok)
   (check (cdr (assq 'value res)) => "guard-loaded")
 
-  ;; 2. 仅精确匹配示例命令，其他命令与非 bash 工具不受影响。
+  ;; 2. 命中默认 policy 的 block.bash.rm 规则时 block；其他命令与非 bash 工具 continue。
   (let ((blocked
-          (pi-emit! api
-            'tool_call
-            '((tool . "bash") (input (command . "echo \"Hello World\"")))
-          ) ;pi-emit!
+          (pi-emit! api 'tool_call '((tool . "bash")
+                                     (input (command . "rm -rf foo"))))
         ) ;blocked
        ) ;
     (check (cdr (assq 'action blocked)) => 'block)
-    (check (cdr (assq 'reason blocked))
-      =>
-      "Guard example: echo \"Hello World\" is blocked"
-    ) ;check
+    (check (cdr (assq 'reason blocked)) => "禁止执行 rm 命令")
   ) ;let
   (check
     (cdr
       (assq 'action
-        (pi-emit! api
-          'tool_call
-          '((tool . "bash") (input (command . "echo \"Hello\"")))
-        ) ;pi-emit!
+        (pi-emit! api 'tool_call '((tool . "bash")
+                                   (input (command . "echo hi"))))
       ) ;assq
     ) ;cdr
     =>
@@ -111,7 +109,7 @@
     'continue
   ) ;check
 
-  ;; 3. 接入真实工具管线：block 后计数执行器不运行，普通 echo 正常执行。
+  ;; 3. 接入真实工具管线：block 后计数执行器不运行，普通命令正常执行。
   (let* ((executed '())
          (config
            (list (cons 'emit-extension-event
@@ -125,24 +123,13 @@
              ) ;cons
            ) ;list
          ) ;config
-         (blocked-msg (pi-execute-one-tool-call (make-bash-call "blocked" "echo \"Hello World\"")
-                        #f
-                        10
-                        config
-                      ) ;pi-execute-one-tool-call
+         (blocked-msg (pi-execute-one-tool-call (make-bash-call "blocked" "rm -rf foo") #f 10 config)
          ) ;blocked-msg
-         (allowed-msg (pi-execute-one-tool-call (make-bash-call "allowed" "echo \"Hello\"")
-                        #f
-                        10
-                        config
-                      ) ;pi-execute-one-tool-call
+         (allowed-msg (pi-execute-one-tool-call (make-bash-call "allowed" "echo hi") #f 10 config)
          ) ;allowed-msg
         ) ;
     (check (pi-tool-result-message-is-error blocked-msg) => #t)
-    (check (pi-extract-tool-result-text blocked-msg)
-      =>
-      "Guard example: echo \"Hello World\" is blocked"
-    ) ;check
+    (check (pi-extract-tool-result-text blocked-msg) => "禁止执行 rm 命令")
     (check (length executed) => 1)
     (check (pi-tool-result-message-is-error allowed-msg) => #f)
     (check (caar executed) => "bash")

@@ -1,0 +1,52 @@
+# (gfcode guard policy)：规则匹配与最终决策
+
+本模块把 walker 产生的 invocation 与 policy 中的 `sh-guard-rule` 比较，生成 `sh-guard-violation` 命中记录，再汇总成一个 `sh-guard-decision`。核心数据结构的完整定义见 `../types/README.md`。
+
+## 1\. sh-guard-canonical-command
+
+```scheme
+(sh-guard-canonical-command name) ; => string?
+```
+
+规范化命令名：
+
+- 去掉 `/` 或 `\\` 分隔的目录前缀；
+- 转为小写；
+- 去掉 Windows 的 `.exe`、`.cmd`、`.bat`、`.com` 后缀。
+
+因此 `/usr/bin/git`、`C:\\tools\\GIT.EXE` 和 `git` 可按同一规则匹配。该函数只做命令名规范化，不查找可执行文件。
+
+## 2\. sh-guard-match-invocations
+
+```scheme
+(sh-guard-match-invocations invocations policy) ; => sh-guard-violation 列表
+```
+
+对每个 invocation 检查全部规则，返回所有命中项，不在首个 block 后停止。这样最终决策可以保留完整诊断。
+
+匹配条件：
+
+- 规范化后的 `command` 相等；
+- 配置 `args` 时，实际参数必须全部静态且逐项完整相等；
+- 配置 `subcommand` 时，首个非选项参数必须相等；
+- `required-options` 全部出现；
+- `forbidden-options` 均未出现；
+- 含动态参数时，仅 `dynamicArgs = "block"` 的规则可参与匹配。
+
+选项检查支持 `--option=value` 和合并短选项，并在 `--` 后停止选项识别。这里的匹配是 PR 2 的最小命令规则语言，不是任意 shell 表达式求值器。
+
+## 3\. sh-guard-decide-invocations
+
+```scheme
+(sh-guard-decide-invocations invocations policy) ; => sh-guard-decision?
+```
+
+汇总规则：
+
+1. `policy.config-error` 非 `#f` 时直接 block，规则 ID 为 `config.error`；
+2. 无命中记录时 allow；
+3. 否则选最高 priority；
+4. 同级中 block 覆盖 allow；
+5. decision 的 violations 保留所有命中项，包括低优先级项。
+
+普通 allow 只能影响普通规则命中的汇总，不能覆盖配置、解析、输入或分析错误。
