@@ -16,17 +16,15 @@
 ;; procedure?
 ;; 构造时传入的无参清理回调。
 
-(import (scheme base)
-  (liii check)
-  (liii pi app interactive state)
-) ;import
+(import (scheme base) (liii check) (liii pi app interactive state))
 
 (check-set-mode! 'report-failed)
 
 ;; 取回的正是构造时传入的过程，且可被调用
 (let* ((called #f)
        (on-close (lambda () (set! called #t)))
-       (st (%make-browser-login-state "id" on-close (lambda (l o) #f))))
+       (st (%make-browser-login-state "id" on-close (lambda (l o) #f)))
+      ) ;
   (check-true (procedure? (browser-login-state-on-close st)))
   (check (eq? (browser-login-state-on-close st) on-close) => #t)
   ((browser-login-state-on-close st))

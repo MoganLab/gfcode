@@ -16,17 +16,15 @@
 ;; procedure?
 ;; 构造时传入的 (lambda (link opened?) ...) 回调。
 
-(import (scheme base)
-  (liii check)
-  (liii pi app interactive state)
-) ;import
+(import (scheme base) (liii check) (liii pi app interactive state))
 
 (check-set-mode! 'report-failed)
 
 ;; 取回的正是构造时传入的过程，且可按契约调用
 (let* ((captured #f)
        (on-url (lambda (link opened?) (set! captured (list link opened?))))
-       (st (%make-browser-login-state "id" (lambda () #f) on-url)))
+       (st (%make-browser-login-state "id" (lambda () #f) on-url))
+      ) ;
   (check-true (procedure? (browser-login-state-on-url st)))
   (check (eq? (browser-login-state-on-url st) on-url) => #t)
   ((browser-login-state-on-url st) "https://x.example" #f)

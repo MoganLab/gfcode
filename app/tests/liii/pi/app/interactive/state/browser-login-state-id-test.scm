@@ -15,10 +15,7 @@
 ;; any
 ;; 构造时传入的 id 值（通常为 uuid 字符串）。
 
-(import (scheme base)
-  (liii check)
-  (liii pi app interactive state)
-) ;import
+(import (scheme base) (liii check) (liii pi app interactive state))
 
 (check-set-mode! 'report-failed)
 
