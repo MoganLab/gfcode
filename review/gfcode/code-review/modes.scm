@@ -14,8 +14,8 @@
     (gfcode code-review response)
     (gfcode code-review flow)
   ) ;import
-  (export pi-prepare-code-review pi-code-review-parsed pi-code-review-config
-    pi-code-review-response run-code-review-flow
+  (export pi-prepare-code-review pi-code-review-parsed pi-code-review-response
+    run-code-review-flow
   ) ;export
   (begin
   ) ;begin
