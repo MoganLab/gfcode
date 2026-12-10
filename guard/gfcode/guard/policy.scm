@@ -90,9 +90,14 @@
               ((not (string? (car rest))) #f)
               ((string=? (car rest) "--") #f)
               ((option-present? (car rest) option) #t)
+              ;; 集群短选项：actual 为 -abc 形、option 为 -x 形（单字符短选项）
+              ;; 时，把 option 去掉首 - 的字母当作集群成员查找。长度 >= 2 覆盖
+              ;; -r/-R 这类单字符短选项，使其在 -rn/-nr/-rni 等集群中也能命中；
+              ;; 长选项（--hard）被 not (string-prefix? "--" option) 挡在集群外，
+              ;; 不受影响。
               ((and (string-prefix? "-" (car rest))
                  (not (string-prefix? "--" (car rest)))
-                 (> (string-length option) 2)
+                 (>= (string-length option) 2)
                  (string-prefix? "-" option)
                  (not (string-prefix? "--" option))
                ) ;and
@@ -289,12 +294,15 @@
       ) ;make-sh-guard-violation
     ) ;define
 
-    (define (sh-guard-match-invocations invocations policy . opt-cwd)
+    ;; 按 invocation 分组返回命中记录。decide 必须拿到分组结果：优先级只在
+    ;; 单条 invocation 内部比较，跨 invocation 混算会让命令链里无害命令的
+    ;; 高优先级 allow 掩盖另一条命令的 block（如 `grep -r x . | grep y`）。
+    (define (%match-invocation-groups invocations policy . opt-cwd)
       (let* ((cwd (if (pair? opt-cwd) (car opt-cwd) "."))
              (prepared-rules (prepare-all prepare-rule (sh-guard-policy-rules policy) cwd))
              (prepared-invocations (prepare-all prepare-invocation invocations cwd))
             ) ;
-        (append-map
+        (map
           (lambda (entry)
             (let ((invocation (car entry)) (target (cdr entry)))
               (map (lambda (rule-entry) (rule->violation (car rule-entry) invocation))
@@ -320,35 +328,62 @@
             ) ;let
           ) ;lambda
           prepared-invocations
-        ) ;append-map
+        ) ;map
       ) ;let*
+    ) ;define
+
+    ;; 扁平化视图，保持既有导出语义：返回全部规则命中记录。
+    (define (sh-guard-match-invocations invocations policy . opt-cwd)
+      (apply append (apply %match-invocation-groups invocations policy opt-cwd))
     ) ;define
 
     (define (same-priority? priority violation)
       (= priority (sh-guard-violation-priority violation))
     ) ;define
 
+    ;; 单条 invocation 内部：最高优先级生效，同优先级 block 覆盖 allow。
+    (define (group-blocked? violations)
+      (if (null? violations)
+        #f
+        (let* ((priority (apply max (map sh-guard-violation-priority violations)))
+               (selected (filter (lambda (v) (same-priority? priority v)) violations))
+              ) ;
+          (pair?
+            (filter (lambda (v) (eq? (sh-guard-violation-effect v) 'block)) selected)
+          ) ;pair?
+        ) ;let*
+      ) ;if
+    ) ;define
+
+    ;; 跨 invocation：任一条被 block 即整体 block。显式循环而非 any，避免
+    ;; 谓词内异常导致进程静默退出。
+    (define (any-group-blocked? groups)
+      (let loop
+        ((rest groups))
+        (cond ((null? rest) #f)
+              ((group-blocked? (car rest)) #t)
+              (else (loop (cdr rest)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (sh-guard-decide-invocations invocations policy . opt-cwd)
       (let ((config-error (sh-guard-policy-config-error policy)))
         (if config-error
           (make-sh-guard-block config-error "config.error")
-          (let ((violations (apply sh-guard-match-invocations invocations policy opt-cwd)))
+          (let* ((groups (apply %match-invocation-groups invocations policy opt-cwd))
+                 (violations (apply append groups))
+                 (blocked (any-group-blocked? groups))
+                ) ;
             (if (null? violations)
               (make-sh-guard-allow)
-              (let* ((priority (apply max (map sh-guard-violation-priority violations)))
-                     (selected (filter (lambda (v) (same-priority? priority v)) violations))
-                     (blocked
-                       (filter (lambda (v) (eq? (sh-guard-violation-effect v) 'block)) selected)
-                     ) ;blocked
-                    ) ;
-                (make-sh-guard-decision (if (pair? blocked) 'block 'allow)
-                  (if (pair? blocked) 'forbidden 'none)
-                  violations
-                  #f
-                ) ;make-sh-guard-decision
-              ) ;let*
+              (make-sh-guard-decision (if blocked 'block 'allow)
+                (if blocked 'forbidden 'none)
+                violations
+                #f
+              ) ;make-sh-guard-decision
             ) ;if
-          ) ;let
+          ) ;let*
         ) ;if
       ) ;let
     ) ;define
