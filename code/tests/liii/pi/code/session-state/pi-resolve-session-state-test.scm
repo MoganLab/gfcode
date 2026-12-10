@@ -69,7 +69,7 @@
 
 (define AIO-CFG
   (list (cons 'provider "all-in-one")
-    (cons 'model-id "coding-fast")
+    (cons 'model-id "fast")
     (cons 'config-dir (path TMP-DIR))
     (cons 'models-store GOOGLE-STORE)
   ) ;list
@@ -144,7 +144,7 @@
 ;;    不得用它覆盖伪模型，否则链式调度被绕开，节点 429 重试耗尽后不再切换节点
 (let-values (((cfg warnings) (pi-resolve-session-state AIO-CFG PHYSICAL-STATE '())))
   (check (cdr (assoc 'provider cfg)) => "all-in-one")
-  (check (cdr (assoc 'model-id cfg)) => "coding-fast")
+  (check (cdr (assoc 'model-id cfg)) => "fast")
   (check warnings => '())
 ) ;let-values
 
@@ -193,16 +193,14 @@
                         (list (cons 'provider "google") (cons 'modelId "gemini-3.8-flash"))
                       ) ;cons
                   (cons 'modelSource "assistant")
-                  (cons 'modelIntent
-                    (list (cons 'provider "all-in-one") (cons 'modelId "coding-fast"))
-                  ) ;cons
+                  (cons 'modelIntent (list (cons 'provider "all-in-one") (cons 'modelId "fast")))
                 ) ;list
                 '()
               ) ;pi-resolve-session-state
              ) ;
             ) ;
   (check (cdr (assoc 'provider cfg)) => "all-in-one")
-  (check (cdr (assoc 'model-id cfg)) => "coding-fast")
+  (check (cdr (assoc 'model-id cfg)) => "fast")
   (check warnings => '())
 ) ;let-values
 

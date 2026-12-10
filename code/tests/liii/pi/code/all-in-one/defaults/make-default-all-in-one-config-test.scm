@@ -38,8 +38,8 @@
   (check (all-in-one-cfg-retry-interval-ms cfg) => 60000)
   (check (all-in-one-cfg-probe-timeout-ms cfg) => 8000)
   (check (length chains) => 2)
-  (check (chain-def-id (car chains)) => "coding-fast")
-  (check (chain-def-id (cadr chains)) => "coding-high-quality")
+  (check (chain-def-id (car chains)) => "fast")
+  (check (chain-def-id (cadr chains)) => "best")
   ;; 默认链与 all-in-one-default-chains 同源（逐项等值，而不是各自维护一份）
   (check (map chain-def-id chains)
     =>

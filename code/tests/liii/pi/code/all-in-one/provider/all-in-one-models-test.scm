@@ -51,18 +51,18 @@
   ) ;let
 ) ;define
 
-;; 1. 无配置时返回默认内置伪模型列表（coding-fast 与 coding-high-quality）
+;; 1. 无配置时返回默认内置伪模型列表（fast 与 best）
 (when (file-exists? TMP-DIR)
   (rmtree TMP-DIR #t)
 ) ;when
 (let ((models (all-in-one-models TMP-DIR)))
   (check (length models) => 2)
-  (check (cdr (assoc "id" (car models))) => "coding-fast")
-  (check (cdr (assoc "id" (cadr models))) => "coding-high-quality")
+  (check (cdr (assoc "id" (car models))) => "fast")
+  (check (cdr (assoc "id" (cadr models))) => "best")
 ) ;let
 
-;; 2. 有两条链的配置文件，模型发现断言包含 coding-deep 与 coding-fast 且 provider 为 all-in-one
-(%write-cfg "\n{\n  \"provider\": \"all-in-one\",\n  \"chains\": [\n    {\n      \"id\": \"coding-deep\",\n      \"name\": \"深度思考链\",\n      \"nodes\": [{\"provider\": \"kimi1\", \"model\": \"kimi-k3\"}]\n    },\n    {\n      \"id\": \"coding-fast\",\n      \"name\": \"极速交互链\",\n      \"nodes\": [{\"provider\": \"ds1\", \"model\": \"chat\"}]\n    }\n  ]\n}\n"
+;; 2. 有两条链的配置文件，模型发现断言包含 coding-deep 与 fast 且 provider 为 all-in-one
+(%write-cfg "\n{\n  \"provider\": \"all-in-one\",\n  \"chains\": [\n    {\n      \"id\": \"coding-deep\",\n      \"name\": \"深度思考链\",\n      \"nodes\": [{\"provider\": \"kimi1\", \"model\": \"kimi-k3\"}]\n    },\n    {\n      \"id\": \"fast\",\n      \"name\": \"极速交互链\",\n      \"nodes\": [{\"provider\": \"ds1\", \"model\": \"chat\"}]\n    }\n  ]\n}\n"
 ) ;%write-cfg
 
 (let ((models (all-in-one-models TMP-DIR)))
@@ -74,7 +74,7 @@
     (check (cdr (assoc "api" m1)) => "all-in-one")
     (check (cdr (assoc "reasoning" m1)) => #t)
 
-    (check (cdr (assoc "id" m2)) => "coding-fast")
+    (check (cdr (assoc "id" m2)) => "fast")
     (check (cdr (assoc "name" m2)) => "极速交互链")
     (check (cdr (assoc "provider" m2)) => "all-in-one")
     (check (cdr (assoc "api" m2)) => "all-in-one")

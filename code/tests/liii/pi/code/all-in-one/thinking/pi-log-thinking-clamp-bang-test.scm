@@ -76,16 +76,14 @@
   (lambda ()
     (let* ((cfg (make-pi-config :config-dir (path TMP-DIR)))
            (stderr (capture-stderr (lambda ()
-                                     (pi-log-thinking-clamp! cfg "coding-fast"
-                                       "google" "gemini-3.8-flash" "max" "high"
-                                     ) ;pi-log-thinking-clamp!
+                                     (pi-log-thinking-clamp! cfg "fast" "google" "gemini-3.8-flash" "max" "high")
                                    ) ;lambda
                    ) ;capture-stderr
            ) ;stderr
            (content (log-content))
           ) ;
       (check-true (string-contains? content "[THINKING_CLAMP]"))
-      (check-true (string-contains? content "chain=coding-fast"))
+      (check-true (string-contains? content "chain=fast"))
       (check-true (string-contains? content "requested=max"))
       (check-true (string-contains? content "effective=high"))
       (check-true (string-contains? stderr "[all-in-one] thinking level clamped: max -> high")
@@ -108,9 +106,7 @@
              ) ;make-pi-config
            ) ;cfg
            (stderr (capture-stderr (lambda ()
-                                     (pi-log-thinking-clamp! cfg "coding-fast"
-                                       "google" "gemini-3.8-flash" "high" "high"
-                                     ) ;pi-log-thinking-clamp!
+                                     (pi-log-thinking-clamp! cfg "fast" "google" "gemini-3.8-flash" "high" "high")
                                    ) ;lambda
                    ) ;capture-stderr
            ) ;stderr

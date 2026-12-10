@@ -103,7 +103,7 @@
              (cons 'sleep-fn (lambda (ms) (set! now-ms (+ now-ms ms))))
              (cons 'aborted? (lambda () #f))
              (cons 'emit (lambda (ev . args) (set! events (cons (cons ev args) events))))
-             (cons 'chain-id "coding-fast")
+             (cons 'chain-id "fast")
              (cons 'step-ms 100)
            ) ;list
          ) ;pi-recovery-run
@@ -142,7 +142,7 @@
                ) ;lambda
              ) ;cons
              (cons 'emit (lambda (ev . args) (set! events (cons (cons ev args) events))))
-             (cons 'chain-id "coding-fast")
+             (cons 'chain-id "fast")
            ) ;list
          ) ;pi-recovery-run
        ) ;resp

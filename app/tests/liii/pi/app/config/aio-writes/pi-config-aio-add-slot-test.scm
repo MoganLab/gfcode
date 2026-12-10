@@ -52,8 +52,8 @@
        ) ;
     (check (cdr (assoc "ok" r0)) => #f)
   ) ;let
-  ;; 2. 向 coding-fast 追加槽位
-  (let* ((r1 (pi-config-aio-add-slot st "coding-fast" "google" "gemini-3.8-pro" "high"))
+  ;; 2. 向 fast 追加槽位
+  (let* ((r1 (pi-config-aio-add-slot st "fast" "google" "gemini-3.8-pro" "high"))
          (writes (cdr (assoc "writes" r1)))
         ) ;
     (check (cdr (assoc "ok" r1)) => #t)

@@ -51,7 +51,7 @@
 ) ;when
 (path-mkdir (path (path-join TMP-DIR "models" "stub")) :parents #t :exist-ok #t)
 (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
-  "{\"provider\":\"all-in-one\",\"continuous\":true,\"retryIntervalMs\":400,\"maxWaitMs\":4000,\"probeTimeoutMs\":1000,\"chains\":[{\"id\":\"coding-fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"}]}]}"
+  "{\"provider\":\"all-in-one\",\"continuous\":true,\"retryIntervalMs\":400,\"maxWaitMs\":4000,\"probeTimeoutMs\":1000,\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\"}]}]}"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "models" "providers.json"))
   "[\"stub\"]"
@@ -82,10 +82,10 @@
         (capture-stdout
           (lambda ()
             (for-each (lambda (ev) (apply emit-json-event ev))
-              (list (list 'recovery_wait "coding-fast" 3000 3000)
-                (list 'recovery_tick "coding-fast" 2000)
-                (list 'recovery_retry "coding-fast")
-                (list 'recovery_end "coding-fast" 'success)
+              (list (list 'recovery_wait "fast" 3000 3000)
+                (list 'recovery_tick "fast" 2000)
+                (list 'recovery_retry "fast")
+                (list 'recovery_end "fast" 'success)
               ) ;list
             ) ;for-each
           ) ;lambda
@@ -104,7 +104,7 @@
          (list (cons 'tools '())
            (cons 'provider "all-in-one")
            (cons 'provider-api "all-in-one")
-           (cons 'model-id "coding-fast")
+           (cons 'model-id "fast")
            (cons 'api-key #f)
            (cons 'config-dir TMP-DIR)
            (cons 'now-fn (lambda () now))
@@ -153,7 +153,7 @@
          (list (cons 'tools '())
            (cons 'provider "all-in-one")
            (cons 'provider-api "all-in-one")
-           (cons 'model-id "coding-fast")
+           (cons 'model-id "fast")
            (cons 'api-key #f)
            (cons 'config-dir TMP-DIR)
            (cons 'now-fn (lambda () now))

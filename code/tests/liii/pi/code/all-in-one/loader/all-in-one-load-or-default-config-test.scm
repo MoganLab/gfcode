@@ -90,7 +90,7 @@
 (let ((cfg (all-in-one-load-or-default-config TMP-DIR)))
   (check-true (all-in-one-cfg? cfg))
   (check (length (all-in-one-cfg-chains cfg)) => 2)
-  (check (chain-def-id (car (all-in-one-cfg-chains cfg))) => "coding-fast")
+  (check (chain-def-id (car (all-in-one-cfg-chains cfg))) => "fast")
 ) ;let
 
 ;; 4. JSON 语法错误时同样回退默认记录，不抛异常

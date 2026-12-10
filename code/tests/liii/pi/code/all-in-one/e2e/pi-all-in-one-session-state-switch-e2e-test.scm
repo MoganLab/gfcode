@@ -100,7 +100,7 @@
   ) ;path-write-text
   ;; 首节点持续 429，备用节点正常返回
   (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
-    "{\"provider\":\"all-in-one\",\"continuous\":false,\"probeTimeout\":5,\"retryInterval\":60,\"chains\":[{\"id\":\"coding-fast\",\"nodes\":[{\"provider\":\"google\",\"model\":\"429-always\"},{\"provider\":\"google\",\"model\":\"ok-model\"}]}]}"
+    "{\"provider\":\"all-in-one\",\"continuous\":false,\"probeTimeout\":5,\"retryInterval\":60,\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"google\",\"model\":\"429-always\"},{\"provider\":\"google\",\"model\":\"ok-model\"}]}]}"
   ) ;path-write-text
   ;; provider.maxRetries = 2：真实请求共尝试 3 次后判定 429 耗尽
   (path-write-text (path->string (path-join TMP-DIR "settings.json"))
@@ -119,7 +119,7 @@
   (make-pi-config
     :provider     "all-in-one"
     :provider-api "all-in-one"
-    :model-id     "coding-fast"
+    :model-id     "fast"
     :api-key      #f
     :config-dir   (path TMP-DIR)
     :tools        '()
@@ -184,7 +184,7 @@
               ) ;
     (let-values (((cfg warnings) (pi-resolve-session-state (make-cfg) state '())))
       (check (pi-cfg-ref cfg 'provider) => "all-in-one")
-      (check (pi-cfg-ref cfg 'model-id) => "coding-fast")
+      (check (pi-cfg-ref cfg 'model-id) => "fast")
       (check warnings => '())
       ;; 3. 走 all-in-one 链式调度：首节点 429 重试耗尽后切换备用节点
       (let ((response (pi-all-in-one-request-stream "all-in-one"

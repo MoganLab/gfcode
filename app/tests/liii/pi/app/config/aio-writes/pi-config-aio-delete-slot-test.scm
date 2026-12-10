@@ -43,14 +43,12 @@
 (path-mkdir TMP-DIR :parents #t :exist-ok #t)
 
 (let ((st (pi-config-state (path->string TMP-DIR) :env '())))
-  (let* ((r (pi-config-aio-delete-slot st "coding-fast" 0))
-         (writes (cdr (assoc "writes" r)))
-        ) ;
+  (let* ((r (pi-config-aio-delete-slot st "fast" 0)) (writes (cdr (assoc "writes" r))))
     (check (cdr (assoc "ok" r)) => #t)
     (check (string-contains? (cdar writes) "gemini-3.8-flash") => #f)
     (check (string-contains? (cdar writes) "MiniMax-M3.1-Flash") => #t)
   ) ;let*
-  (check (cdr (assoc "ok" (pi-config-aio-delete-slot st "coding-fast" 99))) => #f)
+  (check (cdr (assoc "ok" (pi-config-aio-delete-slot st "fast" 99))) => #f)
 ) ;let
 
 (rmtree (path->string TMP-DIR))

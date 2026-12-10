@@ -49,7 +49,7 @@
        (node (car (pi-config-aio-chain-nodes chain)))
        (rows (pi-config-aio-node-detail-rows aio chain node))
       ) ;
-  (check (cadr (assoc "chain" rows)) => "coding-fast")
+  (check (cadr (assoc "chain" rows)) => "fast")
   (check (cadr (assoc "order" rows)) => "#1")
   (check (string-contains? (cadr (assoc "provider" rows)) "google") => #t)
   (check (cadr (assoc "model" rows)) => "gemini-3.8-flash")

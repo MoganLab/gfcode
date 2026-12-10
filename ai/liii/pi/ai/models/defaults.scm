@@ -12,7 +12,7 @@
 
     (define (pi-provider-default-model provider)
       (let ((p (if (symbol? provider) (symbol->string provider) provider)))
-        (cond ((equal? p "all-in-one") "coding-fast")
+        (cond ((equal? p "all-in-one") "fast")
               ((equal? p "anthropic") "claude-opus-5-5")
               ((equal? p "kimi-coding") "kimi-for-coding")
               ((equal? p "glm") "glm-5.3")

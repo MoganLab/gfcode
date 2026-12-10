@@ -32,19 +32,19 @@
 
 ;; 1. all-in-one 有实际节点：左侧只有 all-in-one/<chain-id>，右侧为真实节点与等级
 (check (pi-footer-model-part "all-in-one"
-         "coding-high-quality"
+         "best"
          "medium"
          #t
          '("minimax-cn" "MiniMax-M3.1-Flash" "high" 262144 #t)
        ) ;pi-footer-model-part
   =>
-  "all-in-one/coding-high-quality -> (minimax-cn) MiniMax-M3.1-Flash • high"
+  "all-in-one/best -> (minimax-cn) MiniMax-M3.1-Flash • high"
 ) ;check
 
 ;; 2. all-in-one 尚无实际节点：只显示 all-in-one/<chain-id>，不显示伪模型等级
-(check (pi-footer-model-part "all-in-one" "coding-fast" "medium" #t #f)
+(check (pi-footer-model-part "all-in-one" "fast" "medium" #t #f)
   =>
-  "all-in-one/coding-fast"
+  "all-in-one/fast"
 ) ;check
 
 ;; 3. 普通供应商保持既有格式
@@ -55,63 +55,58 @@
 
 ;; 4. 用户请求 max 被节点收敛为 high 时，右侧展示实际生效等级
 (check (pi-footer-model-part "all-in-one"
-         "coding-fast"
+         "fast"
          "max"
          #t
          '("google" "gemini-3.8-flash" "high" 1048576 #t)
        ) ;pi-footer-model-part
   =>
-  "all-in-one/coding-fast -> (google) gemini-3.8-flash • high"
+  "all-in-one/fast -> (google) gemini-3.8-flash • high"
 ) ;check
 
 ;; 5. 实际节点不支持思考时隐藏思考后缀
 (check (pi-footer-model-part "all-in-one"
-         "coding-fast"
+         "fast"
          "high"
          #t
          '("ollama" "plain-model" "off" 128000 #f)
        ) ;pi-footer-model-part
   =>
-  "all-in-one/coding-fast -> (ollama) plain-model"
+  "all-in-one/fast -> (ollama) plain-model"
 ) ;check
 
 ;; 6. 旧版四元组/三元组 active-node 载荷仍可渲染（缺第五项按支持处理）
 (check (pi-footer-model-part "all-in-one"
-         "coding-fast"
+         "fast"
          "medium"
          #t
          '("google" "gemini-3.8-flash" "medium" 1048576)
        ) ;pi-footer-model-part
   =>
-  "all-in-one/coding-fast -> (google) gemini-3.8-flash • medium"
+  "all-in-one/fast -> (google) gemini-3.8-flash • medium"
 ) ;check
 (check (pi-footer-model-part "all-in-one"
-         "coding-fast"
+         "fast"
          "medium"
          #t
          '("google" "gemini-3.8-flash" "medium")
        ) ;pi-footer-model-part
   =>
-  "all-in-one/coding-fast -> (google) gemini-3.8-flash • medium"
+  "all-in-one/fast -> (google) gemini-3.8-flash • medium"
 ) ;check
 
 ;; 7. 缺少供应商时节点只显示 model 与等级
-(check (pi-footer-model-part "all-in-one"
-         "coding-fast"
-         "medium"
-         #t
-         '(#f "model-only" "high")
-       ) ;pi-footer-model-part
+(check (pi-footer-model-part "all-in-one" "fast" "medium" #t '(#f
+                                                               "model-only"
+                                                               "high"))
   =>
-  "all-in-one/coding-fast -> model-only • high"
+  "all-in-one/fast -> model-only • high"
 ) ;check
 
 ;; 8. 节点模型缺失时不追加后缀
-(check (pi-footer-model-part "all-in-one" "coding-fast" "medium" #t '("p"
-                                                                      #f
-                                                                      "high"))
+(check (pi-footer-model-part "all-in-one" "fast" "medium" #t '("p" #f "high"))
   =>
-  "all-in-one/coding-fast"
+  "all-in-one/fast"
 ) ;check
 
 ;; 9. 普通供应商不支持思考时只显示 (provider) model

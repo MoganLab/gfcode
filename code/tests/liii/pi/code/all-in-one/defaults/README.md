@@ -28,19 +28,19 @@ gf doc make-default-all-in-one-config
 
 ## 默认值
 
-| 项 | 值 |
-| --- | --- |
-| `continuous` | `#t` |
-| `maxWaitMs` | `3600000`（1 小时） |
-| `retryIntervalMs` | `60000`（60 秒） |
-| `probeTimeoutMs` | `8000`（8 秒） |
+| 项                | 值                  |
+| ----------------- | ------------------- |
+| `continuous`      | `#t`                |
+| `maxWaitMs`       | `3600000`（1 小时） |
+| `retryIntervalMs` | `60000`（60 秒）    |
+| `probeTimeoutMs`  | `8000`（8 秒）      |
 
 默认两条链：
 
-| 链 ID | 展示名 | 节点（按优先级） |
-| --- | --- | --- |
-| `coding-fast` | 快速 | `google/gemini-3.8-flash`(medium) → `minimax-cn/MiniMax-M3.1-Flash`(medium) → `deepseek/deepseek-v4-pro`(high) |
-| `coding-high-quality` | 高质量 | `kimi-coding/k3.1-pro`(high) → `zai-coding-cn/glm-5.3`(high) |
+| 链 ID  | 展示名 | 节点（按优先级）                                                                                               |
+| ------ | ------ | -------------------------------------------------------------------------------------------------------------- |
+| `fast` | 快速   | `google/gemini-3.8-flash`(medium) → `minimax-cn/MiniMax-M3.1-Flash`(medium) → `deepseek/deepseek-v4-pro`(high) |
+| `best` | 高质量 | `kimi-coding/k3.1-pro`(high) → `zai-coding-cn/glm-5.3`(high)                                                   |
 
 ## 行为契约
 

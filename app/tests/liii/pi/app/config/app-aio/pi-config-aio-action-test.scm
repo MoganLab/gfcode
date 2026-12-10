@@ -57,21 +57,21 @@
 ;; 3. 中列按 a 或在 + add slot... 处按 enter 触发 add-slot
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 0)) 1 "a")
   =>
-  '(add-slot . "coding-fast")
+  '(add-slot . "fast")
 ) ;check
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 3)) 1 'enter)
   =>
-  '(add-slot . "coding-fast")
+  '(add-slot . "fast")
 ) ;check
 
 ;; 4. 删除链条、删除槽位、调整槽位思考强度
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 0)) 0 "d")
   =>
-  '(delete-chain . "coding-fast")
+  '(delete-chain . "fast")
 ) ;check
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 1)) 1 "d")
   =>
-  '(delete-slot "coding-fast" 1)
+  '(delete-slot "fast" 1)
 ) ;check
 (check
   (car (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 0)) 1 "t"))
@@ -80,7 +80,7 @@
 ) ;check
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 1)) 1 " ")
   =>
-  '(promote-slot "coding-fast" 1)
+  '(promote-slot "fast" 1)
 ) ;check
 
 (check-report)

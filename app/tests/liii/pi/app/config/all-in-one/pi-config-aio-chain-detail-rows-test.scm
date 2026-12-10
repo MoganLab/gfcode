@@ -46,7 +46,7 @@
        (rows (pi-config-aio-chain-detail-rows aio chain))
        (node1 (assoc "node #1" rows))
       ) ;
-  (check (cadr (assoc "chain" rows)) => "coding-fast (快速)")
+  (check (cadr (assoc "chain" rows)) => "fast (快速)")
   (check (cadr (assoc "nodes" rows)) => "3")
   (check (and node1 (string-contains? (cadr node1) "google/gemini-3.8-flash"))
     =>

@@ -47,10 +47,10 @@
     (check (cdr (assoc 'mode (car r1))) => 'new-chain)
     (check (caddr r1) => #f)
   ) ;let
-  (let ((r2 (pi-config-aio-exec-action st '() '(delete-chain . "coding-fast"))))
+  (let ((r2 (pi-config-aio-exec-action st '() '(delete-chain . "fast"))))
     (check (car r2) => #f)
     (check (caddr r2) => #t)
-    (check (string-contains? (cadr r2) "deleted chain coding-fast") => #t)
+    (check (string-contains? (cadr r2) "deleted chain fast") => #t)
   ) ;let
 ) ;let
 

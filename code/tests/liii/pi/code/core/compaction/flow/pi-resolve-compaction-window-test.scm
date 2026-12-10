@@ -51,11 +51,11 @@
   (check (pi-resolve-compaction-window cfg) => 1048576)
 ) ;let*
 
-;; 2. all-in-one 默认链（coding-fast: google(1M) -> minimax(1M) -> deepseek(1M)）
+;; 2. all-in-one 默认链（fast: google(1M) -> minimax(1M) -> deepseek(1M)）
 ;; 无粘性节点时：返回整条链的保守窗口 1000000
-(pi-chain-clear-sticky-node! "coding-fast")
+(pi-chain-clear-sticky-node! "fast")
 (let ((cfg (list (cons 'provider "all-in-one")
-             (cons 'model-id "coding-fast")
+             (cons 'model-id "fast")
              (cons 'config-dir TMP-DIR)
            ) ;list
       ) ;cfg
@@ -66,24 +66,24 @@
 ;; 3. all-in-one 有有效粘性节点（非冷却期）：返回粘性节点实际窗口
 (let* ((node0 (make-chain-node "google" "gemini-3.8-flash" "medium"))
        (cfg (list (cons 'provider "all-in-one")
-              (cons 'model-id "coding-fast")
+              (cons 'model-id "fast")
               (cons 'config-dir TMP-DIR)
             ) ;list
        ) ;cfg
       ) ;
-  (pi-chain-record-sticky-node! "coding-fast" 0)
+  (pi-chain-record-sticky-node! "fast" 0)
   (check (pi-resolve-compaction-window cfg) => 1048576)
 ) ;let*
 
 ;; 4. all-in-one 粘性节点处于冷却期：不能使用过期/故障节点信息，自动回退到整条链的保守窗口
 (let* ((node0 (make-chain-node "google" "gemini-3.8-flash" "medium"))
        (cfg (list (cons 'provider "all-in-one")
-              (cons 'model-id "coding-fast")
+              (cons 'model-id "fast")
               (cons 'config-dir TMP-DIR)
             ) ;list
        ) ;cfg
       ) ;
-  (pi-chain-record-sticky-node! "coding-fast" 0)
+  (pi-chain-record-sticky-node! "fast" 0)
   (pi-chain-record-node-failure! node0 (current-monotonic-millis))
   (check (pi-resolve-compaction-window cfg) => 1000000)
 ) ;let*
@@ -116,7 +116,7 @@
 
 ;; 清理粘性与故障状态
 (pi-chain-clear-sticky-node! "asym-chain")
-(pi-chain-clear-sticky-node! "coding-fast")
+(pi-chain-clear-sticky-node! "fast")
 (pi-chain-reset-cooldown-state!)
 (when (file-exists? TMP-DIR)
   (rmtree TMP-DIR #t)

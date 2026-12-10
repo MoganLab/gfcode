@@ -50,7 +50,7 @@
 (let ((ft (make-pi-footer
             :cwd            "/tmp/test"
             :provider       "all-in-one"
-            :model          "coding-fast"
+            :model          "fast"
             :context-window 1000000
           ) ;make-pi-footer
       ) ;ft

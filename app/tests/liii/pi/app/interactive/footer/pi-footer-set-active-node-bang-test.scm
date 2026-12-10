@@ -49,14 +49,14 @@
 (let* ((ft (make-pi-footer
              :cwd            "/tmp/test"
              :provider       "all-in-one"
-             :model          "coding-fast"
+             :model          "fast"
              :thinking-level "high"
            ) ;make-pi-footer
        ) ;ft
       ) ;
   (pi-footer-set-active-node! ft '("ollama" "plain-model" "off" 128000 #f))
   (let ((line (strip-ansi (list-ref (component-render ft 200) 1))))
-    (check-true (string-contains? line "all-in-one/coding-fast"))
+    (check-true (string-contains? line "all-in-one/fast"))
     (check-true (string-contains? line "-> (ollama) plain-model"))
     (check-false (string-contains? line "plain-model •"))
   ) ;let

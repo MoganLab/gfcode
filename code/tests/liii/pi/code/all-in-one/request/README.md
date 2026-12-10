@@ -21,8 +21,7 @@ gf doc pi-all-in-one-request-stream
 门面只做五步，其余职责都在平铺模块里：
 
 1. 加载用户配置，没读到就用默认配置（`all-in-one-load-or-default-config`）；
-2. 解析伪模型 ID 对应的链，并兼容历史别名
-   （`coding-deep` / `coding-high-level` → `coding-high-quality`，`coding-fast-cheap` → `coding-fast`）；
+2. 解析伪模型 ID 对应的链；
 3. 组装真实请求执行器（节点凭据、协议、模型元数据、思考等级收敛）与探活器；
 4. 调用链式调度执行一整轮，真实请求失败即记录故障并顺延；
 5. 全链枯竭时按 `continuous` 决定是否进入 recovery 等待与到期重试。

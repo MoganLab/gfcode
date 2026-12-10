@@ -25,13 +25,13 @@
 ) ;check
 
 (check (pi-footer-right-part "all-in-one"
-         "coding-fast"
+         "fast"
          "medium"
          #t
          '("minimax-cn" "MiniMax-M3.1-Flash" "medium" 262144 #t)
        ) ;pi-footer-right-part
   =>
-  "all-in-one/coding-fast -> (minimax-cn) MiniMax-M3.1-Flash • medium"
+  "all-in-one/fast -> (minimax-cn) MiniMax-M3.1-Flash • medium"
 ) ;check
 
 (check-report)

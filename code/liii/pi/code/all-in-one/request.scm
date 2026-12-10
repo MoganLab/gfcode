@@ -330,21 +330,11 @@
              (default-chains (all-in-one-default-chains))
              (all-chains (append user-chains default-chains))
             ) ;
-        (and chain-id
-          (or
-            (find (lambda (c) (equal? (chain-def-id c) chain-id)) all-chains)
-            (and (member chain-id '("coding-deep" "coding-high-level"))
-              (find (lambda (c) (equal? (chain-def-id c) "coding-high-quality")) all-chains)
-            ) ;and
-            (and (equal? chain-id "coding-fast-cheap")
-              (find (lambda (c) (equal? (chain-def-id c) "coding-fast")) all-chains)
-            ) ;and
-          ) ;or
-        ) ;and
+        (and chain-id (find (lambda (c) (equal? (chain-def-id c) chain-id)) all-chains))
       ) ;let*
     ) ;define
 
-    ;; 请求门面五步：加载或回退配置 -> 解析伪模型对应的链（含既有旧 ID 别名）
+    ;; 请求门面五步：加载或回退配置 -> 解析伪模型对应的链
     ;; -> 组装执行器与探活器 -> 执行一整轮调度 -> 全链枯竭时接入 recovery。
     (define* (pi-all-in-one-request-stream provider
                config

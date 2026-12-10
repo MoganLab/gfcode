@@ -45,7 +45,7 @@
   (check (cdr (assoc "source" aio)) => "(builtin default)")
   (check (cdr (assoc "continuous" aio)) => #t)
   (check (length chains) => 2)
-  (check (cdr (assoc "id" (car chains))) => "coding-fast")
+  (check (cdr (assoc "id" (car chains))) => "fast")
 ) ;let*
 
 ;; 2. 有 all-in-one.json 时从文件读取，并匹配默认模型与 provider 启用状态
