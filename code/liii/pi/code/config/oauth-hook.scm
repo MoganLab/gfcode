@@ -22,6 +22,7 @@
   ) ;import
   (export pi-make-refresh-oauth-hook pi-sync-oauth-refresh-hook
     pi-make-request-oauth-key-hook pi-oauth-store-for-config
+    pi-go-oauth-login-message
   ) ;export
   (begin
 
@@ -64,6 +65,24 @@
           (equal? (pi-credential-region cred) (pi-oauth-site dir))
         ) ;or
       ) ;and
+    ) ;define
+
+    ;; Preflight is local; only the request hook consumes a refresh token.
+    (define (pi-go-oauth-login-message cfg dir)
+      (let* ((store (pi-cfg-ref cfg 'oauth-store))
+             (cred (and store (pi-oauth-store-ref store "gfcode-go-cn")))
+            ) ;
+        (cond ((not cred)
+               "No OAuth credentials for gfcode-go-cn. Use /login to sign in with OAuth."
+              ) ;
+              ((not (%usable? cred dir))
+               "OAuth login for gfcode-go-cn does not match the current site. Use /login to sign in again with OAuth."
+              ) ;
+              ((procedure? (pi-cfg-ref cfg 'request-oauth-key)) #f)
+              (else "OAuth is not available for gfcode-go-cn. Use /login to sign in again with OAuth."
+              ) ;else
+        ) ;cond
+      ) ;let*
     ) ;define
 
     (define (%refresh! store cred captured-env captured-dir)

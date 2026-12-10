@@ -32,6 +32,7 @@
     (liii tui component)
     (liii pi ai auth)
     (liii pi ai config credential)
+    (liii pi ai auth oauth site)
     (liii pi ai providers registry)
     (liii pi code config)
   ) ;import
@@ -118,9 +119,21 @@
                ) ;and
              ) ;has-auth?
             ) ;
-        (if (or has-auth? (%provider-has-env-key? provider))
-          "✓ configured"
-          "• not configured"
+        (if (equal? provider "gfcode-go-cn")
+          (cond
+           ((not (and cred (pi-credential-oauth? cred))) "• not configured")
+           ((catch #t
+              (lambda () (equal? (pi-credential-region cred) (pi-oauth-site config-dir)))
+              (lambda args #f)
+            ) ;catch
+            "✓ configured"
+           ) ;
+           (else "• OAuth login required for current site")
+          ) ;cond
+          (if (or has-auth? (%provider-has-env-key? provider))
+            "✓ configured"
+            "• not configured"
+          ) ;if
         ) ;if
       ) ;let*
     ) ;define

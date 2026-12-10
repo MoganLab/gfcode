@@ -21,6 +21,7 @@
   (liii path)
   (liii pi ai auth oauth authorization-code)
   (liii pi ai config credential)
+  (only (liii pi code config) pi-missing-credential-msg)
   (liii tempfile)
   (liii json)
   (liii pi ai auth)
@@ -62,7 +63,12 @@
            (force (pi-cfg-ref cfg 'refresh-oauth-key))
            (store (pi-cfg-ref cfg 'oauth-store))
           ) ;
+      (check (pi-missing-credential-msg cfg) => #f)
       (path-write-text file "{}")
+      (check (pi-missing-credential-msg cfg)
+        =>
+        "OAuth login for gfcode-go-cn does not match the current site. Use /login to sign in again with OAuth."
+      ) ;check
       (check (request cfg) => #f)
       (check (force cfg "old") => #f)
       (check (pi-credential-access (pi-oauth-store-ref store provider)) => "old")
