@@ -4,7 +4,9 @@
 
 > 历史教训：曾一度把内部子库放进 `guard/gfcode/guard/` 却保留单文件入口 `guard/gfcode/guard.scm`，导致 6 个子库被当成独立扩展加载、报 `unbound variable extension`（`gf pi --help` 出现 WARN）。包入口是修复该问题的必要条件。
 
-本分支在七模块拆分基础上裁剪为精简版：内置默认 policy 仅启用一个 `default` 集合，该集合通过 rule-id 字符串引用内置规则库 `resources/rules/block.bash.rm.json`，拦截 bash 的 `rm` 命令。rule-id 引用机制已落地（去 `resources/rules/<id>.json` 读文件加载）。
+本分支在七模块拆分基础上裁剪为精简版：内置默认 policy 仅启用一个 `default` 集合，该集合通过 rule-id 字符串引用内置规则库 `resources/rules/`，拦截 bash 的 `rm` 命令以及工作区外的 `edit` / `write`。rule-id 引用机制已落地（去 `resources/rules/<id>.json` 读文件加载）。
+
+规则库里另有两条**默认不启用**的只读规则 `block.edit.inside-workspace` / `block.write.inside-workspace`（工作区内禁止 `edit` / `write`），供宿主通过 `(gfcode guard overlay)` 临时叠加（code-review 审查会话即用此机制）。
 
 ## 扩展入口
 
@@ -22,6 +24,7 @@
 | ----------------------------- | ---------------------------------------------- | ------------------------------------------------ |
 | `(gfcode guard types)`        | policy、rule、violation、decision 核心数据模型 | [types/README.md](types/README.md)               |
 | `(gfcode guard config)`       | 三层 JSON 读取、校验、按 ID 合并及配置错误状态 | [config/README.md](config/README.md)             |
+| `(gfcode guard overlay)`      | 临时叠加内置规则 rule-id，作用域结束后恢复     | [overlay/README.md](overlay/README.md)           |
 | `(gfcode guard walker)`       | 无副作用的 sh-stem 全树遍历和动态性标记        | [walker/README.md](walker/README.md)             |
 | `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
 | `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
@@ -31,6 +34,8 @@
 
 ## 默认行为
 
-内置默认 policy 启用 `default` 集合，经 rule-id 引用 `block.bash.rm` 规则，拦截 bash 的 `rm` 命令，其他未命中命令 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。
+内置默认 policy 启用 `default` 集合，经 rule-id 引用 `block.bash.rm`、`block.edit.outside-workspace`、`block.write.outside-workspace` 三条规则：拦截 bash 的 `rm` 命令与工作区外的 `edit` / `write`，其他未命中调用 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。
+
+开启临时叠加层时（如审查会话），叠加规则在三层合并结果之上生效，窗口结束后恢复。
 
 Guard 不实现审批 UI、yolo、路径策略或完整操作系统沙箱。
