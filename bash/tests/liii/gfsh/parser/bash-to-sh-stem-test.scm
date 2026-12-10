@@ -67,6 +67,13 @@
 (check (bash->sh-stem "! grep x f") => '(sh-not (grep "x" "f")))
 (check (bash->sh-stem "! true") => '(sh-not (true)))
 
+;; 4.2.1 `[ ]`/test 内的 `!` 与 `!=`：`!` 在参数位是 test 的否定
+;; 运算符而非命令否定，`!=` 是字符串不等运算符，均按字面量参数解析。
+(check (bash->sh-stem "[ ! -z x ]") => '([ "!" "-z" "x" "]"))
+(check (bash->sh-stem "test ! -z x") => '(test "!" "-z" "x"))
+(check (bash->sh-stem "[ a != b ]") => '([ "a" "!=" "b" "]"))
+(check (bash->sh-stem "!true") => '(!true))
+
 ;; 4.3 重定向
 (check (bash->sh-stem "git status > out.txt")
   =>

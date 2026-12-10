@@ -21,7 +21,7 @@
 
     (define (special-char? c)
       (or (char-whitespace? c)
-        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\{ #\} #\! #\" #\' #\`))
+        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\{ #\} #\" #\' #\`))
       ) ;or
     ) ;define
 
@@ -298,7 +298,15 @@
           ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
           ((#\{) (values (list 'LBRACE "{") (+ pos 1)))
           ((#\}) (values (list 'RBRACE "}") (+ pos 1)))
-          ((#\!) (values (list 'BANG "!") (+ pos 1)))
+          ((#\!)
+           ;; `!` 仅在词首且独立（后跟空白/元字符）时是命令否定（BANG）；
+           ;; `!=`、`!foo` 等词首 `!` 紧跟普通字符时是普通字面量，并入 WORD。
+           (if
+             (and (< (+ pos 1) len) (not (special-char? (string-ref text (+ pos 1)))))
+             (read-word text pos len)
+             (values (list 'BANG "!") (+ pos 1))
+           ) ;if
+          ) ;
           ((#\>)
            (if
              (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\>))
