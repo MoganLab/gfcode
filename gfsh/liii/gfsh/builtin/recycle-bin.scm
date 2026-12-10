@@ -79,7 +79,7 @@
           (and (= (string-length drive) 2)
             (char-alphabetic? (string-ref drive 0))
             (not (string-index (substring p 2) #\:))
-            (not (string-contains-ci p "\\$Recycle.Bin"))
+            (not (string-contains (string-downcase p) "\\$recycle.bin"))
             (path-stat-dir? (path-stat root))
             (path-stat-dir? (path-stat bin))
           ) ;and

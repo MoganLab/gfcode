@@ -60,7 +60,13 @@
     (define (move-one name recursive? force? move)
       (guard
         (e
-         (#t (reject (string-append name ": " (error-object-message e))))
+         (#t
+           (reject (string-append name
+                     ": "
+                     (if (error-object? e) (error-object-message e) (format #f "~A" e))
+                   ) ;string-append
+           ) ;reject
+         ) ;
         ) ;e
         (let* ((p (operand-path name))
                (st
