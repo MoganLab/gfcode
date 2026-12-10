@@ -18,7 +18,8 @@
 ;; 返回值
 ;; -----
 ;; integer?
-;; 命令退出码；无命令名（全是赋值）时返回 0。
+;; 命令退出码；无命令名（全是赋值）时返回 0；无参数的裸 env 派生真实
+;; env 二进制打印当前环境并返回其退出码。
 
 (import (scheme base) (liii check) (liii gfsh eval) (liii gfsh eval command))
 
@@ -33,6 +34,10 @@
 
 ;; 无赋值，直接命令
 (check (eval-env-command '("echo" "hi") '() sh-stem-eval) => 0)
+
+;; 无参数的裸 env：POSIX 规定此时打印当前环境，gfsh 派生真实 env 二进制
+;; 完成打印并返回 0，而非静默返回 0 无输出。
+(check (eval-env-command '() '() sh-stem-eval) => 0)
 
 ;; env 自身的终止性选项（--version/--help）派生真实 env 二进制，由其打印
 ;; 版本/帮助并退出（退出码 0），而非误把选项当成子命令。只认跨实现（GNU/
