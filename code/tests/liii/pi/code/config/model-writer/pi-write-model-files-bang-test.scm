@@ -7,7 +7,7 @@
 ;;
 ;; 参数
 ;; ----
-;; config-dir 为配置目录；models 为模型对象向量；可注入替换、清理操作。
+;; config-dir 为配置目录；models 为模型对象向量。owned_by/name 决定文件路径，id 保持为请求标识。
 ;;
 ;; 返回值
 ;; ----
@@ -27,7 +27,12 @@
 
 (define (batch . ids)
   (list->vector
-    (map (lambda (id) (list (cons "id" id))) ids)
+    (map
+      (lambda (id)
+        (list (cons "id" id) (cons "owned_by" "ns") (cons "name" (substring id 3)))
+      ) ;lambda
+      ids
+    ) ;map
   ) ;list->vector
 ) ;define
 (with-temp-dir
@@ -45,7 +50,7 @@
     (path-write-text a "{\"optional\":true}")
     (path-write-text old "{\"id\":\"ns/a\"}")
     (for-each (lambda (id) (check-catch 'model-write-error (run "ns/a" id)))
-      '("../x" "ns/.." "ns/" "/ns" "ns/A" "NS/b" "ns/a/b" "ns/a\\b" "ns/CON")
+      '("../x" "ns/.." "ns/" "/ns" "ns/A" "ns/a/b" "ns/a\\b" "ns/CON")
     ) ;for-each
     (for-each (lambda (text)
                 (path-write-text b text)
@@ -91,6 +96,42 @@
         (check-catch 'model-write-error (run "alias/a"))
       ) ;let*
     ) ;unless
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define (model id owner name)
+      `(("id" . ,id) ("owned_by" . ,owner) ("name" . ,name))
+    ) ;define
+    (define (run . models)
+      (pi-write-model-files! dir (list->vector models))
+    ) ;define
+    (define m (model "gateway/model" "team" "模型 V2"))
+    (define file (path-join dir "models/gfcode-go-cn/team/模型 V2.json"))
+    (for-each (lambda (bad)
+                (check-catch 'model-write-error (run m bad))
+                (check-false (path-exists? file))
+              ) ;lambda
+      (list (model "other" "team" "模型 V2")
+        (model "other" "TEAM" "safe")
+        (model "other" "../owner" "safe")
+        (model "other" "team" "bad/name")
+        '(("id" . "only"))
+      ) ;list
+    ) ;for-each
+    (run m)
+    (check (json-ref (string->json (path-read-text file)) "id") => "gateway/model")
+    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/model") "name")
+      =>
+      "模型 V2"
+    ) ;check
+    (run (model "gateway/model" "another" "Renamed"))
+    (check-false (path-exists? file))
+    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/model") "name")
+      =>
+      "Renamed"
+    ) ;check
   ) ;lambda
 ) ;with-temp-dir
 

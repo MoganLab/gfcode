@@ -18,9 +18,10 @@
     (define (%reject msg)
       (error 'model-write-error msg)
     ) ;define
-    (define (%part? p)
+    (define (%part? p display-name?)
       (and (> (string-length p) 0)
         (not (string-ends? p "."))
+        (not (string-ends? p " "))
         (not (string-contains? p ".."))
         (string-every
           (lambda (c)
@@ -28,6 +29,11 @@
               (char<=? #\A c #\Z)
               (char<=? #\0 c #\9)
               (memv c '(#\- #\_ #\.))
+              (and display-name?
+                (>= (char->integer c) 32)
+                (not (= 127 (char->integer c)))
+                (not (memv c (string->list "<>:\"/\\|?*")))
+              ) ;and
             ) ;or
           ) ;lambda
           p
@@ -44,10 +50,9 @@
     (define (%parts id)
       (let ((xs (if (string? id) (string-split id "/") '())))
         (unless
-          (and (= (length xs) 2)
-            (%part? (car xs))
-            (%part? (cadr xs))
-            (equal? id (%join (car xs) (cadr xs)))
+          (and (<= 1 (length xs) 2)
+            (every (lambda (part) (%part? part #f)) xs)
+            (equal? id (string-join xs "/"))
           ) ;and
           (%reject "invalid model id")
         ) ;unless
@@ -135,9 +140,14 @@
         (map
           (lambda (obj)
             (let* ((id (json-ref-string obj "id" ""))
-                   (ns (car (%parts id)))
-                   (target (string-append id ".json"))
+                   (ns (json-ref-string obj "owned_by" ""))
+                   (name (json-ref-string obj "name" ""))
+                   (target (string-append (%join ns name) ".json"))
                   ) ;
+              (%parts id)
+              (unless (and (%part? ns #f) (%part? name #t))
+                (%reject "invalid owner or model name")
+              ) ;unless
               (when (member (string-downcase id) seen)
                 (%reject "duplicate batch id")
               ) ;when
