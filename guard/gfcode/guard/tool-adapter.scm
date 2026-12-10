@@ -8,6 +8,7 @@
   (import (scheme base)
     (liii gfsh parser)
     (liii string)
+    (liii gfsh state)
     (gfcode guard ast)
     (gfcode guard config)
     (gfcode guard policy)
@@ -105,6 +106,15 @@
       ) ;list
     ) ;define
 
+    ;; 路径形态预检：Windows 上 MSYS/POSIX 风格路径（/c/... /tmp/...）在
+    ;; outside-workspace 规则里会被 path-resolve 当相对路径误解析，落点
+    ;; 既不命中真实文件也不在工作区内，笼统报"禁止向工作区之外的文件写入"
+    ;; 反而掩盖了真正成因。复用 gfsh 的检测与文案，在策略匹配之前拦截，
+    ;; 向 agent 返回可读的 Windows 风格建议。非 Windows / 非 MSYS 路径放行。
+    (define (sh-guard-block-msys-path tool raw-path)
+      (make-sh-guard-block (sh-msys-error-message tool raw-path) "block.msys-path")
+    ) ;define
+
     ;; 拿不到 path 就无法判断是否越出工作区，按 fail-closed 处理。
     (define (sh-guard-check-file-tool tool input cwd policy)
       (cond ((sh-guard-policy-config-error policy)
@@ -114,6 +124,9 @@
              (make-sh-guard-block (string-append "Guard requires " tool " input.path to be a string")
                "input.error"
              ) ;make-sh-guard-block
+            ) ;
+            ((sh-msys-drive-path? (input-path input))
+             (sh-guard-block-msys-path tool (input-path input))
             ) ;
             (else
               (sh-guard-decide-invocations (list (file-tool-invocation tool (input-path input)))
