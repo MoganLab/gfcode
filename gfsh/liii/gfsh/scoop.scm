@@ -121,8 +121,7 @@
         ("ln" . "uutils-coreutils")
         ("ls" . "uutils-coreutils")
         ("dir" . "uutils-coreutils")
-        ;; trash：trashy 包提供的系统回收站命令，rm 的安全替代
-        ;; （guard 的 block.bash.rm 规则会提示改用 trash）。
+        ;; trash：trashy 包提供的系统回收站命令。
         ;; 安装后提供 trash.exe，故映射键为 trash、包名为 trashy。
         ("trash" . "trashy")
         ("date" . "uutils-coreutils")
