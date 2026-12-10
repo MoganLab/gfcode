@@ -25,15 +25,15 @@
 ) ;check
 (check (pi-missing-credential-msg '((provider . "google") (api-key . "")))
   =>
-  "No credentials found for provider \"google\""
+  "No credentials found for provider \"google\". Use /login to configure authentication."
 ) ;check
 (check (pi-missing-credential-msg '((provider . "kimi-coding") (api-key . #f)))
   =>
-  "No credentials found for provider \"kimi-coding\""
+  "No credentials found for provider \"kimi-coding\". Use /login to configure authentication."
 ) ;check
 (check (pi-missing-credential-msg '())
   =>
-  "No credentials found for provider \"google\""
+  "No credentials found for provider \"google\". Use /login to configure authentication."
 ) ;check
 (check (pi-missing-credential-msg '((provider . "ollama") (api-key . #f)))
   =>
@@ -47,6 +47,11 @@
 (check (pi-missing-credential-msg '((provider . "all-in-one") (api-key . #f)))
   =>
   #f
+) ;check
+
+(check (pi-missing-credential-msg '((provider . "gfcode-go-cn")))
+  =>
+  "No OAuth credentials for gfcode-go-cn. Use /login to sign in with OAuth."
 ) ;check
 
 (check-report)

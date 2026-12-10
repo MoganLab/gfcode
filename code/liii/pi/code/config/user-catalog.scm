@@ -81,8 +81,9 @@
     ;; 单个 provider 的目录条目（models 取可用模型；配置视图另用 %config-entry）
     (define (%provider-entry config-dir p-id)
       (let* ((p-entry (pi-load-provider-entry config-dir p-id))
-             (base-url (%provider-base-url p-entry p-id))
-             (api (%provider-api p-entry p-id))
+             (inherit? (not (equal? p-id "gfcode-go-cn")))
+             (base-url (and inherit? (%provider-base-url p-entry p-id)))
+             (api (and inherit? (%provider-api p-entry p-id)))
              (models (pi-user-provider-models config-dir p-id))
             ) ;
         (cons p-id

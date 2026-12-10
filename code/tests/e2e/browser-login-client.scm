@@ -17,7 +17,11 @@
       ) ;
       ((equal? action "read")
        (unless
-         (equal? (pi-resolve-provider-key "gfcode-go-cn" (pi-load-auth (getenv "GF_CONFIG_DIR")))
+         (equal? (pi-resolve-provider-key "gfcode-go-cn"
+                   (pi-load-auth (getenv "GF_CONFIG_DIR"))
+                   '()
+                   (getenv "GF_CONFIG_DIR")
+                 ) ;pi-resolve-provider-key
            "fixture-access-2"
          ) ;equal?
          (error "TUI credential not readable")

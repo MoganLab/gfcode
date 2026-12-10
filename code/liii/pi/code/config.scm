@@ -420,9 +420,15 @@
       (let ((provider (pi-cfg-ref cfg 'provider "google"))
             (api-key (pi-cfg-ref cfg 'api-key))
            ) ;
-        (cond ((member provider '("ollama" "all-in-one")) #f)
+        (cond ((equal? provider "gfcode-go-cn")
+               (pi-go-oauth-login-message cfg (pi-cfg-config-dir cfg))
+              ) ;
+              ((member provider '("ollama" "all-in-one")) #f)
               ((or (not api-key) (and (string? api-key) (string-null? api-key)))
-               (string-append "No credentials found for provider \"" provider "\"")
+               (string-append "No credentials found for provider \""
+                 provider
+                 "\". Use /login to configure authentication."
+               ) ;string-append
               ) ;
               (else #f)
         ) ;cond

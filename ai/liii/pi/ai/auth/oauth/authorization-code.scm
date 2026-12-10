@@ -56,12 +56,15 @@
                ) ;%form
              ) ;query
             ) ;
-        `((url . ,(string-append site "/oauth2-login.html?" query))
+        `((url . ,(string-append (%endpoint site "/oauth2-login.html?") query))
           (state . ,state)
           (verifier . ,verifier))
       ) ;let*
     ) ;define
-    (define (%credential response)
+    (define (%endpoint site suffix)
+      (string-append (string-trim-right site (lambda (c) (char=? c #\/))) suffix)
+    ) ;define
+    (define (%credential response site)
       (let* ((json (string->json (response 'text)))
              (a (json-ref-string json "access_token" ""))
              (r (json-ref-string json "refresh_token" ""))
@@ -81,14 +84,29 @@
           a
           r
           (+ (pi-current-time-millis) (floor (* ttl 1000)))
+          site
         ) ;pi-credential
       ) ;let*
+    ) ;define
+    (define (%invalid-refresh? fields status response)
+      (and (equal? (cdr (assoc "grant_type" fields)) "refresh_token")
+        (<= 400 status 499)
+        (not (= status 429))
+        (catch #t
+          (lambda ()
+            (member (json-ref-string (string->json (response 'text)) "error" "")
+              '("invalid_grant" "refresh_token_revoked" "refresh_token_expired")
+            ) ;member
+          ) ;lambda
+          (lambda args #f)
+        ) ;catch
+      ) ;and
     ) ;define
     (define (%token site fields post)
       (let* ((response
                (catch #t
                  (lambda ()
-                   (post (string-append site "/api/v1/oauth2/token")
+                   (post (%endpoint site "/api/v1/oauth2/token")
                      :data (%form fields)
                      :headers
                      '(("Content-Type" . "application/x-www-form-urlencoded"))
@@ -102,10 +120,15 @@
              (status (response 'status-code))
             ) ;
         (unless (<= 200 status 299)
-          (error 'oauth-http-error "Token endpoint rejected request" status)
+          (if (%invalid-refresh? fields status response)
+            (error 'oauth-invalid-refresh
+              "Refresh token expired or revoked; please log in again"
+            ) ;error
+            (error 'oauth-http-error "Token endpoint rejected request" status)
+          ) ;if
         ) ;unless
         (catch #t
-          (lambda () (%credential response))
+          (lambda () (%credential response site))
           (lambda args (error 'oauth-response-error "Invalid token response"))
         ) ;catch
       ) ;let*

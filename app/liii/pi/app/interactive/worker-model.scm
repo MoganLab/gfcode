@@ -43,9 +43,7 @@
     (define (%worker-assert-cred! cfg)
       (let ((m (pi-missing-credential-msg cfg)))
         (when m
-          (error 'credential-error
-            (string-append m ". Use /login to configure an API key.")
-          ) ;error
+          (error 'credential-error m)
         ) ;when
       ) ;let
     ) ;define
