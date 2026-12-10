@@ -17,7 +17,7 @@
 (define-library (liii gfsh state)
   (import (scheme base) (scheme char) (liii os) (liii string))
   (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
-    sh-msys-suggest sh-last-status sh-set-last-status!
+    sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
   ) ;export
   (begin
 
@@ -199,6 +199,18 @@
        ((msys-mount-suggest target))
        (else "no equivalent Windows path; please use a real Windows path")
       ) ;cond
+    ) ;define
+
+    ;; MSYS 风格路径拦截的统一报错文案：内建 cd 与重定向目标共用，
+    ;; 仅 ctx（如 "cd"、"redirect target"）随调用点变化。调用方各自
+    ;; 决定错误机制：内建用 sh-error-display + 返回码，重定向用 error 抛异常。
+    (define (sh-msys-error-message ctx target)
+      (string-append "gfsh: " ctx ": MSYS-style path not supported: \""
+        target
+        "\"; please use Windows style, e.g. \""
+        (sh-msys-suggest target)
+        "\""
+      ) ;string-append
     ) ;define
 
   ) ;begin

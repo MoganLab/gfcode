@@ -97,14 +97,7 @@
         ;; 会误建垃圾目录。此处统一拦截报错，提示用户改用 Windows 风格。
         ;; 'discard（/dev/null 映射）、'stdout、heredoc 等非字符串目标不受影响。
         (when (sh-msys-drive-path? target)
-          (error 'value-error
-            (string-append "gfsh: redirect target does not support MSYS-style path: \""
-              target
-              "\"; please use Windows style, e.g. \""
-              (sh-msys-suggest target)
-              "\""
-            ) ;string-append
-          ) ;error
+          (error 'value-error (sh-msys-error-message "redirect target" target))
         ) ;when
         (case op
           ;; 模式显式写出（而非依赖底层缺省），使同 fd 覆盖时能整组替换。

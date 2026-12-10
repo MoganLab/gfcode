@@ -13,9 +13,9 @@
 ;;
 
 (define-library (liii pi code core tools fs-guard)
-  (import (scheme base) (liii path) (liii os))
+  (import (scheme base) (liii path) (liii os) (liii gfsh state))
   (export pi-guard-access pi-guard-read-text pi-guard-read-bytes
-    pi-guard-write-text
+    pi-guard-write-text pi-guard-path
   ) ;export
   (begin
 
@@ -23,6 +23,19 @@
       (error 'error
         (string-append "Could not " verb " file: " raw-path ". Error code: EACCES.")
       ) ;error
+    ) ;define
+
+    ;; 路径形态预检：Windows 上 MSYS/POSIX 风格路径（/c/... /tmp/...）
+    ;; 会被底层 path-resolve 当作相对路径误解析（如 /c/Users/x → C:\c\Users\x，
+    ;; /tmp/x → C:\tmp\x），既不命中真实文件，write 还会误建垃圾目录。
+    ;; 在路径解析前统一拦截，复用 gfsh 的检测与文案，向 agent 返回可读错误。
+    ;; 非 Windows / 非 MSYS 路径直接放行，不影响其它平台与正常路径。
+    ;; verb 为工具动词（"read" / "edit" / "write"），用于文案定位。
+    (define (pi-guard-path raw-path verb)
+      (when (sh-msys-drive-path? raw-path)
+        (error 'error (sh-msys-error-message verb raw-path))
+      ) ;when
+      #t
     ) ;define
 
     ;; 早失败预检：mode 取 'R_OK 或 'W_OK

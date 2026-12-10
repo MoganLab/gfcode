@@ -62,6 +62,7 @@
         (unless (string? content)
           (error 'error "content must be a string")
         ) ;unless
+        (pi-guard-path raw-path "write")
         (let* ((abs-path (pi-resolve-path raw-path cwd))
                (parent (path-parent (path abs-path)))
               ) ;

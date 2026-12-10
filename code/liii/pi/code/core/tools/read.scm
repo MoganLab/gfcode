@@ -409,6 +409,7 @@
         (unless (string? raw-path)
           (error 'error "path must be a string")
         ) ;unless
+        (pi-guard-path raw-path "read")
         (let ((abs-path (pi-resolve-path raw-path cwd)))
           (unless (path-exists? (path abs-path))
             (error 'error (string-append "Path not found: " raw-path))

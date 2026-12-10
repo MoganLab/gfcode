@@ -18,6 +18,7 @@ bin/gf doc "函数名"
 ### 导出函数
 
 - `pi-guard-access`
+- `pi-guard-path`
 - `pi-guard-read-text`
 - `pi-guard-read-bytes`
 - `pi-guard-write-text`

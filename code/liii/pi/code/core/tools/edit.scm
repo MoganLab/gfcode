@@ -207,6 +207,7 @@
         (unless (string? raw-path)
           (error 'error "path must be a string")
         ) ;unless
+        (pi-guard-path raw-path "edit")
         (when (zero? total-edits)
           (error 'error
             "Edit tool input is invalid. edits must contain at least one replacement."
