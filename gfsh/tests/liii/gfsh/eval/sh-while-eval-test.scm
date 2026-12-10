@@ -18,11 +18,7 @@
 ;; -----
 ;; 不返回：抛 'value-error，消息提示使用 for 循环。
 
-(import (scheme base)
-  (scheme read)
-  (liii check)
-  (liii gfsh eval)
-) ;import
+(import (scheme base) (scheme read) (liii check) (liii gfsh eval))
 (check-set-mode! 'report-failed)
 
 ;; 执行层不支持 while：抛 value-error 而非静默跳过或崩溃
