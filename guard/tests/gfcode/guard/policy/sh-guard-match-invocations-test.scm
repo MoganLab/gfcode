@@ -18,11 +18,6 @@
 ;; list?
 ;; 返回全部规则命中记录。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base) (liii check) (gfcode guard policy) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

@@ -15,11 +15,6 @@
 ;; string?
 ;; 返回规范化命令名。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base) (liii check) (gfcode guard policy))
 (check-set-mode! 'report-failed)
 (check (sh-guard-canonical-command 'git) => "git")

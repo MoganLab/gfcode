@@ -19,11 +19,6 @@
 ;; 接收 tool_call payload 的监听器：未受管工具返回 continue；bash / edit / write
 ;; 按给定 policy 返回 continue 或 (block reason)；policy 带配置错误时一律 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base)
   (liii check)
   (liii json)

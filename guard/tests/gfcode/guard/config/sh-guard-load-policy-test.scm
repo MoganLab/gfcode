@@ -18,12 +18,6 @@
 ;; sh-guard-policy?
 ;; 同 ID 规则由后层覆盖；配置损坏时返回带 config-error 的策略，不能被 allow 覆盖。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii path)

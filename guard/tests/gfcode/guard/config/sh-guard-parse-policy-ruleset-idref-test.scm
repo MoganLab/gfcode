@@ -17,12 +17,6 @@
 ;; rule-id 引用加载成功时返回含对应规则的 policy；引用不存在或加载失败
 ;; 视为配置错误。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii path)

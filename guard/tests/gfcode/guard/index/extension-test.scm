@@ -21,14 +21,6 @@
 ;; 临时叠加层开启期间，叠加规则（如工作区内禁止 edit / write）在默认
 ;; policy 之上生效，窗口结束后恢复。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../.."
-            "guard" "../guard"
-          ) ;list
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii list)

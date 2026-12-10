@@ -15,12 +15,6 @@
 ;; any?
 ;; 返回布尔值、字段值或新记录。
 ;;
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

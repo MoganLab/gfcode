@@ -15,12 +15,6 @@
 ;; 叠加栈内全部 rule-id 字符串：内层（后开启）优先，重复 id 只保留最内层一次；
 ;; 没有叠加层时返回空列表。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard overlay))
 (check-set-mode! 'report-failed)
 

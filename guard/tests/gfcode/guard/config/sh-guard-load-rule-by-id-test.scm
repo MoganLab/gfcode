@@ -16,12 +16,6 @@
 ;; 校验通过的规则记录；rule-id 不存在、文件无法解析或字段非法时抛
 ;; sh-guard-config-error。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard config) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

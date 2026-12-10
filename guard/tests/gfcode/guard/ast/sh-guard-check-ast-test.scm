@@ -21,11 +21,6 @@
 ;; sh-guard-decision?
 ;; 返回 allow 或 block 决策。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base)
   (liii check)
   (liii gfsh parser)
