@@ -10,11 +10,12 @@
     (scheme file)
     (liii string)
     (liii list)
+    (liii date-time)
     (liii pi code core compaction session)
     (liii pi code core session-stats token-stats)
     (liii pi code core session-stats stats)
   ) ;import
-  (export pi-get-session-stats pi-format-session-stats
+  (export pi-get-session-stats pi-format-session-stats pi-format-session-summary
     make-pi-session-token-stats pi-session-token-stats?
     pi-session-token-stats-input pi-session-token-stats-output
     pi-session-token-stats-cache-read pi-session-token-stats-cache-write
@@ -25,7 +26,8 @@
     pi-session-stats-tool-calls pi-session-stats-tool-results
     pi-session-stats-tokens pi-session-stats-cost pi-format-token-count
     pi-calculate-cache-hit-rate pi-format-token-stats
-    pi-session-token-stats-add-usage!
+    pi-session-token-stats-add-usage! pi-session-stats-models
+    pi-session-stats-duration-seconds
   ) ;export
   (begin
 
@@ -48,6 +50,13 @@
       ) ;cond
     ) ;define
 
+    (define (%iso->seconds iso)
+      (catch #t
+        (lambda () (timestamp->utc-posix-time (iso-8601->timestamp iso)))
+        (lambda _ #f)
+      ) ;catch
+    ) ;define
+
     (define (%add-usage! stats usage)
       (let ((tokens (pi-session-stats-tokens stats)))
         (pi-session-token-stats-add-usage! tokens usage)
@@ -57,7 +66,18 @@
       ) ;let
     ) ;define
 
-    (define (%collect-message! stats msg)
+    ;; 记录 assistant 消息使用的模型：去重并保持首次出现顺序，#f/空串忽略
+    (define (%record-model! stats model)
+      (when (and (string? model) (not (string-null? model)))
+        (unless (member model (pi-session-stats-models stats))
+          (pi-session-stats-models-set! stats
+            (append (pi-session-stats-models stats) (list model))
+          ) ;pi-session-stats-models-set!
+        ) ;unless
+      ) ;when
+    ) ;define
+
+    (define (%collect-message! stats msg entry-timestamp)
       (let ((role (%ref msg 'role "")))
         (cond
          ((equal? role "user")
@@ -77,6 +97,7 @@
             ) ;+
           ) ;pi-session-stats-tool-calls-set!
           (%add-usage! stats (%ref msg 'usage '()))
+          (%record-model! stats (%ref msg 'model #f))
          ) ;
          ((equal? role "toolResult")
           (pi-session-stats-tool-results-set! stats
@@ -84,6 +105,14 @@
           ) ;pi-session-stats-tool-results-set!
          ) ;
         ) ;cond
+        ;; 更新会话时长上界：取最后一条条目的 timestamp 与头部起始时间之差
+        (when (string? entry-timestamp)
+          (let ((secs (%iso->seconds entry-timestamp)))
+            (when (number? secs)
+              (pi-session-stats-duration-seconds-set! stats secs)
+            ) ;when
+          ) ;let
+        ) ;when
       ) ;let
     ) ;define
 
@@ -103,6 +132,8 @@
                       0
                       (make-pi-session-token-stats 0 0 0 0)
                       0
+                      '()
+                      #f
                     ) ;make-pi-session-stats
              ) ;stats
             ) ;
@@ -119,13 +150,29 @@
                      (pi-session-stats-total-messages-set! stats
                        (+ (pi-session-stats-total-messages stats) 1)
                      ) ;pi-session-stats-total-messages-set!
-                     (%collect-message! stats (%ref entry 'message '()))
+                     (%collect-message! stats (%ref entry 'message '()) (%ref entry 'timestamp #f))
                     ) ;
               ) ;cond
             ) ;let
           ) ;lambda
           entries
         ) ;for-each
+        ;; 时长 = 最后一条条目时刻 - 头部起始时刻
+        (let ((start-secs
+                (and (pair? entries)
+                  (equal? (%ref (car entries) 'type "") "session")
+                  (%iso->seconds (%ref (car entries) 'timestamp #f))
+                ) ;and
+              ) ;start-secs
+              (end-secs (pi-session-stats-duration-seconds stats))
+             ) ;
+          (pi-session-stats-duration-seconds-set! stats
+            (if (and (number? start-secs) (number? end-secs))
+              (max 0 (- end-secs start-secs))
+              #f
+            ) ;if
+          ) ;pi-session-stats-duration-seconds-set!
+        ) ;let
         stats
       ) ;let*
     ) ;define
@@ -321,6 +368,61 @@
              ) ;lines
             ) ;
         (string-join lines "\n")
+      ) ;let*
+    ) ;define
+
+    ;; 时长格式化：秒→ 便于阅读的 “Xh Ym Zs” / “Ym Zs” / "Zs"；不足 1 秒记为 “0s”
+    (define (%format-duration seconds)
+      (let* ((total (inexact->exact (floor (max 0 seconds))))
+             (h (quotient total 3600))
+             (rem (remainder total 3600))
+             (m (quotient rem 60))
+             (s (remainder rem 60))
+            ) ;
+        (cond ((> h 0)
+               (string-append (number->string h)
+                 "h "
+                 (number->string m)
+                 "m "
+                 (number->string s)
+                 "s"
+               ) ;string-append
+              ) ;
+              ((> m 0) (string-append (number->string m) "m " (number->string s) "s"))
+              (else (string-append (number->string s) "s"))
+        ) ;cond
+      ) ;let*
+    ) ;define
+
+    ;; 退出时一行式统计摘要：时长 / 轮次 / 人类消息 / token / 缓存 / 模型
+    ;; 字段缺失（如内存会话或无消息）时以 “-” 占位，保持输出稳定
+    (define (pi-format-session-summary stats)
+      (let* ((tokens (pi-session-stats-tokens stats))
+             (cache-read (pi-session-token-stats-cache-read tokens))
+             (cache-write (pi-session-token-stats-cache-write tokens))
+             (duration (pi-session-stats-duration-seconds stats))
+             (models (pi-session-stats-models stats))
+             (parts
+               (list (string-append "时长: "
+                       (if (number? duration) (%format-duration duration) "-")
+                     ) ;string-append
+                 (string-append "轮次: "
+                   (number->string (pi-session-stats-assistant-messages stats))
+                 ) ;string-append
+                 (string-append "消息: "
+                   (number->string (pi-session-stats-user-messages stats))
+                 ) ;string-append
+                 (string-append "token: "
+                   (pi-format-token-count (pi-session-token-stats-total tokens))
+                 ) ;string-append
+                 (string-append "缓存: "
+                   (if (> (+ cache-read cache-write) 0) (pi-format-token-count cache-read) "0")
+                 ) ;string-append
+                 (string-append "模型: " (if (pair? models) (string-join models ", ") "-"))
+               ) ;list
+             ) ;parts
+            ) ;
+        (string-join parts "  ")
       ) ;let*
     ) ;define
 
