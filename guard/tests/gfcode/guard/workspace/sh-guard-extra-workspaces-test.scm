@@ -14,12 +14,6 @@
 ;; list
 ;; 当前绑定的额外工作区目录列表；未绑定时为空列表。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard workspace))
 (check-set-mode! 'report-failed)
 

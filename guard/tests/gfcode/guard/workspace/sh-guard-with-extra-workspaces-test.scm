@@ -30,12 +30,6 @@
 ;; sh-guard-decision?
 ;; 目标在主 cwd 或任一 extra 目录内 allow；都不在 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii json)
