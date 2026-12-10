@@ -35,6 +35,8 @@
 - 含动态参数时，仅 `dynamicArgs = "block"` 的规则可参与匹配；
 - 配置 `pathPrefix` 时，invocation 的 `write-target` 相对 `cwd` 规范化后必须落在该前缀内（按路径分量逐段比较，Windows 下不区分大小写）；`pathPrefixNegate` 为真时取反。invocation 没有 `write-target` 时不命中。
 
+规则侧 `pathPrefix` 支持特殊 token `@tmpdir`：前缀以整段 `@tmpdir` 开头（`@tmpdir`、`@tmpdir/sub`）时展开为当前平台临时目录，取值顺序 `TMPDIR` > `TEMP` > `TMP`，都缺省时回退 `/tmp`；`@tmpdirfoo` 不算 token。token 只在规则侧展开，invocation 的 `write-target` 保持原样（工具自身不认 `@tmpdir`）。展开后再走同一套规范化与逐段前缀比较，因此 `@tmpdir/../x` 这类逃逸路径不会命中。
+
 选项检查支持 `--option=value` 和合并短选项，并在 `--` 后停止选项识别。这里的匹配是 PR 2 的最小命令规则语言，不是任意 shell 表达式求值器。
 
 ## 3\. sh-guard-decide-invocations

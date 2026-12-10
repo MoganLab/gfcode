@@ -165,6 +165,52 @@
       ) ;let
     ) ;define
 
+    ;; @tmpdir 特殊前缀：规则 pathPrefix 以整段 token "@tmpdir" 开头时，展开为当前
+    ;; 平台的临时目录。取值顺序 TMPDIR > TEMP > TMP，都缺省时回退 "/tmp"。
+    ;; 只展开规则侧路径：invocation 的写目标保持原样，避免与工具自身的路径解析
+    ;; 语义分叉（工具不认 @tmpdir，展开后反而会放行到别处）。
+    (define %tmpdir-token "@tmpdir")
+
+    (define (tmpdir-root)
+      (let loop
+        ((names '("TMPDIR" "TEMP" "TMP")))
+        (cond ((null? names) "/tmp")
+              (else
+                (let ((value (getenv (car names))))
+                  (if (and (string? value) (not (string-null? value))) value (loop (cdr names)))
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (path-separator? char)
+      (or (char=? char #\/) (char=? char #\\))
+    ) ;define
+
+    ;; token 必须独占路径段：@tmpdir、@tmpdir/x 命中，@tmpdirfoo 不命中。
+    ;; 返回 token 长度或 #f（不能直接用 and/or，其结果会是布尔值）。
+    (define (tmpdir-token-length raw)
+      (let ((token-length (string-length %tmpdir-token)))
+        (if
+          (and (>= (string-length raw) token-length)
+            (string-ci=? (substring raw 0 token-length) %tmpdir-token)
+            (or (= (string-length raw) token-length)
+              (path-separator? (string-ref raw token-length))
+            ) ;or
+          ) ;and
+          token-length
+          #f
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (expand-tmpdir raw)
+      (let ((token-length (tmpdir-token-length raw)))
+        (if token-length (string-append (tmpdir-root) (substring raw token-length)) raw)
+      ) ;let
+    ) ;define
+
     ;; 路径前缀匹配：两侧都先相对 cwd 规范化为绝对路径，再按路径分量逐段比较，
     ;; 避免 "/ws" 误命中 "/ws-other"。Windows 下比较不区分大小写。
     (define (resolve-against raw base)
@@ -193,8 +239,12 @@
       ) ;let
     ) ;define
 
+    (define (resolve-prefix raw base)
+      (resolve-against (expand-tmpdir raw) base)
+    ) ;define
+
     (define (path-within? raw-target raw-prefix cwd)
-      (parts-prefix? (path-parts (resolve-against raw-prefix cwd))
+      (parts-prefix? (path-parts (resolve-prefix raw-prefix cwd))
         (path-parts (resolve-against raw-target cwd))
       ) ;parts-prefix?
     ) ;define
