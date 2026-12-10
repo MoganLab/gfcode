@@ -309,10 +309,10 @@
 
     ;; 配置视图用的完整模型列表：
     ;;   可用（白名单内）在前，不可用（被白名单过滤）在后，各带 "enabled" 标记
-    (define (pi-user-provider-model-list config-dir p-id)
+    (define* (pi-user-provider-model-list config-dir p-id (p-entry #f))
       (if (equal? p-id "all-in-one")
         (map (lambda (m) (%mark #t m)) (all-in-one-models config-dir))
-        (let* ((p-entry (pi-load-provider-entry config-dir p-id))
+        (let* ((p-entry (or p-entry (pi-load-provider-entry config-dir p-id)))
                (p-fields (%runtime-fields p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
@@ -329,13 +329,13 @@
           ) ;if
         ) ;let*
       ) ;if
-    ) ;define
+    ) ;define*
 
     ;; provider 的模型列表（对外入口）
-    (define (pi-user-provider-models config-dir p-id)
+    (define* (pi-user-provider-models config-dir p-id (p-entry #f))
       (if (equal? p-id "all-in-one")
         (all-in-one-models config-dir)
-        (let* ((p-entry (pi-load-provider-entry config-dir p-id))
+        (let* ((p-entry (or p-entry (pi-load-provider-entry config-dir p-id)))
                (p-fields (%runtime-fields p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
@@ -346,7 +346,7 @@
           ) ;if
         ) ;let*
       ) ;if
-    ) ;define
+    ) ;define*
 
   ) ;begin
 ) ;define-library
