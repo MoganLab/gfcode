@@ -105,6 +105,25 @@
   '((LBRACE "{") (WORD "echo") (WORD "one") (SEMI ";") (RBRACE "}"))
 ) ;check
 
+;; 词中的 { / } 是普通字面字符，与 bash 一致：非 $ 引导的花括号不做
+;; 配对、不构成命令分组（git 的 @{u}、HEAD@{1} 等引用表达式原样保留）。
+(check (tokenize-bash "git rev-parse --abbrev-ref @{u}")
+  =>
+  '((WORD "git") (WORD "rev-parse") (WORD "--abbrev-ref") (WORD "@{u}"))
+) ;check
+(check (tokenize-bash "git log HEAD@{1}")
+  =>
+  '((WORD "git") (WORD "log") (WORD "HEAD@{1}"))
+) ;check
+;; 多个 } 均原样保留（bash 不对非 $ 花括号做配对）
+(check (tokenize-bash "echo @{u}foo}bar")
+  =>
+  '((WORD "echo") (WORD "@{u}foo}bar"))
+) ;check
+(check (tokenize-bash "echo a}b}c") => '((WORD "echo") (WORD "a}b}c")))
+;; 未闭合的 { 也按字面字符处理（与 bash 一致）
+(check (tokenize-bash "echo @{u") => '((WORD "echo") (WORD "@{u")))
+
 ;; 进程替换 <(...)：产出 PROCSUB_IN token，值为内部命令文本（不含外层 <( )）
 (check (tokenize-bash "diff <(echo a) <(echo b)")
   =>
