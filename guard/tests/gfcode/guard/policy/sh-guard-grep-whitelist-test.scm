@@ -92,11 +92,17 @@
 ;; 管道：前段 grep -r 是 block(0)，后段 grep 是 allow(10)，整体 block。
 (check (effect (decide "grep -r foo . | grep bar" grep-whitelist)) => 'block)
 ;; && 链首：grep -r foo . 是 block(0)，grep foo b.txt 是 allow(10)，整体 block。
-(check (effect (decide "grep -r foo . && grep foo b.txt" grep-whitelist)) => 'block)
+(check (effect (decide "grep -r foo . && grep foo b.txt" grep-whitelist))
+  =>
+  'block
+) ;check
 ;; ; 链尾：grep (无参) 不匹配，grep -r foo . 是 block(0)，整体 block。
 (check (effect (decide "grep ; grep -r foo ." grep-whitelist)) => 'block)
 ;; 反向验证：链中两条均非递归时仍放行（无误伤）。
 (check (effect (decide "grep foo a.txt | grep bar" grep-whitelist)) => 'allow)
-(check (effect (decide "grep foo a.txt && grep bar b.txt" grep-whitelist)) => 'allow)
+(check (effect (decide "grep foo a.txt && grep bar b.txt" grep-whitelist))
+  =>
+  'allow
+) ;check
 
 (check-report)
