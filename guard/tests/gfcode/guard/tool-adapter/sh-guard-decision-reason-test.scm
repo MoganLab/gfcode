@@ -15,11 +15,6 @@
 ;; string?
 ;; 返回首条生效 block 命中的原因。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base)
   (liii check)
   (gfcode guard tool-adapter)

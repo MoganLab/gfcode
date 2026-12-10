@@ -1,10 +1,18 @@
 {
   "rules": [
     {
+      "id": "allow-grep-nonrecursive",
+      "effect": "allow",
+      "priority": 10,
+      "command": "grep",
+      "forbiddenOptions": ["-r", "-R", "--recursive"],
+      "dynamicArgs": "block"
+    },
+    {
       "id": "block-grep",
       "effect": "block",
       "command": "grep",
-      "reason": "禁止使用 grep；请改用 git grep（限定在版本库内检索，更快且不受工作区无关文件干扰）"
+      "reason": "禁止递归 grep；非递归 grep（文件/管道）请显式不带 -r/-R/--recursive，或改用 git grep"
     }
   ]
 }

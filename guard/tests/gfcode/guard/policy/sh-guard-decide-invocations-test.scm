@@ -22,12 +22,6 @@
 ;; 无命中时 allow；命中时最高优先级生效，同优先级 block 覆盖 allow。
 ;; policy 的配置错误始终 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii gfsh parser)

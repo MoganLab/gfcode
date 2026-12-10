@@ -15,12 +15,6 @@
 ;; string?
 ;; 规则作用的工具名，如 "bash" / "edit" / "write"；配置缺省时为 "bash"。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

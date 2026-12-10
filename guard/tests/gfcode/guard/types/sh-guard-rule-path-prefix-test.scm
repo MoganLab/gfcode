@@ -15,12 +15,6 @@
 ;; string? 或 #f
 ;; 写目标路径前缀；#f 表示规则不限制路径。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

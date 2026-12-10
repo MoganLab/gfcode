@@ -90,9 +90,14 @@
               ((not (string? (car rest))) #f)
               ((string=? (car rest) "--") #f)
               ((option-present? (car rest) option) #t)
+              ;; 集群短选项：actual 为 -abc 形、option 为 -x 形（单字符短选项）
+              ;; 时，把 option 去掉首 - 的字母当作集群成员查找。长度 >= 2 覆盖
+              ;; -r/-R 这类单字符短选项，使其在 -rn/-nr/-rni 等集群中也能命中；
+              ;; 长选项（--hard）被 not (string-prefix? "--" option) 挡在集群外，
+              ;; 不受影响。
               ((and (string-prefix? "-" (car rest))
                  (not (string-prefix? "--" (car rest)))
-                 (> (string-length option) 2)
+                 (>= (string-length option) 2)
                  (string-prefix? "-" option)
                  (not (string-prefix? "--" option))
                ) ;and

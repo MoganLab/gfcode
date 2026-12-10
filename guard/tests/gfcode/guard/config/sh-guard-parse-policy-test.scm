@@ -14,12 +14,6 @@
 ;; any?
 ;; 返回策略快照或配置路径字符串。
 ;;
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (gfcode guard config)

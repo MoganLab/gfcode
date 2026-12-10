@@ -18,11 +18,6 @@
 ;; procedure?
 ;; 未受管工具 continue；bash / edit / write 按策略返回 continue 或 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
 (import (scheme base)
   (liii check)
   (liii os)

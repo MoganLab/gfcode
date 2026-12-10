@@ -21,12 +21,6 @@
 ;; sh-guard-decision?
 ;; 正常检查返回 allow/block；非法输入、解析失败、动态命令名和分析异常均返回 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii gfsh parser)
