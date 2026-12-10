@@ -95,6 +95,24 @@
   =>
   "git"
 ) ;check
+;; env 终止性选项（--version/-V/--help/-h）：env 打印后直接退出，
+;; 不执行任何子命令，因此 guard 无可执行的子命令可分析，返回空调用。
+(check (sh-guard-walk (bash->sh-stem "env --version")) => '())
+(check (sh-guard-walk (bash->sh-stem "env -V")) => '())
+(check (sh-guard-walk (bash->sh-stem "env --help")) => '())
+(check (sh-guard-walk (bash->sh-stem "env -h")) => '())
+;; 终止性选项后的子命令同样不会被执行，应被忽略。
+(check (sh-guard-walk (bash->sh-stem "env --version git status")) => '())
+;; 终止性选项不影响随后作为子命令的正常解析（git --version）。
+(check
+  (field (car (sh-guard-walk (bash->sh-stem "env git --version"))) 'command)
+  =>
+  "git"
+) ;check
+;; 未知 - 选项仍按 fail-closed 拒绝。
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk (bash->sh-stem "env --unknown-opt"))
+) ;check-catch
 (check
   (field (car (sh-guard-walk (bash->sh-stem "echo $VALUE"))) 'dynamic-args?)
   =>
