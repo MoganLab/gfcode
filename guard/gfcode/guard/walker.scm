@@ -99,7 +99,11 @@
         ((rest args))
         (cond ((null? rest) '())
               ((assignment-word? (car rest)) (loop (cdr rest)))
-              ((string=? (car rest) "--") (cdr rest))
+              ;; 终止性选项：env 打印版本/帮助后直接退出，不执行子命令，
+              ;; 因此对 guard 无副作用，返回空调用列表即可。只认 --version/--help
+              ;; 这两种跨实现（GNU/uutils）通用的长形式，短形式 -V/-h 跨实现不一致。
+              ((member (car rest) '("--version" "--help")) '())
+              ((and (string? (car rest)) (string=? (car rest) "--")) (cdr rest))
               ((member (car rest) '("-i" "--ignore-environment")) (loop (cdr rest)))
               ((member (car rest) '("-u" "--unset"))
                (if (pair? (cdr rest))
