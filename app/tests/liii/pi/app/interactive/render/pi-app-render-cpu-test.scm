@@ -28,6 +28,7 @@
   (liii list)
   (liii date-time current-time)
   (liii string)
+  (scheme char)
   (liii pi app interactive)
   (liii pi app interactive app)
   (liii pi app interactive state)
@@ -279,7 +280,70 @@
   ) ;let*
 ) ;when
 
-;; 5. 真实 busy 主循环节拍：复刻 run.scm 的 ((not k) busy 分支），
+;; 5. 历史工具卡片缓存命中成本（issue #123）：
+;;    模拟长会话积累多张已完成工具卡片后，busy 期间 Elapsed 每秒触发整帧渲染。
+;;    工具卡片渲染缓存以前用内容 equal? 深比较，每帧逐字符比较历史卡片全文；
+;;    改用 revision 计数器后命中判定为 O(小常数)。本节测量多张大输出历史卡片
+;;    在缓存命中路径下的单帧成本，作为该优化的回归护栏。
+(when %cpu-test-enabled?
+  (let* ((vt (make-virtual-terminal :width 120 :height 40))
+         (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+        ) ;
+    ;; 预填 8 张已完成 bash 工具卡片，每张含较大输出（~2KB），更接近真实长会话
+    (for-each
+      (lambda (i)
+        (pi-app-add-tool-result! app
+          "bash"
+          (string-append "echo batch-" (number->string i))
+          'success
+          (string-join
+            (map (lambda (j)
+                   (string-append "line-"
+                     (number->string i)
+                     "-"
+                     (number->string j)
+                     ": some output text here for sizing"
+                   ) ;string-append
+                 ) ;lambda
+              (iota 40)
+            ) ;map
+            "\n"
+          ) ;string-join
+        ) ;pi-app-add-tool-result!
+      ) ;lambda
+      (iota 8)
+    ) ;for-each
+    (pi-app-render! app)
+    ;; 首帧已渲染并填充缓存；后续连渲 300 帧全走缓存命中路径
+    (let* ((n 300)
+           (per-frame-us
+             (best-of-3
+               (lambda ()
+                 (let ((c0 (thread-time-ns)))
+                   (let loop
+                     ((i 0))
+                     (when (< i n)
+                       (pi-app-render! app)
+                       (loop (+ i 1))
+                     ) ;when
+                   ) ;let
+                   (quotient (- (thread-time-ns) c0) (* n 1000))
+                 ) ;let
+               ) ;lambda
+             ) ;best-of-3
+           ) ;per-frame-us
+          ) ;
+      (format #t
+        "历史工具卡片缓存命中：~a 张大输出卡片，~a 帧整帧渲染，单帧 ~aμs~%"
+        8 n per-frame-us
+      ) ;format
+      ;; 护栏：缓存命中路径单帧应 < 5ms（revision 计数器后不应随历史卡片输出大小增长）
+      (check-true (< per-frame-us 5000))
+    ) ;let*
+  ) ;let*
+) ;when
+
+;; 6. 真实 busy 主循环节拍：复刻 run.scm 的 ((not k) busy 分支），
 ;;    连续跑 ~3 秒的 (poll-events + working-tick + sleep 10ms)，
 ;;    测主循环在无按键、无事件（agent 网络等待）时的自身 CPU 占比
 (when %cpu-test-enabled?
