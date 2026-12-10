@@ -58,8 +58,7 @@
     ;; 只读模式下 bash 命令的写意图文案。决策类型与既有的 block 一致，
     ;; 通过 make-sh-guard-block 统一返回，沿用 decision->event 转 'block 事件。
     (define (read-only-block)
-      (make-sh-guard-block
-        "bash: read-only mode forbids file/directory changes"
+      (make-sh-guard-block "bash: read-only mode forbids file/directory changes"
         "block.read-only"
       ) ;make-sh-guard-block
     ) ;define
