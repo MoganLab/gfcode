@@ -22,27 +22,25 @@
     ;; --no-guard 开关：置位后 discovery 直接过滤掉内置 guard 扩展，
     ;; guard 不注册 tool_call 监听器，也就没有任何 guard 规则生效。
     ;;
-    ;; TUI 的 agent 跑在 go 起的独立 worker 会话，主会话的全局变量对 worker
-    ;; 不可见；故除进程内 flag 外还写环境变量 PI_NO_GUARD，worker 重新 import
-    ;; 本库时经 get-environment-variable 感知同一开关，保证两种模式一致。
+    ;; 只用进程内 flag + argv，绝不写环境变量：putenv 会被子进程继承，
+    ;; agent 启动的 gf pi 会跟着变成 no-guard。
+    ;; TUI 的 agent 跑在 go 起的独立 s7 会话，主会话的进程内 flag 对 worker
+    ;; 不可见；但 worker 与主会话同进程、共享 argv，故再从 (command-line)
+    ;; 兜底识别 --no-guard，保证 worker 会话同样生效。
     (define *guard-disabled* #f)
 
-    (define (%guard-env-disabled?)
-      (let ((v (get-environment-variable "PI_NO_GUARD")))
-        (and (string? v)
-          (not (string-null? (string-trim-both v)))
-          (not (string=? v "0"))
-        ) ;and
+    (define (%guard-cli-arg?)
+      (let ((argv (command-line)))
+        (and (list? argv) (and (member "--no-guard" argv) #t))
       ) ;let
     ) ;define
 
     (define (pi-disable-guard!)
       (set! *guard-disabled* #t)
-      (putenv "PI_NO_GUARD" "1")
     ) ;define
 
     (define (pi-guard-disabled?)
-      (or *guard-disabled* (%guard-env-disabled?))
+      (or *guard-disabled* (%guard-cli-arg?))
     ) ;define
 
     ;; 源码树内的扩展候选目录：除 .gf/gfcode 外，各 domain 根下的
