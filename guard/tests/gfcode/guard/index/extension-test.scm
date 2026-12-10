@@ -19,9 +19,16 @@
 ;; string?
 ;; 加载标记 "guard-loaded"。内置默认 policy 的 default 集合经 rule-id
 ;; 引用 resources/rules/block.bash.rm.json，命中 bash rm 命令时返回 block；
-;; 其他工具调用返回 continue。
+;; 其他工具调用返回 continue。临时叠加层开启期间，叠加规则（如工作区内
+;; 禁止 edit / write）在默认 policy 之上生效，窗口结束后恢复。
 
-(set! *load-path* (append (list "." "..") *load-path*))
+(set! *load-path*
+  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../.."
+            "guard" "../guard"
+          ) ;list
+    *load-path*
+  ) ;append
+) ;set!
 
 (import (scheme base)
   (liii check)
@@ -31,6 +38,7 @@
   (liii pi ai message)
   (liii pi ai tools result)
   (liii pi code core extensions)
+  (gfcode guard overlay)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -106,6 +114,62 @@
     (cdr
       (assq 'action
         (pi-emit! api 'tool_call '((tool . "read") (input (path . "README.md"))))
+      ) ;assq
+    ) ;cdr
+    =>
+    'continue
+  ) ;check
+
+  ;; 2b. 临时叠加层：窗口内工作区 edit / write 被拦截，窗口外与窗口结束后恢复。
+  (check
+    (cdr
+      (assq 'action
+        (pi-emit! api 'tool_call '((tool . "write")
+                                   (input (path . "notes.txt"))))
+      ) ;assq
+    ) ;cdr
+    =>
+    'continue
+  ) ;check
+  (sh-guard-with-rule-ids '("block.edit.inside-workspace"
+                            "block.write.inside-workspace")
+    (lambda ()
+      (check
+        (cdr
+          (assq 'action
+            (pi-emit! api 'tool_call '((tool . "edit")
+                                       (input (path . "notes.txt"))))
+          ) ;assq
+        ) ;cdr
+        =>
+        'block
+      ) ;check
+      (check
+        (cdr
+          (assq 'reason
+            (pi-emit! api 'tool_call '((tool . "write")
+                                       (input (path . "sub/new.txt"))))
+          ) ;assq
+        ) ;cdr
+        =>
+        "禁止向当前工作区内的文件写入"
+      ) ;check
+      (check
+        (cdr
+          (assq 'action
+            (pi-emit! api 'tool_call '((tool . "write")
+                                       (input (path . "../outside.txt"))))
+          ) ;assq
+        ) ;cdr
+        =>
+        'continue
+      ) ;check
+    ) ;lambda
+  ) ;sh-guard-with-rule-ids
+  (check
+    (cdr
+      (assq 'action
+        (pi-emit! api 'tool_call '((tool . "edit") (input (path . "notes.txt"))))
       ) ;assq
     ) ;cdr
     =>

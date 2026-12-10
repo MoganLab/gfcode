@@ -77,7 +77,7 @@
   (let ((retry (on-finish (error-msgs))))
     (check (review-retry? retry) => #t)
     (check-true (string-contains? (review-retry-prompt retry)
-                  "Do not modify the original workspace"
+                  "Review the following recently changed files"
                 ) ;string-contains?
     ) ;check-true
     (check-true (procedure? (review-retry-on-finish retry)))

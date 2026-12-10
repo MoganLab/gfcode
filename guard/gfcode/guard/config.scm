@@ -17,7 +17,7 @@
   ) ;import
   (export sh-guard-load-policy sh-guard-parse-policy sh-guard-merge-policies
     sh-guard-default-policy-path sh-guard-user-policy-path
-    sh-guard-project-policy-path sh-guard-rules-dir
+    sh-guard-project-policy-path sh-guard-rules-dir sh-guard-load-rule-by-id
   ) ;export
   (begin
 
@@ -179,7 +179,7 @@
               (map
                 (lambda (item)
                   (cond ((json-object? item) (json->rule item))
-                        ((string? item) (load-rule-by-id item))
+                        ((string? item) (sh-guard-load-rule-by-id item))
                         (else (config-error (string-append "ruleSet " set-name " rule must be object or rule-id string")
                               ) ;config-error
                         ) ;else
@@ -205,7 +205,7 @@
       ) ;let*
     ) ;define
 
-    (define (load-rule-by-id rule-id)
+    (define (sh-guard-load-rule-by-id rule-id)
       (let ((rule-path (path-join (path (sh-guard-rules-dir)) (string-append rule-id ".json"))
             ) ;rule-path
            ) ;

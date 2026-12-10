@@ -33,7 +33,9 @@
 - `required-options` 全部出现；
 - `forbidden-options` 均未出现；
 - 含动态参数时，仅 `dynamicArgs = "block"` 的规则可参与匹配；
-- 配置 `pathPrefix` 时，invocation 的 `write-target` 相对 `cwd` 规范化后必须落在该前缀内（按路径分量逐段比较，Windows 下不区分大小写）；`pathPrefixNegate` 为真时取反。invocation 没有 `write-target` 时不命中。
+- 配置 `pathPrefix` 时，invocation 的 `write-target` 相对 `cwd` 规范化为绝对路径并解析符号链接（物理落点），必须落在该前缀内（按路径分量逐段比较，Windows 下不区分大小写）；`pathPrefixNegate` 为真时取反。invocation 没有 `write-target` 时不命中。
+- 前缀 `pathPrefix` 能解析成物理路径时用物理路径，否则退回词法路径。
+- 写目标无法确定物理落点时 fail-closed：解析结果里仍残留符号链接（悬空链接，或 Windows 下 `path-resolve` 不解析的符号链接）即视为不可判定，此时带 `pathPrefix` 的 block 规则一律命中、allow 规则一律不命中，避免经链接绕回工作区的写入被当成工作区外放行。
 
 选项检查支持 `--option=value` 和合并短选项，并在 `--` 后停止选项识别。这里的匹配是 PR 2 的最小命令规则语言，不是任意 shell 表达式求值器。
 
