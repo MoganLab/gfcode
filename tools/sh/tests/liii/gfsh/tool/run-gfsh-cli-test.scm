@@ -69,6 +69,8 @@
   "builtin\n"
 ) ;check
 (check (run-gfsh-cli '("-c" "rm -f")) => 0)
+;; 前缀赋值管道仍拒绝空操作数，不触及任何文件。
+(check (run-gfsh-cli '("-c" "X=1 rm -- '' | cat")) => 1)
 
 ;; 内联 bash 子 shell 文本：不是合法 S-exp，read 失败应回退 bash 解析而非崩溃
 (check (run-gfsh-cli '("( echo \"A\"; echo \"B\" )")) => 0)

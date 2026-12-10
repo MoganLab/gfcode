@@ -1,3 +1,3 @@
 # (liii gfsh builtin rm)
 
-`rm-worker-command` 为前台、后台与管道分派构造相同的回收程序 argv，路径不会作为 shell 脚本执行。运行 `gf test rm-worker-command-test.scm` 也会执行隔离的文件系统测试。
+`eval-builtin-rm` 解析参数、检查路径类型并调用系统回收机制。`rm-worker-command` 为前台、后台和管道生成相同的 Scheme worker 参数列表。

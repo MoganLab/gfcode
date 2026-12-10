@@ -1,5 +1,5 @@
 ;; rm-worker-command
-;; 为 gfsh rm 构造独立 argv；不使用系统 rm 或 shell 拼接路径。
+;; 在运行中的 Goldfish 下执行 Scheme 回收程序，不经过 shell。
 ;;
 ;; 语法
 ;; ----
@@ -7,30 +7,17 @@
 ;;
 ;; 参数
 ;; ----
-;; args：展开后的字符串列表。
+;; args：展开后的参数列表。
 ;;
 ;; 返回值
 ;; ----
-;; 启动回收程序的参数列表，保留所有操作数边界。
+;; 独立的 argv 列表，保留参数边界。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh builtin rm)
-  (liii path)
-  (liii subprocess)
-) ;import
-(check-set-mode! 'report-failed)
-(let* ((args '("--" "a b" "-file"))
-       (cmd (rm-worker-command args))
-       (worker (path (list-ref cmd 2)))
-       (domain
-         (path-parent (path-parent (path-parent (path-parent worker))))
-       ) ;domain
-       (tests (path->string (path-join domain "tests/rm_test.py")))
-      ) ;
-  (check (list-tail cmd 3) => args)
-  (check (path-file? worker) => #t)
-  (check (run (list (car cmd) "-I" tests)) => 0)
-) ;let*
+(import (scheme base) (liii check) (liii gfsh builtin rm) (liii subprocess run))
+(let ((args '("-f" "--" "")))
+  (check (list-tail (rm-worker-command args) 4) => args)
+  (check (run (rm-worker-command '("-f")) :timeout 10) => 0)
+  (check (run (rm-worker-command args) :timeout 10) => 1)
+) ;let
 
 (check-report)

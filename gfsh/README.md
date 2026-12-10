@@ -70,7 +70,7 @@ gfsh/
 
 **内置 `rm [-rf] [--] 路径…`**：只移入系统回收站。目录需要 `-r`，符号链接不跟随。`-f` 忽略缺失的路径，但不忽略回收失败。处理多个路径时，已成功的条目不回滚。不要用 `/bin/rm` 等显式外部命令来验证这一行为。
 
-回收后端依赖：macOS 使用 `/usr/bin/python3` 和系统 `/usr/bin/trash`（macOS 15 起）；Linux 使用 `/usr/bin/python3` 和 `/usr/bin/gio`（Debian 的 `libglib2.0-bin`）；Windows 使用 PATH 中的 `python.exe` 和该解释器的 PySide6-Essentials（Qt 6.8 或以上，可在虚拟环境中执行 `python -m pip install "PySide6-Essentials>=6.8,<7"`）。后端不可用时不尝试永久删除。
+实现与测试均为 Scheme。macOS 使用 `/usr/bin/trash`，Linux 使用 `/usr/bin/gio trash`（Debian：`libglib2.0-bin`）。Windows 通过系统 `whoami.exe` 获取当前用户 SID，在源盘已有的 `$Recycle.Bin` 用户目录内写入原路径记录并重命名条目；不支持网络共享、未初始化或不可写的回收站。后端不可用时返回错误，不尝试永久删除。
 
 使用时导入 `(liii gfsh eval)`：
 

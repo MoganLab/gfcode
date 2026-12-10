@@ -43,6 +43,13 @@
   (export eval-pipe-node)
   (begin
 
+    (define (stage-argv head args)
+      (if (string=? head "rm")
+        (rm-worker-command args)
+        (cons (sh-resolve-command-head head) args)
+      ) ;if
+    ) ;define
+
     ;; 展开管道成员：返回 (管道级 . 该级重定向opts)。管道级为命令 list
     ;; （简单命令，由 eval-pipe-stage 交给 %run-values）或 stem 节点
     ;; （sh-group 分组，由 eval-pipe-stage 在本进程求值）。
@@ -65,7 +72,7 @@
               (loop (cdr rem)
                 (cons (cons (substring expanded 0 idx) (substring expanded (+ idx 1))) envs)
               ) ;loop
-              (cons (cons (sh-resolve-command-head expanded) (expand-arg-list (cdr rem) ev))
+              (cons (stage-argv expanded (expand-arg-list (cdr rem) ev))
                 (list :env (reverse envs))
               ) ;cons
             ) ;if
@@ -81,12 +88,6 @@
             ) ;redir-opts
            ) ;
         (cond
-         ((eq? cmd 'rm)
-          (cons (eval-builtin-rm '() redir-opts) redir-opts)
-         ) ;
-         ((and (pair? cmd) (eq? (car cmd) 'rm))
-          (cons (eval-builtin-rm (expand-arg-list (cdr cmd) ev) redir-opts) redir-opts)
-         ) ;
          ((symbol? cmd)
           ;; 手写 stem 里的裸符号 command 等价于 (command)：按内建整节点交给
           ;; gf sh 子进程，避免被当成外部命令派生而误报 command not found。
@@ -95,7 +96,7 @@
               (list "gf" "sh" (with-output-to-string (lambda () (write (list cmd)))))
               redir-opts
             ) ;cons
-            (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+            (cons (stage-argv (symbol->string cmd) '()) redir-opts)
           ) ;if
          ) ;
          ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
@@ -117,10 +118,7 @@
           ) ;cons
          ) ;
          ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
-          (cons
-            (cons (sh-resolve-command-head (symbol->string (car cmd)))
-              (expand-arg-list (cdr cmd) ev)
-            ) ;cons
+          (cons (stage-argv (symbol->string (car cmd)) (expand-arg-list (cdr cmd) ev))
             redir-opts
           ) ;cons
          ) ;
