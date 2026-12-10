@@ -13,6 +13,7 @@
     (gfcode guard config)
     (gfcode guard policy)
     (gfcode guard workspace)
+    (gfcode guard readonly)
     (gfcode guard types)
   ) ;import
   (export sh-guard-check-bash sh-guard-check-tool-call
@@ -54,6 +55,15 @@
       ) ;make-sh-guard-block
     ) ;define
 
+    ;; 只读模式下 bash 命令的写意图文案。决策类型与既有的 block 一致，
+    ;; 通过 make-sh-guard-block 统一返回，沿用 decision->event 转 'block 事件。
+    (define (read-only-block)
+      (make-sh-guard-block
+        "bash: read-only mode forbids file/directory changes"
+        "block.read-only"
+      ) ;make-sh-guard-block
+    ) ;define
+
     (define (sh-guard-check-bash command cwd policy)
       (cond ((not (string? command))
              (make-sh-guard-block "Guard requires bash input.command to be a string"
@@ -65,7 +75,16 @@
             ) ;
             (else
               (catch #t
-                (lambda () (sh-guard-check-ast (bash->sh-stem command) cwd policy))
+                (lambda ()
+                  (let ((ast (bash->sh-stem command)))
+                    ;; 只读模式优先于策略匹配：先看 AST 是否含写意图，命中即
+                    ;; 拦截；否则交策略匹配。解析/分析异常仍由下方 catch 兜底。
+                    (if (eq? (sh-guard-read-only-decision ast) 'block)
+                      (read-only-block)
+                      (sh-guard-check-ast ast cwd policy)
+                    ) ;if
+                  ) ;let
+                ) ;lambda
                 (lambda (key . args) (analysis-block command key args))
               ) ;catch
             ) ;else
