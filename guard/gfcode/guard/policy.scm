@@ -285,29 +285,49 @@
       ) ;let
     ) ;define
 
-    ;; 规则限定了路径但 invocation 没有写目标时不命中；pathPrefixNegate 取反。
+    ;; 物理解析要调 path-stat，缺失路径会抛 file-not-found-error。Goldfish Scheme
+    ;; 在 filter / any / every 的谓词里捕获异常会静默终止进程（无报错、退出码 0），
+    ;; 而规则匹配恰恰跑在 filter 谓词里：写目标还不存在（write 新建文件的常态）
+    ;; 就会让整个进程消失。因此前缀与写目标必须在进入 filter 之前解析好：每条规则、
+    ;; 每条 invocation 各解析一次，谓词内只做纯路径比较。
+    (define %no-target 'no-write-target)
+
+    (define (prepare-rule rule cwd)
+      (let ((prefix (sh-guard-rule-path-prefix rule)))
+        (cons rule (if (string? prefix) (prefix-path prefix cwd) #f))
+      ) ;let
+    ) ;define
+
+    (define (prepare-invocation invocation cwd)
+      (let ((target (invocation-field invocation 'write-target)))
+        (cons invocation (if (string? target) (physical-path target cwd) %no-target))
+      ) ;let
+    ) ;define
+
+    ;; 预处理本身同样用显式循环，不走高阶函数。
+    (define (prepare-all prepare items cwd)
+      (let loop
+        ((rest items) (acc '()))
+        (if (null? rest)
+          (reverse acc)
+          (loop (cdr rest) (cons (prepare (car rest) cwd) acc))
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; prefix / target 已在 filter 之外解析好。invocation 没有写目标时不命中。
     ;; 写目标无法物理解析时 fail-closed：带 pathPrefix 的 block 规则一律命中，
     ;; allow 规则一律不命中。
-    (define (matches-path? rule invocation cwd)
-      (let ((prefix (sh-guard-rule-path-prefix rule))
-            (target (invocation-field invocation 'write-target))
-           ) ;
-        (cond ((not (string? prefix)) #t)
-              ((not (string? target)) #f)
-              (else
-                (let ((physical (physical-path target cwd)))
-                  (if (not physical)
-                    (eq? (sh-guard-rule-effect rule) 'block)
-                    (let ((within? (parts-prefix? (path-parts (prefix-path prefix cwd)) (path-parts physical))
-                          ) ;within?
-                         ) ;
-                      (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
-                    ) ;let
-                  ) ;if
-                ) ;let
-              ) ;else
-        ) ;cond
-      ) ;let
+    (define (matches-path? rule prefix target)
+      (cond ((not prefix) #t)
+            ((eq? target %no-target) #f)
+            ((not target) (eq? (sh-guard-rule-effect rule) 'block))
+            (else
+              (let ((within? (parts-prefix? (path-parts prefix) (path-parts target))))
+                (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
+              ) ;let
+            ) ;else
+      ) ;cond
     ) ;define
 
     (define (dynamic-condition-matches? rule invocation)
@@ -330,10 +350,10 @@
       ) ;and
     ) ;define
 
-    (define (matches? rule invocation cwd)
+    (define (matches? rule invocation prefix target)
       (and (matches-tool? rule invocation)
         (matches-command? rule invocation)
-        (matches-path? rule invocation cwd)
+        (matches-path? rule prefix target)
         (static-conditions-match? rule invocation)
         (or (not (invocation-field invocation 'dynamic-args?))
           (string=? (sh-guard-rule-dynamic-args rule) "block")
@@ -341,10 +361,10 @@
       ) ;and
     ) ;define
 
-    (define (dynamic-rule-matches? rule invocation cwd)
+    (define (dynamic-rule-matches? rule invocation prefix target)
       (and (matches-tool? rule invocation)
         (matches-command? rule invocation)
-        (matches-path? rule invocation cwd)
+        (matches-path? rule prefix target)
         (invocation-field invocation 'dynamic-args?)
         (string=? (sh-guard-rule-dynamic-args rule) "block")
         (matches-subcommand? rule invocation)
@@ -374,20 +394,28 @@
     ) ;define
 
     (define (sh-guard-match-invocations invocations policy . opt-cwd)
-      (let ((cwd (optional-cwd opt-cwd)))
+      (let* ((cwd (optional-cwd opt-cwd))
+             (prepared-rules (prepare-all prepare-rule (sh-guard-policy-rules policy) cwd))
+             (prepared-invocations (prepare-all prepare-invocation invocations cwd))
+            ) ;
         (append-map
-          (lambda (invocation)
-            (map (lambda (rule) (rule->violation rule invocation))
-              (filter (lambda (rule)
-                        (or (matches? rule invocation cwd) (dynamic-rule-matches? rule invocation cwd))
-                      ) ;lambda
-                (sh-guard-policy-rules policy)
-              ) ;filter
-            ) ;map
+          (lambda (entry)
+            (let ((invocation (car entry)) (target (cdr entry)))
+              (map (lambda (rule-entry) (rule->violation (car rule-entry) invocation))
+                (filter
+                  (lambda (rule-entry)
+                    (or (matches? (car rule-entry) invocation (cdr rule-entry) target)
+                      (dynamic-rule-matches? (car rule-entry) invocation (cdr rule-entry) target)
+                    ) ;or
+                  ) ;lambda
+                  prepared-rules
+                ) ;filter
+              ) ;map
+            ) ;let
           ) ;lambda
-          invocations
+          prepared-invocations
         ) ;append-map
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define (same-priority? priority violation)
