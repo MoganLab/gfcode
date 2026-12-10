@@ -172,6 +172,15 @@
       (read-delimited text pos len #\` 'BACKTICK "unterminated backtick")
     ) ;define
 
+    ;; 词中的 { / } 是普通字面字符，与 bash 一致：bash 中非 $ 引导的
+    ;; { } 不做配对、不构成命令分组（如 git 的 @{u}、HEAD@{1}、a}b}c 均原样
+    ;; 保留）。只有词首的 { 才由 scan-token 识别为命令分组 LBRACE，词首
+    ;; 的 } 识别为分组结束 RBRACE；命令分组的 { 总出现在词首且后跟空白，
+    ;; 故此处对词中花括号原样纳入 word 不影响分组识别。
+    (define (brace-in-word? text p pos)
+      (and (> p pos) (memv (string-ref text p) '(#\{ #\})))
+    ) ;define
+
     (define (read-word text pos len)
       (let loop
         ((p pos))
@@ -189,6 +198,7 @@
           ) ;and
           (loop (skip-braced-expansion-in-word text p len))
          ) ;
+         ((brace-in-word? text p pos) (loop (+ p 1)))
          ((special-char? (string-ref text p))
           (values (classify-word (substring text pos p)) p)
          ) ;

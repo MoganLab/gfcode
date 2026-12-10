@@ -404,4 +404,14 @@
   ) ;check
 ) ;let
 
+;; 4.13 词中花括号原样保留（git @{u} / HEAD@{1} 等引用表达式）
+;; 与 bash 一致：非 $ 引导的 { } 是普通字面字符，不做配对。
+(check (bash->sh-stem "git rev-parse --abbrev-ref @{u}")
+  =>
+  '(git "rev-parse" "--abbrev-ref" "@{u}"))
+(check (bash->sh-stem "git log HEAD@{1}") => '(git "log" "HEAD@{1}"))
+(check (bash->sh-stem "echo @{u}foo}bar") => '(echo "@{u}foo}bar"))
+(check (bash->sh-stem "echo a}b}c") => '(echo "a}b}c"))
+(check (bash->sh-stem "echo @{u") => '(echo "@{u"))
+
 (check-report)
