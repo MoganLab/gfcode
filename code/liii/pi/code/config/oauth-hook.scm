@@ -15,6 +15,7 @@
     (liii pi ai auth)
     (liii pi ai config credential)
     (liii pi ai auth oauth resolve)
+    (liii pi ai auth oauth site)
     (liii pi ai auth oauth store)
     (liii pi ai config runtime)
     (liii pi ai time)
@@ -57,13 +58,21 @@
       ) ;let*
     ) ;define
 
+    (define (%usable? cred dir)
+      (and cred
+        (or (not (equal? (pi-credential-provider cred) "gfcode-go-cn"))
+          (equal? (pi-credential-region cred) (pi-oauth-site dir))
+        ) ;or
+      ) ;and
+    ) ;define
+
     (define (%refresh! store cred captured-env captured-dir)
       ;; resolve 的 opt-env 约定为 (env-alist)，不能直接把 env-alist 传入，
       ;; 否则下游会把首个环境变量 pair 当作完整 alist 交给 assoc。
       ;; save! 更新内存 store 并落盘 refresh/expires；remove! 清内存与盘上条目。
       (let ((next (pi-force-refresh-oauth-credential-key cred
                     (if (pair? captured-env) (list captured-env) '())
-                    (lambda (c) (pi-oauth-store-set! store c) (%persist-refresh! captured-dir c))
+                    (lambda (c) (%persist-refresh! captured-dir c) (pi-oauth-store-set! store c))
                     (lambda (p)
                       (pi-oauth-store-remove! store p)
                       (pi-remove-auth-provider! p captured-dir)
@@ -83,7 +92,7 @@
                (store (pi-oauth-store-for-config cfg captured-env captured-dir))
                (cred (and p (pi-oauth-store-ref store p)))
               ) ;
-          (and cred
+          (and (%usable? cred captured-dir)
             (let ((access (pi-credential-access cred)) (expires (pi-credential-expires cred)))
               (if
                 (and access expires (> expires (+ (pi-current-time-millis) 60000)))
@@ -103,7 +112,9 @@
                (store (pi-oauth-store-for-config cfg captured-env captured-dir))
                (cred (and p (pi-oauth-store-ref store p)))
               ) ;
-          (and cred (%refresh! store cred captured-env captured-dir))
+          (and (%usable? cred captured-dir)
+            (%refresh! store cred captured-env captured-dir)
+          ) ;and
         ) ;let*
       ) ;lambda
     ) ;define

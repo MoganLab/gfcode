@@ -59,16 +59,12 @@
     (define (%pi-refresh-oauth-credential! cred opt-env save! remove!)
       (let* ((provider (pi-credential-provider cred))
              (host (%oauth-credential-host cred opt-env))
-             (site (if (equal? provider "gfcode-go-cn")
-                     (or (pi-credential-region cred) "https://api.gfcode-go.cn")
-                     host
-                   ) ;if
-             ) ;site
+             (site (if (equal? provider "gfcode-go-cn") (pi-credential-region cred) host))
              (refreshed
                (catch #t
                  (lambda ()
                    (if (equal? provider "gfcode-go-cn")
-                     (pi-oauth-code-refresh site (pi-credential-refresh cred))
+                     (and (string? site) (pi-oauth-code-refresh site (pi-credential-refresh cred)))
                      (kimi-refresh-token host
                        (pi-credential-refresh cred)
                        provider
@@ -101,10 +97,14 @@
          ) ;
          ((and (pair? refreshed)
             (or (eq? (car refreshed) 'kimi-oauth-unauthorized)
-              (eq? (car refreshed) 'oauth-http-error)
+              (eq? (car refreshed) 'oauth-invalid-refresh)
             ) ;or
           ) ;and
-          (catch #t (lambda () (remove! provider)) (lambda args #f))
+          (remove! provider)
+          (when (eq? (car refreshed) 'oauth-invalid-refresh)
+            (pi-log-error! "gfcode-go-cn: refresh credential expired or revoked; please run /login"
+            ) ;pi-log-error!
+          ) ;when
           #f
          ) ;
          (else #f)

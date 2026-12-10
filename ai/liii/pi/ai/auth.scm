@@ -17,6 +17,7 @@
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
     (liii pi ai auth oauth resolve)
+    (liii pi ai auth oauth site)
     (liii pi ai auth storage)
     (liii pi ai auth whitelist)
   ) ;import
@@ -259,7 +260,14 @@
     ;; 配置解析只返回凭据快照中的 access，不在启动/切模时联网刷新。
     ;; 请求前的 request-oauth-key 钩子统一检查 expires 并更新内存 store。
     (define (%resolve-oauth-credential-key cred opt-env opt-config-dir)
-      (pi-credential-access cred)
+      (and
+        (or (not (equal? (pi-credential-provider cred) "gfcode-go-cn"))
+          (equal? (pi-credential-region cred)
+            (pi-oauth-site (pi-auth-dir-path opt-config-dir))
+          ) ;equal?
+        ) ;or
+        (pi-credential-access cred)
+      ) ;and
     ) ;define
 
     ;; 解析服务商生效密钥。opt 尾参兼容旧调用形态：

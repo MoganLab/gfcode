@@ -198,6 +198,9 @@
         TMP-DIR
       ) ;pi-save-auth-oauth!
       (path-mkdir (path-join TMP-DIR "models/gfcode-go-cn") :parents #t :exist-ok #t)
+      (path-write-text (path-join TMP-DIR "models/gfcode-go-cn.json")
+        (string-append "{\"baseUrl\":\"" host "\",\"api\":\"google\"}")
+      ) ;path-write-text
       (path-write-text (path-join TMP-DIR "models/gfcode-go-cn/go-openai.json")
         (string-append "{\"api\":\"openai-completions\",\"baseUrl\":\"" host "\"}")
       ) ;path-write-text

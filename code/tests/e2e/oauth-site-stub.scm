@@ -162,22 +162,33 @@
   (let* ((req (read-request conn))
          (method (car req))
          (target (cadr req))
+         (status (cond ((equal? mode "refresh-revoked") "400 Bad Request")
+                       ((equal? mode "refresh-unavailable") "503 Service Unavailable")
+                       (else "200 OK")
+                 ) ;cond
+         ) ;status
          (body
-           (cond ((and (equal? method "POST") (equal? target "/api/v1/oauth2/token"))
-                  (token! (caddr req) (cadddr req))
-                 ) ;
-                 ((and (not protocol?)
-                    (equal? method "GET")
-                    (string-starts? target "/oauth2-login.html?")
-                  ) ;and
-                  (page! target)
-                 ) ;
-                 (else (error "unexpected fixture request"))
+           (cond
+            ((and (equal? method "POST") (equal? target "/api/v1/oauth2/token"))
+             (if (equal? status "200 OK")
+               (token! (caddr req) (cadddr req))
+               "{\"error\":\"invalid_grant\"}"
+             ) ;if
+            ) ;
+            ((and (not protocol?)
+               (equal? method "GET")
+               (string-starts? target "/oauth2-login.html?")
+             ) ;and
+             (page! target)
+            ) ;
+            (else (error "unexpected fixture request"))
            ) ;cond
          ) ;body
         ) ;
     (net-conn-write conn
-      (string-append "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+      (string-append "HTTP/1.1 "
+        status
+        "\r\nConnection: close\r\nContent-Length: "
         (number->string (string-length body))
         "\r\n\r\n"
         body
