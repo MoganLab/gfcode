@@ -28,10 +28,12 @@
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
+    (srfi srfi-13)
     (liii path)
     (liii subprocess)
     (liii subprocess run)
     (liii gfsh opts)
+    (liii gfsh state)
     (liii gfsh eval expand)
     (liii gfsh redirect-scope)
     (liii gfsh eval redirect)
@@ -47,6 +49,30 @@
     ;; 折算成该级 opts。剥完重定向后仍是其他组合子（sh-and/sh-pipe/gfsh
     ;; 子 shell 等）无法映射为单级子进程，明确报可读 value-error，
     ;; 而非在展开阶段抛难读的 unknown arg expansion node。
+    ;; KEY=VAL 前缀拆为 :env，命令与其余参数继续按普通管道级展开。
+    ;; 与 eval-env-command 一致，临时环境只传给当前子进程。
+    (define (env-pipe-member->stage args ev)
+      (let loop
+        ((rem args) (envs '()))
+        (if (null? rem)
+          (error 'value-error "gfsh: 管道成员缺少命令" args)
+          (let* ((expanded (sh-expand-arg (car rem) (lambda (cmd) (eval-cmd-for-output cmd ev))))
+                 (idx (string-index expanded #\=))
+                 (assign (and idx (> idx 0)))
+                ) ;
+            (if assign
+              (loop (cdr rem)
+                (cons (cons (substring expanded 0 idx) (substring expanded (+ idx 1))) envs)
+              ) ;loop
+              (cons (cons (sh-resolve-command-head expanded) (expand-arg-list (cdr rem) ev))
+                (list :env (reverse envs))
+              ) ;cons
+            ) ;if
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
     ;; ev 为公开 sh-stem-eval，展开参数时作为回调传入。
     (define (pipe-member->stage c ev)
       (let ((cmd (unwrap-redirects c))
@@ -90,6 +116,12 @@
             ) ;cons
             redir-opts
           ) ;cons
+         ) ;
+         ;; KEY=VAL cmd：解析为普通外部命令，并用 :env 传递前缀赋值。
+         ((and (pair? cmd) (eq? (car cmd) 'env))
+          (let ((stage (env-pipe-member->stage (cdr cmd) ev)))
+            (cons (car stage) (merge-opts redir-opts (cdr stage)))
+          ) ;let
          ) ;
          (else (error 'value-error "gfsh: 管道成员不支持组合子包裹" cmd))
         ) ;cond

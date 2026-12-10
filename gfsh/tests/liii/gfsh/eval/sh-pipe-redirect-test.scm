@@ -20,10 +20,12 @@
 ;; 文件或字符串而非上游管道；管道外层 2> / < 作为缺省下发给每一级，
 ;; 成员自带的同名重定向优先；同一目标文件被多级写入时首级截断、其余追加。
 ;; 成员内层为组合子（sh-and 等，sh-group 除外）时抛 value-error。
+;; KEY=VAL cmd 前缀赋值作为普通管道成员执行，环境仅传给该级子进程。
 
 (import (scheme base)
   (scheme file)
   (scheme read)
+  (srfi srfi-1)
   (liii check)
   (liii gfsh eval)
   (liii gfsh parser)
@@ -318,6 +320,30 @@
   ) ;check
   (check (read-lines-if-exists out) => '("L1" "L2"))
   (check (file-exists? "dev/null") => #f)
+  (cleanup-files (list out))
+) ;let
+
+;; KEY=VAL cmd 2>&1 | cmd：前缀赋值传入该级环境，stderr 合并后喂下游。
+;; 原缺陷把 env 节点误判为组合子，报「管道成员不支持组合子包裹」。
+(let ((out "gfsh_pipe_env_out.txt"))
+  (cleanup-files (list out))
+  (check (sh-stem-eval (bash->sh-stem (string-append "GFSH_PIPE_ENV=env-value python3 -c \"import os, sys; "
+                                        "sys.stdout.write(os.environ['GFSH_PIPE_ENV'] + chr(10)); "
+                                        "sys.stderr.write('merged' + chr(10))\" 2>&1 | "
+                                        "python3 -c \"import sys; sys.stdout.write(sys.stdin.read())\" > "
+                                        out
+                                      ) ;string-append
+                       ) ;bash->sh-stem
+         ) ;sh-stem-eval
+    =>
+    0
+  ) ;check
+  ;; stdout/stderr 合并后的相对顺序取决于缓冲，不固定。
+  (let ((lines (read-lines-if-exists out)))
+    (check (length lines) => 2)
+    (check (member "env-value" lines) => '("env-value"))
+    (check (pair? (member "merged" lines)) => #t)
+  ) ;let
   (cleanup-files (list out))
 ) ;let
 
