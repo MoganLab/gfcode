@@ -17,6 +17,10 @@
       {
         "path": "bash/liii/gfsh/parser.scm",
         "reason": "bash 递归下降解析器核心"
+      },
+      {
+        "path": "code/liii/pi/code/modes/flow.scm",
+        "reason": "会话流核心，原已贴近行数上限"
       }
     ]
   }

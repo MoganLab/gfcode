@@ -11,6 +11,7 @@
     (gfcode guard ast)
     (gfcode guard config)
     (gfcode guard policy)
+    (gfcode guard workspace)
     (gfcode guard types)
   ) ;import
   (export sh-guard-check-bash sh-guard-check-tool-call
@@ -138,10 +139,17 @@
     ) ;define
 
     ;; 显式 policy 版本：供临时叠加层在每次工具调用时换用策略快照。
-    (define (sh-guard-check-tool-call-with-policy cwd policy)
+    ;; 可选 extra-workspaces：额外工作区目录（add-dir）绝对路径列表，
+    ;; 在判定期间绑定到 guard 动态参数，使 outside-workspace 规则把这些目录
+    ;; 也视为"工作区内"。
+    (define* (sh-guard-check-tool-call-with-policy cwd policy (extra-workspaces '()))
       (lambda (payload)
         (catch #t
-          (lambda () (check-payload payload cwd policy))
+          (lambda ()
+            (sh-guard-with-extra-workspaces extra-workspaces
+              (lambda () (check-payload payload cwd policy))
+            ) ;sh-guard-with-extra-workspaces
+          ) ;lambda
           (lambda (key . args)
             (list 'block
               (string-append "Guard internal error; execution blocked: "
@@ -151,7 +159,7 @@
           ) ;lambda
         ) ;catch
       ) ;lambda
-    ) ;define
+    ) ;define*
 
     (define (sh-guard-check-tool-call cwd . opt-paths)
       (sh-guard-check-tool-call-with-policy cwd

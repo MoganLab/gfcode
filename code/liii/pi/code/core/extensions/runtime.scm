@@ -15,16 +15,16 @@
   ) ;import
   (begin
     ;; The worker retains the bound config between jobs, never in the global registry.
-    (define (bind-extension-runtime cfg file)
+    (define* (bind-extension-runtime cfg file (add-dirs '()))
       (if (and (pi-cfg-ref cfg 'extension-context)
             (equal? file (pi-cfg-ref cfg 'extension-file))
           ) ;and
         cfg
-        (%bind cfg file)
+        (%bind cfg file add-dirs)
       ) ;if
-    ) ;define
+    ) ;define*
 
-    (define (%bind cfg file)
+    (define* (%bind cfg file (add-dirs '()))
       (let* ((original (pi-cfg-ref cfg 'tools '()))
              (active original)
              (leaf (pi-cfg-ref cfg 'active-leaf))
@@ -145,6 +145,7 @@
                         (cons 'send-message! send)
                         (cons 'send-user-message! send-user)
                         (cons 'ui call-ui)
+                        (cons 'add-dirs add-dirs)
                       ) ;list
                ) ;extra
                (ctx
@@ -196,6 +197,6 @@
           ) ;pi-cfg-merge
         ) ;let*
       ) ;let*
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

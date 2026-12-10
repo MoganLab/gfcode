@@ -202,6 +202,12 @@
                (error 'pi-arg-error (string-append arg " requires a path value"))
              ) ;if
             ) ;
+            ((or (string=? arg "-w") (string=? arg "--add-dir"))
+             (if next-arg
+               (values 'add-dirs next-arg 2)
+               (error 'pi-arg-error (string-append arg " requires a directory value"))
+             ) ;if
+            ) ;
             ((string=? arg "--no-skills") (values 'no-skills #t 1))
             ((string=? arg "--no-guard") (values 'no-guard #t 1))
             ((string=? arg "--bash") (values 'gfsh #f 1))
@@ -223,6 +229,11 @@
            ((eq? key 'skill-paths)
             (let ((cur (pi-args-ref res 'skill-paths '())))
               (values (cddr args) (pi-args-set res 'skill-paths (append cur (list val))))
+            ) ;let
+           ) ;
+           ((eq? key 'add-dirs)
+            (let ((cur (pi-args-ref res 'add-dirs '())))
+              (values (cddr args) (pi-args-set res 'add-dirs (append cur (list val))))
             ) ;let
            ) ;
            ((and key (= consumed 1)) (values (cdr args) (pi-args-set res key val)))
