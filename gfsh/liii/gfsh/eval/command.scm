@@ -176,6 +176,7 @@
           ) ;eval-command
          ) ;
          ((exit) (eval-exit expanded-args))
+         (([) (eval-bracket-test expanded-args opts))
          ((true noop) 0)
          ((false) 1)
          (else
@@ -185,6 +186,31 @@
          ) ;else
         ) ;case
       ) ;let
+    ) ;define
+
+    ;; `[` 内建：bash 中 `[` 是 test 命令的别名，`]` 只是末尾必填的
+    ;; 装饰参数。去掉末尾 `]` 后把剩余参数转交给 test 命令执行，行为与
+    ;; test 完全对齐。Windows 上没有独立 `[` 二进制，故以 builtin 形式实现。
+    ;; - 末尾非 `]`：对齐 bash，报 `[: missing `]'`，退出码 2。
+    ;; - test 本体不存在时由 eval-external-command 的 not-found 机制处理
+    ;;   （scoop 表已登记 test → uutils-coreutils，提示一键安装）。
+    ;; - 转交时透传 opts，重定向等与普通外部命令一致。
+    (define (eval-bracket-test expanded-args opts)
+      (cond ((null? expanded-args) (sh-error-display "gfsh: [: missing `]'") 2)
+            ((not
+               (and (string? (car (reverse expanded-args)))
+                 (string=? (car (reverse expanded-args)) "]")
+               ) ;and
+             ) ;not
+             (sh-error-display "gfsh: [: missing `]'")
+             2
+            ) ;
+            (else
+              (let ((test-args (reverse (cdr (reverse expanded-args)))))
+                (eval-external-command (cons (sh-resolve-command-head "test") test-args) opts)
+              ) ;let
+            ) ;else
+      ) ;cond
     ) ;define
 
     ;; 前缀赋值 KEY=VAL 拆为 ("KEY" . "VAL")；非赋值返回 #f。
