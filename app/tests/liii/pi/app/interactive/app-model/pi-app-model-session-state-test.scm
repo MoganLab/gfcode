@@ -133,7 +133,7 @@
 (let* ((models
          (append %test-models
            (list (list (cons 'provider "all-in-one")
-                   (cons 'id "coding-fast")
+                   (cons 'id "fast")
                    (cons 'name "快速")
                    (cons 'reasoning #t)
                  ) ;list
@@ -151,15 +151,15 @@
             ) ;make-pi-app
        ) ;app
       ) ;
-  (pi-app-submit! app "/model coding-fast")
+  (pi-app-submit! app "/model fast")
   (check (pi-app-provider app) => "all-in-one")
-  (check (pi-app-model app) => "coding-fast")
+  (check (pi-app-model app) => "fast")
   ;; all-in-one 不写 session_state/model_change 条目
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
   ;; 但仍发布运行时选择快照，供 Worker 请求前应用
   (check (chan-try-recv! (pi-app-request-selection-chan app) #f)
     =>
-    '("all-in-one" "coding-fast" #f #f)
+    '("all-in-one" "fast" #f #f)
   ) ;check
 ) ;let*
 

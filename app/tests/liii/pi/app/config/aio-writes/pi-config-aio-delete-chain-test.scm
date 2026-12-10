@@ -41,12 +41,10 @@
 (path-mkdir TMP-DIR :parents #t :exist-ok #t)
 
 (let ((st (pi-config-state (path->string TMP-DIR) :env '())))
-  (let* ((r (pi-config-aio-delete-chain st "coding-fast"))
-         (writes (cdr (assoc "writes" r)))
-        ) ;
+  (let* ((r (pi-config-aio-delete-chain st "fast")) (writes (cdr (assoc "writes" r))))
     (check (cdr (assoc "ok" r)) => #t)
-    (check (string-contains? (cdar writes) "\"coding-fast\"") => #f)
-    (check (string-contains? (cdar writes) "\"coding-high-quality\"") => #t)
+    (check (string-contains? (cdar writes) "\"fast\"") => #f)
+    (check (string-contains? (cdar writes) "\"best\"") => #t)
   ) ;let*
   (check (cdr (assoc "ok" (pi-config-aio-delete-chain st "missing"))) => #f)
 ) ;let

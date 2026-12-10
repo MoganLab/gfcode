@@ -82,8 +82,8 @@
      ) ;
   (check (pair? out) => #t)
   (check (string-contains? (car out) "chains · 2") => #t)
-  (check (string-contains? (car out) "nodes · coding-fast") => #t)
-  (check (string-contains? (car out) "preview · coding-fast") => #t)
+  (check (string-contains? (car out) "nodes · fast") => #t)
+  (check (string-contains? (car out) "preview · fast") => #t)
 ) ;let
 
 (check-report)

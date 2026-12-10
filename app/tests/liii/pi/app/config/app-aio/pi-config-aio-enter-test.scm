@@ -56,12 +56,9 @@
        (msg (pi-config-aio-enter st '((tab . 1) (chain . 1) (node . 0))))
        (settings (path-read-text (path-join TMP-DIR "settings.json")))
       ) ;
-  (check (string-contains? msg "all-in-one/coding-high-quality") => #t)
+  (check (string-contains? msg "all-in-one/best") => #t)
   (check (string-contains? settings "\"defaultProvider\": \"all-in-one\"") => #t)
-  (check (string-contains? settings "\"defaultModel\": \"coding-high-quality\"")
-    =>
-    #t
-  ) ;check
+  (check (string-contains? settings "\"defaultModel\": \"best\"") => #t)
 ) ;let*
 
 (rmtree (path->string TMP-DIR))

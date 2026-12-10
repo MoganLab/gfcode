@@ -50,9 +50,8 @@
 (check (length (find-provider-models "all-in-one")) => 2)
 
 ;; 验证关键模型存在
-(check-true (has-model? (find-provider-models "all-in-one") "coding-fast"))
-(check-true (has-model? (find-provider-models "all-in-one") "coding-high-quality")
-) ;check-true
+(check-true (has-model? (find-provider-models "all-in-one") "fast"))
+(check-true (has-model? (find-provider-models "all-in-one") "best"))
 (check-true (has-model? (find-provider-models "anthropic") "claude-opus-5-5"))
 (check-true (has-model? (find-provider-models "deepseek") "deepseek-flash"))
 (check-true (has-model? (find-provider-models "deepseek") "deepseek-v4-pro"))

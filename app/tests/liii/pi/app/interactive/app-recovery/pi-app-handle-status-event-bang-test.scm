@@ -47,10 +47,10 @@
 
 ;; 1. wait 后连续 tick 只维护一张卡片，文本更新为最新剩余秒数
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
-  (pi-app-handle-status-event! app '(recovery_wait "coding-fast" 5000))
+  (pi-app-handle-status-event! app '(recovery_wait "fast" 5000))
   (check (length (pi-app-chat app)) => 1)
   (check-true (string-contains? (chat-text app) "5s"))
-  (pi-app-handle-status-event! app '(recovery_tick "coding-fast" 3000))
+  (pi-app-handle-status-event! app '(recovery_tick "fast" 3000))
   (check (length (pi-app-chat app)) => 1)
   (check-true (string-contains? (chat-text app) "3s"))
   (check-false (string-contains? (chat-text app) "5s"))
@@ -58,16 +58,16 @@
 
 ;; 2. recovery_retry 改写同一张卡片
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
-  (pi-app-handle-status-event! app '(recovery_wait "coding-fast" 5000))
-  (pi-app-handle-status-event! app '(recovery_retry "coding-fast"))
+  (pi-app-handle-status-event! app '(recovery_wait "fast" 5000))
+  (pi-app-handle-status-event! app '(recovery_retry "fast"))
   (check (length (pi-app-chat app)) => 1)
   (check-true (string-contains? (chat-text app) "Retrying all-in-one chain"))
 ) ;let
 
 ;; 3. recovery_end 成功：卡片保留最终文案并释放引用
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
-  (pi-app-handle-status-event! app '(recovery_wait "coding-fast" 5000))
-  (pi-app-handle-status-event! app '(recovery_end "coding-fast" success))
+  (pi-app-handle-status-event! app '(recovery_wait "fast" 5000))
+  (pi-app-handle-status-event! app '(recovery_end "fast" success))
   (check (length (pi-app-chat app)) => 1)
   (check-true (string-contains? (chat-text app) "recovered"))
   (check-false (pi-app-recovery-card app))
@@ -75,8 +75,8 @@
 
 ;; 4. recovery_end 超时：卡片给出结束原因
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
-  (pi-app-handle-status-event! app '(recovery_wait "coding-fast" 2000))
-  (pi-app-handle-status-event! app '(recovery_end "coding-fast" timeout))
+  (pi-app-handle-status-event! app '(recovery_wait "fast" 2000))
+  (pi-app-handle-status-event! app '(recovery_end "fast" timeout))
   (check-true (string-contains? (chat-text app) "timeout"))
 ) ;let
 

@@ -202,7 +202,7 @@
   (check (string-contains text-p "all-in-one") => #t)
   (check (string-contains text-a "[all-in-one]") => #t)
   (check (string-contains text-a "chains · 2") => #t)
-  (check (string-contains text-a "nodes · coding-fast") => #t)
+  (check (string-contains text-a "nodes · fast") => #t)
   (check (string-contains text-a "node #1") => #t)
 ) ;let
 

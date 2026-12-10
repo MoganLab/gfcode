@@ -101,7 +101,7 @@
   ) ;path-write-text
   ;; 首节点持续 429，备用节点正常返回
   (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
-    "{\"provider\":\"all-in-one\",\"continuous\":false,\"probeTimeout\":5,\"retryInterval\":60,\"chains\":[{\"id\":\"coding-fast\",\"nodes\":[{\"provider\":\"google\",\"model\":\"429-always\"},{\"provider\":\"google\",\"model\":\"ok-model\"}]}]}"
+    "{\"provider\":\"all-in-one\",\"continuous\":false,\"probeTimeout\":5,\"retryInterval\":60,\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"google\",\"model\":\"429-always\"},{\"provider\":\"google\",\"model\":\"ok-model\"}]}]}"
   ) ;path-write-text
   (when settings-json
     (path-write-text (path->string (path-join TMP-DIR "settings.json"))
@@ -113,7 +113,7 @@
 (define (make-config)
   (list (cons 'provider "all-in-one")
     (cons 'provider-api "all-in-one")
-    (cons 'model-id "coding-fast")
+    (cons 'model-id "fast")
     (cons 'api-key #f)
     (cons 'config-dir TMP-DIR)
     (cons 'tools '())

@@ -64,7 +64,7 @@
 ) ;let*
 
 ;; 2. slot-picker 三级选择：先选 provider，再选 model（支持思考时进入 pick-thinking），最后确认写入
-(let* ((m0 (pi-config-aio-modal-slot-picker st "coding-fast"))
+(let* ((m0 (pi-config-aio-modal-slot-picker st "fast"))
        (r1 (pi-config-aio-modal-step st m0 'enter))
        (m1 (cdr (assoc 'modal r1)))
        (r2 (pi-config-aio-modal-step st m1 'enter))
@@ -89,7 +89,7 @@
 ) ;let*
 
 ;; 3. thinking-picker 调整已有槽位思考强度
-(let* ((m0 (pi-config-aio-modal-thinking-picker "coding-fast" 0 "google"
+(let* ((m0 (pi-config-aio-modal-thinking-picker "fast" 0 "google"
              "gemini-3.8-flash" "medium"
            ) ;pi-config-aio-modal-thinking-picker
        ) ;m0

@@ -39,7 +39,7 @@
 (let* ((app (make-pi-app
               :terminal       (make-virtual-terminal :width 80 :height 24)
               :provider       "all-in-one"
-              :model          "coding-fast"
+              :model          "fast"
               :thinking-level "high"
               :available-thinking-levels '("high")
               :thinking-level-explicit   #t
@@ -47,7 +47,7 @@
        ) ;app
        (payload (%pi-app-job-payload app "cli explicit"))
       ) ;
-  (check payload => '("cli explicit" "high" "all-in-one" "coding-fast" #t))
+  (check payload => '("cli explicit" "high" "all-in-one" "fast" #t))
 ) ;let*
 
 (check-report)

@@ -63,7 +63,7 @@
 ;; 切换 thinking 等级后，页脚立即用用户所选等级占位，
 ;; 下一次请求回报 active_node 时替换为节点收敛后的实际值
 (let* ((f (make-pi-footer
-            :model             "coding-fast"
+            :model             "fast"
             :provider          "all-in-one"
             :thinking-level    "low"
             :supports-thinking #t
@@ -93,7 +93,7 @@
 ;; 尚无实际节点时切换等级：页脚保持 all-in-one/<chain-id>，
 ;; 不凭空编造节点后缀，等首次请求回报后再显示
 (let* ((f (make-pi-footer
-            :model             "coding-fast"
+            :model             "fast"
             :provider          "all-in-one"
             :thinking-level    "low"
             :supports-thinking #t
@@ -104,7 +104,7 @@
        ) ;render
       ) ;
   (pi-footer-set-thinking-level! f "high")
-  (check (string-contains? (render) "all-in-one/coding-fast") => #t)
+  (check (string-contains? (render) "all-in-one/fast") => #t)
   (check-false (string-contains? (render) "->"))
   (pi-footer-set-active-node! f '("google" "gemini-3.8-flash" "high" 1048576 #t))
   (check (string-contains? (render) "-> (google) gemini-3.8-flash • high")
@@ -116,7 +116,7 @@
 ;; 切换瞬间显示用户所选等级；请求返回后显示节点收敛后的实际值。
 ;; 节点最高只支持 high：切换 max 时先显示 max，请求后回到 high
 (let* ((f (make-pi-footer
-            :model             "coding-fast"
+            :model             "fast"
             :provider          "all-in-one"
             :thinking-level    "medium"
             :supports-thinking #t
@@ -139,7 +139,7 @@
 
 ;; 节点不支持思考：切换瞬间显示所选等级，请求返回后隐藏等级后缀
 (let* ((f (make-pi-footer
-            :model             "coding-fast"
+            :model             "fast"
             :provider          "all-in-one"
             :thinking-level    "low"
             :supports-thinking #t

@@ -135,8 +135,8 @@
   ) ;for-each
   (check (pi-config-run dir :terminal vt :env '()) => 'chat)
   (let ((aio-json (path-read-text (path-join dir "all-in-one.json"))))
-    (check (string-contains? aio-json "\"coding-fast\"") => #f)
-    (check (string-contains? aio-json "\"coding-high-quality\"") => #t)
+    (check (string-contains? aio-json "\"fast\"") => #f)
+    (check (string-contains? aio-json "\"best\"") => #t)
   ) ;let
   (rmtree dir)
 ) ;let

@@ -99,7 +99,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "调度链 ID（即伪模型 ID，如 coding-fast、coding-high-quality）"
+          "description": "调度链 ID（即伪模型 ID，如 fast、best）"
         },
         "name": {
           "type": "string",
@@ -159,7 +159,7 @@
       "probeTimeout": 8,
       "chains": [
         {
-          "id": "coding-fast",
+          "id": "fast",
           "name": "快速",
           "nodes": [
             {

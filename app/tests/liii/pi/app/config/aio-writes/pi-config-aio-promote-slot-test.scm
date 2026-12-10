@@ -44,12 +44,12 @@
 
 (let ((st (pi-config-state (path->string TMP-DIR) :env '())))
   ;; 1. 第 0 个已是首位
-  (let ((r0 (pi-config-aio-promote-slot st "coding-fast" 0)))
+  (let ((r0 (pi-config-aio-promote-slot st "fast" 0)))
     (check (cdr (assoc "ok" r0)) => #t)
     (check (cdr (assoc "writes" r0)) => '())
   ) ;let
   ;; 2. 把第 2 个槽位（index 1: minimax-cn）置顶到首位
-  (let* ((r1 (pi-config-aio-promote-slot st "coding-fast" 1))
+  (let* ((r1 (pi-config-aio-promote-slot st "fast" 1))
          (writes (cdr (assoc "writes" r1)))
          (parsed (string->json (cdar writes)))
          (c0 (vector-ref (cdr (assoc "chains" parsed)) 0))
@@ -61,10 +61,7 @@
     (check (cdr (assoc "provider" (vector-ref nodes 2))) => "deepseek")
   ) ;let*
   ;; 3. 越界拒绝
-  (check (cdr (assoc "ok" (pi-config-aio-promote-slot st "coding-fast" 99)))
-    =>
-    #f
-  ) ;check
+  (check (cdr (assoc "ok" (pi-config-aio-promote-slot st "fast" 99))) => #f)
 ) ;let
 
 (rmtree (path->string TMP-DIR))

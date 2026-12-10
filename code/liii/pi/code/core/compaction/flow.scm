@@ -166,12 +166,6 @@
                    (and chain-id
                      (or
                        (find (lambda (c) (equal? (chain-def-id c) chain-id)) chains)
-                       (and (or (equal? chain-id "coding-deep") (equal? chain-id "coding-high-level"))
-                         (find (lambda (c) (equal? (chain-def-id c) "coding-high-quality")) chains)
-                       ) ;and
-                       (and (equal? chain-id "coding-fast-cheap")
-                         (find (lambda (c) (equal? (chain-def-id c) "coding-fast")) chains)
-                       ) ;and
                        (find (lambda (c) (equal? (chain-def-id c) chain-id)) default-chains)
                      ) ;or
                    ) ;and

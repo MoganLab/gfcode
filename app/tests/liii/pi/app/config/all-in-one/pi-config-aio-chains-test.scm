@@ -42,8 +42,8 @@
        (chains (pi-config-aio-chains aio))
       ) ;
   (check (length chains) => 2)
-  (check (cdr (assoc "id" (car chains))) => "coding-fast")
-  (check (cdr (assoc "id" (cadr chains))) => "coding-high-quality")
+  (check (cdr (assoc "id" (car chains))) => "fast")
+  (check (cdr (assoc "id" (cadr chains))) => "best")
 ) ;let*
 
 (check (pi-config-aio-chains '()) => '())

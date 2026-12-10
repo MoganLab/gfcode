@@ -12,7 +12,7 @@
 ;; 返回值
 ;; ----
 ;; list?
-;; 包含 coding-fast 与 coding-high-quality 内置伪模型配置信息的关联列表。
+;; 包含 fast 与 best 内置伪模型配置信息的关联列表。
 
 (import (liii check) (liii pi ai providers all-in-one))
 

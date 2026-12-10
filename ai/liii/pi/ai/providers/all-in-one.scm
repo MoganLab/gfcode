@@ -12,13 +12,13 @@
     (define PI_ALL_IN_ONE_PROVIDER '((api . "all-in-one") (envKeys)))
 
     (define PI_ALL_IN_ONE_BUILTIN_MODELS
-      '((("id" . "coding-fast")
+      '((("id" . "fast")
          ("name" . "快速")
          ("contextWindow" . 1000000)
          ("maxTokens" . 65536)
          ("reasoning" . #t)
          ("input" "text"))
-        (("id" . "coding-high-quality")
+        (("id" . "best")
          ("name" . "高质量")
          ("contextWindow" . 1000000)
          ("maxTokens" . 131072)

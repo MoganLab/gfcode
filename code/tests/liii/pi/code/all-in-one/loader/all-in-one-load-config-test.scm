@@ -68,7 +68,7 @@
 (check (all-in-one-load-config TMP-DIR) => #f)
 
 ;; 6. 完整配置加载与默认值回退
-(%write-cfg "\n{\n  \"provider\": \"all-in-one\",\n  \"name\": \"测试高可用总线\",\n  \"continuous\": false,\n  \"maxWaitMs\": 120000,\n  \"retryIntervalMs\": 5000,\n  \"probeTimeoutMs\": 3000,\n  \"chains\": [\n    {\n      \"id\": \"coding-deep\",\n      \"name\": \"深度链\",\n      \"nodes\": [\n        {\"provider\": \"kimi1\", \"model\": \"kimi-k3\", \"thinkingLevel\": \"high\"},\n        {\"provider\": \"deepseek1\", \"model\": \"deepseek-chat\"}\n      ]\n    },\n    {\n      \"id\": \"coding-fast\",\n      \"nodes\": [\n        {\"provider\": \"minimax\", \"model\": \"MiniMax-M2\", \"thinkingLevel\": \"low\"}\n      ]\n    }\n  ]\n}\n"
+(%write-cfg "\n{\n  \"provider\": \"all-in-one\",\n  \"name\": \"测试高可用总线\",\n  \"continuous\": false,\n  \"maxWaitMs\": 120000,\n  \"retryIntervalMs\": 5000,\n  \"probeTimeoutMs\": 3000,\n  \"chains\": [\n    {\n      \"id\": \"coding-deep\",\n      \"name\": \"深度链\",\n      \"nodes\": [\n        {\"provider\": \"kimi1\", \"model\": \"kimi-k3\", \"thinkingLevel\": \"high\"},\n        {\"provider\": \"deepseek1\", \"model\": \"deepseek-chat\"}\n      ]\n    },\n    {\n      \"id\": \"fast\",\n      \"nodes\": [\n        {\"provider\": \"minimax\", \"model\": \"MiniMax-M2\", \"thinkingLevel\": \"low\"}\n      ]\n    }\n  ]\n}\n"
 ) ;%write-cfg
 
 (let ((cfg (all-in-one-load-config TMP-DIR)))
@@ -98,8 +98,8 @@
     ) ;let
     ;; 链 2 (缺省 name 使用 id)
     (let ((c2 (cadr chains)))
-      (check (chain-def-id c2) => "coding-fast")
-      (check (chain-def-name c2) => "coding-fast")
+      (check (chain-def-id c2) => "fast")
+      (check (chain-def-name c2) => "fast")
       (let ((nodes (chain-def-nodes c2)))
         (check (length nodes) => 1)
         (let ((n1 (car nodes)))

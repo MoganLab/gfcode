@@ -12,7 +12,7 @@
 ;; 返回值
 ;; ----
 ;; list of <chain-def>
-;; 固定两条链：coding-fast（快速）与 coding-high-quality（高质量）。
+;; 固定两条链：fast（快速）与 best（高质量）。
 ;;
 ;; 说明
 ;; ----
@@ -43,7 +43,7 @@
   (check (length chains) => 2)
 
   ;; 链 1：快速推进链 google -> minimax-cn -> deepseek
-  (check (chain-def-id fast) => "coding-fast")
+  (check (chain-def-id fast) => "fast")
   (check (chain-def-name fast) => "快速")
   (check (map node-tuple (chain-def-nodes fast))
     =>
@@ -53,7 +53,7 @@
   ) ;check
 
   ;; 链 2：高质攻坚链 kimi-coding -> zai-coding-cn
-  (check (chain-def-id quality) => "coding-high-quality")
+  (check (chain-def-id quality) => "best")
   (check (chain-def-name quality) => "高质量")
   (check (map node-tuple (chain-def-nodes quality))
     =>

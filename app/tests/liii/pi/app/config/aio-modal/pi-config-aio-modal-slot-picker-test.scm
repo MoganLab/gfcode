@@ -41,10 +41,10 @@
 (path-write-text (path-join TMP-DIR "models" "providers.json") "[\"google\"]")
 
 (let* ((st (pi-config-state (path->string TMP-DIR) :env '()))
-       (m (pi-config-aio-modal-slot-picker st "coding-fast"))
+       (m (pi-config-aio-modal-slot-picker st "fast"))
       ) ;
   (check (cdr (assoc 'mode m)) => 'pick-provider)
-  (check (cdr (assoc 'chain-id m)) => "coding-fast")
+  (check (cdr (assoc 'chain-id m)) => "fast")
   (check (length (cdr (assoc 'targets m))) => 1)
 ) ;let*
 

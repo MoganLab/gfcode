@@ -46,7 +46,7 @@
     (check (cdr (assoc "ok" r0)) => #f)
   ) ;let
   ;; 2. 重复 id 拒绝
-  (let ((r1 (pi-config-aio-add-chain st "coding-fast")))
+  (let ((r1 (pi-config-aio-add-chain st "fast")))
     (check (cdr (assoc "ok" r1)) => #f)
   ) ;let
   ;; 3. 新 id 成功生成 all-in-one.json 写入计划

@@ -27,13 +27,13 @@
 
 (check-set-mode! 'report-failed)
 
-(let ((m (pi-config-aio-modal-thinking-picker "coding-fast" 0 "google"
+(let ((m (pi-config-aio-modal-thinking-picker "fast" 0 "google"
            "gemini-3.8-flash" "high"
          ) ;pi-config-aio-modal-thinking-picker
       ) ;m
      ) ;
   (check (cdr (assoc 'mode m)) => 'pick-slot-thinking)
-  (check (cdr (assoc 'chain-id m)) => "coding-fast")
+  (check (cdr (assoc 'chain-id m)) => "fast")
   (check (cdr (assoc 't-idx m)) => 4)
 ) ;let
 

@@ -320,8 +320,8 @@
   (let ((screen (string-join (virtual-terminal-screen vt) "\n")))
     (check (string-contains screen "[all-in-one]") => #t)
     (check (string-contains screen "chains · 2") => #t)
-    (check (string-contains screen "coding-fast") => #t)
-    (check (string-contains screen "nodes · coding-fast") => #t)
+    (check (string-contains screen "fast") => #t)
+    (check (string-contains screen "nodes · fast") => #t)
     (check (string-contains screen "google/gemini-3.8-flash") => #t)
     (check (string-contains screen "node #1") => #t)
   ) ;let

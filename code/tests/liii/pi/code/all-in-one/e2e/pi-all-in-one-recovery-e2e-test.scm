@@ -66,7 +66,7 @@
 ;; 进程内 stub 供应商：不依赖真实 API Key，不访问公网。
 ;; continuous 打开，重试间隔 500ms，单次等待预算 5000ms。
 (path-write-text (path->string (path-join TMP-DIR "all-in-one.json"))
-  "{\"provider\":\"all-in-one\",\"continuous\":true,\"retryIntervalMs\":500,\"maxWaitMs\":5000,\"probeTimeoutMs\":1000,\"chains\":[{\"id\":\"coding-fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\",\"thinkingLevel\":\"low\"},{\"provider\":\"stub\",\"model\":\"two\",\"thinkingLevel\":\"high\"}]}]}"
+  "{\"provider\":\"all-in-one\",\"continuous\":true,\"retryIntervalMs\":500,\"maxWaitMs\":5000,\"probeTimeoutMs\":1000,\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"one\",\"thinkingLevel\":\"low\"},{\"provider\":\"stub\",\"model\":\"two\",\"thinkingLevel\":\"high\"}]}]}"
 ) ;path-write-text
 (path-write-text (path->string (path-join TMP-DIR "models" "providers.json"))
   "[\"stub\"]"
@@ -88,7 +88,7 @@
   (append opt-extra
     (list (cons 'provider "all-in-one")
       (cons 'provider-api "all-in-one")
-      (cons 'model-id "coding-fast")
+      (cons 'model-id "fast")
       (cons 'api-key #f)
       (cons 'config-dir TMP-DIR)
       (cons 'tools '())
@@ -369,7 +369,7 @@
   (check-true (file-exists? log-file))
   (let ((content (path-read-text log-file)))
     (check-true (string-contains? content "[EXHAUSTED]"))
-    (check-true (string-contains? content "coding-fast"))
+    (check-true (string-contains? content "fast"))
     (check-false (string-contains? content "Auto-Continue"))
   ) ;let
 ) ;let

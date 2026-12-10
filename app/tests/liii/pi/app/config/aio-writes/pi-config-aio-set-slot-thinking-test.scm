@@ -45,13 +45,13 @@
 (path-mkdir TMP-DIR :parents #t :exist-ok #t)
 
 (let ((st (pi-config-state (path->string TMP-DIR) :env '())))
-  (let* ((r (pi-config-aio-set-slot-thinking st "coding-fast" 0 "high"))
+  (let* ((r (pi-config-aio-set-slot-thinking st "fast" 0 "high"))
          (writes (cdr (assoc "writes" r)))
         ) ;
     (check (cdr (assoc "ok" r)) => #t)
     (check (string-contains? (cdar writes) "\"thinkingLevel\": \"high\"") => #t)
   ) ;let*
-  (check (cdr (assoc "ok" (pi-config-aio-set-slot-thinking st "coding-fast" 99 "high")))
+  (check (cdr (assoc "ok" (pi-config-aio-set-slot-thinking st "fast" 99 "high")))
     =>
     #f
   ) ;check
