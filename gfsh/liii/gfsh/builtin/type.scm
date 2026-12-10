@@ -41,7 +41,7 @@
     ) ;define
 
     (define *type-builtins*
-      '("cd" "echo" "type" "command" "true" "false" "noop" "exit" "export")
+      '("cd" "rm" "echo" "type" "command" "true" "false" "noop" "exit" "export")
     ) ;define
 
     (define (type-keyword? name)

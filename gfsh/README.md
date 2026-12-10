@@ -68,6 +68,10 @@ gfsh/
 
 ### 2\.2 核心库接口
 
+**内置 `rm [-rf] [--] 路径…`**：只移入系统回收站。目录需要 `-r`，符号链接不跟随。`-f` 忽略缺失的路径，但不忽略回收失败。处理多个路径时，已成功的条目不回滚。不要用 `/bin/rm` 等显式外部命令来验证这一行为。
+
+实现与测试均为 Scheme。macOS 使用 `/usr/bin/trash`，Linux 使用 `/usr/bin/gio trash`（Debian：`libglib2.0-bin`）。Windows 通过系统 `whoami.exe` 获取当前用户 SID，在源盘已有的 `$Recycle.Bin` 用户目录内写入原路径记录并重命名条目；不支持网络共享、未初始化或不可写的回收站。后端不可用时返回错误，不尝试永久删除。
+
 使用时导入 `(liii gfsh eval)`：
 
 ```scheme

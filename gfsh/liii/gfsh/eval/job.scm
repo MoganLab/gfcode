@@ -27,6 +27,7 @@
     (srfi srfi-1)
     (liii subprocess)
     (liii gfsh resolve)
+    (liii gfsh builtin rm)
     (liii gfsh eval expand)
     (liii gfsh eval redirect)
   ) ;import
@@ -53,6 +54,9 @@
       (reap-bg-processes!)
       (let ((full-cmd
               (cond
+               ((and (pair? cmd) (eq? (car cmd) 'rm))
+                (rm-worker-command (expand-arg-list (cdr cmd) ev))
+               ) ;
                ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
                 (cons (sh-resolve-command-head (symbol->string (car cmd)))
                   (expand-arg-list (cdr cmd) ev)

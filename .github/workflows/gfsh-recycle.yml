@@ -1,0 +1,28 @@
+name: gfsh recycle
+on:
+  pull_request:
+    paths:
+      - 'gfsh/**'
+      - '.github/workflows/gfsh-recycle.yml'
+jobs:
+  recycle:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Goldfish on Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://github.com/MoganLab/goldfish/releases/download/v18.11.76/goldfish-scheme-x86_64-v18.11.76.deb -o /tmp/goldfish.deb
+          sudo apt-get install -y /tmp/goldfish.deb libglib2.0-bin
+      - name: Install Goldfish on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL https://github.com/MoganLab/goldfish/releases/download/v18.11.76/goldfish-scheme-x64-v18.11.76-win.zip -o gf.zip
+          unzip -q gf.zip -d "$RUNNER_TEMP/goldfish"
+          cygpath -w "$RUNNER_TEMP/goldfish/bin" >> "$GITHUB_PATH"
+      - run: gf test gfsh/tests/liii/gfsh/builtin/rm
+      - run: gf -I gfsh gfsh/tests/recycle-smoke.scm
