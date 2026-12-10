@@ -50,6 +50,7 @@
     %pi-app-history-count %pi-app-history-count-set! %pi-app-diff-run-set!
     %pi-app-markdown %pi-app-markdown-set! pi-app-session-dir
     pi-app-prompt-history-seeded? %pi-app-prompt-history-seeded?-set!
+    pi-app-session-file %pi-app-session-file-set!
   ) ;export
   (import (scheme base)
     (liii tui component)
@@ -103,7 +104,7 @@
         skills enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
-        prompt-history-seeded?
+        prompt-history-seeded? session-file
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -239,6 +240,10 @@
       (prompt-history-seeded? pi-app-prompt-history-seeded?
         %pi-app-prompt-history-seeded?-set!
       ) ;prompt-history-seeded?
+      ;; 退出统计用的当前会话文件路径：--resume/显式 session-file 启动时由
+      ;; make-pi-app 设置，/resume 切换后由 session_resumed 事件更新；
+      ;; 新建/--continue 启动时为 #f，退出时回退到 session-dir 内最新文件
+      (session-file pi-app-session-file %pi-app-session-file-set!)
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

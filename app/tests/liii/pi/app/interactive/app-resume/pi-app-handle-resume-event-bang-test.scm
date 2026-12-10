@@ -69,6 +69,7 @@
     "msg-1" #f "2026-11-04T08:00:01.000Z"
   ) ;save-session-message!
   (pi-app-handle-resume-event! app (list 'session_resumed file "ResumedDemo" #f))
+  (check (pi-app-session-file app) => file)
   (check (pi-session-token-stats-cache-read (pi-app-tokens app)) => 900)
   (check (pi-session-token-stats-input (pi-app-tokens app)) => 100)
   ;; 恢复的会话按最后一条 assistant usage 换算上下文占比（1020/1000000）

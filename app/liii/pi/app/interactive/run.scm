@@ -31,6 +31,7 @@
     (liii pi app interactive session-selector)
     (liii pi app interactive app-completion)
     (liii pi app interactive common)
+    (liii pi app interactive exit-summary)
   ) ;import
   (begin
 
@@ -374,6 +375,7 @@
               (catch #t (lambda () (terminal-exit-alt-screen! term)) (lambda (tag . args) #f))
               (%pi-app-active-selector-set! app #f)
               (pi-app-print-transcript! app)
+              (pi-app-print-exit-summary! app term)
               (terminal-write term "\x1b;[?2004l\r\n")
               (terminal-set-paste-mode! #f)
               (terminal-show-cursor! term)

@@ -29,7 +29,7 @@
 (check-set-mode! 'report-failed)
 
 (define SESSION-FILE
-  (path->string (path-join (path-temp-dir) "pi-session-stats-test.jsonl"))
+  (path->string (path-join (path-temp-dir) "pi-session-stats-format-test.jsonl"))
 ) ;define
 
 (when (file-exists? SESSION-FILE)
