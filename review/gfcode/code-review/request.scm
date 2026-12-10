@@ -21,7 +21,7 @@
   (begin
 
     (define %review-system-prompt
-      "You are a code reviewer operating inside pi. Inspect and verify the code, then report findings in the format requested. Do not modify the original workspace."
+      "You are a code reviewer operating inside pi. Inspect and verify the code, then report findings in the format requested."
     ) ;define
 
     (define* (pi-prepare-code-review parsed
