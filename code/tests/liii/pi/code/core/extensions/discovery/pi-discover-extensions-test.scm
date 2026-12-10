@@ -324,4 +324,53 @@
   (rmtree (path->string sandbox) #t)
 ) ;let*
 
+;; 8. --no-guard 置位后，discovery 过滤掉内置 guard 扩展，
+;;    其它扩展不受影响。guard 入口固定为 (gfcode guard index)。
+(let* ((root (path-join (path-temp-dir) "pi-discover-no-guard"))
+       (ext-dir (path-join root "gfcode" "guard"))
+       (other-dir (path-join root "gfcode" "other-ext"))
+       (index-file (path-join ext-dir "index.scm"))
+       (saved-load-path *load-path*)
+      ) ;
+  (path-mkdir ext-dir :parents #t :exist-ok #t)
+  (path-mkdir other-dir :parents #t :exist-ok #t)
+  (path-write-text index-file
+    (string-append "(define-library (gfcode guard index)\n"
+      "  (import (scheme base)) (export extension)\n"
+      "  (begin (define (extension api) \"guard\"))))\n"
+    ) ;string-append
+  ) ;path-write-text
+  (path-write-text (path-join other-dir "index.scm")
+    (string-append "(define-library (gfcode other-ext index)\n"
+      "  (import (scheme base)) (export extension)\n"
+      "  (begin (define (extension api) \"other-ext\"))))\n"
+    ) ;string-append
+  ) ;path-write-text
+  (set! *load-path* (cons (path->string root) *load-path*))
+  ;; 默认：guard 扩展被发现。
+  (let* ((entries (pi-discover-extensions :cwd (path->string (path-temp-dir))))
+         (found
+           (find (lambda (e) (equal? (%entry-name e) '(gfcode guard index))) entries)
+         ) ;found
+        ) ;
+    (check-true (and found #t))
+  ) ;let*
+  ;; 置位 --no-guard：guard 被过滤，其它扩展仍被发现。
+  (pi-disable-guard!)
+  (let* ((entries (pi-discover-extensions :cwd (path->string (path-temp-dir))))
+         (guard-found
+           (find (lambda (e) (equal? (%entry-name e) '(gfcode guard index))) entries)
+         ) ;guard-found
+         (other-found
+           (find (lambda (e) (equal? (%entry-name e) '(gfcode other-ext index))) entries)
+         ) ;other-found
+        ) ;
+    (check-true (pi-guard-disabled?))
+    (check-false (and guard-found #t))
+    (check-true (and other-found #t))
+  ) ;let*
+  (set! *load-path* saved-load-path)
+  (rmtree (path->string root) #t)
+) ;let*
+
 (check-report)

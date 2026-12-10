@@ -14,11 +14,36 @@
     (liii sort)
     (liii pi code core tools read)
   ) ;import
-  (export pi-scan-extension-dir
-    pi-discover-extensions
-    pi-default-builtin-extensions-dir
+  (export pi-scan-extension-dir pi-discover-extensions
+    pi-default-builtin-extensions-dir pi-disable-guard! pi-guard-disabled?
   ) ;export
   (begin
+
+    ;; --no-guard 开关：置位后 discovery 直接过滤掉内置 guard 扩展，
+    ;; guard 不注册 tool_call 监听器，也就没有任何 guard 规则生效。
+    ;;
+    ;; TUI 的 agent 跑在 go 起的独立 worker 会话，主会话的全局变量对 worker
+    ;; 不可见；故除进程内 flag 外还写环境变量 PI_NO_GUARD，worker 重新 import
+    ;; 本库时经 get-environment-variable 感知同一开关，保证两种模式一致。
+    (define *guard-disabled* #f)
+
+    (define (%guard-env-disabled?)
+      (let ((v (get-environment-variable "PI_NO_GUARD")))
+        (and (string? v)
+          (not (string-null? (string-trim-both v)))
+          (not (string=? v "0"))
+        ) ;and
+      ) ;let
+    ) ;define
+
+    (define (pi-disable-guard!)
+      (set! *guard-disabled* #t)
+      (putenv "PI_NO_GUARD" "1")
+    ) ;define
+
+    (define (pi-guard-disabled?)
+      (or *guard-disabled* (%guard-env-disabled?))
+    ) ;define
 
     ;; 源码树内的扩展候选目录：除 .gf/gfcode 外，各 domain 根下的
     ;; gfcode/ 目录（如 review/gfcode、web-search/gfcode）
@@ -248,6 +273,19 @@
       ) ;let
     ) ;define
 
+    ;; guard 扩展入口固定为 (gfcode guard index)，key 为 "guard/index"。
+    (define (%guard-extension? entry)
+      (let ((name
+              (cond
+               ((pair? entry) (cond ((assq 'name entry) => cdr) (else #f)))
+               (else #f)
+              ) ;cond
+            ) ;name
+           ) ;
+        (equal? name '(gfcode guard index))
+      ) ;let
+    ) ;define
+
     (define (%protected-extension? key protected-names)
       (let loop
         ((rest protected-names))
@@ -366,7 +404,10 @@
                             ) ;%merge-extension-layer
              ) ;project-layer
             ) ;
-        project-layer
+        (if (pi-guard-disabled?)
+          (filter (lambda (entry) (not (%guard-extension? entry))) project-layer)
+          project-layer
+        ) ;if
       ) ;let*
     ) ;define
 
