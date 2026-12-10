@@ -13,9 +13,7 @@
     (gfcode guard policy)
     (gfcode guard types)
   ) ;import
-  (export sh-guard-check-bash sh-guard-check-tool-call
-    sh-guard-check-tool-call-with-policy sh-guard-decision-reason
-  ) ;export
+  (export sh-guard-check-bash sh-guard-check-tool-call sh-guard-decision-reason)
   (begin
 
     (define (error-message key args)
@@ -137,26 +135,21 @@
       ) ;let
     ) ;define
 
-    ;; 显式 policy 版本：供临时叠加层在每次工具调用时换用策略快照。
-    (define (sh-guard-check-tool-call-with-policy cwd policy)
-      (lambda (payload)
-        (catch #t
-          (lambda () (check-payload payload cwd policy))
-          (lambda (key . args)
-            (list 'block
-              (string-append "Guard internal error; execution blocked: "
-                (error-message key args)
-              ) ;string-append
-            ) ;list
-          ) ;lambda
-        ) ;catch
-      ) ;lambda
-    ) ;define
-
     (define (sh-guard-check-tool-call cwd . opt-paths)
-      (sh-guard-check-tool-call-with-policy cwd
-        (apply sh-guard-load-policy cwd opt-paths)
-      ) ;sh-guard-check-tool-call-with-policy
+      (let ((policy (apply sh-guard-load-policy cwd opt-paths)))
+        (lambda (payload)
+          (catch #t
+            (lambda () (check-payload payload cwd policy))
+            (lambda (key . args)
+              (list 'block
+                (string-append "Guard internal error; execution blocked: "
+                  (error-message key args)
+                ) ;string-append
+              ) ;list
+            ) ;lambda
+          ) ;catch
+        ) ;lambda
+      ) ;let
     ) ;define
 
   ) ;begin

@@ -22,7 +22,6 @@
 ```scheme
 (sh-guard-check-tool-call cwd) ; => procedure?
 (sh-guard-check-tool-call cwd builtin-path user-path project-path)
-(sh-guard-check-tool-call-with-policy cwd policy) ; => procedure?
 ```
 
 先加载 cwd 对应的策略快照，再返回接收 tool\_call payload 的监听器：
@@ -33,8 +32,6 @@
 - 返回 block 后，统一工具执行管线不会调用真实执行器。
 
 三个显式配置路径参数用于测试隔离。监听器持有加载时的 policy，不重复注册扩展事件。
-
-`sh-guard-check-tool-call-with-policy` 不读配置文件，直接使用给定 policy 快照（等价于 `sh-guard-check-tool-call` 的加载步骤被外部接管），供临时叠加层在每次工具调用时换用策略。
 
 ## 3\. sh-guard-decision-reason
 
