@@ -218,14 +218,28 @@
                 ) ;
             (if assign
               (loop (cdr rem) (cons assign envs))
-              (let ((cmd-sym (string->symbol expanded))
-                    (sub-args (cdr rem))
-                    (opts2
-                      (if (null? envs) opts (append opts (list :env (reverse envs))))
-                    ) ;opts2
-                   ) ;
-                (eval-simple-command cmd-sym sub-args opts2 ev)
-              ) ;let
+              (cond
+                ;; env 自身的终止性选项（--version/-V/--help/-h）：env 打印
+                ;; 版本/帮助后直接退出，不执行子命令。gfsh 的 env 只实现了
+                ;; KEY=VAL 前缀赋值形式，无法重现这些选项，故派生真实 env 二
+                ;; 进制，让用户看到与系统 env 一致的输出。用全量展开后的原始
+                ;; 参数派生，避免前缀赋值被误当作子命令。
+                ((member expanded '("--version" "-V" "--help" "-h"))
+                 (eval-external-command (cons (sh-resolve-command-head "env") (expand-arg-list args ev))
+                   opts
+                 ) ;eval-external-command
+                ) ;
+                (else
+                  (let ((cmd-sym (string->symbol expanded))
+                        (sub-args (cdr rem))
+                        (opts2
+                          (if (null? envs) opts (append opts (list :env (reverse envs))))
+                        ) ;opts2
+                       ) ;
+                    (eval-simple-command cmd-sym sub-args opts2 ev)
+                  ) ;let
+                ) ;else
+              ) ;cond
             ) ;if
           ) ;let*
         ) ;if
