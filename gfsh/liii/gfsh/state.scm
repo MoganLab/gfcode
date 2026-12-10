@@ -17,11 +17,24 @@
 (define-library (liii gfsh state)
   (import (scheme base) (scheme char) (liii os) (liii string))
   (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
-    sh-msys-suggest
+    sh-msys-suggest sh-last-status sh-set-last-status!
   ) ;export
   (begin
 
     (define *sh-variables* '())
+
+    ;; $? 保存上一条已执行命令的退出码（bash 特殊参数）。
+    ;; 全局单值，不做子 shell/命令替换作用域隔离（gfsh 不支持子 shell；
+    ;; 命令替换进入时继承外层值，内部命令正常更新，与 bash 可观测行为一致）。
+    (define *sh-last-status* 0)
+
+    (define (sh-last-status)
+      *sh-last-status*
+    ) ;define
+
+    (define (sh-set-last-status! code)
+      (set! *sh-last-status* (modulo code 256))
+    ) ;define
 
     (define (var-char? c)
       (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_))
@@ -67,17 +80,23 @@
       (unless (string? key)
         (error 'value-error "gfsh: 变量名必须是字符串" key)
       ) ;unless
-      (let ((local (assoc key *sh-variables*)))
-        (if local
-          (cdr local)
-          (let ((value (getenv key)))
-            (if value
-              value
-              (error 'value-error (string-append "gfsh: " key ": unbound variable") key)
+      (cond
+        ;; $? 取上一条命令退出码，不走 getenv（环境里无此变量）。
+        ((string=? key "?") (number->string *sh-last-status*))
+        (else
+          (let ((local (assoc key *sh-variables*)))
+            (if local
+              (cdr local)
+              (let ((value (getenv key)))
+                (if value
+                  value
+                  (error 'value-error (string-append "gfsh: " key ": unbound variable") key)
+                ) ;if
+              ) ;let
             ) ;if
           ) ;let
-        ) ;if
-      ) ;let
+        ) ;else
+      ) ;cond
     ) ;define
 
     ;; 波浪号展开：~ 在执行阶段按平台取 home 变量，

@@ -128,6 +128,14 @@
                  ) ;and
                  (unsupported-default-value-error! str (+ pos 1) len)
                 ) ;
+                ((and (char=? (string-ref str pos) #\$)
+                   (< (+ pos 1) len)
+                   (char=? (string-ref str (+ pos 1)) #\?)
+                 ) ;and
+                 ;; $? 是 bash 特殊参数（上一条命令退出码），单字符名，
+                 ;; 不走 find-var-end（? 不是 var-char 会停在 ? 前得到空名）。
+                 (loop (+ pos 2) (cons (list 'sh-ref "?") acc))
+                ) ;
                 ((char=? (string-ref str pos) #\$)
                  (let* ((end-p (find-var-end str (+ pos 1) len))
                         (var-name (substring str (+ pos 1) end-p))
