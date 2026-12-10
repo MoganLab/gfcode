@@ -95,12 +95,11 @@
   =>
   "git"
 ) ;check
-;; env 终止性选项（--version/-V/--help/-h）：env 打印后直接退出，
-;; 不执行任何子命令，因此 guard 无可执行的子命令可分析，返回空调用。
+;; env 终止性选项（--version/--help）：env 打印后直接退出，不执行任何
+;; 子命令，因此 guard 无可执行的子命令可分析，返回空调用。只认跨实现
+;; （GNU/uutils）通用的长形式，短形式 -V/-h 在 GNU env 上不存在。
 (check (sh-guard-walk (bash->sh-stem "env --version")) => '())
-(check (sh-guard-walk (bash->sh-stem "env -V")) => '())
 (check (sh-guard-walk (bash->sh-stem "env --help")) => '())
-(check (sh-guard-walk (bash->sh-stem "env -h")) => '())
 ;; 终止性选项后的子命令同样不会被执行，应被忽略。
 (check (sh-guard-walk (bash->sh-stem "env --version git status")) => '())
 ;; 终止性选项不影响随后作为子命令的正常解析（git --version）。

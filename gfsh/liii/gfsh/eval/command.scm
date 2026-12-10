@@ -202,6 +202,34 @@
     ;; spec 4.5：KEY=VAL cmd 的前缀赋值是 cmd 的临时环境变量，
     ;; 经 :env 选项传给子进程，不污染宿主环境。
     ;; 赋值值先展开（FOO=$BAR），再收集到 :env。ev 为公开 sh-stem-eval。
+    ;; env 自身的终止性选项：env 打印版本/帮助后直接退出，不执行子命令。
+    ;; gfsh 的 env 只实现了 KEY=VAL 前缀赋值形式，无法重现这些选项，故派生真实
+    ;; env 二进制，让用户看到与系统 env 一致的输出。只认跨实现（GNU/uutils）
+    ;; 通用的长形式 --version/--help，短形式 -V/-h 在 GNU env 上不存在。
+    (define (env-terminating-option? word)
+      (member word '("--version" "--help"))
+    ) ;define
+
+    ;; env 遇到终止性选项时：用全量展开后的原始参数派生给真实 env，
+    ;; 避免前缀赋值被误当作子命令环境。
+    (define (eval-env-terminating args opts ev)
+      (eval-external-command (cons (sh-resolve-command-head "env") (expand-arg-list args ev))
+        opts
+      ) ;eval-external-command
+    ) ;define
+
+    ;; env 遇到首个非赋值项是子命令时：在临时环境上执行该子命令。
+    (define (eval-env-subcommand expanded rem envs opts ev)
+      (let ((cmd-sym (string->symbol expanded))
+            (sub-args (cdr rem))
+            (opts2
+              (if (null? envs) opts (append opts (list :env (reverse envs))))
+            ) ;opts2
+           ) ;
+        (eval-simple-command cmd-sym sub-args opts2 ev)
+      ) ;let
+    ) ;define
+
     (define (eval-env-command args opts ev)
       (let loop
         ((rem args) (envs '()))
@@ -216,31 +244,10 @@
                  ) ;expanded
                  (assign (parse-env-assignment expanded))
                 ) ;
-            (if assign
-              (loop (cdr rem) (cons assign envs))
-              (cond
-                ;; env 自身的终止性选项（--version/-V/--help/-h）：env 打印
-                ;; 版本/帮助后直接退出，不执行子命令。gfsh 的 env 只实现了
-                ;; KEY=VAL 前缀赋值形式，无法重现这些选项，故派生真实 env 二
-                ;; 进制，让用户看到与系统 env 一致的输出。用全量展开后的原始
-                ;; 参数派生，避免前缀赋值被误当作子命令。
-                ((member expanded '("--version" "-V" "--help" "-h"))
-                 (eval-external-command (cons (sh-resolve-command-head "env") (expand-arg-list args ev))
-                   opts
-                 ) ;eval-external-command
-                ) ;
-                (else
-                  (let ((cmd-sym (string->symbol expanded))
-                        (sub-args (cdr rem))
-                        (opts2
-                          (if (null? envs) opts (append opts (list :env (reverse envs))))
-                        ) ;opts2
-                       ) ;
-                    (eval-simple-command cmd-sym sub-args opts2 ev)
-                  ) ;let
-                ) ;else
-              ) ;cond
-            ) ;if
+            (cond (assign (loop (cdr rem) (cons assign envs)))
+                  ((env-terminating-option? expanded) (eval-env-terminating args opts ev))
+                  (else (eval-env-subcommand expanded rem envs opts ev))
+            ) ;cond
           ) ;let*
         ) ;if
       ) ;let
