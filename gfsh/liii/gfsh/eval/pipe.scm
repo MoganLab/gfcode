@@ -50,6 +50,12 @@
       ) ;if
     ) ;define
 
+    ;; env 的终止性选项：派生真实 env 二进制打印版本/帮助。只认跨实现
+    ;; （GNU/uutils）通用的长形式 --version/--help（同 eval-env-command）。
+    (define (env-terminating-option? word)
+      (member word '("--version" "--help"))
+    ) ;define
+
     ;; 展开管道成员：返回 (管道级 . 该级重定向opts)。管道级为命令 list
     ;; （简单命令，由 eval-pipe-stage 交给 %run-values）或 stem 节点
     ;; （sh-group 分组，由 eval-pipe-stage 在本进程求值）。
@@ -59,23 +65,34 @@
     ;; 而非在展开阶段抛难读的 unknown arg expansion node。
     ;; KEY=VAL 前缀拆为 :env，命令与其余参数继续按普通管道级展开。
     ;; 与 eval-env-command 一致，临时环境只传给当前子进程。
+    ;; 裸 env（无参数）与终止选项（--version/--help）派生真实 env 二进制，
+    ;; 由其打印环境/版本（POSIX 规定无参数 env 打印当前环境）。
     (define (env-pipe-member->stage args ev)
       (let loop
         ((rem args) (envs '()))
         (if (null? rem)
-          (error 'value-error "gfsh: 管道成员缺少命令" args)
+          ;; 无子命令：派生真实 env 打印当前环境（含已收集的临时环境）。
+          (cons (stage-argv "env" '()) (list :env (reverse envs)))
           (let* ((expanded (sh-expand-arg (car rem) (lambda (cmd) (eval-cmd-for-output cmd ev))))
                  (idx (string-index expanded #\=))
                  (assign (and idx (> idx 0)))
                 ) ;
-            (if assign
-              (loop (cdr rem)
-                (cons (cons (substring expanded 0 idx) (substring expanded (+ idx 1))) envs)
-              ) ;loop
-              (cons (stage-argv expanded (expand-arg-list (cdr rem) ev))
-                (list :env (reverse envs))
-              ) ;cons
-            ) ;if
+            (cond
+              (assign
+                (loop (cdr rem)
+                  (cons (cons (substring expanded 0 idx) (substring expanded (+ idx 1))) envs)
+                ) ;loop
+              ) ;assign
+              ((env-terminating-option? expanded)
+               ;; 终止选项：把整条 env（含已收集赋值）派生给真实 env 二进制。
+               (cons (stage-argv "env" (expand-arg-list args ev)) (list :env (reverse envs)))
+              ) ;
+              (else
+                (cons (stage-argv expanded (expand-arg-list (cdr rem) ev))
+                  (list :env (reverse envs))
+                ) ;cons
+              ) ;else
+            ) ;cond
           ) ;let*
         ) ;if
       ) ;let

@@ -55,6 +55,14 @@
   (for-each (lambda (f) (when (file-exists? f) (delete-file f))) files)
 ) ;define
 
+;; 字符串是否含某字符（避免引入 srfi-13 依赖）。
+(define (has-char? s ch)
+  (let loop ((i 0))
+    (cond ((= i (string-length s)) #f)
+          ((char=? (string-ref s i) ch) #t)
+          (else (loop (+ i 1)))))
+) ;define
+
 ;; 透传 stdin 到 stdout 的下游命令（内存管道逐级串联的观察点）。
 
 (define pass-through
@@ -344,6 +352,22 @@
     (check (member "env-value" lines) => '("env-value"))
     (check (pair? (member "merged" lines)) => #t)
   ) ;let
+  (cleanup-files (list out))
+) ;let
+
+;; 裸 env | cmd：无参数 env 按 POSIX 打印当前环境，派生真实 env 二进制，
+;; 输出经管道喂给下游。原缺陷在 env 无参数时报「管道成员缺少命令」。
+(let ((out "gfsh_pipe_bare_env_out.txt"))
+  (cleanup-files (list out))
+  (check (sh-stem-eval (bash->sh-stem
+                        (string-append "env | python3 -c \""
+                          "import sys; open('" out "','w').write(sys.stdin.read())\"")))
+    =>
+    0) ;check
+  (let ((lines (read-lines-if-exists out)))
+    ;; 环境非空，且每行均为 KEY=VAL 形式（含 =）。
+    (check (> (length lines) 0) => #t)
+    (check (every (lambda (ln) (has-char? ln #\=)) lines) => #t))
   (cleanup-files (list out))
 ) ;let
 
