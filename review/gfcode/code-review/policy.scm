@@ -9,9 +9,7 @@
 ;; edit / write”两条内置规则，窗口结束后自动恢复。
 
 (define-library (gfcode code-review policy)
-  (import (scheme base)
-    (gfcode guard overlay)
-  ) ;import
+  (import (scheme base) (gfcode guard overlay))
   (export pi-review-with-guard-policy)
   (begin
 

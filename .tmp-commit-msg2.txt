@@ -1,0 +1,4 @@
+[1421] guard: 叠加层测试文件改用 -bang- 命名并补 review 格式化
+
+- overlay 的 push/pop 测试文件重命名为 sh-guard-*-bang-test.scm，满足 unit-test 规则
+- gf fmt review：modes.scm / policy.scm / policy 测试文件

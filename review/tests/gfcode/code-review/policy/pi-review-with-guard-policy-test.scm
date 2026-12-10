@@ -32,8 +32,7 @@
 (check (sh-guard-overlay-rule-ids) => '())
 
 ;; 窗口内恰好叠加两条只读规则。
-(check
-  (pi-review-with-guard-policy (lambda () (sh-guard-overlay-rule-ids)))
+(check (pi-review-with-guard-policy (lambda () (sh-guard-overlay-rule-ids)))
   =>
   readonly-ids
 ) ;check
@@ -43,8 +42,7 @@
 
 ;; 异常路径同样恢复。
 (check-catch 'review-policy-test-error
-  (pi-review-with-guard-policy
-    (lambda () (error 'review-policy-test-error "boom"))
+  (pi-review-with-guard-policy (lambda () (error 'review-policy-test-error "boom"))
   ) ;pi-review-with-guard-policy
 ) ;check-catch
 (check (sh-guard-overlay-rule-ids) => '())
