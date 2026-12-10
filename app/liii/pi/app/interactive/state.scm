@@ -7,50 +7,135 @@
 ;; <pi-app> 状态层：record 定义与全部字段访问器/修改器集中导出，
 ;; 供 app（构造与调度）、render（渲染）等子模块共同使用，避免循环依赖
 (define-library (liii pi app interactive state)
-  (export %make-pi-app pi-app? pi-app-term %pi-app-term pi-app-screen
-    %pi-app-doc %pi-app-chat %pi-app-pending-box pi-app-editor
-    %pi-app-extension-ui %pi-app-editor-set! %pi-app-footer pi-app-queue
-    %pi-app-handler pi-app-active-selector %pi-app-active-selector-set!
-    pi-app-slash-command-menu pi-app-completion-menu %pi-app-completion
-    %pi-app-completion-set! pi-app-completion-cwd pi-app-completion-query
-    %pi-app-completion-jobs pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan
-    pi-app-working pi-app-thinking-level %pi-app-thinking-level-set!
-    pi-app-supports-thinking? pi-app-available-thinking-levels
-    pi-app-default-thinking-level %pi-app-default-thinking-level-set!
-    %pi-app-on-save-thinking-level pi-app-model-thinking-levels
-    %pi-app-model-thinking-levels-set! pi-app-bash-mode? %pi-app-bash-mode?-set!
-    pi-app-tools-expanded? %pi-app-tools-expanded?-set! %pi-app-bash-cards
-    %pi-app-bash-cards-set! %pi-app-tool-cards %pi-app-tool-cards-set!
-    pi-app-thinking-card %pi-app-thinking-card-set! pi-app-assistant-card
-    %pi-app-assistant-card-set! pi-app-bash-jobs-chan pi-app-bash-abort-chan
-    %pi-app-bash-handler %pi-app-record-sink pi-app-session-name
-    %pi-app-session-name-set! %pi-editor-top-border pi-app-provider
-    %pi-app-provider-set! pi-app-model %pi-app-model-set! pi-app-models
-    %pi-app-models-set! %pi-app-default-model %pi-app-default-model-set!
-    %pi-app-on-save-model %pi-app-supports-thinking?-set!
-    %pi-app-available-thinking-levels-set! pi-app-resume-sessions
-    %pi-app-resume-sessions-set! pi-app-no-session? pi-app-scroll-view
-    pi-app-wheel-accelerator pi-app-steering-chan pi-app-follow-up-chan
-    %pi-app-steering-pending %pi-app-steering-pending-set!
-    %pi-app-follow-up-pending %pi-app-follow-up-pending-set!
-    pi-app-hide-thinking? %pi-app-hide-thinking?-set!
-    %pi-app-on-save-hide-thinking pi-app-selection %pi-app-selection-set!
-    pi-app-selection-set! pi-app-selection-clear! pi-app-selection-active?
-    pi-app-flash! pi-app-flash-message pi-app-flash-tick! pi-app-flash-clear!
-    pi-app-tokens %pi-app-tokens-set! pi-app-rendered-frame
-    %pi-app-rendered-frame-set! pi-app-dock-length %pi-app-dock-length-set!
-    pi-app-working-border-row %pi-app-working-border-row-set! pi-app-skills
-    pi-app-enable-skill-commands? pi-app-scroll-hint-rect
-    %pi-app-scroll-hint-rect-set! pi-app-thinking-level-explicit?
-    %pi-app-thinking-level-explicit?-set! pi-app-recovery-card
-    %pi-app-recovery-card-set! pi-app-tool-timer-last-tick
-    %pi-app-tool-timer-last-tick-set! pi-app-tool-timer-last-tick-set!
-    pi-app-request-selection-chan pi-app-exit-requested?
-    %pi-app-exit-requested-set! %pi-app-display-jobs %pi-app-diff-run
-    %pi-app-history-count %pi-app-history-count-set! %pi-app-diff-run-set!
-    %pi-app-markdown %pi-app-markdown-set! pi-app-session-dir
-    pi-app-prompt-history-seeded? %pi-app-prompt-history-seeded?-set!
-    pi-app-session-file %pi-app-session-file-set!
+  (export %make-pi-app
+    pi-app?
+    pi-app-term
+    %pi-app-term
+    pi-app-screen
+    %pi-app-doc
+    %pi-app-chat
+    %pi-app-pending-box
+    pi-app-editor
+    %pi-app-extension-ui
+    %pi-app-editor-set!
+    %pi-app-footer
+    pi-app-queue
+    %pi-app-handler
+    pi-app-active-selector
+    %pi-app-active-selector-set!
+    pi-app-slash-command-menu
+    pi-app-completion-menu
+    %pi-app-completion
+    %pi-app-completion-set!
+    pi-app-completion-cwd
+    pi-app-completion-query
+    %pi-app-completion-jobs
+    pi-app-jobs-chan
+    pi-app-event-chan
+    pi-app-abort-chan
+    pi-app-working
+    pi-app-thinking-level
+    %pi-app-thinking-level-set!
+    pi-app-supports-thinking?
+    pi-app-available-thinking-levels
+    pi-app-default-thinking-level
+    %pi-app-default-thinking-level-set!
+    %pi-app-on-save-thinking-level
+    pi-app-model-thinking-levels
+    %pi-app-model-thinking-levels-set!
+    pi-app-bash-mode?
+    %pi-app-bash-mode?-set!
+    pi-app-tools-expanded?
+    %pi-app-tools-expanded?-set!
+    %pi-app-bash-cards
+    %pi-app-bash-cards-set!
+    %pi-app-tool-cards
+    %pi-app-tool-cards-set!
+    pi-app-thinking-card
+    %pi-app-thinking-card-set!
+    pi-app-assistant-card
+    %pi-app-assistant-card-set!
+    pi-app-bash-jobs-chan
+    pi-app-bash-abort-chan
+    %pi-app-bash-handler
+    %pi-app-record-sink
+    pi-app-session-name
+    %pi-app-session-name-set!
+    %pi-editor-top-border
+    pi-app-provider
+    %pi-app-provider-set!
+    pi-app-model
+    %pi-app-model-set!
+    pi-app-models
+    %pi-app-models-set!
+    %pi-app-default-model
+    %pi-app-default-model-set!
+    %pi-app-on-save-model
+    %pi-app-supports-thinking?-set!
+    %pi-app-available-thinking-levels-set!
+    pi-app-resume-sessions
+    %pi-app-resume-sessions-set!
+    pi-app-no-session?
+    pi-app-scroll-view
+    pi-app-wheel-accelerator
+    pi-app-steering-chan
+    pi-app-follow-up-chan
+    %pi-app-steering-pending
+    %pi-app-steering-pending-set!
+    %pi-app-follow-up-pending
+    %pi-app-follow-up-pending-set!
+    pi-app-hide-thinking?
+    %pi-app-hide-thinking?-set!
+    %pi-app-on-save-hide-thinking
+    pi-app-selection
+    %pi-app-selection-set!
+    pi-app-selection-set!
+    pi-app-selection-clear!
+    pi-app-selection-active?
+    pi-app-flash!
+    pi-app-flash-message
+    pi-app-flash-tick!
+    pi-app-flash-clear!
+    pi-app-tokens
+    %pi-app-tokens-set!
+    pi-app-rendered-frame
+    %pi-app-rendered-frame-set!
+    pi-app-dock-length
+    %pi-app-dock-length-set!
+    pi-app-working-border-row
+    %pi-app-working-border-row-set!
+    pi-app-skills
+    pi-app-enable-skill-commands?
+    pi-app-scroll-hint-rect
+    %pi-app-scroll-hint-rect-set!
+    pi-app-thinking-level-explicit?
+    %pi-app-thinking-level-explicit?-set!
+    pi-app-recovery-card
+    %pi-app-recovery-card-set!
+    pi-app-tool-timer-last-tick
+    %pi-app-tool-timer-last-tick-set!
+    pi-app-tool-timer-last-tick-set!
+    pi-app-request-selection-chan
+    pi-app-exit-requested?
+    %pi-app-exit-requested-set!
+    %pi-app-display-jobs
+    %pi-app-diff-run
+    %pi-app-history-count
+    %pi-app-history-count-set!
+    %pi-app-diff-run-set!
+    %pi-app-markdown
+    %pi-app-markdown-set!
+    pi-app-session-dir
+    pi-app-prompt-history-seeded?
+    %pi-app-prompt-history-seeded?-set!
+    pi-app-session-file
+    %pi-app-session-file-set!
+    ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
+    %make-browser-login-state
+    browser-login-state?
+    browser-login-state-id
+    browser-login-state-on-close
+    browser-login-state-on-url
   ) ;export
   (import (scheme base)
     (liii tui component)
@@ -59,12 +144,27 @@
   ) ;import
   (begin
 
+    ;; browser-login 选择器的 component-data 承载结构：
+    ;; 旧实现是裸 (list 'browser-login id on-close on-url)，靠 caddr/list-ref 取值，
+    ;; guard 只挡 (pair? data) 时会越界；改用命名 record + 类型谓词消除位置索引风险。
+    (define-record-type <browser-login-state>
+      (%make-browser-login-state id on-close on-url)
+      browser-login-state?
+      (id browser-login-state-id)
+      (on-close browser-login-state-on-close)
+      (on-url browser-login-state-on-url)
+    ) ;define-record-type
+
     (define (%pi-app-active-selector-set! app selector)
       (let* ((old (pi-app-active-selector app))
              (data (and (component? old) (component-data old)))
             ) ;
-        (when (and (not (eq? old selector)) (pair? data) (eq? (car data) 'browser-login))
-          ((caddr data))
+        (when (and (not (eq? old selector))
+                (pair? data)
+                (eq? (car data) 'browser-login)
+                (browser-login-state? (cadr data))
+              ) ;and
+          ((browser-login-state-on-close (cadr data)))
         ) ;when
       ) ;let*
       ((%pi-app-completion-jobs app) 'cancel)
