@@ -148,6 +148,8 @@
     pi-scan-extension-dir
     pi-discover-extensions
     pi-default-builtin-extensions-dir
+    pi-disable-guard!
+    pi-guard-disabled?
     pi-load-extension
     pi-load-extensions
     pi-load-results-success-count

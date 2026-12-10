@@ -14,11 +14,22 @@
     (liii sort)
     (liii pi code core tools read)
   ) ;import
-  (export pi-scan-extension-dir
-    pi-discover-extensions
-    pi-default-builtin-extensions-dir
+  (export pi-scan-extension-dir pi-discover-extensions
+    pi-default-builtin-extensions-dir pi-disable-guard! pi-guard-disabled?
   ) ;export
   (begin
+
+    ;; --no-guard 开关：置位后 discovery 直接过滤掉内置 guard 扩展，
+    ;; guard 不注册 tool_call 监听器，也就没有任何 guard 规则生效。
+    (define *guard-disabled* #f)
+
+    (define (pi-disable-guard!)
+      (set! *guard-disabled* #t)
+    ) ;define
+
+    (define (pi-guard-disabled?)
+      *guard-disabled*
+    ) ;define
 
     ;; 源码树内的扩展候选目录：除 .gf/gfcode 外，各 domain 根下的
     ;; gfcode/ 目录（如 review/gfcode、web-search/gfcode）
@@ -248,6 +259,19 @@
       ) ;let
     ) ;define
 
+    ;; guard 扩展入口固定为 (gfcode guard index)，key 为 "guard/index"。
+    (define (%guard-extension? entry)
+      (let ((name
+              (cond
+               ((pair? entry) (cond ((assq 'name entry) => cdr) (else #f)))
+               (else #f)
+              ) ;cond
+            ) ;name
+           ) ;
+        (equal? name '(gfcode guard index))
+      ) ;let
+    ) ;define
+
     (define (%protected-extension? key protected-names)
       (let loop
         ((rest protected-names))
@@ -366,7 +390,10 @@
                             ) ;%merge-extension-layer
              ) ;project-layer
             ) ;
-        project-layer
+        (if *guard-disabled*
+          (filter (lambda (entry) (not (%guard-extension? entry))) project-layer)
+          project-layer
+        ) ;if
       ) ;let*
     ) ;define
 
