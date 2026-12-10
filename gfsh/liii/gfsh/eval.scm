@@ -168,6 +168,11 @@
 
     ;; 安全检查只在公开入口（sh-stem-eval）做一次性全树扫描；
     ;; 内部递归求值不再重复检查，避免同一节点被检 O(深度) 次。
+    ;;
+    ;; 本函数是所有命令节点的唯一分派点，其返回值即为该命令的退出码。
+    ;; 在此统一回写 $?（上一条命令退出码），覆盖简单命令/内建/外部命令/
+    ;; 管道/重定向/if/for/and/or/not/赋值/后台等全部类型，与 bash 语义
+    ;; 一致（所有被执行的命令都更新 $?）。
     (define (sh-stem-eval-with-opts stem opts)
       (unless (pair? stem)
         ;; 非 pair 输入是畸形 stem（字符串/数字等），静默返回成功
@@ -175,40 +180,46 @@
         (error 'value-error "gfsh: 非法 stem 节点（需为命令列表）" stem)
       ) ;unless
       (let ((op (car stem)) (args (cdr stem)))
-        (case op
-         ((noop) 0)
-         ((sh-seq sh-group) (eval-seq args opts))
-         ((sh-and) (eval-and args opts))
-         ((sh-or) (eval-or args opts))
-         ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))
-         ((sh-if)
-          (if (= (sh-stem-eval-with-opts (car args) opts) 0)
-            (sh-stem-eval-with-opts (cadr args) opts)
-            (sh-stem-eval-with-opts (caddr args) opts)
-          ) ;if
-         ) ;
-         ((sh-set) (sh-var-set! (car args) (cadr args)) 0)
-         ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
-         ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
-         ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
-         ((sh-while)
-          (error 'value-error
-            "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
-          ) ;error
-         ) ;
-         ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
-         ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
-         ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
-         ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
-         ((sh-pipe) (eval-pipe-node stem opts sh-stem-eval))
-         ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
-         ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
-         ((gfsh) (eval-subshell args opts))
-         ;; gf 始终作为普通外部命令派生，不再有特殊形式语义。
-         ((gf) (eval-simple-command 'gf args opts sh-stem-eval))
-         ((env) (eval-env-command args opts sh-stem-eval))
-         (else (eval-simple-command op args opts sh-stem-eval))
-        ) ;case
+        (let ((code
+                (case op
+                 ((noop) 0)
+                 ((sh-seq sh-group) (eval-seq args opts))
+                 ((sh-and) (eval-and args opts))
+                 ((sh-or) (eval-or args opts))
+                 ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))
+                 ((sh-if)
+                  (if (= (sh-stem-eval-with-opts (car args) opts) 0)
+                    (sh-stem-eval-with-opts (cadr args) opts)
+                    (sh-stem-eval-with-opts (caddr args) opts)
+                  ) ;if
+                 ) ;
+                 ((sh-set) (sh-var-set! (car args) (cadr args)) 0)
+                 ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
+                 ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
+                 ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
+                 ((sh-while)
+                  (error 'value-error
+                    "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
+                  ) ;error
+                 ) ;
+                 ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
+                 ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
+                 ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
+                 ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
+                 ((sh-pipe) (eval-pipe-node stem opts sh-stem-eval))
+                 ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
+                 ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
+                 ((gfsh) (eval-subshell args opts))
+                 ;; gf 始终作为普通外部命令派生，不再有特殊形式语义。
+                 ((gf) (eval-simple-command 'gf args opts sh-stem-eval))
+                 ((env) (eval-env-command args opts sh-stem-eval))
+                 (else (eval-simple-command op args opts sh-stem-eval))
+                ) ;case
+              ) ;code
+             ) ;
+          (sh-set-last-status! code)
+          code
+        ) ;let
       ) ;let
     ) ;define
 

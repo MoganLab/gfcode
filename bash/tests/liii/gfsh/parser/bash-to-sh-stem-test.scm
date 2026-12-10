@@ -167,6 +167,21 @@
 ;; export 后跟非赋值 token：可读 value-error 而非 substring 原生崩溃
 (check-catch 'value-error (bash->sh-stem "export FOO"))
 (check (bash->sh-stem "echo $HOME") => '(echo (sh-ref "HOME")))
+;; $? 是 bash 特殊参数（上一条命令退出码），单字符名，
+;; 不与普通变量混同：$? 整体识别为 (sh-ref "?")。
+(check (bash->sh-stem "echo $?") => '(echo (sh-ref "?")))
+(check (bash->sh-stem "echo code=$?")
+  =>
+  '(echo (sh-concat "code=" (sh-ref "?")))
+) ;check
+(check (bash->sh-stem "echo $?$?")
+  =>
+  '(echo (sh-concat (sh-ref "?") (sh-ref "?")))
+) ;check
+(check (bash->sh-stem "echo a$?b") => '(echo (sh-concat "a" (sh-ref "?") "b")))
+;; $? 后紧跟普通字符应正确分词：$? 单独识别，后续字符为字面量
+;; （bash 实测：FOO=xyz; echo $?FOO 输出 0FOO，FOO 不是变量引用）
+(check (bash->sh-stem "echo $?FOO") => '(echo (sh-concat (sh-ref "?") "FOO")))
 ;; 默认值展开不属于 gfsh 的 bash 子集：解析阶段明确拒绝，不静默改写
 (let ((msg
         (guard

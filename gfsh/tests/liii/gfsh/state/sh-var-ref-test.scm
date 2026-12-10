@@ -38,4 +38,19 @@
 ;; 非字符串 key：可读 value-error 而非底层 get-environment-variable 错误
 (check-catch 'value-error (sh-var-ref 42))
 
+;; $? 特殊参数：取上一条命令退出码，不走 getenv（环境里无此变量）。
+;; 默认 0；sh-set-last-status! 设置后 sh-var-ref "?" 返回其字符串形式。
+(sh-set-last-status! 0)
+(check (sh-var-ref "?") => "0")
+(sh-set-last-status! 1)
+(check (sh-var-ref "?") => "1")
+(sh-set-last-status! 127)
+(check (sh-var-ref "?") => "127")
+;; 退出码按 mod 256 归一化（bash 语义：256->0、257->1）
+(sh-set-last-status! 256)
+(check (sh-var-ref "?") => "0")
+(sh-set-last-status! 257)
+(check (sh-var-ref "?") => "1")
+(sh-set-last-status! 0)
+
 (check-report)
