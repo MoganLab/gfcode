@@ -33,8 +33,6 @@
   (liii gfsh parser)
   (liii json)
   (liii os)
-  (liii path)
-  (liii shutil)
   (gfcode guard config)
   (gfcode guard policy)
   (gfcode guard types)
@@ -187,86 +185,6 @@
   =>
   'allow
 ) ;check
-
-;; 符号链接：按物理落点判定；落点不可判定（悬空链接）时 fail-closed。
-
-(define guarded
-  (policy-from-json "{\"rules\":[{\"id\":\"block.write.outside\",\"effect\":\"block\",\"priority\":10,\"tool\":\"write\",\"pathPrefix\":\".\",\"pathPrefixNegate\":true,\"reason\":\"outside blocked\"},{\"id\":\"allow.write.inside\",\"effect\":\"allow\",\"priority\":20,\"tool\":\"write\",\"pathPrefix\":\".\",\"reason\":\"inside allowed\"}]}"
-  ) ;policy-from-json
-) ;define
-
-(unless (os-windows?)
-  (let* ((root (path->string (path-join (path-temp-dir) "gf-guard-symlink")))
-         (workspace (path->string (path-join root "workspace")))
-         (copy (path->string (path-join root "copy")))
-         (outside (path->string (path-join root "outside")))
-        ) ;
-    (when (path-exists? (path root))
-      (rmtree root #t)
-    ) ;when
-    (path-mkdir workspace :parents #t :exist-ok #t)
-    (path-mkdir copy :parents #t :exist-ok #t)
-    (path-mkdir outside :parents #t :exist-ok #t)
-    (os-call (string-append "ln -s " workspace " " (path->string (path-join copy "ws-link")))
-    ) ;os-call
-    (os-call (string-append "ln -s "
-               (path->string (path-join workspace "missing.txt"))
-               " "
-               (path->string (path-join copy "dangling"))
-             ) ;string-append
-    ) ;os-call
-    (os-call (string-append "ln -s "
-               outside
-               " "
-               (path->string (path-join copy "outside-link"))
-             ) ;string-append
-    ) ;os-call
-    (let ((decide-in
-            (lambda (tool raw-path policy)
-              (sh-guard-decide-invocations (list (file-invocation tool raw-path))
-                policy
-                workspace
-              ) ;sh-guard-decide-invocations
-            ) ;lambda
-          ) ;decide-in
-         ) ;
-      ;; 经目录链接绕回工作区：物理落点在工作区内，命中“只拦工作区内”。
-      (check
-        (effect (decide-in "write"
-                  (path->string (path-join copy "ws-link" "new.txt"))
-                  inside-workspace
-                ) ;decide-in
-        ) ;effect
-        =>
-        'block
-      ) ;check
-      ;; 链接指向工作区外：物理落点在工作区外，放行。
-      (check
-        (effect (decide-in "write"
-                  (path->string (path-join copy "outside-link" "new.txt"))
-                  inside-workspace
-                ) ;decide-in
-        ) ;effect
-        =>
-        'allow
-      ) ;check
-      ;; 悬空链接：落点不可判定，block 规则命中、allow 规则不命中。
-      (check
-        (effect (decide-in "write" (path->string (path-join copy "dangling")) guarded))
-        =>
-        'block
-      ) ;check
-      ;; 可判定的普通路径仍按优先级：工作区内 allow 覆盖工作区外 block。
-      (check
-        (effect (decide-in "write" (path->string (path-join workspace "new.txt")) guarded)
-        ) ;effect
-        =>
-        'allow
-      ) ;check
-    ) ;let
-    (rmtree root #t)
-  ) ;let*
-) ;unless
 
 ;; command 缺省或取 '*' 表示任意命令。
 

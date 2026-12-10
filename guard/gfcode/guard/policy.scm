@@ -10,7 +10,6 @@
     (liii list)
     (liii os)
     (liii path)
-    (liii path stat)
     (liii string)
     (srfi srfi-13)
     (gfcode guard types)
@@ -194,52 +193,13 @@
       ) ;let
     ) ;define
 
-    ;; path-resolve 只把“已存在且可解析”的前缀解析成物理路径：悬空符号链接
-    ;; （以及 Windows 下所有符号链接）会原样留在结果里。这时写目标的真实落点
-    ;; 不可判定，必须与“确定落在前缀内/外”区分开，否则经链接绕回工作区的写入
-    ;; 会被当成工作区外放行。
-    (define (stat-of target)
-      (catch 'file-not-found-error
-        (lambda () (path-stat (path->string target)))
-        (lambda _ 'missing)
-      ) ;catch
-    ) ;define
-
-    ;; 逐级向上检查整条链路：任何一级是符号链接即说明落点尚未解析。
-    ;; path-stat 取 lstat 语义，悬空链接同样能识别为符号链接。
-    (define (link-free? target)
-      (catch #t
-        (lambda ()
-          (let loop
-            ((current target))
-            (let ((st (stat-of current)) (parent (path-parent current)))
-              (cond ((eq? st 'missing) (if (path-equals? parent current) #t (loop parent)))
-                    ((not st) #f)
-                    ((path-stat-symlink? st) #f)
-                    ((path-equals? parent current) #t)
-                    (else (loop parent))
-              ) ;cond
-            ) ;let
-          ) ;let
-        ) ;lambda
-        (lambda _ #f)
-      ) ;catch
-    ) ;define
-
-    (define (physical-path raw cwd)
-      (let ((resolved (resolve-against raw cwd)))
-        (and (link-free? resolved) resolved)
-      ) ;let
-    ) ;define
-
-    ;; 前缀是可信锚点：能物理解析就用物理路径，否则退回词法路径。
-    (define (prefix-path raw cwd)
-      (or (physical-path raw cwd) (resolve-against raw cwd))
+    (define (path-within? raw-target raw-prefix cwd)
+      (parts-prefix? (path-parts (resolve-against raw-prefix cwd))
+        (path-parts (resolve-against raw-target cwd))
+      ) ;parts-prefix?
     ) ;define
 
     ;; 规则限定了路径但 invocation 没有写目标时不命中；pathPrefixNegate 取反。
-    ;; 写目标无法物理解析时 fail-closed：带 pathPrefix 的 block 规则一律命中，
-    ;; allow 规则一律不命中。
     (define (matches-path? rule invocation cwd)
       (let ((prefix (sh-guard-rule-path-prefix rule))
             (target (invocation-field invocation 'write-target))
@@ -247,15 +207,8 @@
         (cond ((not (string? prefix)) #t)
               ((not (string? target)) #f)
               (else
-                (let ((physical (physical-path target cwd)))
-                  (if (not physical)
-                    (eq? (sh-guard-rule-effect rule) 'block)
-                    (let ((within? (parts-prefix? (path-parts (prefix-path prefix cwd)) (path-parts physical))
-                          ) ;within?
-                         ) ;
-                      (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
-                    ) ;let
-                  ) ;if
+                (let ((within? (path-within? target prefix cwd)))
+                  (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
                 ) ;let
               ) ;else
         ) ;cond

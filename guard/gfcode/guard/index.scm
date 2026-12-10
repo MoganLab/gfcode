@@ -10,8 +10,6 @@
 (define-library (gfcode guard index)
   (import (scheme base)
     (liii pi code core extensions)
-    (gfcode guard config)
-    (gfcode guard overlay)
     (gfcode guard tool-adapter)
   ) ;import
   (export extension)
@@ -19,36 +17,16 @@
 
     (define (extension api . opt-context)
       (let ((listeners '()))
-        (define (cached key build)
-          (let ((entry (assoc key listeners)))
-            (if entry
-              (cdr entry)
-              (let ((value (build)))
-                (set! listeners (cons (cons key value) listeners))
-                value
+        (define (listener-for cwd)
+          (let ((cached (assoc cwd listeners)))
+            (if cached
+              (cdr cached)
+              (let ((listener (sh-guard-check-tool-call cwd)))
+                (set! listeners (cons (cons cwd listener) listeners))
+                listener
               ) ;let
             ) ;if
           ) ;let
-        ) ;define
-
-        ;; 基础监听器：按 cwd 缓存三层 policy 快照。
-        (define (base-listener-for cwd)
-          (cached cwd
-            (lambda ()
-              (sh-guard-check-tool-call-with-policy cwd (sh-guard-load-policy cwd))
-            ) ;lambda
-          ) ;cached
-        ) ;define
-
-        ;; 叠加监听器：按 (cwd . rule-ids) 缓存，临时叠加层开启期间使用。
-        (define (overlay-listener-for cwd ids)
-          (cached (cons cwd ids)
-            (lambda ()
-              (sh-guard-check-tool-call-with-policy cwd
-                (sh-guard-overlay-policy (sh-guard-load-policy cwd))
-              ) ;sh-guard-check-tool-call-with-policy
-            ) ;lambda
-          ) ;cached
         ) ;define
 
         (define (on-tool-call payload . opt-context)
@@ -58,11 +36,8 @@
                     "."
                   ) ;if
                 ) ;cwd
-                (ids (sh-guard-overlay-rule-ids))
                ) ;
-            ((if (null? ids) (base-listener-for cwd) (overlay-listener-for cwd ids))
-             payload
-            ) ;
+            ((listener-for cwd) payload)
           ) ;let
         ) ;define
 

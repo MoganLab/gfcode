@@ -9,7 +9,6 @@
     (liii pi code cli args)
     (gfcode code-review auto)
     (gfcode code-review args)
-    (gfcode code-review policy)
     (gfcode code-review prompt)
     (gfcode code-review modes)
     (gfcode code-review result)
@@ -45,12 +44,11 @@
     ) ;define
 
     ;; 独立审查会话在抑制窗口内执行：首轮 injector 不消费
-    ;; 历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit / write）。
-    ;; dynamic-wind 保证异常/中止后两者都恢复。
+    ;; 历史编辑快照；dynamic-wind 保证异常/中止后也恢复
     (define %run-isolated
       (lambda (thunk)
         (dynamic-wind pi-code-review-injection-suppress!
-          (lambda () (pi-review-with-guard-policy thunk))
+          thunk
           pi-code-review-injection-restore!
         ) ;dynamic-wind
       ) ;lambda
@@ -77,7 +75,7 @@
             (if (review-no-files? request)
               (make-review-no-files %no-files-message #f)
               (make-review-session-request (pi-code-review-parsed parsed)
-                config
+                (pi-code-review-config config)
                 (review-session-request-prompt request)
                 (%on-finish ctx request)
                 %run-isolated

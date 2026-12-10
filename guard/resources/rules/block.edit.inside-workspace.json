@@ -1,8 +1,0 @@
-{
-  "id": "block.edit.inside-workspace",
-  "effect": "block",
-  "priority": 20,
-  "tool": "edit",
-  "pathPrefix": ".",
-  "reason": "禁止编辑当前工作区内的文件"
-}

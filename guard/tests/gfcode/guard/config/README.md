@@ -17,10 +17,6 @@
 - `block.bash.rm`：拦截 bash 的 `rm` 命令；
 - `block.edit.outside-workspace` / `block.write.outside-workspace`：拦截工作区（cwd）之外的 `edit` / `write` 工具调用。
 
-内置规则库 `resources/rules/` 另有两条**默认不启用**的规则，供宿主通过临时叠加层（`(gfcode guard overlay)`）按需引用：
-
-- `block.edit.inside-workspace` / `block.write.inside-workspace`：`pathPrefix` 取 `"."` 且不取反，拦截工作区（cwd）之内的 `edit` / `write` 工具调用（code-review 审查会话使用）。
-
 ## 2\. ruleSets 形态与 rule-id 引用
 
 ```json
@@ -122,11 +118,3 @@ JSON 的字符串数组对应 Scheme vector，经校验后转成字符串列表�
 - `sh-guard-rules-dir`：返回内置规则库目录 `<guard-root>/resources/rules`。
 - `sh-guard-user-policy-path`：返回 `<gf-get-config-dir>/guard.json`。
 - `sh-guard-project-policy-path cwd`：返回 `<cwd>/.gf/agent/guard.json`。
-
-### `sh-guard-load-rule-by-id`
-
-```scheme
-(sh-guard-load-rule-by-id rule-id) ; => sh-guard-rule?
-```
-
-到内置规则库读取并校验一条规则；rule-id 不存在、文件无法解析或字段非法时抛 `sh-guard-config-error`。ruleSets 的 rule-id 引用与临时叠加层共用该入口。
