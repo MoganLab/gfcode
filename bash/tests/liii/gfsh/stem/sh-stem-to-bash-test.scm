@@ -47,6 +47,12 @@
 (check (sh-stem->bash '(sh-not (grep "x" "f"))) => "! grep x f")
 (check (sh-stem->bash '(sh-not (true))) => "! true")
 
+;; 4.2.1 test 运算符位的 `!`/`!=` 还原时不加引号：引号化会令 bash
+;; 的 `[`/test 把它们当普通字符串参数而非运算符，破坏否定/不等语义。
+(check (sh-stem->bash '([ "!" "-z" "x" "]")) => "[ ! -z x \"]\"")
+(check (sh-stem->bash '(test "!" "-z" "x")) => "test ! -z x")
+(check (sh-stem->bash '([ "a" "!=" "b" "]")) => "[ a != b \"]\"")
+
 ;; 4.3 重定向
 (check (sh-stem->bash '(sh-out "out.txt" (git "status")))
   =>

@@ -189,6 +189,9 @@
           ) ;let
          ) ;
          ((SQUOTE) val)
+         ;; 参数位的 BANG：`[ ! -z x ]`、`test ! -f y` 等中 `!` 是
+         ;; test 的否定运算符而非命令否定，按字面量 "!" 处理。
+         ((BANG) "!")
          (else (error "expected word or string token" tok))
         ) ;case
       ) ;let

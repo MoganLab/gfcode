@@ -142,4 +142,21 @@
 ;; << 与 <<< 优先于 <(...)：<<(...) 走 heredoc 而非进程替换
 (check (tokenize-bash "cat <<(EOF)") => '((WORD "cat") (HEREDOC "")))
 
+;; `!` 仅在词首且独立（后跟空白/元字符）时是命令否定（BANG）；
+;; `!=`、`!foo` 等词首 `!` 紧跟普通字符时是普通字面量，并入 WORD。
+(check (tokenize-bash "! grep x f")
+  =>
+  '((BANG "!") (WORD "grep") (WORD "x") (WORD "f"))
+) ;check
+(check (tokenize-bash "!true") => '((WORD "!true")))
+(check (tokenize-bash "[ ! -z x ]")
+  =>
+  '((WORD "[") (BANG "!") (WORD "-z") (WORD "x") (WORD "]"))
+) ;check
+(check (tokenize-bash "[ a != b ]")
+  =>
+  '((WORD "[") (WORD "a") (WORD "!=") (WORD "b") (WORD "]"))
+) ;check
+(check (tokenize-bash "a!=b") => '((WORD "a!=b")))
+
 (check-report)
