@@ -16,7 +16,10 @@
 ;; -----
 ;; string?
 ;; 展开后的字符串；引用未定义变量时抛出 value-error，错误信息为
-;; "gfsh: KEY: unbound variable"。
+;; "gfsh: KEY: unbound variable"。进程替换节点 (sh-proc-in ...) 依赖
+;; OS 的 /dev/fd 或命名管道，自求值模式无法模拟，抛 value-error
+;; "gfsh: 进程替换 <(...) 需在真实 shell 下执行（自求值模式不支持），..."
+;; 并提示改写为临时文件方案。
 
 (import (scheme base) (liii check) (liii os) (liii gfsh state))
 
@@ -62,5 +65,13 @@
   ;; 恢复原值：原未设置则 unsetenv，避免残留空串污染后续测试
   (if orig (putenv var orig) (unsetenv var))
 ) ;let*
+
+;; 进程替换 <(...) 节点：自求值模式无法模拟 /dev/fd，报可读 value-error
+(check-catch 'value-error
+  (sh-expand-arg '(sh-proc-in (echo "a")) (lambda (cmd) ""))
+) ;check-catch
+(check-catch 'value-error
+  (sh-expand-arg '(sh-concat (sh-proc-in (echo "a")) "x") (lambda (cmd) ""))
+) ;check-catch
 
 (check-report)

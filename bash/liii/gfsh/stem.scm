@@ -59,6 +59,7 @@
          ((sh-tilde) "~")
          ((sh-concat) (apply string-append (map format-concat-item args)))
          ((sh-cmd) (string-append "$(" (sh-stem->bash (car args)) ")"))
+         ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
          (else (error "unknown arg node" node))
         ) ;case
       ) ;let

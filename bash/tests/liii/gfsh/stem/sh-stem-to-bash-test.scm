@@ -156,6 +156,27 @@
   "echo $(date)"
 ) ;check
 
+;; 进程替换 <(...) 还原为 <( ... )，内部命令按常规转回 bash
+(check
+  (sh-stem->bash '(cat (sh-proc-in (echo "hello"))))
+  =>
+  "cat <( echo hello )"
+) ;check
+(check
+  (sh-stem->bash '(diff (sh-proc-in (echo "a")) (sh-proc-in (echo "b"))))
+  =>
+  "diff <( echo a ) <( echo b )"
+) ;check
+;; 嵌套进程替换
+(check
+  (sh-stem->bash
+    '(diff (sh-proc-in (echo "a"))
+       (sh-proc-in (diff (sh-proc-in (echo "x")) (sh-proc-in (echo "y")))))
+  ) ;sh-stem->bash
+  =>
+  "diff <( echo a ) <( diff <( echo x ) <( echo y ) )"
+) ;check
+
 ;; 安全引号：内部 " $ ` \ 必须转义，不得生成额外命令/意外展开
 (check (sh-stem->bash '(echo "a\"; rm x; echo \""))
   =>

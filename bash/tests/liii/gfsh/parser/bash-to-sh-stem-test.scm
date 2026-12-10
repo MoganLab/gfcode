@@ -202,6 +202,28 @@
 (check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
 (check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
 
+;; 4.7.1 输入进程替换 <(...)：解析为 sh-proc-in 节点，内部命令递归解析
+(check (bash->sh-stem "cat <(echo hello)")
+  =>
+  '(cat (sh-proc-in (echo "hello")))
+) ;check
+;; 多个进程替换并列，经典 diff 用例
+(check (bash->sh-stem "diff <(echo a) <(echo b)")
+  =>
+  '(diff (sh-proc-in (echo "a")) (sh-proc-in (echo "b")))
+) ;check
+;; 内部可含管道、分号等复合命令
+(check (bash->sh-stem "diff <(echo a | tr a A) <(echo b)")
+  =>
+  '(diff (sh-proc-in (sh-pipe (echo "a") (tr "a" "A"))) (sh-proc-in (echo "b")))
+) ;check
+;; 嵌套进程替换
+(check (bash->sh-stem "diff <(echo a) <(diff <(echo x) <(echo y))")
+  =>
+  '(diff (sh-proc-in (echo "a"))
+     (sh-proc-in (diff (sh-proc-in (echo "x")) (sh-proc-in (echo "y")))))
+) ;check
+
 ;; 4.8 当前 shell 命令分组：保留 sh-group 边界，不隔离 cwd 或变量
 (check (bash->sh-stem "{ cd /tmp; pwd; }") => '(sh-group (cd "/tmp") (pwd)))
 (check (bash->sh-stem "{echo one;echo two;}")

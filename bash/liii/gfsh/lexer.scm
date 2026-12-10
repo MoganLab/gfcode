@@ -80,6 +80,22 @@
       ) ;let
     ) ;define
 
+    ;; 进程替换 <(...) 的右括号定位：从 '<' 后的 '(' 起算，
+    ;; 跳过配对括号（含嵌套 <(<(...)>)），返回匹配 ')' 之后的下标。
+    ;; 未闭合则抛 value-error，避免静默吞掉后续命令。
+    (define (skip-procsub-paren text pos len)
+      (let loop
+        ((p (+ pos 2)) (depth 1))
+        (cond ((>= p len) (error 'value-error "gfsh: 未闭合的进程替换 '<('"))
+              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
+              ((char=? (string-ref text p) #\))
+               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
+              ) ;
+              (else (loop (+ p 1) depth))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (skip-braced-expansion-in-word text pos len)
       (let loop
         ((p (+ pos 2)))
@@ -290,6 +306,13 @@
             ) ;
             ((and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\<))
              (read-heredoc text pos len)
+            ) ;
+            ;; 输入进程替换 <(...)：作为独立词产出 PROCSUB_IN token，
+            ;; 内部为完整命令文本（交 parser 递归解析）。
+            ((and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\())
+             (let ((end-p (skip-procsub-paren text pos len)))
+               (values (list 'PROCSUB_IN (substring text (+ pos 2) (- end-p 1))) end-p)
+             ) ;let
             ) ;
             (else (values (list 'LT "<") (+ pos 1)))
            ) ;cond

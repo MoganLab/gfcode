@@ -105,6 +105,17 @@
                  (apply string-append (map (lambda (x) (sh-expand-arg x eval-cmd-proc)) args))
                 ) ;
                 ((sh-cmd) (eval-cmd-proc (car args)))
+                ;; 进程替换 <(...) 依赖 OS 的 /dev/fd 或命名管道，
+                ;; 自求值模式无法模拟；解析与转回 bash 均支持，
+                ;; 仅此执行路径明确报错并提示替代写法。
+                ((sh-proc-in)
+                 (error 'value-error
+                   (string-append "gfsh: 进程替换 <(...) 需在真实 shell 下执行（自求值模式不支持），"
+                     "请改写为：先把子命令输出重定向到临时文件，再用文件路径作为参数，"
+                     "例如把 'diff <(cmd1) <(cmd2)' 改为 'cmd1 > \"$TMP/a\" && cmd2 > \"$TMP/b\" && diff \"$TMP/a\" \"$TMP/b\"'"
+                   ) ;string-append
+                 ) ;error
+                ) ;
                 (else (error "unknown arg expansion node" arg))
                ) ;case
              ) ;let

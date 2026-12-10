@@ -30,6 +30,14 @@
                     ) ;unless
                     (walk-node (cadr word))
                    ) ;
+                   ;; 进程替换 <(...) 内部是完整命令，需递归安全分析；
+                   ;; 其展开值是 /dev/fd/NN 这类动态路径，归为动态词。
+                   ((sh-proc-in)
+                    (unless (= (length word) 2)
+                      (analysis-error "invalid sh-proc-in node")
+                    ) ;unless
+                    (walk-node (cadr word))
+                   ) ;
                    ((sh-concat) (append-map walk-word (cdr word)))
                    (else (analysis-error "invalid dynamic word"))
              ) ;case
@@ -40,7 +48,7 @@
 
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
-            ((memq (car word) '(sh-ref sh-tilde sh-cmd)) #t)
+            ((memq (car word) '(sh-ref sh-tilde sh-cmd sh-proc-in)) #t)
             ((eq? (car word) 'sh-concat) (any dynamic-word? (cdr word)))
             (else #t)
       ) ;cond
