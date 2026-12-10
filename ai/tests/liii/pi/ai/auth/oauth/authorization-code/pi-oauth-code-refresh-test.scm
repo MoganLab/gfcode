@@ -31,6 +31,14 @@
 ) ;define
 (check-catch 'oauth-http-error (request 307 "private"))
 (check-catch 'oauth-http-error (request 401 "private"))
+(check-catch 'oauth-invalid-refresh
+  (request 400 "{\"error\":\"invalid_grant\"}")
+) ;check-catch
+(for-each (lambda (status)
+            (check-catch 'oauth-http-error (request status "{\"error\":\"invalid_grant\"}"))
+          ) ;lambda
+  '(429 500)
+) ;for-each
 (for-each (lambda (s) (check-catch 'oauth-response-error (request 200 s)))
   '("not-json" "{}"
     "{\"access_token\":\"a\",\"refresh_token\":\"r\",\"expires_in\":0}"

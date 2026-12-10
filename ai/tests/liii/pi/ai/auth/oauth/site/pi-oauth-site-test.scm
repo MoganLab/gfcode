@@ -11,21 +11,26 @@
 ;;
 ;; 返回值
 ;; ----
-;; 去尾斜杠的 HTTP(S) 地址；缺失或非法时报含文件和字段名的错误。
+;; 返回去尾斜杠的 HTTP(S) 地址；缺文件或缺键时返回 https://liiistem.cn。
+;; 显式非法地址或损坏的配置文件报 oauth-site-error。
 
 (import (liii check)
   (liii path)
   (liii tempfile)
   (liii json)
-  (liii pi code config oauth-site)
+  (liii pi ai auth oauth site)
 ) ;import
 (check-set-mode! 'report-failed)
 (with-temp-dir
   (lambda (dir)
     (let ((file (path-join dir "models/gfcode-go-cn.json")))
       (path-mkdir (path-join dir "models"))
-      (check-catch 'oauth-site-error (pi-oauth-site dir))
+      (check (pi-oauth-site dir) => "https://liiistem.cn")
       (path-write-text file "{\"models\":[{\"baseUrl\":\"https://example.org\"}]}")
+      (check (pi-oauth-site dir) => "https://liiistem.cn")
+      (path-write-text file "{\"baseUrl\":null}")
+      (check-catch 'oauth-site-error (pi-oauth-site dir))
+      (path-write-text file "{")
       (check-catch 'oauth-site-error (pi-oauth-site dir))
       (for-each
         (lambda (s)

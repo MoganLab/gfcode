@@ -162,6 +162,16 @@
     ;; ---------- provider 层字段 ----------
 
     ;; provider 文件的 baseUrl/api/headers（字段级覆盖内置值；支持 record 或 alist）
+    (define (%runtime-fields p-entry p-id)
+      (cond ((not p-entry) '())
+            ((equal? p-id "gfcode-go-cn")
+             (let ((headers (pi-provider-entry-headers p-entry)))
+               (if headers (list (cons "headers" headers)) '())
+             ) ;let
+            ) ;
+            (else (pi-user-provider-fields p-entry))
+      ) ;cond
+    ) ;define
     (define (pi-user-provider-fields p-entry)
       (let ((p-url (if (pi-provider-entry? p-entry)
                      (pi-provider-entry-base-url p-entry)
@@ -313,7 +323,7 @@
       (if (equal? p-id "all-in-one")
         (map (lambda (m) (%mark #t m)) (all-in-one-models config-dir))
         (let* ((p-entry (pi-load-provider-entry config-dir p-id))
-               (p-fields (if p-entry (pi-user-provider-fields p-entry) '()))
+               (p-fields (%runtime-fields p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
               ) ;
@@ -336,7 +346,7 @@
       (if (equal? p-id "all-in-one")
         (all-in-one-models config-dir)
         (let* ((p-entry (pi-load-provider-entry config-dir p-id))
-               (p-fields (if p-entry (pi-user-provider-fields p-entry) '()))
+               (p-fields (%runtime-fields p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
               ) ;
