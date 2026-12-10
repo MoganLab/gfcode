@@ -355,17 +355,27 @@
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
-          (pi-worker-run-extension-command-job! job
-            parsed
-            cfg
-            sfile-box
-            event-chan
-            (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
-          ) ;pi-worker-run-extension-command-job!
-          ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
-          (when trigger?
-            (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
-          ) ;when
+          (let* ((prepare (pi-worker-make-prepare-request (or eff-box (pi-make-effective-cfg-box cfg))
+                            req-sel-chan
+                            parsed
+                          ) ;pi-worker-make-prepare-request
+                 ) ;prepare
+                 ;; /review 等扩展命令复用会话内当前模型：每次请求前
+                 ;; 从 eff-box / req-sel-chan 读取最新模型，不回退到默认模型
+                 (cfg (pi-cfg-merge cfg (list (cons 'prepare-request prepare))))
+                ) ;
+            (pi-worker-run-extension-command-job! job
+              parsed
+              cfg
+              sfile-box
+              event-chan
+              (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
+            ) ;pi-worker-run-extension-command-job!
+            ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
+            (when trigger?
+              (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
+            ) ;when
+          ) ;let*
          ) ;
          (else (pi-abort-arm-chan! abort-chan #f)
            (let* ((job-cfg (%worker-job-cfg cfg job parsed))
