@@ -22,22 +22,19 @@
 (import (scheme base) (liii check) (liii path) (gfcode guard path-match))
 (check-set-mode! 'report-failed)
 
-;; 绝对路径：直接 resolve（Windows 上 "/a/b" 解析到当前盘根 C:\a\b）。
-(check (path->string (resolve-against "/a/b" "/cwd")) => "C:\\a\\b")
+;; 绝对路径：直接 resolve（跨平台，不写死盘符）。
 (check (path->string (resolve-against "/a/b" "/cwd"))
   =>
   (path->string (path-resolve (path "/a/b")))
 ) ;check
 
 ;; 相对路径：相对 base resolve。
-(check (path->string (resolve-against "x" "/cwd")) => "C:\\cwd\\x")
 (check (path->string (resolve-against "x" "/cwd"))
   =>
   (path->string (path-resolve (path-join (path "/cwd") (path "x"))))
 ) ;check
 
 ;; "." 解析为 base 自身。
-(check (path->string (resolve-against "." "/cwd")) => "C:\\cwd")
 (check (path->string (resolve-against "." "/cwd"))
   =>
   (path->string (path-resolve (path-join (path "/cwd") (path "."))))

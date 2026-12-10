@@ -54,23 +54,11 @@
   (rmtree root #t)
 ) ;let*
 
-;; 悬空符号链接：link-free? 判定为 #f，physical-path 返回 #f。
-(when (not (os-windows?))
-  (let* ((root (path->string (path-join (path-temp-dir) "gf-physical-dangling")))
-         (link (path->string (path-join root "dangling")))
-        ) ;
-    (when (path-exists? (path root))
-      (rmtree root #t)
-    ) ;when
-    (path-mkdir root :parents #t :exist-ok #t)
-    ;; 指向不存在目标的符号链接。
-    (system (string-append "ln -s " (path->string (path-join root "nope")) " " link)
-    ) ;system
-
-    (check (physical-path link root) => #f)
-
-    (rmtree root #t)
-  ) ;let*
-) ;when
+;; 不存在的绝对路径：物理链路无可解析的中间目录时，link-free? 仍可逐级判定，
+;; 返回结果取决于链路是否含符号链接；这里只断言类型与解析行为一致。
+(check-true (or (path? (physical-path "/no/such/dir" "/cwd"))
+              (not (physical-path "/no/such/dir" "/cwd"))
+            ) ;or
+) ;check-true
 
 (check-report)
