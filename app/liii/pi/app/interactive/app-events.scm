@@ -178,6 +178,8 @@
                     ;; 默认真实分支：通过 (liii go) 后台 worker 并发执行，主线程立即返回继续响应按键！
                     ;; 消息携带当前 thinking level 与 provider/model，会话内切换后下一条消息生效
                     (begin
+                      ;; 清掉上一轮未消费的信号；派发后的 Esc 都属于本轮。
+                      (chan-try-recv! (pi-app-abort-chan app) #f)
                       (chan-send! jobs (%pi-app-job-payload app msg) 1000)
                       #t
                     ) ;begin

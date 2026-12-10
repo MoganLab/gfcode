@@ -29,8 +29,6 @@
 ;; pi-assistant-message
 ;; 包含 content、stopReason 和 usage；用户中止时 stopReason 为 aborted。
 ;;
-;; 说明
-;; ----
 ;; 用户中止信号触发后，HTTP 下载被立即截断，已到达的部分内容被保留。
 
 (import (scheme base)
@@ -78,11 +76,11 @@
   ) ;if
 ) ;define
 
-;; 延迟发送 abort 信号的 worker：0.5s 后向通道发中止信号。
+;; 收到首个事件后等待服务端进入静默期，再向通道发中止信号。
 ;; 顶层 define + (go (fn ch)) 传参形式（闭包变量无法跨 go 会话传输）
 
 (define (delay-abort-signal ch)
-  (sleep 0.5)
+  (sleep 0.1)
   (chan-send! ch 'abort 0)
 ) ;define
 
@@ -160,11 +158,12 @@
   ) ;let*
 
   ;; 4. 空闲期中止：stub 发 1 个 chunk 后静默挂起 30s，模拟 LLM 思考期。
-  ;;    abort 信号晚于 chunk1 到达（0.5s 延迟），之后无新 chunk，
-  ;;    无 progress 节拍探测时只能等到 timeout（红灯）；
-  ;;    接入 :progress 后约 1s 节拍内中止并结算 aborted（绿灯）
+  ;;    从首个事件开始计时，不能等到约一秒一次的 progress 回调。
   (let* ((ch (make-chan 1))
-         (t0 (current-second))
+         (t0 #f)
+         (on-event
+           (lambda (ev) (unless t0 (set! t0 (current-jiffy)) (go (delay-abort-signal ch))))
+         ) ;on-event
          (cfg
            (list (cons 'model-id "chat-abort-hang")
              (cons 'model-meta
@@ -179,12 +178,13 @@
          (msgs (list (pi-user-message "ping")))
         ) ;
     (pi-abort-arm-chan! ch)
-    (go (delay-abort-signal ch))
-    (let ((resp (openai-request-stream cfg msgs #f '() #f 60)))
+    (let ((resp (openai-request-stream cfg msgs #f '() on-event 5)))
       (check (pi-assistant-message? resp) => #t)
       (check (pi-assistant-message-stop-reason resp) => "aborted")
     ) ;let
-    (check-true (< (- (current-second) t0) 10))
+    (check-true
+      (and t0 (< (/ (- (current-jiffy) t0) (jiffies-per-second)) 0.7))
+    ) ;check-true
     (pi-abort-reset!)
   ) ;let*
 

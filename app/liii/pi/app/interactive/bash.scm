@@ -36,6 +36,7 @@
     (liii os)
     (liii go)
     (liii subprocess)
+    (liii pi code core tools bash process)
     (liii tui)
     (liii tui component)
     (liii tui mouse)
@@ -255,17 +256,16 @@
     (define (%bash-run-abortable command timeout check-abort)
       (let* ((text "")
              (ret
-               (run-streaming-chunks (list (pi-find-bash-path) "-c" command)
-                 :cwd (getcwd)
-                 :on-chunk
+               (pi-run-command-chunks (list (pi-find-bash-path) "-c" command)
+                 (getcwd)
+                 timeout
                  (lambda (chunk)
                    (when (and (string? chunk) (not (string-null? chunk)))
                      (set! text (string-append text chunk))
                    ) ;when
                  ) ;lambda
-                 :timeout       timeout
-                 :should-abort? check-abort
-               ) ;run-streaming-chunks
+                 check-abort
+               ) ;pi-run-command-chunks
              ) ;ret
              (clean (pi-bash-clean-output text))
             ) ;

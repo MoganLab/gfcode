@@ -3,12 +3,12 @@
 ;;
 ;; 语法
 ;; ----
-;; (pi-abort-arm-chan! chan)
+;; (pi-abort-arm-chan! chan [drain?])
 ;;
 ;; 参数
 ;; ----
 ;; chan : channel
-;; 用于接收 abort 信号的通道。
+;; 用于接收 abort 信号的通道。drain? 默认真；派发前已清理的通道传假。
 ;;
 ;; 返回值
 ;; ----
@@ -33,6 +33,13 @@
   (chan-send! ch 'abort 0)
   (pi-abort-arm-chan! ch)
   (check (pi-aborted?) => #f)
+) ;let
+
+;; 在 worker 取到任务前按 Esc，不可把本轮信号当作残留丢弃。
+(let ((ch (make-chan 1)))
+  (chan-send! ch 'abort 0)
+  (pi-abort-arm-chan! ch #f)
+  (check-true (pi-aborted?))
 ) ;let
 
 (check-report)

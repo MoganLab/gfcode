@@ -84,7 +84,11 @@
     (check (editor-history-list ed) => '())
     (check (pi-queue-length queue) => 0)
     (check (%pi-app-steering-pending app) => '())
-    (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+    ;; Enter 只接受补全；busy 时 Esc 同时关闭补全并中止当前轮。
+    (check (chan-try-recv! (pi-app-abort-chan app) #f)
+      =>
+      (if (= 2 (length edits)) 'abort #f)
+    ) ;check
     (when (= 2 (length edits))
       (pi-queue-finish-task! queue)
     ) ;when

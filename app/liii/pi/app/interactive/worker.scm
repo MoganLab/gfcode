@@ -353,7 +353,7 @@
          ) ;
          ((and (pair? job) (eq? (car job) 'extension_command))
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
-          (pi-abort-arm-chan! abort-chan)
+          (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
           (pi-worker-run-extension-command-job! job
             parsed
@@ -367,7 +367,7 @@
             (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
           ) ;when
          ) ;
-         (else (pi-abort-arm-chan! abort-chan)
+         (else (pi-abort-arm-chan! abort-chan #f)
            (let* ((job-cfg (%worker-job-cfg cfg job parsed))
                   ;; /model 或 /thinking 变更由 prepare-request 在请求前读取。
                   (eff-local (or eff-box (pi-make-effective-cfg-box job-cfg)))

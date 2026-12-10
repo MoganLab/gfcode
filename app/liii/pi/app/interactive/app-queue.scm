@@ -145,13 +145,17 @@
     ;; 返回 #t
     (define (pi-app-handle-escape! app)
       (let ((q (pi-app-queue app)))
-        (if (pi-app-selection-active? app)
+        (if (and (pi-app-selection-active? app)
+              (not (pi-queue-busy? q))
+              (not (pi-app-bash-running? app))
+            ) ;and
           (begin
             (pi-app-selection-clear! app)
             (pi-app-render! app)
             #t
           ) ;begin
           (begin
+            (pi-app-selection-clear! app)
             (%pi-app-send-abort-signals! app q)
             (when (pi-queue-busy? q)
               (pi-queue-set-cancelling! q)

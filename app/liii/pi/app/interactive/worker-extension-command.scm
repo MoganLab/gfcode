@@ -14,6 +14,7 @@
     (liii string)
     (liii pi ai config runtime)
     (liii pi ai message)
+    (liii pi ai abort)
     (liii pi code cli args query)
     (liii pi code core extensions)
     (liii pi code core session-manager)
@@ -83,9 +84,12 @@
           ) ;pi-tui-send-event!
         ) ;lambda
       ) ;catch
-      (unless ((pi-cfg-ref cfg 'extension-trigger-pending? (lambda () #f)))
-        (pi-tui-send-event! event-chan '(agent_settled #f))
-      ) ;unless
+      (when
+        (or (pi-aborted?)
+          (not ((pi-cfg-ref cfg 'extension-trigger-pending? (lambda () #f))))
+        ) ;or
+        (pi-tui-send-event! event-chan (list 'agent_settled (pi-aborted?)))
+      ) ;when
     ) ;define
 
     ;; 执行命令返回的会话请求；结算回调可请求一次降级重试（review-retry）：
@@ -107,7 +111,7 @@
             ) ;response
            ) ;
         (let ((final
-                (if (review-retry? response)
+                (if (and (not (pi-aborted?)) (review-retry? response))
                   (begin
                     (pi-tui-send-event! event-chan
                       (list 'tps_report "Structured review failed; retrying with fallback prompt.")
@@ -124,23 +128,23 @@
                 ) ;if
               ) ;final
              ) ;
-          (cond
-           ((review-error? final)
-            (pi-tui-send-event! event-chan
-              (list 'extension_command_error (review-error-message final))
-            ) ;pi-tui-send-event!
-           ) ;
-           ((review-ok? final)
-            (let ((report (review-ok-report final)))
-              ;; 主会话只保留最终报告；审查提示词和工具调用不进入后续修复的上下文。
-              (persist-new-messages! sfile
-                '()
-                (list (pi-assistant-message (list (pi-text-block report))))
-              ) ;persist-new-messages!
-              (pi-tui-send-event! event-chan (list 'extension_command_report report))
-            ) ;let
-           ) ;
-           ;; 结算返回非预期类型（如 retry 再重试）：不报告，仅结算
+          (cond ((pi-aborted?) #f)
+                ((review-error? final)
+                 (pi-tui-send-event! event-chan
+                   (list 'extension_command_error (review-error-message final))
+                 ) ;pi-tui-send-event!
+                ) ;
+                ((review-ok? final)
+                 (let ((report (review-ok-report final)))
+                   ;; 主会话只保留最终报告；审查提示词和工具调用不进入后续修复的上下文。
+                   (persist-new-messages! sfile
+                     '()
+                     (list (pi-assistant-message (list (pi-text-block report))))
+                   ) ;persist-new-messages!
+                   (pi-tui-send-event! event-chan (list 'extension_command_report report))
+                 ) ;let
+                ) ;
+                ;; 结算返回非预期类型（如 retry 再重试）：不报告，仅结算
           ) ;cond
         ) ;let
       ) ;let
@@ -163,8 +167,8 @@
             (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
               (pi-cfg-set (review-session-request-config result) 'extension-context #f)
               prompt
-              (make-tui-emit event-chan)
-              on-finish
+              (make-tui-emit event-chan #f #t)
+              (lambda (msgs) (and (not (pi-aborted?)) (on-finish msgs)))
               #f
               '()
               #f

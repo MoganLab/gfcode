@@ -27,7 +27,7 @@
 ;; alist?
 ;; 本 job 结算后的 effective-cfg。
 ;; 处理 extension_command 后 pi-aborted? 恢复为 #f（标志已复位），
-;; abort-chan 中预置的残留信号被排空。
+;; 上一任务的中止标志不影响本任务。派发前清理旧通道，worker 不排空本轮信号。
 
 (import (scheme base)
   (liii check)
@@ -41,7 +41,7 @@
 
 (check-set-mode! 'report-failed)
 
-;; 预置脏状态：上一任务被中止（*aborted?* 已置位）+ 通道残留信号。
+;; 预置脏状态：上一任务被中止（*aborted?* 已置位）。
 ;; 若 extension_command 分支漏 arm，残留标志会让后续会话瞬间误判 aborted。
 (let* ((registry (make-extension-registry))
        (jobs-abort (make-chan 4))
@@ -58,8 +58,6 @@
   (pi-abort-arm-chan! jobs-abort)
   (chan-send! jobs-abort 'abort 0)
   (check-true (pi-aborted?))
-  ;; 再塞一条残留信号：arm 应将其排空，不误伤本任务
-  (chan-send! jobs-abort 'abort 0)
   (pi-worker-handle-job (list 'extension_command "/arm-probe" "")
     '()
     (list (cons 'config-dir (path->string (path-temp-dir)))

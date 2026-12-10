@@ -62,35 +62,37 @@
 
     (define (pi-app-submit-extension-command! app command args)
       (editor-set-text! (pi-app-editor app) "")
-      (cond ((pi-queue-busy? (pi-app-queue app))
-             (pi-app-flash! app
-               "Wait for the current task before running an extension command."
-             ) ;pi-app-flash!
-            ) ;
-            (else
-              (pi-app-add-user-message! app
-                (string-append (if (string-starts? (extension-command-def-name command) "/") "" "/")
-                  (extension-command-def-name command)
-                  (if (string-null? args) "" (string-append " " args))
-                ) ;string-append
-              ) ;pi-app-add-user-message!
-              (catch #t
-                (lambda ()
-                  ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
-                  (chan-send! (pi-app-jobs-chan app)
-                    (list 'extension_command (extension-command-def-name command) args)
-                    1000
-                  ) ;chan-send!
-                  ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
-                  ;; 保证后续消息排队而非并发直投、Working 动画启动、
-                  ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
-                  ;; agent_settled 事件经 pi-queue-finish-task! 解除
-                  (pi-queue-set-busy! (pi-app-queue app))
-                  (working-reset! (pi-app-working app))
-                ) ;lambda
-                (lambda (tag . err) (pi-app-flash! app "Failed to start extension command."))
-              ) ;catch
-            ) ;else
+      (cond
+       ((not (pi-queue-idle? (pi-app-queue app)))
+        (pi-app-flash! app
+          "Wait for the current task before running an extension command."
+        ) ;pi-app-flash!
+       ) ;
+       (else
+         (pi-app-add-user-message! app
+           (string-append (if (string-starts? (extension-command-def-name command) "/") "" "/")
+             (extension-command-def-name command)
+             (if (string-null? args) "" (string-append " " args))
+           ) ;string-append
+         ) ;pi-app-add-user-message!
+         (catch #t
+           (lambda ()
+             ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
+             (chan-try-recv! (pi-app-abort-chan app) #f)
+             (chan-send! (pi-app-jobs-chan app)
+               (list 'extension_command (extension-command-def-name command) args)
+               1000
+             ) ;chan-send!
+             ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
+             ;; 保证后续消息排队而非并发直投、Working 动画启动、
+             ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
+             ;; agent_settled 事件经 pi-queue-finish-task! 解除
+             (pi-queue-set-busy! (pi-app-queue app))
+             (working-reset! (pi-app-working app))
+           ) ;lambda
+           (lambda (tag . err) (pi-app-flash! app "Failed to start extension command."))
+         ) ;catch
+       ) ;else
       ) ;cond
       (pi-app-render! app)
       #t
