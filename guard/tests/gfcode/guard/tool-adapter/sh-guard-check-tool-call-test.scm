@@ -63,6 +63,27 @@
   'continue
 ) ;check
 
+;; 回归：新建文件的 write 必须当场返回 continue。
+;; 写目标不存在时物理解析要捕获 file-not-found-error，而 Goldfish Scheme 在
+;; filter / any / every 的谓词里捕获异常会静默终止进程（无报错、退出码 0），
+;; 于是 write 一被调用整个进程就消失、会话停在思考阶段。修复方式是把路径
+;; 解析移到 filter 之外；这条用例在旧实现下会整文件无输出，新增 check-report
+;; 到不了，gf test 只能看到超时。
+(check
+  (default-listener '((tool . "write")
+                      (input (path . "gf-guard-brand-new-file.txt")))
+  ) ;default-listener
+  =>
+  'continue
+) ;check
+(check
+  (default-listener '((tool . "write")
+                      (input (path . "gf-guard-absent-dir/nested/new.txt")))
+  ) ;default-listener
+  =>
+  'continue
+) ;check
+
 ;; 工作区外的 edit / write 被默认规则拦截。路径取根目录下的探测文件：仓库
 ;; 恰好位于临时目录时，"../outside.txt" 会被 allow.*.tmpdir 放行。
 
@@ -105,6 +126,12 @@
 (check (default-listener (file-payload "write" tmpdir-probe-file)) => 'continue)
 (check (default-listener (file-payload "edit" tmpdir-probe-file)) => 'continue)
 (check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
+
+;; 根目录下尚不存在的新文件：目标在工作区外，默认规则应 block 而不是放行。
+(check (default-listener (file-payload "write" outside-path))
+  =>
+  (list 'block "禁止向工作区之外的文件写入")
+) ;check
 
 ;; 拿不到 path 时无法判断是否越界，fail-closed。
 (check

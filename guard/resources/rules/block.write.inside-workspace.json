@@ -1,0 +1,8 @@
+{
+  "id": "block.write.inside-workspace",
+  "effect": "block",
+  "priority": 20,
+  "tool": "write",
+  "pathPrefix": ".",
+  "reason": "禁止向当前工作区内的文件写入"
+}
