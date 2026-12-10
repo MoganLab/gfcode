@@ -41,6 +41,7 @@
     (liii gfsh builtin)
     (liii gfsh builtin command)
     (liii gfsh builtin type)
+    (liii gfsh builtin rm)
     (liii gfsh lookup)
     (liii gfsh scoop)
     (liii gfsh resolve)
@@ -154,6 +155,7 @@
       (let ((expanded-args (expand-arg-list args ev)))
         (case cmd-sym
          ((cd) (eval-cd expanded-args))
+         ((rm) (eval-external-command (rm-worker-command expanded-args) opts))
          ((echo)
           (eval-builtin-with-opts (lambda () (eval-echo expanded-args))
             (builtin-scope-opts opts)

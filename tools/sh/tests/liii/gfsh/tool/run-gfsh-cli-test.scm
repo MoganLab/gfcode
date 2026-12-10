@@ -62,8 +62,13 @@
   0
 ) ;check
 
-;; rm 命令安全拦截测试
-(check-catch 'security-error (run-gfsh-cli '("-c" "rm -rf /test")))
+;; PATH 中即使已有系统 rm，也应优先命中内建；不向外部 rm 传入任何路径。
+(check
+  (with-output-to-string (lambda () (run-gfsh-cli '("-c" "type -t rm"))))
+  =>
+  "builtin\n"
+) ;check
+(check (run-gfsh-cli '("-c" "rm -f")) => 0)
 
 ;; 内联 bash 子 shell 文本：不是合法 S-exp，read 失败应回退 bash 解析而非崩溃
 (check (run-gfsh-cli '("( echo \"A\"; echo \"B\" )")) => 0)

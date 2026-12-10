@@ -48,7 +48,11 @@
     ) ;define
 
     (define (command-standard-head head p?)
-      (and p? (command-not-found? head) (command-standard-path-executable head))
+      (and p?
+        (not (equal? head "rm"))
+        (command-not-found? head)
+        (command-standard-path-executable head)
+      ) ;and
     ) ;define
 
     (define *command-usage* "command: usage: command [-pVv] command [arg ...]")

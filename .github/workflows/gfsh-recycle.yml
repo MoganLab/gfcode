@@ -1,0 +1,21 @@
+name: gfsh recycle
+on:
+  pull_request:
+    paths:
+      - gfsh/liii/gfsh/builtin/recycle.py
+      - gfsh/tests/rm_test.py
+      - .github/workflows/gfsh-recycle.yml
+jobs:
+  recycle:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        run: python -m pip install "PySide6-Essentials>=6.8,<7"
+      - run: python gfsh/tests/rm_test.py

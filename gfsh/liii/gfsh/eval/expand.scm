@@ -96,7 +96,10 @@
       (string-trim-right
         (cond
          ((and (pair? cmd) (eq? (car cmd) 'command)) (eval-command-for-output cmd ev))
-         ((and (pair? cmd) (memq (car cmd) '(cd echo type true false noop exit)))
+         ((or (eq? cmd 'rm)
+            (and (pair? cmd) (memq (car cmd) '(rm cd echo type true false noop
+                                                exit)))
+          ) ;or
           (with-output-to-string (lambda () (ev cmd)))
          ) ;
          (else
