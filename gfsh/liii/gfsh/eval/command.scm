@@ -206,6 +206,8 @@
     ;; gfsh 的 env 只实现了 KEY=VAL 前缀赋值形式，无法重现这些选项，故派生真实
     ;; env 二进制，让用户看到与系统 env 一致的输出。只认跨实现（GNU/uutils）
     ;; 通用的长形式 --version/--help，短形式 -V/-h 在 GNU env 上不存在。
+    ;; 无参数的裸 env 同样派生真实 env：POSIX 规定无参数时打印当前环境，gfsh
+    ;; 不自实现该打印，派生让真实 env 完成。
     (define (env-terminating-option? word)
       (member word '("--version" "--help"))
     ) ;define
@@ -231,26 +233,31 @@
     ) ;define
 
     (define (eval-env-command args opts ev)
-      (let loop
-        ((rem args) (envs '()))
-        (if (null? rem)
-          0
-          (let* ((cur (car rem))
-                 (expanded
-                   (cond ((string? cur) cur)
-                         ((symbol? cur) (symbol->string cur))
-                         (else (sh-expand-arg cur (lambda (c) (eval-cmd-for-output c ev))))
-                   ) ;cond
-                 ) ;expanded
-                 (assign (parse-env-assignment expanded))
-                ) ;
-            (cond (assign (loop (cdr rem) (cons assign envs)))
-                  ((env-terminating-option? expanded) (eval-env-terminating args opts ev))
-                  (else (eval-env-subcommand expanded rem envs opts ev))
-            ) ;cond
-          ) ;let*
-        ) ;if
-      ) ;let
+      ;; 无参数的裸 env：POSIX 规定此时打印当前环境，gfsh 派生真实 env
+      ;; 二进制完成打印。
+      (if (null? args)
+        (eval-env-terminating args opts ev)
+        (let loop
+          ((rem args) (envs '()))
+          (if (null? rem)
+            0
+            (let* ((cur (car rem))
+                   (expanded
+                     (cond ((string? cur) cur)
+                           ((symbol? cur) (symbol->string cur))
+                           (else (sh-expand-arg cur (lambda (c) (eval-cmd-for-output c ev))))
+                     ) ;cond
+                   ) ;expanded
+                   (assign (parse-env-assignment expanded))
+                  ) ;
+              (cond (assign (loop (cdr rem) (cons assign envs)))
+                    ((env-terminating-option? expanded) (eval-env-terminating args opts ev))
+                    (else (eval-env-subcommand expanded rem envs opts ev))
+              ) ;cond
+            ) ;let*
+          ) ;if
+        ) ;let
+      ) ;if
     ) ;define
 
   ) ;begin
