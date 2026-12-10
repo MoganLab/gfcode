@@ -8,6 +8,7 @@
   (import (scheme base)
     (liii gfsh parser)
     (liii string)
+    (liii gfsh state)
     (gfcode guard ast)
     (gfcode guard config)
     (gfcode guard policy)
@@ -105,6 +106,42 @@
       ) ;list
     ) ;define
 
+    ;; 路径形态预检：Windows 上 MSYS/POSIX 风格路径（/c/... /tmp/...）会被
+    ;; 底层 path-resolve 当相对路径误解析，落点既不命中真实文件也不在工作区内，
+    ;; 笼统报"禁止向工作区之外的文件写入"反而掩盖了真正成因。复用 gfsh 的检测
+    ;; 与文案，在策略匹配之前拦截，向 agent 返回可读的 Windows 风格建议。
+    ;; 非 Windows / 非 MSYS 路径放行。read / edit / write 三个带 path 的文件
+    ;; 工具统一在此守卫，避免各工具各自重复实现。guard 返回给 agent 的文案
+    ;; 不带 gfsh 前缀（与 gfsh 内建/重定向的文案区分），故本地裁掉统一文案的
+    ;; "gfsh: " 前缀，仅保留 "<tool>: MSYS-style ..." 形态。
+    (define (sh-guard-msys-message tool raw-path)
+      (let* ((full (sh-msys-error-message tool raw-path))
+             (prefix "gfsh: ")
+             (n (string-length prefix))
+            ) ;
+        ;; sh-msys-error-message 固定以 "gfsh: " 开头，guard 调用点裁掉它。
+        (if (and (>= (string-length full) n) (string=? (substring full 0 n) prefix))
+          (substring full n (string-length full))
+          full
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (sh-guard-block-msys-path tool raw-path)
+      (make-sh-guard-block (sh-guard-msys-message tool raw-path) "block.msys-path")
+    ) ;define
+
+    ;; 命中 MSYS 路径则返回 block 决策，否则 #f。path 缺失或非 MSYS 一律不命中，
+    ;; 把"无 path"的 fail-closed 留给 sh-guard-check-file-tool 按工具语义处理。
+    (define (sh-guard-msys-block tool input)
+      (let ((raw-path (input-path input)))
+        (and (string? raw-path)
+          (sh-msys-drive-path? raw-path)
+          (sh-guard-block-msys-path tool raw-path)
+        ) ;and
+      ) ;let
+    ) ;define
+
     ;; 拿不到 path 就无法判断是否越出工作区，按 fail-closed 处理。
     (define (sh-guard-check-file-tool tool input cwd policy)
       (cond ((sh-guard-policy-config-error policy)
@@ -130,8 +167,19 @@
          ((equal? tool "bash")
           (decision->event (sh-guard-check-bash (input-command input) cwd policy))
          ) ;
-         ((member tool '("edit" "write"))
-          (decision->event (sh-guard-check-file-tool tool input cwd policy))
+         ((member tool '("read" "edit" "write"))
+          ;; MSYS 路径形态预检先于策略匹配，统一覆盖 read/edit/write，
+          ;; 避免笼统的 outside-workspace 报错掩盖真正成因。非 MSYS 路径
+          ;; 按 tool 分流：edit/write 交策略匹配，read 未受管放行。
+          (let ((msys (sh-guard-msys-block tool input)))
+            (if msys
+              (decision->event msys)
+              (if (member tool '("edit" "write"))
+                (decision->event (sh-guard-check-file-tool tool input cwd policy))
+                'continue
+              ) ;if
+            ) ;if
+          ) ;let
          ) ;
          (else 'continue)
         ) ;cond

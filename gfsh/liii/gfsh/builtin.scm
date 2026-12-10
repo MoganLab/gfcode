@@ -52,13 +52,7 @@
                1
               ) ;
               ((sh-msys-drive-path? target)
-               (sh-error-display (string-append "gfsh: cd: MSYS-style path not supported: \""
-                                   target
-                                   "\"; please use Windows style, e.g. \""
-                                   (sh-msys-suggest target)
-                                   "\""
-                                 ) ;string-append
-               ) ;sh-error-display
+               (sh-error-display (sh-msys-error-message "cd" target))
                1
               ) ;
               (else
