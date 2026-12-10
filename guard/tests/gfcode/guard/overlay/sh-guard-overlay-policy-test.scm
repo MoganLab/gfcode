@@ -27,6 +27,7 @@
   (liii check)
   (liii json)
   (liii os)
+  (liii path)
   (gfcode guard config)
   (gfcode guard overlay)
   (gfcode guard policy)
