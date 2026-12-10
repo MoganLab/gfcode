@@ -192,6 +192,12 @@
              ) ;unless
              (walk-body-nodes (cdr ast))
             ) ;
+            ((sh-while)
+             (unless (= (length (cdr ast)) 2)
+               (analysis-error "invalid sh-while node")
+             ) ;unless
+             (walk-body-nodes (cdr ast))
+            ) ;
             ((sh-out sh-append sh-err sh-in) (walk-redirect (cdr ast)))
             ((sh-for) (walk-for (cdr ast)))
             ((sh-set) (walk-set (cdr ast)))

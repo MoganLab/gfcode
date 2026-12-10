@@ -189,6 +189,13 @@
          ) ;
          ((sh-set) (sh-var-set! (car args) (cadr args)) 0)
          ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
+         ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
+         ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
+         ((sh-while)
+          (error 'value-error
+            "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
+          ) ;error
+         ) ;
          ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
          ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
          ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；

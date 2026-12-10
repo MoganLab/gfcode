@@ -427,10 +427,28 @@
       ) ;let*
     ) ;define
 
+    ;; while 循环解析为 (sh-while cond body)，结构同 sh-if：
+    ;; while COND; do BODY; done。gfsh 执行层不支持 while，会在
+    ;; sh-stem-eval 时明确报错；但解析阶段必须成功产出 sh-while 节点，
+    ;; 否则 guard 会对任何含 while 的命令整条拦截（无法分析其中命令）。
     (define (parse-while tokens)
-      (error 'value-error
-        "gfsh: 'while' loop is not supported in this bash subset, please use 'for' loop syntax"
-      ) ;error
+      (let*-values (((cond-ast t1) (parse-seq (cdr tokens))))
+        (let ((t2 (skip-semi t1)))
+          (unless
+            (and (not (null? t2)) (eq? (token-type (car t2)) 'DO))
+            (error "expected 'do' after while condition" t2)
+          ) ;unless
+          (let-values (((body-ast t3) (parse-seq (cdr t2))))
+            (let ((rem (skip-semi t3)))
+              (unless
+                (and (not (null? rem)) (eq? (token-type (car rem)) 'DONE))
+                (error "expected 'done' in while loop" rem)
+              ) ;unless
+              (values (list 'sh-while cond-ast body-ast) (cdr rem))
+            ) ;let
+          ) ;let-values
+        ) ;let
+      ) ;let*-values
     ) ;define
 
     (define (parse-subshell tokens)
