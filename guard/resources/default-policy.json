@@ -1,9 +1,8 @@
 {
   "ruleSets": {
     "default": {
-      "description": "默认防护：禁止破坏性 shell 命令与工作区外写操作，放行系统临时目录",
+      "description": "默认防护：禁止工作区外写操作，放行系统临时目录",
       "rules": [
-        "block.bash.rm",
         "block.edit.outside-workspace",
         "block.write.outside-workspace",
         "allow.edit.tmpdir",

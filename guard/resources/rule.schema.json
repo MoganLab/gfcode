@@ -81,15 +81,6 @@
   },
   "examples": [
     {
-      "id": "block.bash.rm",
-      "effect": "block",
-      "priority": 20,
-      "tool": "bash",
-      "command": "rm",
-      "dynamicArgs": "block",
-      "reason": "禁止执行 rm 命令，请改用 trash 命令移到回收站"
-    },
-    {
       "id": "example.echo-hello-world",
       "effect": "block",
       "priority": 0,

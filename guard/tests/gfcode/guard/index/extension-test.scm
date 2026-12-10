@@ -17,9 +17,7 @@
 ;; 返回值
 ;; ----
 ;; string?
-;; 加载标记 "guard-loaded"。内置默认 policy 的 default 集合经 rule-id
-;; 引用 resources/rules/block.bash.rm.json，命中 bash rm 命令时返回 block；
-;; 其他工具调用返回 continue。
+;; 加载标记 "guard-loaded"。默认策略不拦截 rm；命令解析失败仍返回 block。
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
@@ -80,23 +78,12 @@
   (check (cdr (assq 'status res)) => 'ok)
   (check (cdr (assq 'value res)) => "guard-loaded")
 
-  ;; 2. 命中默认 policy 的 block.bash.rm 规则时 block；其他命令与非 bash 工具 continue。
-  (let ((blocked
-          (pi-emit! api 'tool_call '((tool . "bash")
-                                     (input (command . "rm -rf foo"))))
-        ) ;blocked
-       ) ;
-    (check (cdr (assq 'action blocked)) => 'block)
-    (check (cdr (assq 'reason blocked))
-      =>
-      "禁止执行 rm 命令，请改用 trash 命令移到回收站"
-    ) ;check
-  ) ;let
+  ;; 2. rm 和未命中规则的其他调用均返回 continue。
   (check
     (cdr
       (assq 'action
         (pi-emit! api 'tool_call '((tool . "bash")
-                                   (input (command . "echo hi"))))
+                                   (input (command . "rm -rf foo"))))
       ) ;assq
     ) ;cdr
     =>
@@ -126,16 +113,12 @@
              ) ;cons
            ) ;list
          ) ;config
-         (blocked-msg (pi-execute-one-tool-call (make-bash-call "blocked" "rm -rf foo") #f 10 config)
+         (blocked-msg (pi-execute-one-tool-call (make-bash-call "blocked" "rm foo >") #f 10 config)
          ) ;blocked-msg
-         (allowed-msg (pi-execute-one-tool-call (make-bash-call "allowed" "echo hi") #f 10 config)
+         (allowed-msg (pi-execute-one-tool-call (make-bash-call "allowed" "rm -rf foo") #f 10 config)
          ) ;allowed-msg
         ) ;
     (check (pi-tool-result-message-is-error blocked-msg) => #t)
-    (check (pi-extract-tool-result-text blocked-msg)
-      =>
-      "禁止执行 rm 命令，请改用 trash 命令移到回收站"
-    ) ;check
     (check (length executed) => 1)
     (check (pi-tool-result-message-is-error allowed-msg) => #f)
     (check (caar executed) => "bash")

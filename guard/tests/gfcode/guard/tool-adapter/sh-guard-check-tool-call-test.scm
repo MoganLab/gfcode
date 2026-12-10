@@ -122,11 +122,9 @@
   'continue
 ) ;check
 (check
-  (car
-    (default-listener '((tool . "bash") (input (command . "rm -rf tmp"))))
-  ) ;car
+  (default-listener '((tool . "bash") (input (command . "rm -rf tmp"))))
   =>
-  'block
+  'continue
 ) ;check
 
 (check-report)

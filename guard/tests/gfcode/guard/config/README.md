@@ -14,7 +14,6 @@
 
 内置默认 policy 只启用一个 `default` 集合，它通过 rule-id 字符串引用内置规则库：
 
-- `block.bash.rm`：拦截 bash 的 `rm` 命令；
 - `block.edit.outside-workspace` / `block.write.outside-workspace`：拦截工作区（cwd）之外的 `edit` / `write` 工具调用；
 - `allow.edit.tmpdir` / `allow.write.tmpdir`：放行系统临时目录内的 `edit` / `write`（`pathPrefix` 为 `@tmpdir`，priority 30 高于写保护的 20）。
 
@@ -24,8 +23,8 @@
 {
   "ruleSets": {
     "default": {
-      "description": "默认防护：禁止破坏性 shell 命令",
-      "rules": ["block.bash.rm"]
+      "description": "禁止编辑工作区之外的文件",
+      "rules": ["block.edit.outside-workspace"]
     }
   },
   "enabledRuleSets": ["default"]
@@ -46,30 +45,31 @@
 
 ```json
 {
-  "id": "block.bash.rm",
+  "id": "block.edit.outside-workspace",
   "effect": "block",
   "priority": 20,
-  "command": "rm",
-  "dynamicArgs": "block",
-  "reason": "禁止执行 rm 命令，请改用 trash 命令移到回收站"
+  "tool": "edit",
+  "pathPrefix": ".",
+  "pathPrefixNegate": true,
+  "reason": "禁止编辑工作区之外的文件"
 }
 ```
 
-| 字段               | 必需 | 类型与缺省              | 含义                                                                                             |
-| ------------------ | ---- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `id`               | 是   | 非空字符串              | 规则 ID，也是跨层覆盖键。                                                                        |
-| `effect`           | 是   | `"allow"` 或 `"block"`  | 命中效果。                                                                                       |
-| `command`          | 否   | 非空字符串              | 命令名；缺省或取 `"*"` 表示任意命令。tool 维度的规则（如 `edit` / `write` 写保护）不需要该字段。 |
-| `tool`             | 否   | 非空字符串，缺省 `bash` | 规则作用的工具：`bash` / `edit` / `write`。                                                      |
-| `pathPrefix`       | 否   | 非空字符串              | 写目标路径前缀，相对 cwd 解析；缺省表示不限制路径。支持 token `@tmpdir`（整段前缀，展开为 `TMPDIR` > `TEMP` > `TMP` > `/tmp`），只在规则侧展开。 |
-| `pathPrefixNegate` | 否   | 布尔，缺省 `false`      | 对 `pathPrefix` 取反：`true` 表示写目标不在该前缀内才命中；必须与 `pathPrefix` 同时出现。        |
-| `priority`         | 否   | 整数，缺省 `0`          | 决策优先级。                                                                                     |
-| `args`             | 否   | 字符串数组              | 出现时要求完整参数逐项相等；省略表示不限制完整参数。                                             |
-| `subcommand`       | 否   | 非空字符串              | 首个非选项参数必须等于它。                                                                       |
-| `requiredOptions`  | 否   | 字符串数组，缺省空      | 必须全部出现的选项。                                                                             |
-| `forbiddenOptions` | 否   | 字符串数组，缺省空      | 出现任一项则该规则不匹配。                                                                       |
-| `dynamicArgs`      | 否   | `"allow"` 或 `"block"`  | block 规则缺省 `"block"`，allow 规则缺省 `"allow"`；含动态参数时只有 `"block"` 的规则可匹配。    |
-| `reason`           | 否   | 字符串                  | 命中原因；缺省由规则 ID 生成。                                                                   |
+| 字段               | 必需 | 类型与缺省              | 含义                                                                                                                                                |
+| ------------------ | ---- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | 是   | 非空字符串              | 规则 ID，也是跨层覆盖键。                                                                                                                           |
+| `effect`           | 是   | `"allow"` 或 `"block"`  | 命中效果。                                                                                                                                          |
+| `command`          | 否   | 非空字符串              | 命令名；缺省或取 `"*"` 表示任意命令。tool 维度的规则（如 `edit` / `write` 写保护）不需要该字段。                                                    |
+| `tool`             | 否   | 非空字符串，缺省 `bash` | 规则作用的工具：`bash` / `edit` / `write`。                                                                                                         |
+| `pathPrefix`       | 否   | 非空字符串              | 写目标路径前缀，相对 cwd 解析；缺省表示不限制路径。支持 token `@tmpdir`（整段前缀，展开为 `TMPDIR` \> `TEMP` \> `TMP` \> `/tmp`），只在规则侧展开。 |
+| `pathPrefixNegate` | 否   | 布尔，缺省 `false`      | 对 `pathPrefix` 取反：`true` 表示写目标不在该前缀内才命中；必须与 `pathPrefix` 同时出现。                                                           |
+| `priority`         | 否   | 整数，缺省 `0`          | 决策优先级。                                                                                                                                        |
+| `args`             | 否   | 字符串数组              | 出现时要求完整参数逐项相等；省略表示不限制完整参数。                                                                                                |
+| `subcommand`       | 否   | 非空字符串              | 首个非选项参数必须等于它。                                                                                                                          |
+| `requiredOptions`  | 否   | 字符串数组，缺省空      | 必须全部出现的选项。                                                                                                                                |
+| `forbiddenOptions` | 否   | 字符串数组，缺省空      | 出现任一项则该规则不匹配。                                                                                                                          |
+| `dynamicArgs`      | 否   | `"allow"` 或 `"block"`  | block 规则缺省 `"block"`，allow 规则缺省 `"allow"`；含动态参数时只有 `"block"` 的规则可匹配。                                                       |
+| `reason`           | 否   | 字符串                  | 命中原因；缺省由规则 ID 生成。                                                                                                                      |
 
 JSON 的字符串数组对应 Scheme vector，经校验后转成字符串列表；JSON 布尔解析成符号 `true` / `false`，经校验后转成 Scheme 布尔值。非法类型、缺字段、非法 effect/dynamicArgs、非整数 priority、`pathPrefixNegate` 缺 `pathPrefix`、重复 ID 和 JSON 语法错误均视为配置错误。
 
