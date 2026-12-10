@@ -128,6 +128,7 @@
         "      --system-prompt <text>     Override system prompt\n"
         "      --append-system-prompt <text>\n"
         "                                 Append system prompt section\n"
+        "  -w, --add-dir <dir>            Add an extra workspace directory (repeatable)\n"
         "      --skill <path>             Add a skill directory or SKILL.md path (repeatable)\n"
         "      --skills <path>            Alias for --skill\n"
         "      --no-skills                Disable skill loading entirely\n"

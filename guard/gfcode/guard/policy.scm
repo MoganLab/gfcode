@@ -8,12 +8,12 @@
   (import (scheme base)
     (scheme char)
     (liii list)
-    (liii os)
     (liii path)
-    (liii path stat)
     (liii string)
     (srfi srfi-13)
     (gfcode guard types)
+    (gfcode guard workspace)
+    (gfcode guard path-match)
   ) ;import
   (export sh-guard-canonical-command
     sh-guard-match-invocations
@@ -166,125 +166,6 @@
       ) ;let
     ) ;define
 
-    ;; @tmpdir 特殊前缀：规则 pathPrefix 以整段 token "@tmpdir" 开头时，展开为当前
-    ;; 平台的临时目录。取值顺序 TMPDIR > TEMP > TMP，都缺省时回退 "/tmp"。
-    ;; 只展开规则侧路径：invocation 的写目标保持原样，避免与工具自身的路径解析
-    ;; 语义分叉（工具不认 @tmpdir，展开后反而会放行到别处）。
-    (define %tmpdir-token "@tmpdir")
-
-    (define (tmpdir-root)
-      (let loop
-        ((names '("TMPDIR" "TEMP" "TMP")))
-        (cond ((null? names) "/tmp")
-              (else
-                (let ((value (getenv (car names))))
-                  (if (and (string? value) (not (string-null? value))) value (loop (cdr names)))
-                ) ;let
-              ) ;else
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    (define (path-separator? char)
-      (or (char=? char #\/) (char=? char #\\))
-    ) ;define
-
-    ;; token 必须独占路径段：@tmpdir、@tmpdir/x 命中，@tmpdirfoo 不命中。
-    ;; 返回 token 长度或 #f（不能直接用 and/or，其结果会是布尔值）。
-    (define (tmpdir-token-length raw)
-      (let ((token-length (string-length %tmpdir-token)))
-        (if
-          (and (>= (string-length raw) token-length)
-            (string-ci=? (substring raw 0 token-length) %tmpdir-token)
-            (or (= (string-length raw) token-length)
-              (path-separator? (string-ref raw token-length))
-            ) ;or
-          ) ;and
-          token-length
-          #f
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (expand-tmpdir raw)
-      (let ((token-length (tmpdir-token-length raw)))
-        (if token-length (string-append (tmpdir-root) (substring raw token-length)) raw)
-      ) ;let
-    ) ;define
-
-    ;; 路径前缀匹配：两侧都先相对 cwd 规范化为绝对路径，再按路径分量逐段比较，
-    ;; 避免 "/ws" 误命中 "/ws-other"。Windows 下比较不区分大小写。
-    (define (resolve-against raw base)
-      (let ((expanded (path-expanduser (path raw))))
-        (if (path-absolute? expanded)
-          (path-resolve expanded)
-          (path-resolve (path-join (path base) expanded))
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (part-equal? left right)
-      (if (os-windows?) (string-ci=? left right) (string=? left right))
-    ) ;define
-
-    (define (parts-prefix? prefix-parts target-parts)
-      (let loop
-        ((index 0))
-        (cond ((>= index (vector-length prefix-parts)) #t)
-              ((>= index (vector-length target-parts)) #f)
-              ((part-equal? (vector-ref prefix-parts index) (vector-ref target-parts index))
-               (loop (+ index 1))
-              ) ;
-              (else #f)
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    ;; path-resolve 只把“已存在且可解析”的前缀解析成物理路径：悬空符号链接
-    ;; （以及 Windows 下所有符号链接）会原样留在结果里。这时写目标的真实落点
-    ;; 不可判定，必须与“确定落在前缀内/外”区分开，否则经链接绕回工作区的写入
-    ;; 会被当成工作区外放行。
-    (define (stat-of target)
-      (catch 'file-not-found-error
-        (lambda () (path-stat (path->string target)))
-        (lambda _ 'missing)
-      ) ;catch
-    ) ;define
-
-    ;; 逐级向上检查整条链路：任何一级是符号链接即说明落点尚未解析。
-    ;; path-stat 取 lstat 语义，悬空链接同样能识别为符号链接。
-    (define (link-free? target)
-      (catch #t
-        (lambda ()
-          (let loop
-            ((current target))
-            (let ((st (stat-of current)) (parent (path-parent current)))
-              (cond ((eq? st 'missing) (if (path-equals? parent current) #t (loop parent)))
-                    ((not st) #f)
-                    ((path-stat-symlink? st) #f)
-                    ((path-equals? parent current) #t)
-                    (else (loop parent))
-              ) ;cond
-            ) ;let
-          ) ;let
-        ) ;lambda
-        (lambda _ #f)
-      ) ;catch
-    ) ;define
-
-    (define (physical-path raw cwd)
-      (let ((resolved (resolve-against raw cwd)))
-        (and (link-free? resolved) resolved)
-      ) ;let
-    ) ;define
-
-    ;; 前缀是可信锚点：能物理解析就用物理路径，否则退回词法路径。
-    (define (prefix-path raw cwd)
-      (let ((expanded (expand-tmpdir raw)))
-        (or (physical-path expanded cwd) (resolve-against expanded cwd))
-      ) ;let
-    ) ;define
-
     ;; 物理解析要调 path-stat，缺失路径会抛 file-not-found-error。Goldfish Scheme
     ;; 在 filter / any / every 的谓词里捕获异常会静默终止进程（无报错、退出码 0），
     ;; 而规则匹配恰恰跑在 filter 谓词里：写目标还不存在（write 新建文件的常态）
@@ -292,9 +173,21 @@
     ;; 每条 invocation 各解析一次，谓词内只做纯路径比较。
     (define %no-target 'no-write-target)
 
+    ;; prepare-rule 返回 (rule prefix . extra-prefixes)：negate 规则携带
+    ;; 额外工作区前缀列表，这些目录同样算"工作区内"。解析在 filter 之外完成。
     (define (prepare-rule rule cwd)
       (let ((prefix (sh-guard-rule-path-prefix rule)))
-        (cons rule (if (string? prefix) (prefix-path prefix cwd) #f))
+        (if (string? prefix)
+          (cons* rule
+            (prefix-path prefix cwd)
+            (if (sh-guard-rule-path-prefix-negate rule)
+              (sh-guard-extra-workspace-prefixes (lambda (d) (or (physical-path d cwd) (resolve-against d cwd)))
+              ) ;sh-guard-extra-workspace-prefixes
+              '()
+            ) ;if
+          ) ;cons*
+          (cons* rule #f '())
+        ) ;if
       ) ;let
     ) ;define
 
@@ -315,15 +208,22 @@
       ) ;let
     ) ;define
 
-    ;; prefix / target 已在 filter 之外解析好。invocation 没有写目标时不命中。
-    ;; 写目标无法物理解析时 fail-closed：带 pathPrefix 的 block 规则一律命中，
-    ;; allow 规则一律不命中。
-    (define (matches-path? rule prefix target)
+    ;; prefix / target 已在 filter 之外解析好。无写目标不命中；无法物理解析时
+    ;; fail-closed（block 命中、allow 不命中）。negate 规则：目标在主前缀或任一
+    ;; extra 前缀内都算"工作区内"，都不在才命中。
+    (define (matches-path? rule prefix extra-prefixes target)
       (cond ((not prefix) #t)
             ((eq? target %no-target) #f)
             ((not target) (eq? (sh-guard-rule-effect rule) 'block))
             (else
-              (let ((within? (parts-prefix? (path-parts prefix) (path-parts target))))
+              (let ((within?
+                      (or (parts-prefix? (path-parts prefix) (path-parts target))
+                        (any (lambda (ep) (parts-prefix? (path-parts ep) (path-parts target)))
+                          extra-prefixes
+                        ) ;any
+                      ) ;or
+                    ) ;within?
+                   ) ;
                 (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
               ) ;let
             ) ;else
@@ -350,10 +250,10 @@
       ) ;and
     ) ;define
 
-    (define (matches? rule invocation prefix target)
+    (define (matches? rule invocation prefix extra-prefixes target)
       (and (matches-tool? rule invocation)
         (matches-command? rule invocation)
-        (matches-path? rule prefix target)
+        (matches-path? rule prefix extra-prefixes target)
         (static-conditions-match? rule invocation)
         (or (not (invocation-field invocation 'dynamic-args?))
           (string=? (sh-guard-rule-dynamic-args rule) "block")
@@ -361,10 +261,10 @@
       ) ;and
     ) ;define
 
-    (define (dynamic-rule-matches? rule invocation prefix target)
+    (define (dynamic-rule-matches? rule invocation prefix extra-prefixes target)
       (and (matches-tool? rule invocation)
         (matches-command? rule invocation)
-        (matches-path? rule prefix target)
+        (matches-path? rule prefix extra-prefixes target)
         (invocation-field invocation 'dynamic-args?)
         (string=? (sh-guard-rule-dynamic-args rule) "block")
         (matches-subcommand? rule invocation)
@@ -400,8 +300,18 @@
               (map (lambda (rule-entry) (rule->violation (car rule-entry) invocation))
                 (filter
                   (lambda (rule-entry)
-                    (or (matches? (car rule-entry) invocation (cdr rule-entry) target)
-                      (dynamic-rule-matches? (car rule-entry) invocation (cdr rule-entry) target)
+                    (or (matches? (car rule-entry)
+                          invocation
+                          (cadr rule-entry)
+                          (cddr rule-entry)
+                          target
+                        ) ;matches?
+                      (dynamic-rule-matches? (car rule-entry)
+                        invocation
+                        (cadr rule-entry)
+                        (cddr rule-entry)
+                        target
+                      ) ;dynamic-rule-matches?
                     ) ;or
                   ) ;lambda
                   prepared-rules

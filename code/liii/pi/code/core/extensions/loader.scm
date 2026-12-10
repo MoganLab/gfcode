@@ -77,12 +77,10 @@
       (eval 'extension (environment library-name))
     ) ;define
 
+    ;; 变参工厂（如 (api . opt-context)）的 arity 最小值是 1，须按
+    ;; “能否接受 2 个参数”判定，否则 ctx 传不进去。
     (define (%call-factory factory api ctx)
-      (if
-        (and ctx (> (car (arity factory)) 1))
-        (factory api ctx)
-        (factory api)
-      ) ;if
+      (if (and ctx (aritable? factory 2)) (factory api ctx) (factory api))
     ) ;define
 
     (define (%load-library-extension entry api ctx)

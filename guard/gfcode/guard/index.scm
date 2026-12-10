@@ -9,6 +9,7 @@
 
 (define-library (gfcode guard index)
   (import (scheme base)
+    (liii path)
     (liii pi code core extensions)
     (gfcode guard config)
     (gfcode guard overlay)
@@ -16,6 +17,29 @@
   ) ;import
   (export extension)
   (begin
+
+    ;; 把 add-dirs 解析为相对 cwd 的绝对路径列表（非法项忽略）。
+    (define (resolve-add-dirs cwd extra)
+      (let ((entry (assoc 'add-dirs extra)))
+        (if (and entry (list? (cdr entry)))
+          (let loop
+            ((rest (cdr entry)) (acc '()))
+            (cond ((null? rest) (reverse acc))
+                  ((string? (car rest))
+                   (loop (cdr rest)
+                     (cons
+                       (path->string (path-resolve (path-join (path cwd) (car rest))))
+                       acc
+                     ) ;cons
+                   ) ;loop
+                  ) ;
+                  (else (loop (cdr rest) acc))
+            ) ;cond
+          ) ;let
+          '()
+        ) ;if
+      ) ;let
+    ) ;define
 
     (define (extension api . opt-context)
       (let ((listeners '()))
@@ -31,39 +55,44 @@
           ) ;let
         ) ;define
 
-        ;; 基础监听器：按 cwd 缓存三层 policy 快照。
-        (define (base-listener-for cwd)
-          (cached cwd
+        ;; 基础监听器：按 (cwd . add-dirs) 缓存三层 policy 快照。
+        (define (base-listener-for cwd add-dirs)
+          (cached (cons cwd add-dirs)
             (lambda ()
-              (sh-guard-check-tool-call-with-policy cwd (sh-guard-load-policy cwd))
+              (sh-guard-check-tool-call-with-policy cwd (sh-guard-load-policy cwd) add-dirs)
             ) ;lambda
           ) ;cached
         ) ;define
 
-        ;; 叠加监听器：按 (cwd . rule-ids) 缓存，临时叠加层开启期间使用。
-        (define (overlay-listener-for cwd ids)
-          (cached (cons cwd ids)
+        ;; 叠加监听器：按 (cwd add-dirs . rule-ids) 缓存，临时叠加层开启期间使用。
+        (define (overlay-listener-for cwd add-dirs ids)
+          (cached (list cwd add-dirs ids)
             (lambda ()
               (sh-guard-check-tool-call-with-policy cwd
                 (sh-guard-overlay-policy (sh-guard-load-policy cwd))
+                add-dirs
               ) ;sh-guard-check-tool-call-with-policy
             ) ;lambda
           ) ;cached
         ) ;define
 
         (define (on-tool-call payload . opt-context)
-          (let ((cwd
-                  (if (and (pair? opt-context) (extension-context? (car opt-context)))
-                    (extension-context-cwd (car opt-context))
-                    "."
-                  ) ;if
-                ) ;cwd
-                (ids (sh-guard-overlay-rule-ids))
-               ) ;
-            ((if (null? ids) (base-listener-for cwd) (overlay-listener-for cwd ids))
+          (let* ((ctx (and (pair? opt-context)
+                        (extension-context? (car opt-context))
+                        (car opt-context)
+                      ) ;and
+                 ) ;ctx
+                 (cwd (if ctx (extension-context-cwd ctx) "."))
+                 (add-dirs (resolve-add-dirs cwd (if ctx (extension-context-extra ctx) '())))
+                 (ids (sh-guard-overlay-rule-ids))
+                ) ;
+            ((if (null? ids)
+               (base-listener-for cwd add-dirs)
+               (overlay-listener-for cwd add-dirs ids)
+             ) ;if
              payload
             ) ;
-          ) ;let
+          ) ;let*
         ) ;define
 
         (pi-on! api 'tool_call on-tool-call)

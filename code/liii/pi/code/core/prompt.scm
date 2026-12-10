@@ -171,6 +171,7 @@
                (session-timeout 0)
                (max-turns 0)
                (skills '())
+               (add-dirs '())
              ) ;pi-build-system-prompt
       (let* ((has-override?
                (and (string? system-prompt-override)
@@ -235,12 +236,23 @@
                  #f
                ) ;if
              ) ;cwd-sec
+             (workspaces-sec
+               (if (pair? add-dirs)
+                 (string-append "<workspaces>\n"
+                   "The token @workspace refers to the primary workspace root (see <cwd>).\n"
+                   "Extra workspace directories (you may read and write within these):\n"
+                   (string-join (map (lambda (d) (string-append "- " d)) add-dirs) "\n")
+                   "\n</workspaces>"
+                 ) ;string-append
+                 #f
+               ) ;if
+             ) ;workspaces-sec
              (budget-sec (%format-session-budget session-timeout max-turns))
              (sections
                (filter
                  (lambda (x) (and (string? x) (not (string-null? x))))
                  (list preamble tools-sec rules-sec skills-sec addendum-sec
-                   project-sec cwd-sec budget-sec
+                   project-sec cwd-sec workspaces-sec budget-sec
                  ) ;list
                ) ;filter
              ) ;sections

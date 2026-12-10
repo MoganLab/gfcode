@@ -100,7 +100,8 @@
           custom-info
           session-timeout
           max-turns
-          :skills skills
+          :skills   skills
+          :add-dirs (pi-args-ref parsed 'add-dirs '())
         ) ;pi-build-system-prompt
       ) ;let*
     ) ;define*
@@ -319,7 +320,7 @@
                        (if sfile (read-session-id sfile) (or (pi-cfg-ref cfg 'session-id) (uuid7)))
                      ) ;pi-cfg-set
                     ) ;
-                    ((cfg) (bind-extension-runtime cfg sfile))
+                    ((cfg) (bind-extension-runtime cfg sfile (pi-args-ref parsed 'add-dirs '())))
                     ((context session-state) (%session-context parsed sfile sdir session-file cfg))
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
