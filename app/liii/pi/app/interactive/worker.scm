@@ -448,10 +448,28 @@
           ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
           (let ((job (chan-recv! jobs-chan)))
             (when (and job (not (eof-object? job)))
-              (loop (pi-worker-handle-job job parsed current-cfg sfile-box
+              ;; job 级异常边界：cfg 派生、会话文件创建、扩展运行时绑定都在
+              ;; pi-tui-run-worker 的 catch 之外执行，抛错会直接终止 worker
+              ;; goroutine，TUI 收不到 error / agent_settled 而永久卡在运行态。
+              ;; 这里兜底回投错误并沿用上一份 cfg 继续接收后续 job。
+              (loop
+                (catch #t
+                  (lambda ()
+                    (pi-worker-handle-job job parsed current-cfg sfile-box
                       event-chan abort-chan steering-chan follow-up-chan eff-box
                       request-selection-chan display-jobs run-id
                     ) ;pi-worker-handle-job
+                  ) ;lambda
+                  (lambda (tag . err-args)
+                    (pi-tui-send-event! event-chan
+                      (list 'error
+                        (string-append (object->string tag) ": " (object->string err-args))
+                      ) ;list
+                    ) ;pi-tui-send-event!
+                    (pi-tui-send-event! event-chan (list 'agent_settled #f))
+                    current-cfg
+                  ) ;lambda
+                ) ;catch
                 (+ run-id 1)
               ) ;loop
             ) ;when
