@@ -18,12 +18,6 @@
 ;; any?
 ;; 返回 thunk 的返回值；thunk 抛异常时异常继续上抛，叠加层仍然恢复。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard overlay))
 (check-set-mode! 'report-failed)
 

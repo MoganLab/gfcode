@@ -16,12 +16,6 @@
 ;; 每项为 command、args、dynamic-command?、dynamic-args? 关联列表。
 ;; 动态命令名、非法节点和非法动态词抛 sh-guard-analysis-error。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (liii gfsh parser) (gfcode guard walker))
 (check-set-mode! 'report-failed)
 

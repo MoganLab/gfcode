@@ -15,12 +15,6 @@
 ;; boolean?
 ;; #t 表示写目标不在 path-prefix 内才命中；配置缺省时为 #f。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 

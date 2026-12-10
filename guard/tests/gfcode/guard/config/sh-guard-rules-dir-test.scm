@@ -14,12 +14,6 @@
 ;; string?
 ;; 返回内置规则库目录的绝对路径，以 resources/rules 结尾。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii path)

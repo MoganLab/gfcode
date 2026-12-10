@@ -17,12 +17,6 @@
 ;; policy（同 id 规则覆盖 base）。叠加规则加载失败时返回带 config-error 的 policy，
 ;; 后续决策一律 block。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base)
   (liii check)
   (liii json)

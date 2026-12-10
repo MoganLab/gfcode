@@ -14,12 +14,6 @@
 ;; ----
 ;; 未指定（副作用：叠加栈新增一层，后开启的层优先）。
 
-(set! *load-path*
-  (append (list "." ".." "../.." "../../.." "../../../.." "../../../../..")
-    *load-path*
-  ) ;append
-) ;set!
-
 (import (scheme base) (liii check) (gfcode guard overlay))
 (check-set-mode! 'report-failed)
 
