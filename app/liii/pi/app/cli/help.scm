@@ -133,6 +133,7 @@
         "      --skills <path>            Alias for --skill\n"
         "      --no-skills                Disable skill loading entirely\n"
         "      --no-guard                 Disable the guard plugin and all guard rules\n"
+        "      --read-only                Forbid file/directory changes in bash tool calls\n"
         "      --bash                     Force bash (not gfsh) to execute bash tool calls\n"
         "  -h, --help                     Show this help message\n"
         "\n"

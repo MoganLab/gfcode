@@ -29,6 +29,7 @@
 | `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
 | `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
 | `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
+| `(gfcode guard readonly)`     | --read-only 开关与 bash 写意图分析             | [readonly/README.md](readonly/README.md)         |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -41,6 +42,8 @@
 - `block.edit.outside-workspace` / `block.write.outside-workspace`（priority 20）：拦截工作区（cwd）之外的 `edit` / `write`；
 - `allow.edit.tmpdir` / `allow.write.tmpdir`（priority 30）：放行系统临时目录内的 `edit` / `write`。`pathPrefix` 取特殊 token `@tmpdir`，展开顺序 `TMPDIR` \> `TEMP` \> `TMP` \> `/tmp`；token 只在规则侧展开，工具入参路径不变。
 
-其他未命中调用 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。`read` 工具不在 Guard 管辖范围内。
+其他未命中调用 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。`read` 工具不在 Guard 策略管辖范围内（仍受 MSYS 路径预检保护）。
+
+`--read-only` 模式（`gf pi --read-only`）置位 `(gfcode guard readonly)` 的进程级开关后，bash 工具中对文件/目录的改动操作一律拦截（见 [readonly/README.md](readonly/README.md)）：写文件的重定向、恒变命令与多功能命令的非只读子命令均 block。edit / write 工具的只读约束仍由策略（叠加层或后续规则）负责。
 
 Guard 不实现审批 UI、yolo 或完整操作系统沙箱。

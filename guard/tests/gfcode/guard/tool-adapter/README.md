@@ -12,8 +12,9 @@
 
 1. `command` 必须是字符串，否则产生 `input.error` block；
 2. policy 有配置错误时产生 `config.error` block；
-3. 用 `bash->sh-stem` 解析并调用 `sh-guard-check-ast`，解析失败或分析异常统一转成 `analysis.error` block；
-4. 返回正常策略决策。
+3. 用 `bash->sh-stem` 解析；`--read-only` 开关生效时优先判定写意图（见 `(gfcode guard readonly)`），命中即返回 `block.read-only`；否则交策略匹配；
+4. 解析失败或分析异常统一转成 `analysis.error` block；
+5. 返回正常策略决策。
 
 当前实现不区分 `parse.error` 与 `analysis.error`，`sh-guard-decision-parse-error` 也不由适配器写入；PR 2 只保证两者都 fail-closed。
 
@@ -48,6 +49,6 @@
 
 - Guard 不调用 `select`，不创建审批或授权记忆。
 - 解析失败、非法输入、配置错误和分析失败均 block，不能由普通 allow 豁免。
-- `edit` / `write` 的路径越界判断以监听器持有的 cwd 为工作区；bash 内部的写命令（如 `>` 重定向、`sed -i`）仍不检查。
+- `edit` / `write` 的路径越界判断以监听器持有的 cwd 为工作区；bash 内部的写命令（如 `>` 重定向、`sed -i`）在 `--read-only` 模式下由 `(gfcode guard readonly)` 拦截，否则不检查。
 - cwd 只作为分析上下文传递，不用于执行命令或读取 shell 环境。
 - 插件入口仍须保证监听器自身异常不会经 `pi-emit!` 的异常隔离而变成静默放行。

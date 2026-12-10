@@ -31,6 +31,7 @@
   (liii pi code core extensions)
   (liii pi code core tools)
   (gfcode guard overlay)
+  (gfcode guard readonly)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -244,6 +245,30 @@
     (check (pi-tool-result-message-is-error allowed-msg) => #f)
     (check (caar executed) => "bash")
   ) ;let*
+
+  ;; 4. --read-only 模式：置位后 bash 写意图命令被拦截，只读命令放行。
+  ;; edit / write 工具不受只读模式管辖，仍按策略走。放在末尾：只读开关
+  ;; 一旦置位不可重置，本测试进程后续不再依赖默认放行语义。
+  (sh-guard-read-only!)
+  (check
+    (cdr
+      (assq 'action
+        (pi-emit! api 'tool_call '((tool . "bash") (input (command . "rm foo"))))
+      ) ;assq
+    ) ;cdr
+    =>
+    'block
+  ) ;check
+  (check
+    (cdr
+      (assq 'action
+        (pi-emit! api 'tool_call '((tool . "bash")
+                                   (input (command . "git status"))))
+      ) ;assq
+    ) ;cdr
+    =>
+    'continue
+  ) ;check
 ) ;let*
 
 (check-report)
