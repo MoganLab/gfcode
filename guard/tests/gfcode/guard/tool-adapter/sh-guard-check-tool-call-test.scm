@@ -70,15 +70,15 @@
 ;; 解析移到 filter 之外；这条用例在旧实现下会整文件无输出，新增 check-report
 ;; 到不了，gf test 只能看到超时。
 (check
-  (default-listener
-    '((tool . "write") (input (path . "gf-guard-brand-new-file.txt")))
+  (default-listener '((tool . "write")
+                      (input (path . "gf-guard-brand-new-file.txt")))
   ) ;default-listener
   =>
   'continue
 ) ;check
 (check
-  (default-listener
-    '((tool . "write") (input (path . "gf-guard-absent-dir/nested/new.txt")))
+  (default-listener '((tool . "write")
+                      (input (path . "gf-guard-absent-dir/nested/new.txt")))
   ) ;default-listener
   =>
   'continue

@@ -389,12 +389,8 @@
       ) ;make-sh-guard-violation
     ) ;define
 
-    (define (optional-cwd opt-cwd)
-      (if (pair? opt-cwd) (car opt-cwd) ".")
-    ) ;define
-
     (define (sh-guard-match-invocations invocations policy . opt-cwd)
-      (let* ((cwd (optional-cwd opt-cwd))
+      (let* ((cwd (if (pair? opt-cwd) (car opt-cwd) "."))
              (prepared-rules (prepare-all prepare-rule (sh-guard-policy-rules policy) cwd))
              (prepared-invocations (prepare-all prepare-invocation invocations cwd))
             ) ;

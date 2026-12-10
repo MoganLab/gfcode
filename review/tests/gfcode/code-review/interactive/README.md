@@ -17,6 +17,7 @@ gf doc pi-code-review-command
 ## 函数分类索引
 
 ### 交互命令
+
 - `pi-code-review-command` - 将 `/review` 参数转换为通用 worker 可执行的审查请求；
   结构化审查失败时经 ctx 的 `fallback-runner` 请求一次降级重试
 

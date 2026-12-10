@@ -25,12 +25,14 @@
 (import (scheme base) (liii check) (gfcode guard config) (gfcode guard types))
 (check-set-mode! 'report-failed)
 
-(let ((rule (sh-guard-load-rule-by-id "block.bash.rm")))
+;; 工作区外写保护规则：限定路径且取反（命中工作区之外的路径）。
+(let ((rule (sh-guard-load-rule-by-id "block.write.outside-workspace")))
   (check-true (sh-guard-rule? rule))
-  (check (sh-guard-rule-id rule) => "block.bash.rm")
+  (check (sh-guard-rule-id rule) => "block.write.outside-workspace")
   (check (sh-guard-rule-effect rule) => 'block)
-  (check (sh-guard-rule-tool rule) => "bash")
-  (check (sh-guard-rule-command rule) => "rm")
+  (check (sh-guard-rule-tool rule) => "write")
+  (check (sh-guard-rule-path-prefix rule) => ".")
+  (check (sh-guard-rule-path-prefix-negate rule) => #t)
 ) ;let
 
 ;; 工作区内写保护规则：限定路径且不取反。

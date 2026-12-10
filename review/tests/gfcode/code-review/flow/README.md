@@ -19,4 +19,5 @@ gf doc run-code-review-flow
 ## 函数分类索引
 
 ### CLI 流程入口
+
 - `run-code-review-flow` - 执行代码审查流程，支持终端展示、JSON 事件与 verbose 三种模式

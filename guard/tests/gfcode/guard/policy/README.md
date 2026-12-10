@@ -37,7 +37,7 @@
 - 前缀 `pathPrefix` 能解析成物理路径时用物理路径，否则退回词法路径。
 - 写目标无法确定物理落点时 fail-closed：解析结果里仍残留符号链接（悬空链接，或 Windows 下 `path-resolve` 不解析的符号链接）即视为不可判定，此时带 `pathPrefix` 的 block 规则一律命中、allow 规则一律不命中，避免经链接绕回工作区的写入被当成工作区外放行。
 
-规则侧 `pathPrefix` 支持特殊 token `@tmpdir`：前缀以整段 `@tmpdir` 开头（`@tmpdir`、`@tmpdir/sub`）时展开为当前平台临时目录，取值顺序 `TMPDIR` > `TEMP` > `TMP`，都缺省时回退 `/tmp`；`@tmpdirfoo` 不算 token。token 只在规则侧展开，invocation 的 `write-target` 保持原样（工具自身不认 `@tmpdir`）。展开后再走同一套规范化与逐段前缀比较，因此 `@tmpdir/../x` 这类逃逸路径不会命中。
+规则侧 `pathPrefix` 支持特殊 token `@tmpdir`：前缀以整段 `@tmpdir` 开头（`@tmpdir`、`@tmpdir/sub`）时展开为当前平台临时目录，取值顺序 `TMPDIR` \> `TEMP` \> `TMP`，都缺省时回退 `/tmp`；`@tmpdirfoo` 不算 token。token 只在规则侧展开，invocation 的 `write-target` 保持原样（工具自身不认 `@tmpdir`）。展开后再走同一套规范化与逐段前缀比较，因此 `@tmpdir/../x` 这类逃逸路径不会命中。
 
 选项检查支持 `--option=value` 和合并短选项，并在 `--` 后停止选项识别。这里的匹配是 PR 2 的最小命令规则语言，不是任意 shell 表达式求值器。
 
