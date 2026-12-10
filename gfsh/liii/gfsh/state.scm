@@ -205,7 +205,9 @@
     ;; 仅 ctx（如 "cd"、"redirect target"）随调用点变化。调用方各自
     ;; 决定错误机制：内建用 sh-error-display + 返回码，重定向用 error 抛异常。
     (define (sh-msys-error-message ctx target)
-      (string-append "gfsh: " ctx ": MSYS-style path not supported: \""
+      (string-append "gfsh: "
+        ctx
+        ": MSYS-style path not supported: \""
         target
         "\"; please use Windows style, e.g. \""
         (sh-msys-suggest target)

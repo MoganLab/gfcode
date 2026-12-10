@@ -12,7 +12,7 @@
 ;;
 ;; 返回值
 ;; ------
-;; 返回 tool_call 监听器 procedure?。对 edit / write 的 MSYS 风格路径
+;; 返回 tool_call 监听器 procedure?。对 read / edit / write 的 MSYS 风格路径
 ;; （/c/... /tmp/... /usr/...）在策略匹配前即 block，文案为 gfsh 统一
 ;; MSYS 提示（含 Windows 风格建议）；非 MSYS 路径不受影响。
 
@@ -54,6 +54,14 @@
     ) ;list
   ) ;check
 
+  ;; read 同样受 guard 阶段 MSYS 预检保护（read 未受管策略，但形态预检先行）。
+  (check (default-listener (file-payload "read" "/c/x.txt"))
+    =>
+    (list 'block
+      "gfsh: read: MSYS-style path not supported: \"/c/x.txt\"; please use Windows style, e.g. \"C:/x.txt\""
+    ) ;list
+  ) ;check
+
   ;; 无通用映射的挂载点也拦截。
   (check-true
     (and (pair? (default-listener (file-payload "write" "/usr/bin/x")))
@@ -61,7 +69,8 @@
     ) ;and
   ) ;check-true
 
-  ;; 非 MSYS 路径不受影响：工作区内的 write 仍放行。
+  ;; 非 MSYS 路径不受影响：工作区内的 read / write 仍放行。
+  (check (default-listener (file-payload "read" "README.md")) => 'continue)
   (check (default-listener (file-payload "write" "notes.txt")) => 'continue)
   ;; 工作区外、非 MSYS 路径仍由 outside-workspace 规则拦截（回归既有文案）。
   (check (default-listener (file-payload "write" "C:\\gf-guard-msys-outside.txt"))
