@@ -113,10 +113,10 @@
     (define (completion-menu-lines app menu w)
       (if menu
         (let* ((lines (%pi-split-lines (component-render menu w)))
-               (ctx (cdr (assoc 'context (%pi-app-completion app))))
+               (ctx (pi-completion-assoc-ref (%pi-app-completion app) 'context))
               ) ;
           ;; @ 菜单占五个候选行和一个滚动提示行，短列表从顶部开始显示。
-          (if (eq? (car ctx) 'at-file)
+          (if (and ctx (eq? (car ctx) 'at-file))
             (append lines (make-list (max 0 (- 6 (length lines))) ""))
             lines
           ) ;if

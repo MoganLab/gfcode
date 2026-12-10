@@ -26,4 +26,16 @@
   (check-true (eq? (pi-app-completion-menu app) (pi-app-slash-command-menu app)))
 ) ;let
 
+;; completion alist 缺 'menu 键时返回 #f，不应 (cdr #f) 崩溃
+(let ((app (make-pi-app :terminal (make-virtual-terminal))))
+  (%pi-app-completion-set! app '((context path "")))
+  (check-false (pi-app-completion-menu app))
+) ;let
+
+;; %pi-app-completion 为 #f 时返回 #f
+(let ((app (make-pi-app :terminal (make-virtual-terminal))))
+  (%pi-app-completion-set! app #f)
+  (check-false (pi-app-completion-menu app))
+) ;let
+
 (check-report)

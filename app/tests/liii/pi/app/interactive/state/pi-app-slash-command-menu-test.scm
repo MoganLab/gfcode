@@ -15,7 +15,12 @@
 ;; any
 ;; 斜杠命令菜单组件对象。
 
-(import (scheme base) (liii check) (liii tui) (liii pi app interactive app))
+(import (scheme base)
+  (liii check)
+  (liii tui)
+  (liii pi app interactive app)
+  (liii pi app interactive state)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -27,5 +32,18 @@
   (component-handle-input ed "/")
   (check-true (component? (pi-app-slash-command-menu app)))
 ) ;let*
+
+;; 2. completion alist 缺 'context 键时不应崩溃：旧实现在此会 (cdr #f) 报错
+;;    （%pi-app-completion 为只含 'menu 的 pair，无 'context）
+(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
+  (%pi-app-completion-set! app '((menu . stub)))
+  (check-false (pi-app-slash-command-menu app))
+) ;let
+
+;; 3. %pi-app-completion 为 #f 时安全返回 #f（无补全状态）
+(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
+  (%pi-app-completion-set! app #f)
+  (check-false (pi-app-slash-command-menu app))
+) ;let
 
 (check-report)
