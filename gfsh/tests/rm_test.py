@@ -73,7 +73,8 @@ class TrashTest(unittest.TestCase):
             'ForEach-Object { $_.Name }'], text=True)
         self.assertIn(name, items.splitlines())
 
-    @unittest.skipUnless(sys.platform.startswith('linux'), 'freedesktop trash')
+    @unittest.skipUnless(sys.platform.startswith('linux') and os.getenv('GFSH_TEST_DESKTOP_TRASH') == '1',
+                         'requires a trash-capable mount; enabled on the Ubuntu VM')
     def test_linux_recycle_bin(self):
         # Use a same-volume private data home, not the runner's desktop trash.
         from unittest.mock import patch
