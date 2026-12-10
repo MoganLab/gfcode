@@ -25,6 +25,7 @@
 ) ;set!
 (import (scheme base)
   (liii check)
+  (liii os)
   (liii path)
   (gfcode guard config)
   (gfcode guard tool-adapter)
@@ -62,17 +63,48 @@
   'continue
 ) ;check
 
-;; 工作区外的 edit / write 被默认规则拦截。
-(check
-  (default-listener '((tool . "edit") (input (path . "../outside.txt"))))
+;; 工作区外的 edit / write 被默认规则拦截。路径取根目录下的探测文件：仓库
+;; 恰好位于临时目录时，"../outside.txt" 会被 allow.*.tmpdir 放行。
+
+(define outside-path
+  (if (os-windows?)
+    "C:\\gf-guard-outside-probe.txt"
+    "/gf-guard-outside-probe.txt"
+  ) ;if
+) ;define
+
+;; path 取变量时不能直接 quote，否则 payload 里留下的是符号而不是字符串。
+
+(define (file-payload tool raw-path)
+  (list (cons 'tool tool) (cons 'input (list (cons 'path raw-path))))
+) ;define
+
+(check (default-listener (file-payload "edit" outside-path))
   =>
   (list 'block "禁止编辑工作区之外的文件")
 ) ;check
-(check
-  (default-listener '((tool . "write") (input (path . "../outside.txt"))))
+(check (default-listener (file-payload "write" outside-path))
   =>
   (list 'block "禁止向工作区之外的文件写入")
 ) ;check
+
+;; 系统临时目录（@tmpdir token）内的 edit / write 放行：allow 优先级 30 高于
+;; 工作区外拦截的 20。用 TMPDIR 固定探测目录，避免依赖宿主机的临时目录布局。
+
+(define saved-tmpdir (getenv "TMPDIR"))
+
+(define tmpdir-probe-root
+  (string-append
+    (path->string (path-parent (path (getcwd))))
+    "/gf-guard-tmpdir-probe"
+  ) ;string-append
+) ;define
+
+(define tmpdir-probe-file (string-append tmpdir-probe-root "/probe.txt"))
+(check-true (putenv "TMPDIR" tmpdir-probe-root))
+(check (default-listener (file-payload "write" tmpdir-probe-file)) => 'continue)
+(check (default-listener (file-payload "edit" tmpdir-probe-file)) => 'continue)
+(check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
 
 ;; 拿不到 path 时无法判断是否越界，fail-closed。
 (check

@@ -33,8 +33,9 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-;; 内置默认 policy（ruleSets 形态 + rule-id 引用）应正确加载三条规则：
-;; bash 的 rm 拦截，以及 edit / write 的工作区外写保护（无 command）。
+;; 内置默认 policy（ruleSets 形态 + rule-id 引用）应正确加载五条规则：
+;; bash 的 rm 拦截、edit / write 的工作区外写保护（无 command），以及临时目录
+;; 的 allow 放行（pathPrefix 为 @tmpdir token，优先级高于写保护）。
 (let* ((default-path (sh-guard-default-policy-path))
        (policy
          (sh-guard-parse-policy (string->json (path-read-text (path default-path))))
@@ -42,12 +43,11 @@
        (rules (sh-guard-policy-rules policy))
       ) ;
   (check-false (sh-guard-policy-config-error policy))
-  (check (length rules) => 3)
+  (check (length rules) => 5)
   (check (map sh-guard-rule-id rules)
     =>
-    '("block.bash.rm"
-      "block.edit.outside-workspace"
-      "block.write.outside-workspace")
+    '("block.bash.rm" "block.edit.outside-workspace"
+      "block.write.outside-workspace" "allow.edit.tmpdir" "allow.write.tmpdir")
   ) ;check
   (check (sh-guard-rule-command (car rules)) => "rm")
   (check (sh-guard-rule-command (cadr rules)) => #f)
@@ -56,6 +56,14 @@
   (check (sh-guard-rule-path-prefix-negate (cadr rules)) => #t)
   (check (sh-guard-rule-command (caddr rules)) => #f)
   (check (sh-guard-rule-tool (caddr rules)) => "write")
+  (check (sh-guard-rule-effect (list-ref rules 3)) => 'allow)
+  (check (sh-guard-rule-tool (list-ref rules 3)) => "edit")
+  (check (sh-guard-rule-path-prefix (list-ref rules 3)) => "@tmpdir")
+  (check (sh-guard-rule-priority (list-ref rules 3)) => 30)
+  (check (sh-guard-rule-effect (list-ref rules 4)) => 'allow)
+  (check (sh-guard-rule-tool (list-ref rules 4)) => "write")
+  (check (sh-guard-rule-path-prefix (list-ref rules 4)) => "@tmpdir")
+  (check (sh-guard-rule-priority (list-ref rules 4)) => 30)
 ) ;let*
 
 ;; 引用不存在的 rule-id 视为配置错误（fail-closed）。

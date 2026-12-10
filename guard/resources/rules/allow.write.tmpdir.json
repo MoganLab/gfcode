@@ -1,0 +1,8 @@
+{
+  "id": "allow.write.tmpdir",
+  "effect": "allow",
+  "priority": 30,
+  "tool": "write",
+  "pathPrefix": "@tmpdir",
+  "reason": "允许向系统临时目录写入文件"
+}

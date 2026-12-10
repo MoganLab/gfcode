@@ -1,0 +1,8 @@
+{
+  "id": "allow.edit.tmpdir",
+  "effect": "allow",
+  "priority": 30,
+  "tool": "edit",
+  "pathPrefix": "@tmpdir",
+  "reason": "允许编辑系统临时目录内的文件"
+}

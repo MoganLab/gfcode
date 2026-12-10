@@ -4,7 +4,7 @@
 
 > 历史教训：曾一度把内部子库放进 `guard/gfcode/guard/` 却保留单文件入口 `guard/gfcode/guard.scm`，导致 6 个子库被当成独立扩展加载、报 `unbound variable extension`（`gf pi --help` 出现 WARN）。包入口是修复该问题的必要条件。
 
-本分支在七模块拆分基础上裁剪为精简版：内置默认 policy 仅启用一个 `default` 集合，该集合通过 rule-id 字符串引用内置规则库 `resources/rules/block.bash.rm.json`，拦截 bash 的 `rm` 命令。rule-id 引用机制已落地（去 `resources/rules/<id>.json` 读文件加载）。
+本分支在七模块拆分基础上裁剪为精简版：内置默认 policy 仅启用一个 `default` 集合，该集合通过 rule-id 字符串引用内置规则库 `resources/rules/<id>.json`：拦截 bash 的 `rm` 命令、拦截工作区外的 `edit` / `write`，并用 `@tmpdir` token 放行系统临时目录。rule-id 引用机制已落地（去 `resources/rules/<id>.json` 读文件加载）。
 
 ## 扩展入口
 
@@ -31,6 +31,12 @@
 
 ## 默认行为
 
-内置默认 policy 启用 `default` 集合，经 rule-id 引用 `block.bash.rm` 规则，拦截 bash 的 `rm` 命令，其他未命中命令 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。
+内置默认 policy 启用 `default` 集合，经 rule-id 引用以下规则：
 
-Guard 不实现审批 UI、yolo、路径策略或完整操作系统沙箱。
+- `block.bash.rm`（priority 20）：拦截 bash 的 `rm` 命令；
+- `block.edit.outside-workspace` / `block.write.outside-workspace`（priority 20）：拦截工作区（cwd）之外的 `edit` / `write`；
+- `allow.edit.tmpdir` / `allow.write.tmpdir`（priority 30）：放行系统临时目录内的 `edit` / `write`。`pathPrefix` 取特殊 token `@tmpdir`，展开顺序 `TMPDIR` > `TEMP` > `TMP` > `/tmp`；token 只在规则侧展开，工具入参路径不变。
+
+其他未命中调用 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。`read` 工具不在 Guard 管辖范围内。
+
+Guard 不实现审批 UI、yolo 或完整操作系统沙箱。

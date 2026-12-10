@@ -66,7 +66,7 @@
     "pathPrefix": {
       "type": "string",
       "minLength": 1,
-      "description": "路径前缀条件。对 edit/write 匹配其 path 参数；对 bash 匹配重定向目标路径。路径规范化为绝对路径后做前缀比较；'.' 表示工作区(cwd)内。缺省表示不限制路径（任意路径都命中）。"
+      "description": "路径前缀条件。对 edit/write 匹配其 path 参数；对 bash 匹配重定向目标路径。路径规范化为绝对路径后做前缀比较；'.' 表示工作区(cwd)内。缺省表示不限制路径（任意路径都命中）。支持特殊 token '@tmpdir'：前缀以整段 '@tmpdir' 开头（如 '@tmpdir' 或 '@tmpdir/sub'）时展开为当前平台临时目录，取值顺序 TMPDIR > TEMP > TMP，缺省回退 '/tmp'；'@tmpdirfoo' 不算 token。token 只在规则侧展开，工具入参路径保持原样。"
     },
     "pathPrefixNegate": {
       "type": "boolean",

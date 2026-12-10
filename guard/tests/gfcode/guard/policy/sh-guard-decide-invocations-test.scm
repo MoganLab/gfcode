@@ -32,7 +32,9 @@
   (liii check)
   (liii gfsh parser)
   (liii json)
+  (liii list)
   (liii os)
+  (liii path)
   (gfcode guard config)
   (gfcode guard policy)
   (gfcode guard types)
@@ -201,5 +203,146 @@
 ) ;define
 (check (effect (decide "echo hi" no-command)) => 'block)
 (check (effect (decide-file "edit" "../outside.txt" no-command)) => 'allow)
+
+;; @tmpdir 特殊 token：规则侧 pathPrefix 以整段 "@tmpdir" 开头时展开为平台临时
+;; 目录（TMPDIR > TEMP > TMP，缺省 /tmp）。写目标本身不展开。
+
+(define saved-tmpdir (getenv "TMPDIR"))
+
+(define saved-temp (getenv "TEMP"))
+
+(define saved-tmp (getenv "TMP"))
+
+(define probe-root
+  (string-append
+    (path->string (path-parent (path (getcwd))))
+    "/gf-guard-tmpdir-probe"
+  ) ;string-append
+) ;define
+
+(define tmpdir-policy
+  (policy-from-json "{\"rules\":[{\"id\":\"block.write.outside\",\"effect\":\"block\",\"priority\":20,\"tool\":\"write\",\"pathPrefix\":\".\",\"pathPrefixNegate\":true,\"reason\":\"outside workspace\"},{\"id\":\"allow.write.tmpdir\",\"effect\":\"allow\",\"priority\":30,\"tool\":\"write\",\"pathPrefix\":\"@tmpdir\",\"reason\":\"tmpdir allowed\"}]}"
+  ) ;policy-from-json
+) ;define
+
+(define tmpdir-sub-policy
+  (policy-from-json "{\"rules\":[{\"id\":\"allow.write.tmpdir-sub\",\"effect\":\"allow\",\"priority\":30,\"tool\":\"write\",\"pathPrefix\":\"@tmpdir/sub\",\"reason\":\"tmpdir sub allowed\"}]}"
+  ) ;policy-from-json
+) ;define
+
+(define tmpdirx-policy
+  (policy-from-json "{\"rules\":[{\"id\":\"block.write.tmpdirx\",\"effect\":\"block\",\"tool\":\"write\",\"pathPrefix\":\"@tmpdirx\",\"reason\":\"not a token\"}]}"
+  ) ;policy-from-json
+) ;define
+
+(check-true (putenv "TMPDIR" probe-root))
+(check-true (putenv "TEMP" (string-append (getcwd) "/gf-guard-temp-probe")))
+(check-true (putenv "TMP" (string-append (getcwd) "/gf-guard-tmp-probe")))
+
+;; TMPDIR 优先：临时目录内 allow(30) 压过工作区外 block(20)，命中记录都保留。
+(check (effect (decide-file "write" (string-append probe-root "/notes.txt") tmpdir-policy)
+       ) ;effect
+  =>
+  'allow
+) ;check
+(check (ids (decide-file "write" (string-append probe-root "/notes.txt") tmpdir-policy)
+       ) ;ids
+  =>
+  '("block.write.outside" "allow.write.tmpdir")
+) ;check
+;; token 独占路径段，临时目录根本身也命中。
+(check (ids (decide-file "write" probe-root tmpdir-policy))
+  =>
+  '("block.write.outside" "allow.write.tmpdir")
+) ;check
+;; 规则侧可带子路径：@tmpdir/sub 只覆盖临时目录下的 sub。
+(check (ids (decide-file "write"
+              (string-append probe-root "/sub/notes.txt")
+              tmpdir-sub-policy
+            ) ;decide-file
+       ) ;ids
+  =>
+  '("allow.write.tmpdir-sub")
+) ;check
+(check (ids (decide-file "write"
+              (string-append probe-root "/other/notes.txt")
+              tmpdir-sub-policy
+            ) ;decide-file
+       ) ;ids
+  =>
+  '()
+) ;check
+;; ".." 逃逸临时目录后不命中 allow，仍被工作区外规则拦截。
+(check (effect (decide-file "write"
+                 (string-append probe-root "/../gf-guard-outside-probe.txt")
+                 tmpdir-policy
+               ) ;decide-file
+       ) ;effect
+  =>
+  'block
+) ;check
+(check (ids (decide-file "write"
+              (string-append probe-root "/../gf-guard-outside-probe.txt")
+              tmpdir-policy
+            ) ;decide-file
+       ) ;ids
+  =>
+  '("block.write.outside")
+) ;check
+;; @tmpdirx 不是 token：按普通相对路径解析，不指向临时目录。
+(check (ids (decide-file "write" (string-append probe-root "/notes.txt") tmpdirx-policy)
+       ) ;ids
+  =>
+  '()
+) ;check
+(check (ids (decide-file "write" "@tmpdirx/notes.txt" tmpdirx-policy))
+  =>
+  '("block.write.tmpdirx")
+) ;check
+;; 写目标里的 @tmpdir 不展开：目标仍是工作区内的普通相对路径。
+(check (ids (decide-file "write" "@tmpdir/notes.txt" tmpdir-policy)) => '())
+
+;; TMPDIR 为空时依次回退 TEMP、TMP，再回退 /tmp。
+(check-true (putenv "TMPDIR" ""))
+(check
+  (ids (decide-file "write"
+         (string-append (getcwd) "/gf-guard-temp-probe/notes.txt")
+         tmpdir-policy
+       ) ;decide-file
+  ) ;ids
+  =>
+  '("allow.write.tmpdir")
+) ;check
+(check-true (putenv "TEMP" ""))
+(check
+  (ids (decide-file "write"
+         (string-append (getcwd) "/gf-guard-tmp-probe/notes.txt")
+         tmpdir-policy
+       ) ;decide-file
+  ) ;ids
+  =>
+  '("allow.write.tmpdir")
+) ;check
+(check-true (putenv "TMP" ""))
+(check-true
+  (and
+    (member "allow.write.tmpdir"
+      (ids
+        (decide-file "write"
+          (path->string (path-resolve (path "/tmp/gf-guard-probe.txt")))
+          tmpdir-policy
+        ) ;decide-file
+      ) ;ids
+    ) ;member
+    #t
+  ) ;and
+) ;check-true
+
+(define (restore-env name value)
+  (putenv name (if (string? value) value ""))
+) ;define
+(restore-env "TMPDIR" saved-tmpdir)
+(restore-env "TEMP" saved-temp)
+(restore-env "TMP" saved-tmp)
 
 (check-report)
