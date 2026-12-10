@@ -72,4 +72,10 @@
   ) ;check-true
 ) ;let
 
+;; --read-only：解析为 read-only #t，不落入 unknown-flags
+(let ((res (parse-pi-args '("--read-only"))))
+  (check (pi-args-ref res 'read-only) => #t)
+  (check (pi-args-ref res 'unknown-flags '()) => '())
+) ;let
+
 (check-report)

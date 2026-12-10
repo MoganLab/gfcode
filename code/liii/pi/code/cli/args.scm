@@ -210,6 +210,7 @@
             ) ;
             ((string=? arg "--no-skills") (values 'no-skills #t 1))
             ((string=? arg "--no-guard") (values 'no-guard #t 1))
+            ((string=? arg "--read-only") (values 'read-only #t 1))
             ((string=? arg "--bash") (values 'gfsh #f 1))
             (else (%match-extension-flag reg arg next-arg))
       ) ;cond
