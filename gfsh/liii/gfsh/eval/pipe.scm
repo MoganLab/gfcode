@@ -28,10 +28,12 @@
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
+    (srfi srfi-13)
     (liii path)
     (liii subprocess)
     (liii subprocess run)
     (liii gfsh opts)
+    (liii gfsh state)
     (liii gfsh eval expand)
     (liii gfsh redirect-scope)
     (liii gfsh eval redirect)
@@ -48,54 +50,87 @@
     ;; 折算成该级 opts。剥完重定向后仍是其他组合子（sh-and/sh-pipe/gfsh
     ;; 子 shell 等）无法映射为单级子进程，明确报可读 value-error，
     ;; 而非在展开阶段抛难读的 unknown arg expansion node。
+    ;; KEY=VAL 前缀拆为 :env，命令与其余参数继续按普通管道级展开。
+    ;; 与 eval-env-command 一致，临时环境只传给当前子进程。
+    (define (env-pipe-member->stage args ev)
+      (let loop
+        ((rem args) (envs '()))
+        (if (null? rem)
+          (error 'value-error "gfsh: 管道成员缺少命令" args)
+          (let* ((expanded (sh-expand-arg (car rem) (lambda (cmd) (eval-cmd-for-output cmd ev))))
+                 (idx (string-index expanded #\=))
+                 (assign (and idx (> idx 0)))
+                ) ;
+            (if assign
+              (loop (cdr rem)
+                (cons (cons (substring expanded 0 idx) (substring expanded (+ idx 1))) envs)
+              ) ;loop
+              (cons (cons (sh-resolve-command-head expanded) (expand-arg-list (cdr rem) ev))
+                (list :env (reverse envs))
+              ) ;cons
+            ) ;if
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
     ;; ev 为公开 sh-stem-eval，展开参数时作为回调传入。
     (define (pipe-member->stage c ev)
       (let ((cmd (unwrap-redirects c))
             (redir-opts (pipe-member-redirect-opts c (lambda (cmd) (eval-cmd-for-output cmd ev)))
             ) ;redir-opts
            ) ;
-        (cond ((eq? cmd 'rm) (cons (rm-worker-command '()) redir-opts))
-              ((and (pair? cmd) (eq? (car cmd) 'rm))
-               (cons (rm-worker-command (expand-arg-list (cdr cmd) ev)) redir-opts)
-              ) ;
-              ((symbol? cmd)
-               ;; 手写 stem 里的裸符号 command 等价于 (command)：按内建整节点交给
-               ;; gf sh 子进程，避免被当成外部命令派生而误报 command not found。
-               (if (eq? cmd 'command)
-                 (cons
-                   (list "gf" "sh" (with-output-to-string (lambda () (write (list cmd)))))
-                   redir-opts
-                 ) ;cons
-                 (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
-               ) ;if
-              ) ;
-              ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
-              ;; 序列化后交给 gf sh 子进程（同 sh-bg 的组合子处理），分组内
-              ;; cd/变量变更不外泄，整组 stdout 作为该级输出喂下游。
-              ((and (pair? cmd) (eq? (car cmd) 'sh-group))
-               (cons
-                 (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
-                 redir-opts
-               ) ;cons
-              ) ;
-              ;; command 内建：查询模式（-v/-V）与执行模式都无法映射为单级子进程，
-              ;; 整节点序列化后交给 gf sh 子进程求值（与 sh-group 同构；执行模式
-              ;; 在子 shell 中运行，同样对齐 bash 管道成员语义）。
-              ((and (pair? cmd) (eq? (car cmd) 'command))
-               (cons
-                 (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
-                 redir-opts
-               ) ;cons
-              ) ;
-              ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
-               (cons
-                 (cons (sh-resolve-command-head (symbol->string (car cmd)))
-                   (expand-arg-list (cdr cmd) ev)
-                 ) ;cons
-                 redir-opts
-               ) ;cons
-              ) ;
-              (else (error 'value-error "gfsh: 管道成员不支持组合子包裹" cmd))
+        (cond
+         ((eq? cmd 'rm)
+          (cons (eval-builtin-rm '() redir-opts) redir-opts)
+         ) ;
+         ((and (pair? cmd) (eq? (car cmd) 'rm))
+          (cons (eval-builtin-rm (expand-arg-list (cdr cmd) ev) redir-opts) redir-opts)
+         ) ;
+         ((symbol? cmd)
+          ;; 手写 stem 里的裸符号 command 等价于 (command)：按内建整节点交给
+          ;; gf sh 子进程，避免被当成外部命令派生而误报 command not found。
+          (if (eq? cmd 'command)
+            (cons
+              (list "gf" "sh" (with-output-to-string (lambda () (write (list cmd)))))
+              redir-opts
+            ) ;cons
+            (cons (list (sh-resolve-command-head (symbol->string cmd))) redir-opts)
+          ) ;if
+         ) ;
+         ;; { A; B; } 分组：bash 里管道成员在子 shell 中执行，故整组
+         ;; 序列化后交给 gf sh 子进程（同 sh-bg 的组合子处理），分组内
+         ;; cd/变量变更不外泄，整组 stdout 作为该级输出喂下游。
+         ((and (pair? cmd) (eq? (car cmd) 'sh-group))
+          (cons
+            (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
+            redir-opts
+          ) ;cons
+         ) ;
+         ;; command 内建：查询模式（-v/-V）与执行模式都无法映射为单级子进程，
+         ;; 整节点序列化后交给 gf sh 子进程求值（与 sh-group 同构；执行模式
+         ;; 在子 shell 中运行，同样对齐 bash 管道成员语义）。
+         ((and (pair? cmd) (eq? (car cmd) 'command))
+          (cons
+            (list "gf" "sh" (with-output-to-string (lambda () (write cmd))))
+            redir-opts
+          ) ;cons
+         ) ;
+         ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
+          (cons
+            (cons (sh-resolve-command-head (symbol->string (car cmd)))
+              (expand-arg-list (cdr cmd) ev)
+            ) ;cons
+            redir-opts
+          ) ;cons
+         ) ;
+         ;; KEY=VAL cmd：解析为普通外部命令，并用 :env 传递前缀赋值。
+         ((and (pair? cmd) (eq? (car cmd) 'env))
+          (let ((stage (env-pipe-member->stage (cdr cmd) ev)))
+            (cons (car stage) (merge-opts redir-opts (cdr stage)))
+          ) ;let
+         ) ;
+         (else (error 'value-error "gfsh: 管道成员不支持组合子包裹" cmd))
         ) ;cond
       ) ;let
     ) ;define
