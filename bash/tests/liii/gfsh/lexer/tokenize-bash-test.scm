@@ -105,4 +105,22 @@
   '((LBRACE "{") (WORD "echo") (WORD "one") (SEMI ";") (RBRACE "}"))
 ) ;check
 
+;; 进程替换 <(...)：产出 PROCSUB_IN token，值为内部命令文本（不含外层 <( )）
+(check (tokenize-bash "diff <(echo a) <(echo b)")
+  =>
+  '((WORD "diff") (PROCSUB_IN "echo a") (PROCSUB_IN "echo b"))
+) ;check
+;; 内部可含管道与分号，原样保留交 parser 递归解析
+(check (tokenize-bash "diff <(echo a | tr a A) <(echo b)")
+  =>
+  '((WORD "diff") (PROCSUB_IN "echo a | tr a A") (PROCSUB_IN "echo b"))
+) ;check
+;; 嵌套进程替换：括号配对到外层 ')'
+(check (tokenize-bash "diff <(echo a) <(diff <(echo x) <(echo y))")
+  =>
+  '((WORD "diff") (PROCSUB_IN "echo a") (PROCSUB_IN "diff <(echo x) <(echo y)"))
+) ;check
+;; << 与 <<< 优先于 <(...)：<<(...) 走 heredoc 而非进程替换
+(check (tokenize-bash "cat <<(EOF)") => '((WORD "cat") (HEREDOC "")))
+
 (check-report)

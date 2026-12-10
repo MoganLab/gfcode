@@ -122,4 +122,22 @@
   (sh-guard-walk '((sh-ref "CMD") "status"))
 ) ;check-catch
 
+;; 进程替换 <(...)：sh-proc-in 内部命令被递归安全分析，
+;; 其展开值是 /dev/fd/NN 动态路径，故外层命令参数为动态。
+(let ((calls (sh-guard-walk (bash->sh-stem "diff <(echo a) <(echo b)"))))
+  ;; diff + 两个 echo = 3 条调用
+  (check (length calls) => 3)
+  (check (field (car calls) 'command) => "diff")
+  (check (field (car calls) 'dynamic-args?) => #t)
+) ;let
+;; 进程替换内部命令的可执行性同样会被分析（pipe 嵌套）
+(let ((calls (sh-guard-walk (bash->sh-stem "diff <(echo a | tr a A) <(echo b)"))))
+  (check (length calls) => 4)
+  (check (field (car calls) 'command) => "diff")
+) ;let
+;; 非法 sh-proc-in 节点报错
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk '(diff (sh-proc-in (echo) extra)))
+) ;check-catch
+
 (check-report)

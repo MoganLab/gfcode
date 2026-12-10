@@ -160,6 +160,9 @@
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
          ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
+         ;; 进程替换 <(...) 产出 PROCSUB_IN，内部为完整命令文本，
+         ;; 递归解析为 sh-proc-in 节点，执行层还原为 <( ... )。
+         ((PROCSUB_IN) (list 'sh-proc-in (bash->sh-stem val)))
          ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
          ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
           (let ((elems (parse-word-elements val #t)))
