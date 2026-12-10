@@ -309,6 +309,9 @@
             ((session_name_changed session_name_error) (pi-app-handle-name-event! app ev))
             ((session_stats session_stats_error) (pi-app-handle-session-event! app ev))
             ((session_resumed session_resume_error) (pi-app-handle-resume-event! app ev))
+            ;; worker 惰性创建当前会话文件后回投路径：记录为退出统计依据，
+            ;; 避免新建/--continue 会话回退到目录最新文件
+            ((session_file) (%pi-app-session-file-set! app (cadr ev)))
             ;; 状态条目落盘失败：仅以警告卡片上屏，不影响已生效的界面状态
             ((session_state_error)
              (pi-app-add-tool-result! app "session" '() 'error (cadr ev))

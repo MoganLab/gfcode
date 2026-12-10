@@ -380,13 +380,18 @@
                     ;; 优先使用 all-in-one 节点窗口，否则使用 effective-cfg。
                     (window-getter (lambda () (%cfg-context-window (pi-effective-cfg-ref eff-local)))
                     ) ;window-getter
+                    (sfile (pi-worker-ensure-session-file! parsed cfg sfile-box))
                    ) ;
                (set! effective-cfg job-cfg)
+               ;; 首次惰性创建会话文件后回投 session_file，供 app 记录退出统计依据
+               (when (string? sfile)
+                 (pi-tui-send-event! event-chan (list 'session_file sfile))
+               ) ;when
                (pi-tui-run-worker parsed
                  cfg-with-prepare
                  (car job)
                  event-chan
-                 (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                 sfile
                  window-getter
                  (and display-jobs (%pi-make-diff-capture run-id display-jobs event-chan))
                ) ;pi-tui-run-worker
