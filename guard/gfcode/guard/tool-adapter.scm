@@ -111,9 +111,24 @@
     ;; 笼统报"禁止向工作区之外的文件写入"反而掩盖了真正成因。复用 gfsh 的检测
     ;; 与文案，在策略匹配之前拦截，向 agent 返回可读的 Windows 风格建议。
     ;; 非 Windows / 非 MSYS 路径放行。read / edit / write 三个带 path 的文件
-    ;; 工具统一在此守卫，避免各工具各自重复实现。
+    ;; 工具统一在此守卫，避免各工具各自重复实现。guard 返回给 agent 的文案
+    ;; 不带 gfsh 前缀（与 gfsh 内建/重定向的文案区分），故本地裁掉统一文案的
+    ;; "gfsh: " 前缀，仅保留 "<tool>: MSYS-style ..." 形态。
+    (define (sh-guard-msys-message tool raw-path)
+      (let* ((full (sh-msys-error-message tool raw-path))
+             (prefix "gfsh: ")
+             (n (string-length prefix))
+            ) ;
+        ;; sh-msys-error-message 固定以 "gfsh: " 开头，guard 调用点裁掉它。
+        (if (and (>= (string-length full) n) (string=? (substring full 0 n) prefix))
+          (substring full n (string-length full))
+          full
+        ) ;if
+      ) ;let*
+    ) ;define
+
     (define (sh-guard-block-msys-path tool raw-path)
-      (make-sh-guard-block (sh-msys-error-message tool raw-path) "block.msys-path")
+      (make-sh-guard-block (sh-guard-msys-message tool raw-path) "block.msys-path")
     ) ;define
 
     ;; 命中 MSYS 路径则返回 block 决策，否则 #f。path 缺失或非 MSYS 一律不命中，

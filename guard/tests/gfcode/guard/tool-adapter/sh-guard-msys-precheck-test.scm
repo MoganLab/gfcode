@@ -13,8 +13,8 @@
 ;; 返回值
 ;; ------
 ;; 返回 tool_call 监听器 procedure?。对 read / edit / write 的 MSYS 风格路径
-;; （/c/... /tmp/... /usr/...）在策略匹配前即 block，文案为 gfsh 统一
-;; MSYS 提示（含 Windows 风格建议）；非 MSYS 路径不受影响。
+;; （/c/... /tmp/... /usr/...）在策略匹配前即 block，文案为 MSYS 提示
+;; （含 Windows 风格建议，不含 gfsh 前缀）；非 MSYS 路径不受影响。
 
 (import (scheme base)
   (liii check)
@@ -42,7 +42,7 @@
   (check (default-listener (file-payload "write" "/tmp/hello.txt"))
     =>
     (list 'block
-      "gfsh: write: MSYS-style path not supported: \"/tmp/hello.txt\"; please use Windows style, e.g. \"$TMP/hello.txt\""
+      "write: MSYS-style path not supported: \"/tmp/hello.txt\"; please use Windows style, e.g. \"$TMP/hello.txt\""
     ) ;list
   ) ;check
 
@@ -50,7 +50,7 @@
   (check (default-listener (file-payload "edit" "/c/Users/darcy/x.txt"))
     =>
     (list 'block
-      "gfsh: edit: MSYS-style path not supported: \"/c/Users/darcy/x.txt\"; please use Windows style, e.g. \"C:/Users/darcy/x.txt\""
+      "edit: MSYS-style path not supported: \"/c/Users/darcy/x.txt\"; please use Windows style, e.g. \"C:/Users/darcy/x.txt\""
     ) ;list
   ) ;check
 
@@ -58,7 +58,7 @@
   (check (default-listener (file-payload "read" "/c/x.txt"))
     =>
     (list 'block
-      "gfsh: read: MSYS-style path not supported: \"/c/x.txt\"; please use Windows style, e.g. \"C:/x.txt\""
+      "read: MSYS-style path not supported: \"/c/x.txt\"; please use Windows style, e.g. \"C:/x.txt\""
     ) ;list
   ) ;check
 
