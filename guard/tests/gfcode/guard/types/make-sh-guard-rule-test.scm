@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-sh-guard-rule id effect priority command args subcommand required-options forbidden-options dynamic-args reason)
+;; (make-sh-guard-rule id effect priority command args subcommand required-options forbidden-options dynamic-args reason tool path-prefix path-prefix-negate)
 ;;
 ;; 参数
 ;; ----
@@ -35,6 +35,9 @@
     '("--help")
     "block"
     "reason"
+    "bash"
+    #f
+    #f
   ) ;make-sh-guard-rule
 ) ;define
 (check (sh-guard-rule? value) => #t)

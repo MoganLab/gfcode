@@ -35,6 +35,9 @@
     '("--help")
     "block"
     "reason"
+    "bash"
+    #f
+    #f
   ) ;make-sh-guard-rule
 ) ;define
 (check (sh-guard-rule-id value) => "id")

@@ -62,10 +62,12 @@
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
         (let ((nested (append-map walk-word args)))
-          (cons (list (cons 'command command)
+          (cons (list (cons 'tool "bash")
+                  (cons 'command command)
                   (cons 'args (map static-word args))
                   (cons 'dynamic-command? #f)
                   (cons 'dynamic-args? (any dynamic-word? args))
+                  (cons 'write-target #f)
                 ) ;list
             nested
           ) ;cons

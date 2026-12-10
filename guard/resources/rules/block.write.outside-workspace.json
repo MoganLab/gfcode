@@ -1,0 +1,9 @@
+{
+  "id": "block.write.outside-workspace",
+  "effect": "block",
+  "priority": 20,
+  "tool": "write",
+  "pathPrefix": ".",
+  "pathPrefixNegate": true,
+  "reason": "禁止向工作区之外的文件写入"
+}

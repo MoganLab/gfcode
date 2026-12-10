@@ -19,27 +19,31 @@
 ## 2\. sh-guard-match-invocations
 
 ```scheme
-(sh-guard-match-invocations invocations policy) ; => sh-guard-violation 列表
+(sh-guard-match-invocations invocations policy [cwd]) ; => sh-guard-violation 列表
 ```
 
 对每个 invocation 检查全部规则，返回所有命中项，不在首个 block 后停止。这样最终决策可以保留完整诊断。
 
 匹配条件：
 
-- 规范化后的 `command` 相等；
+- 规则的 `tool` 与 invocation 的 `tool` 相等（规则缺省为 `bash`，invocation 未标注时按 `bash` 处理）；
+- 规范化后的 `command` 相等；规则 `command` 缺省或取 `"*"` 时匹配任意命令；
 - 配置 `args` 时，实际参数必须全部静态且逐项完整相等；
 - 配置 `subcommand` 时，首个非选项参数必须相等；
 - `required-options` 全部出现；
 - `forbidden-options` 均未出现；
-- 含动态参数时，仅 `dynamicArgs = "block"` 的规则可参与匹配。
+- 含动态参数时，仅 `dynamicArgs = "block"` 的规则可参与匹配；
+- 配置 `pathPrefix` 时，invocation 的 `write-target` 相对 `cwd` 规范化后必须落在该前缀内（按路径分量逐段比较，Windows 下不区分大小写）；`pathPrefixNegate` 为真时取反。invocation 没有 `write-target` 时不命中。
 
 选项检查支持 `--option=value` 和合并短选项，并在 `--` 后停止选项识别。这里的匹配是 PR 2 的最小命令规则语言，不是任意 shell 表达式求值器。
 
 ## 3\. sh-guard-decide-invocations
 
 ```scheme
-(sh-guard-decide-invocations invocations policy) ; => sh-guard-decision?
+(sh-guard-decide-invocations invocations policy [cwd]) ; => sh-guard-decision?
 ```
+
+`cwd` 用于解析 `pathPrefix` 与 `write-target`，缺省为 `"."`。
 
 汇总规则：
 

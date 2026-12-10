@@ -33,22 +33,35 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-;; 内置默认 policy（ruleSets 形态 + rule-id 引用）应正确加载 block.bash.rm。
+;; 内置默认 policy（ruleSets 形态 + rule-id 引用）应正确加载三条规则：
+;; bash 的 rm 拦截，以及 edit / write 的工作区外写保护（无 command）。
 (let* ((default-path (sh-guard-default-policy-path))
-       (policy (sh-guard-parse-policy
-                 (string->json (path-read-text (path default-path)))))
+       (policy
+         (sh-guard-parse-policy (string->json (path-read-text (path default-path))))
+       ) ;policy
+       (rules (sh-guard-policy-rules policy))
       ) ;
   (check-false (sh-guard-policy-config-error policy))
-  (check (length (sh-guard-policy-rules policy)) => 1)
-  (check (sh-guard-rule-id (car (sh-guard-policy-rules policy)))
-    => "block.bash.rm")
-  (check (sh-guard-rule-command (car (sh-guard-policy-rules policy)))
-    => "rm")
+  (check (length rules) => 3)
+  (check (map sh-guard-rule-id rules)
+    =>
+    '("block.bash.rm"
+      "block.edit.outside-workspace"
+      "block.write.outside-workspace")
+  ) ;check
+  (check (sh-guard-rule-command (car rules)) => "rm")
+  (check (sh-guard-rule-command (cadr rules)) => #f)
+  (check (sh-guard-rule-tool (cadr rules)) => "edit")
+  (check (sh-guard-rule-path-prefix (cadr rules)) => ".")
+  (check (sh-guard-rule-path-prefix-negate (cadr rules)) => #t)
+  (check (sh-guard-rule-command (caddr rules)) => #f)
+  (check (sh-guard-rule-tool (caddr rules)) => "write")
 ) ;let*
 
 ;; 引用不存在的 rule-id 视为配置错误（fail-closed）。
-(let* ((json (string->json
-               "{\"ruleSets\":{\"default\":{\"rules\":[\"no.such.rule\"]}},\"enabledRuleSets\":[\"default\"]}"))
+(let* ((json (string->json "{\"ruleSets\":{\"default\":{\"rules\":[\"no.such.rule\"]}},\"enabledRuleSets\":[\"default\"]}"
+             ) ;string->json
+       ) ;json
       ) ;
   (check-catch 'sh-guard-config-error (sh-guard-parse-policy json))
 ) ;let*

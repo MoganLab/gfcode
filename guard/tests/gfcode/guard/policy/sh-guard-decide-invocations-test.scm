@@ -3,15 +3,18 @@
 ;;
 ;; 语法
 ;; ----
-;; (sh-guard-decide-invocations invocations policy)
+;; (sh-guard-decide-invocations invocations policy [cwd])
 ;;
 ;; 参数
 ;; ----
 ;; invocations : list?
-;; sh-guard-walk 返回的命令调用列表。
+;; sh-guard-walk 返回的命令调用列表，或 adapter 合成的 edit/write 调用。
 ;;
 ;; policy : sh-guard-policy?
 ;; 已加载的策略记录。
+;;
+;; opt-cwd : string?
+;; 可选的工作目录，用于解析 pathPrefix 与写目标路径；缺省为 "."。
 ;;
 ;; 返回值
 ;; ----
@@ -29,6 +32,7 @@
   (liii check)
   (liii gfsh parser)
   (liii json)
+  (liii os)
   (gfcode guard config)
   (gfcode guard policy)
   (gfcode guard types)
@@ -109,5 +113,93 @@
 
 (check (sh-guard-canonical-command "/usr/bin/RM.EXE") => "rm")
 (check (sh-guard-canonical-command 'git) => "git")
+
+;; tool 维度：edit / write 规则不匹配 bash 调用，反之亦然。
+
+(define (file-invocation tool raw-path)
+  (list (cons 'tool tool)
+    (cons 'command tool)
+    (cons 'args (list raw-path))
+    (cons 'dynamic-command? #f)
+    (cons 'dynamic-args? #f)
+    (cons 'write-target raw-path)
+  ) ;list
+) ;define
+
+(define (decide-file tool raw-path policy)
+  (sh-guard-decide-invocations (list (file-invocation tool raw-path))
+    policy
+    (getcwd)
+  ) ;sh-guard-decide-invocations
+) ;define
+
+(define outside-workspace
+  (policy-from-json "{\"rules\":[{\"id\":\"block.edit.outside\",\"effect\":\"block\",\"priority\":20,\"tool\":\"edit\",\"pathPrefix\":\".\",\"pathPrefixNegate\":true,\"reason\":\"outside workspace\"}]}"
+  ) ;policy-from-json
+) ;define
+(check (effect (decide-file "edit" "notes.txt" outside-workspace)) => 'allow)
+(check (effect (decide-file "edit" "sub/notes.txt" outside-workspace))
+  =>
+  'allow
+) ;check
+(check (effect (decide-file "edit" "../outside.txt" outside-workspace))
+  =>
+  'block
+) ;check
+(check (ids (decide-file "edit" "../outside.txt" outside-workspace))
+  =>
+  '("block.edit.outside")
+) ;check
+(check (effect (decide-file "write" "../outside.txt" outside-workspace))
+  =>
+  'allow
+) ;check
+(check (effect (decide "echo hi" outside-workspace)) => 'allow)
+
+;; 限定路径但不取反：只拦工作区内。
+
+(define inside-workspace
+  (policy-from-json "{\"rules\":[{\"id\":\"block.write.inside\",\"effect\":\"block\",\"tool\":\"write\",\"pathPrefix\":\".\",\"reason\":\"inside workspace\"}]}"
+  ) ;policy-from-json
+) ;define
+(check (effect (decide-file "write" "notes.txt" inside-workspace)) => 'block)
+(check (effect (decide-file "write" "../outside.txt" inside-workspace))
+  =>
+  'allow
+) ;check
+
+;; 规则限定路径但 invocation 没有写目标时不命中。
+(check
+  (effect
+    (sh-guard-decide-invocations (list (list (cons 'tool "write")
+                                         (cons 'command "write")
+                                         (cons 'args '())
+                                         (cons 'dynamic-command? #f)
+                                         (cons 'dynamic-args? #f)
+                                       ) ;list
+                                 ) ;list
+      inside-workspace
+      (getcwd)
+    ) ;sh-guard-decide-invocations
+  ) ;effect
+  =>
+  'allow
+) ;check
+
+;; command 缺省或取 '*' 表示任意命令。
+
+(define any-bash
+  (policy-from-json "{\"rules\":[{\"id\":\"block.any\",\"effect\":\"block\",\"command\":\"*\",\"reason\":\"any\"}]}"
+  ) ;policy-from-json
+) ;define
+(check (effect (decide "echo hi" any-bash)) => 'block)
+(check (effect (decide "git status" any-bash)) => 'block)
+
+(define no-command
+  (policy-from-json "{\"rules\":[{\"id\":\"block.all\",\"effect\":\"block\",\"reason\":\"all\"}]}"
+  ) ;policy-from-json
+) ;define
+(check (effect (decide "echo hi" no-command)) => 'block)
+(check (effect (decide-file "edit" "../outside.txt" no-command)) => 'allow)
 
 (check-report)

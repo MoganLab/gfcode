@@ -51,24 +51,27 @@ decision
 
 `sh-guard-rule` 描述“什么样的命令调用会命中，以及命中后产生 allow 还是 block”。它是从 JSON 校验后得到的记录，不是已经发生的违规事件。
 
-| 字段                | 类型                   | 含义                                                            |
-| ------------------- | ---------------------- | --------------------------------------------------------------- |
-| `id`                | 非空字符串             | 稳定且层内唯一的规则 ID；用户/项目层可用相同 ID 覆盖上层规则。  |
-| `effect`            | `'allow` 或 `'block`   | 命中时建议的外部效果。                                          |
-| `priority`          | 整数                   | 命中记录的优先级；数值越大优先级越高，缺省为 0。                |
-| `command`           | 非空字符串             | 要匹配的命令名；匹配前规范化路径、大小写和 Windows 可执行后缀。 |
-| `args`              | 字符串列表或 `#f`      | `#f` 表示不限制完整参数；列表表示静态参数必须逐项、完整相等。   |
-| `subcommand`        | 字符串或 `#f`          | 可选的首个非选项子命令条件，例如 `git` 的 `reset`。             |
-| `required-options`  | 字符串列表             | 必须全部出现的选项。                                            |
-| `forbidden-options` | 字符串列表             | 出现任一项就不满足该规则。                                      |
-| `dynamic-args`      | `"allow"` 或 `"block"` | 动态参数条件；含动态参数时只有 `"block"` 的规则可匹配。         |
-| `reason`            | 字符串                 | 命中记录携带的人类可读原因。                                    |
+| 字段                 | 类型                   | 含义                                                                                               |
+| -------------------- | ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `id`                 | 非空字符串             | 稳定且层内唯一的规则 ID；用户/项目层可用相同 ID 覆盖上层规则。                                     |
+| `effect`             | `'allow` 或 `'block`   | 命中时建议的外部效果。                                                                             |
+| `priority`           | 整数                   | 命中记录的优先级；数值越大优先级越高，缺省为 0。                                                   |
+| `command`            | 非空字符串或 `#f`      | 要匹配的命令名；匹配前规范化路径、大小写和 Windows 可执行后缀。`#f`（缺省）或 `"*"` 表示任意命令。 |
+| `args`               | 字符串列表或 `#f`      | `#f` 表示不限制完整参数；列表表示静态参数必须逐项、完整相等。                                      |
+| `subcommand`         | 字符串或 `#f`          | 可选的首个非选项子命令条件，例如 `git` 的 `reset`。                                                |
+| `required-options`   | 字符串列表             | 必须全部出现的选项。                                                                               |
+| `forbidden-options`  | 字符串列表             | 出现任一项就不满足该规则。                                                                         |
+| `dynamic-args`       | `"allow"` 或 `"block"` | 动态参数条件；含动态参数时只有 `"block"` 的规则可匹配。                                            |
+| `reason`             | 字符串                 | 命中记录携带的人类可读原因。                                                                       |
+| `tool`               | 非空字符串             | 该规则作用于哪个工具：`"bash"` / `"edit"` / `"write"`；缺省 `"bash"`。                             |
+| `path-prefix`        | 非空字符串或 `#f`      | 写目标路径前缀条件；`#f` 表示不限制路径。相对 cwd 解析后按路径分量比较。                           |
+| `path-prefix-negate` | 布尔                   | 对 `path-prefix` 取反：`#t` 表示写目标**不在**该前缀内才命中。需与 `path-prefix` 同时出现。        |
 
 “动态参数”包括变量引用、波浪号和命令替换等无法在静态分析时得到唯一字符串的参数。block 规则缺省使用 `"block"`，allow 规则缺省使用 `"allow"`；因此普通 allow 不会因未知参数而自动命中。
 
 构造函数与访问器：
 
-- `make-sh-guard-rule id effect priority command args subcommand required-options forbidden-options dynamic-args reason`
+- `make-sh-guard-rule id effect priority command args subcommand required-options forbidden-options dynamic-args reason tool path-prefix path-prefix-negate`
 - `sh-guard-rule? value`
 - `sh-guard-rule-id rule`
 - `sh-guard-rule-effect rule`
@@ -80,6 +83,9 @@ decision
 - `sh-guard-rule-forbidden-options rule`
 - `sh-guard-rule-dynamic-args rule`
 - `sh-guard-rule-reason rule`
+- `sh-guard-rule-tool rule`
+- `sh-guard-rule-path-prefix rule`
+- `sh-guard-rule-path-prefix-negate rule`
 
 ## 4\. sh-guard-violation：一次规则命中记录
 

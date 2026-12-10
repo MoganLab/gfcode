@@ -62,10 +62,8 @@
 (check (length (sh-guard-walk (bash->sh-stem "echo hi 2>&1"))) => 1)
 (check (length (sh-guard-walk (bash->sh-stem "echo hi 2>err.log 2>&1"))) => 1)
 (check (length (sh-guard-walk (bash->sh-stem "echo hi | head -1 2>&1"))) => 2)
-(check
-  (length
-    (sh-guard-walk (bash->sh-stem "printf 'simple echo\\n' | head -1 2>&1"))
-  ) ;length
+(check (length (sh-guard-walk (bash->sh-stem "printf 'simple echo\\n' | head -1 2>&1"))
+       ) ;length
   =>
   2
 ) ;check

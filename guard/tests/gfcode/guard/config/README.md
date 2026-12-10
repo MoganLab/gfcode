@@ -12,7 +12,10 @@
 
 每个文件可以是顶层 `rules` 数组形态，也可以是 `ruleSets` 形态。不同层的规则按 `id` 合并：后层同 ID 规则完整替换前层规则，不同 ID 规则追加。单一层内不允许重复 ID。
 
-内置默认 policy 只启用一个 `default` 集合，它通过 rule-id 字符串引用内置规则库 `resources/rules/block.bash.rm.json`，拦截 bash 的 `rm` 命令。
+内置默认 policy 只启用一个 `default` 集合，它通过 rule-id 字符串引用内置规则库：
+
+- `block.bash.rm`：拦截 bash 的 `rm` 命令；
+- `block.edit.outside-workspace` / `block.write.outside-workspace`：拦截工作区（cwd）之外的 `edit` / `write` 工具调用。
 
 ## 2\. ruleSets 形态与 rule-id 引用
 
@@ -51,20 +54,25 @@
 }
 ```
 
-| 字段               | 必需 | 类型与缺省             | 含义                                                                                          |
-| ------------------ | ---- | ---------------------- | --------------------------------------------------------------------------------------------- |
-| `id`               | 是   | 非空字符串             | 规则 ID，也是跨层覆盖键。                                                                     |
-| `effect`           | 是   | `"allow"` 或 `"block"` | 命中效果。                                                                                    |
-| `command`          | 是   | 非空字符串             | 命令名。                                                                                      |
-| `priority`         | 否   | 整数，缺省 `0`         | 决策优先级。                                                                                  |
-| `args`             | 否   | 字符串数组             | 出现时要求完整参数逐项相等；省略表示不限制完整参数。                                          |
-| `subcommand`       | 否   | 非空字符串             | 首个非选项参数必须等于它。                                                                    |
-| `requiredOptions`  | 否   | 字符串数组，缺省空     | 必须全部出现的选项。                                                                          |
-| `forbiddenOptions` | 否   | 字符串数组，缺省空     | 出现任一项则该规则不匹配。                                                                    |
-| `dynamicArgs`      | 否   | `"allow"` 或 `"block"` | block 规则缺省 `"block"`，allow 规则缺省 `"allow"`；含动态参数时只有 `"block"` 的规则可匹配。 |
-| `reason`           | 否   | 字符串                 | 命中原因；缺省由规则 ID 生成。                                                                |
+| 字段               | 必需 | 类型与缺省              | 含义                                                                                             |
+| ------------------ | ---- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `id`               | 是   | 非空字符串              | 规则 ID，也是跨层覆盖键。                                                                        |
+| `effect`           | 是   | `"allow"` 或 `"block"`  | 命中效果。                                                                                       |
+| `command`          | 否   | 非空字符串              | 命令名；缺省或取 `"*"` 表示任意命令。tool 维度的规则（如 `edit` / `write` 写保护）不需要该字段。 |
+| `tool`             | 否   | 非空字符串，缺省 `bash` | 规则作用的工具：`bash` / `edit` / `write`。                                                      |
+| `pathPrefix`       | 否   | 非空字符串              | 写目标路径前缀，相对 cwd 解析；缺省表示不限制路径。                                              |
+| `pathPrefixNegate` | 否   | 布尔，缺省 `false`      | 对 `pathPrefix` 取反：`true` 表示写目标不在该前缀内才命中；必须与 `pathPrefix` 同时出现。        |
+| `priority`         | 否   | 整数，缺省 `0`          | 决策优先级。                                                                                     |
+| `args`             | 否   | 字符串数组              | 出现时要求完整参数逐项相等；省略表示不限制完整参数。                                             |
+| `subcommand`       | 否   | 非空字符串              | 首个非选项参数必须等于它。                                                                       |
+| `requiredOptions`  | 否   | 字符串数组，缺省空      | 必须全部出现的选项。                                                                             |
+| `forbiddenOptions` | 否   | 字符串数组，缺省空      | 出现任一项则该规则不匹配。                                                                       |
+| `dynamicArgs`      | 否   | `"allow"` 或 `"block"`  | block 规则缺省 `"block"`，allow 规则缺省 `"allow"`；含动态参数时只有 `"block"` 的规则可匹配。    |
+| `reason`           | 否   | 字符串                  | 命中原因；缺省由规则 ID 生成。                                                                   |
 
-JSON 的字符串数组对应 Scheme vector，经校验后转成字符串列表。非法类型、缺字段、非法 effect/dynamicArgs、非整数 priority、重复 ID 和 JSON 语法错误均视为配置错误。
+JSON 的字符串数组对应 Scheme vector，经校验后转成字符串列表；JSON 布尔解析成符号 `true` / `false`，经校验后转成 Scheme 布尔值。非法类型、缺字段、非法 effect/dynamicArgs、非整数 priority、`pathPrefixNegate` 缺 `pathPrefix`、重复 ID 和 JSON 语法错误均视为配置错误。
+
+`writes` 字段当前仍未实现：写保护暂只覆盖 `edit` / `write` 工具，bash 重定向写不在此列。
 
 ## 4\. fail-closed 行为
 

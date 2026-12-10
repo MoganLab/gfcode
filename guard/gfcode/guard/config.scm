@@ -42,6 +42,34 @@
       ) ;let
     ) ;define
 
+    ;; 可选非空字符串字段：字段缺省返回 #f（表示“不限制”），显式存在但不是
+    ;; 非空字符串则报配置错误，避免把写错的字段静默当成缺省。
+    (define (optional-string object key rule-id)
+      (let ((value (field object key)))
+        (cond ((null? value) #f)
+              ((and (string? value) (not (string-null? value))) value)
+              (else (config-error (string-append "rule " rule-id " field " key " must be a non-empty string")
+                    ) ;config-error
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 可选布尔字段：(liii json) 把 JSON 布尔解析成符号 true / false，这里统一成
+    ;; Scheme 布尔值。
+    (define (optional-boolean object key rule-id)
+      (let ((value (field object key)))
+        (cond ((null? value) #f)
+              ((eq? value 'true) #t)
+              ((eq? value 'false) #f)
+              ((boolean? value) value)
+              (else (config-error (string-append "rule " rule-id " field " key " must be a boolean")
+                    ) ;config-error
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (optional-string-list object key rule-id)
       (let ((value (field object key)))
         (cond ((null? value) '())
@@ -78,7 +106,12 @@
              ) ;effect
              (raw-priority (field object "priority"))
              (priority (if (null? raw-priority) 0 raw-priority))
-             (command (required-string object "command" id))
+             ;; command 缺省表示“任意命令”，tool 缺省为 bash
+             (command (optional-string object "command" id))
+             (raw-tool (optional-string object "tool" id))
+             (tool (if raw-tool raw-tool "bash"))
+             (path-prefix (optional-string object "pathPrefix" id))
+             (path-prefix-negate (optional-boolean object "pathPrefixNegate" id))
              (args-value (field object "args"))
              (args (if (null? args-value) #f (optional-string-list object "args" id)))
              (subcommand-value (field object "subcommand"))
@@ -102,8 +135,13 @@
         (unless (string? reason)
           (config-error (string-append "rule " id " reason must be a string"))
         ) ;unless
+        (when (and path-prefix-negate (not path-prefix))
+          (config-error (string-append "rule " id " pathPrefixNegate requires pathPrefix")
+          ) ;config-error
+        ) ;when
         (make-sh-guard-rule id effect priority command args subcommand
-          required-options forbidden-options dynamic-args reason
+          required-options forbidden-options dynamic-args reason tool
+          path-prefix path-prefix-negate
         ) ;make-sh-guard-rule
       ) ;let*
     ) ;define

@@ -1,0 +1,9 @@
+{
+  "id": "block.edit.outside-workspace",
+  "effect": "block",
+  "priority": 20,
+  "tool": "edit",
+  "pathPrefix": ".",
+  "pathPrefixNegate": true,
+  "reason": "禁止编辑工作区之外的文件"
+}

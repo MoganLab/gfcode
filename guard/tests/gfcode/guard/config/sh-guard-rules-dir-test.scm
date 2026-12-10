@@ -20,7 +20,12 @@
   ) ;append
 ) ;set!
 
-(import (scheme base) (liii check) (liii path) (liii string) (gfcode guard config))
+(import (scheme base)
+  (liii check)
+  (liii path)
+  (liii string)
+  (gfcode guard config)
+) ;import
 (check-set-mode! 'report-failed)
 
 (check (string? (sh-guard-rules-dir)) => #t)

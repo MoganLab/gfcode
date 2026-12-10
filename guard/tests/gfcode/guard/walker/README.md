@@ -10,21 +10,25 @@
 
 `ast` 通常来自 `(liii gfsh parser)` 的 `bash->sh-stem`。每个 invocation 是关联列表：
 
-| 键                 | 类型   | 含义                                              |
-| ------------------ | ------ | ------------------------------------------------- |
-| `command`          | 字符串 | 静态命令名，尚未做路径/大小写规范化。             |
-| `args`             | 列表   | 参数顺序；静态参数为字符串，动态参数位置为 `#f`。 |
-| `dynamic-command?` | 布尔值 | 成功返回时固定为 `#f`；动态命令名会直接分析失败。 |
-| `dynamic-args?`    | 布尔值 | 任一参数是否含变量、波浪号、命令替换或动态拼接。  |
+| 键                 | 类型   | 含义                                                        |
+| ------------------ | ------ | ----------------------------------------------------------- |
+| `tool`             | 字符串 | 固定为 `"bash"`；供规则的 `tool` 维度匹配。                 |
+| `command`          | 字符串 | 静态命令名，尚未做路径/大小写规范化。                       |
+| `args`             | 列表   | 参数顺序；静态参数为字符串，动态参数位置为 `#f`。           |
+| `dynamic-command?` | 布尔值 | 成功返回时固定为 `#f`；动态命令名会直接分析失败。           |
+| `dynamic-args?`    | 布尔值 | 任一参数是否含变量、波浪号、命令替换或动态拼接。            |
+| `write-target`     | `#f`   | bash 调用恒为 `#f`；`pathPrefix` 规则因此不匹配 bash 调用。 |
 
 示例：
 
 ```scheme
 (sh-guard-walk (bash->sh-stem "git status"))
-;; => (((command . "git")
+;; => (((tool . "bash")
+;;      (command . "git")
 ;;      (args "status")
 ;;      (dynamic-command? . #f)
-;;      (dynamic-args? . #f)))
+;;      (dynamic-args? . #f)
+;;      (write-target . #f)))
 
 (sh-guard-walk (bash->sh-stem "echo $VALUE"))
 ;; args 为 (#f)，dynamic-args? 为 #t
