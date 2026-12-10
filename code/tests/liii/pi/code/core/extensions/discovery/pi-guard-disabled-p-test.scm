@@ -14,10 +14,7 @@
 ;; boolean?
 ;; 已调用 pi-disable-guard! 时返回 #t，否则返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions discovery)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions discovery))
 
 (check-set-mode! 'report-failed)
 
