@@ -96,6 +96,9 @@ jobs:
         run: |
           apt-get update
           apt-get install -y git curl ca-certificates python3
+          if [ "${{ matrix.domain }}" = "gfsh" ]; then
+            apt-get install -y libglib2.0-bin
+          fi
 
       - uses: actions/checkout@v4
         with:
