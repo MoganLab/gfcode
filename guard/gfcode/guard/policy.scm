@@ -8,6 +8,8 @@
   (import (scheme base)
     (scheme char)
     (liii list)
+    (liii os)
+    (liii path)
     (liii string)
     (srfi srfi-13)
     (gfcode guard types)
@@ -45,14 +47,26 @@
     ) ;define
 
     (define (invocation-field invocation key)
-      (cdr (assq key invocation))
+      (let ((entry (assq key invocation)))
+        (if entry (cdr entry) #f)
+      ) ;let
+    ) ;define
+
+    ;; invocation 未标注 tool 时按 bash 处理，兼容 walker 之外的旧调用方。
+    (define (invocation-tool invocation)
+      (let ((tool (invocation-field invocation 'tool)))
+        (if (string? tool) tool "bash")
+      ) ;let
     ) ;define
 
     (define (display-command invocation)
-      (string-append (invocation-field invocation 'command)
+      (string-append
+        (let ((command (invocation-field invocation 'command)))
+          (if (string? command) command "<unknown>")
+        ) ;let
         (let loop
           ((args (invocation-field invocation 'args)) (result ""))
-          (if (null? args)
+          (if (not (pair? args))
             result
             (loop (cdr args)
               (string-append result " " (if (string? (car args)) (car args) "<dynamic>"))
@@ -71,7 +85,7 @@
     (define (has-option? args option)
       (let loop
         ((rest args))
-        (cond ((null? rest) #f)
+        (cond ((not (pair? rest)) #f)
               ((not (string? (car rest))) #f)
               ((string=? (car rest) "--") #f)
               ((option-present? (car rest) option) #t)
@@ -90,7 +104,7 @@
 
     (define (static-args-equal? actual expected)
       (cond ((null? expected) (null? actual))
-            ((null? actual) #f)
+            ((not (pair? actual)) #f)
             ((not (string? (car actual))) #f)
             ((string=? (car actual) (car expected))
              (static-args-equal? (cdr actual) (cdr expected))
@@ -114,7 +128,7 @@
         (if expected
           (let loop
             ((rest args))
-            (cond ((null? rest) #f)
+            (cond ((not (pair? rest)) #f)
                   ((not (string? (car rest))) #f)
                   ((string=? (car rest) expected) #t)
                   ((string-prefix? "-" (car rest)) (loop (cdr rest)))
@@ -123,6 +137,81 @@
           ) ;let
           #t
         ) ;if
+      ) ;let
+    ) ;define
+
+    ;; command 缺省或取 '*' 表示“任意命令”。
+    (define (any-command? command)
+      (or (not (string? command)) (string=? command "*"))
+    ) ;define
+
+    (define (matches-tool? rule invocation)
+      (let ((expected (sh-guard-rule-tool rule)))
+        (or (not (string? expected)) (string=? expected (invocation-tool invocation)))
+      ) ;let
+    ) ;define
+
+    (define (matches-command? rule invocation)
+      (let ((expected (sh-guard-rule-command rule))
+            (actual (invocation-field invocation 'command))
+           ) ;
+        (or (any-command? expected)
+          (and (string? actual)
+            (string=? (sh-guard-canonical-command actual)
+              (sh-guard-canonical-command expected)
+            ) ;string=?
+          ) ;and
+        ) ;or
+      ) ;let
+    ) ;define
+
+    ;; 路径前缀匹配：两侧都先相对 cwd 规范化为绝对路径，再按路径分量逐段比较，
+    ;; 避免 "/ws" 误命中 "/ws-other"。Windows 下比较不区分大小写。
+    (define (resolve-against raw base)
+      (let ((expanded (path-expanduser (path raw))))
+        (if (path-absolute? expanded)
+          (path-resolve expanded)
+          (path-resolve (path-join (path base) expanded))
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (part-equal? left right)
+      (if (os-windows?) (string-ci=? left right) (string=? left right))
+    ) ;define
+
+    (define (parts-prefix? prefix-parts target-parts)
+      (let loop
+        ((index 0))
+        (cond ((>= index (vector-length prefix-parts)) #t)
+              ((>= index (vector-length target-parts)) #f)
+              ((part-equal? (vector-ref prefix-parts index) (vector-ref target-parts index))
+               (loop (+ index 1))
+              ) ;
+              (else #f)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (path-within? raw-target raw-prefix cwd)
+      (parts-prefix? (path-parts (resolve-against raw-prefix cwd))
+        (path-parts (resolve-against raw-target cwd))
+      ) ;parts-prefix?
+    ) ;define
+
+    ;; 规则限定了路径但 invocation 没有写目标时不命中；pathPrefixNegate 取反。
+    (define (matches-path? rule invocation cwd)
+      (let ((prefix (sh-guard-rule-path-prefix rule))
+            (target (invocation-field invocation 'write-target))
+           ) ;
+        (cond ((not (string? prefix)) #t)
+              ((not (string? target)) #f)
+              (else
+                (let ((within? (path-within? target prefix cwd)))
+                  (if (sh-guard-rule-path-prefix-negate rule) (not within?) within?)
+                ) ;let
+              ) ;else
+        ) ;cond
       ) ;let
     ) ;define
 
@@ -146,10 +235,10 @@
       ) ;and
     ) ;define
 
-    (define (matches? rule invocation)
-      (and (string=? (sh-guard-canonical-command (invocation-field invocation 'command))
-             (sh-guard-canonical-command (sh-guard-rule-command rule))
-           ) ;string=?
+    (define (matches? rule invocation cwd)
+      (and (matches-tool? rule invocation)
+        (matches-command? rule invocation)
+        (matches-path? rule invocation cwd)
         (static-conditions-match? rule invocation)
         (or (not (invocation-field invocation 'dynamic-args?))
           (string=? (sh-guard-rule-dynamic-args rule) "block")
@@ -157,10 +246,10 @@
       ) ;and
     ) ;define
 
-    (define (dynamic-rule-matches? rule invocation)
-      (and (string=? (sh-guard-canonical-command (invocation-field invocation 'command))
-             (sh-guard-canonical-command (sh-guard-rule-command rule))
-           ) ;string=?
+    (define (dynamic-rule-matches? rule invocation cwd)
+      (and (matches-tool? rule invocation)
+        (matches-command? rule invocation)
+        (matches-path? rule invocation cwd)
         (invocation-field invocation 'dynamic-args?)
         (string=? (sh-guard-rule-dynamic-args rule) "block")
         (matches-subcommand? rule invocation)
@@ -185,30 +274,36 @@
       ) ;make-sh-guard-violation
     ) ;define
 
-    (define (sh-guard-match-invocations invocations policy)
-      (append-map
-        (lambda (invocation)
-          (map (lambda (rule) (rule->violation rule invocation))
-            (filter (lambda (rule)
-                      (or (matches? rule invocation) (dynamic-rule-matches? rule invocation))
-                    ) ;lambda
-              (sh-guard-policy-rules policy)
-            ) ;filter
-          ) ;map
-        ) ;lambda
-        invocations
-      ) ;append-map
+    (define (optional-cwd opt-cwd)
+      (if (pair? opt-cwd) (car opt-cwd) ".")
+    ) ;define
+
+    (define (sh-guard-match-invocations invocations policy . opt-cwd)
+      (let ((cwd (optional-cwd opt-cwd)))
+        (append-map
+          (lambda (invocation)
+            (map (lambda (rule) (rule->violation rule invocation))
+              (filter (lambda (rule)
+                        (or (matches? rule invocation cwd) (dynamic-rule-matches? rule invocation cwd))
+                      ) ;lambda
+                (sh-guard-policy-rules policy)
+              ) ;filter
+            ) ;map
+          ) ;lambda
+          invocations
+        ) ;append-map
+      ) ;let
     ) ;define
 
     (define (same-priority? priority violation)
       (= priority (sh-guard-violation-priority violation))
     ) ;define
 
-    (define (sh-guard-decide-invocations invocations policy)
+    (define (sh-guard-decide-invocations invocations policy . opt-cwd)
       (let ((config-error (sh-guard-policy-config-error policy)))
         (if config-error
           (make-sh-guard-block config-error "config.error")
-          (let ((violations (sh-guard-match-invocations invocations policy)))
+          (let ((violations (apply sh-guard-match-invocations invocations policy opt-cwd)))
             (if (null? violations)
               (make-sh-guard-allow)
               (let* ((priority (apply max (map sh-guard-violation-priority violations)))

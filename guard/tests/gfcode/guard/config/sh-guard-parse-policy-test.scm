@@ -33,4 +33,41 @@
   #t
 ) ;check
 
+;; command 缺省合法：tool 维度的写保护规则不需要命令名。
+(check (sh-guard-policy? (sh-guard-parse-policy (string->json "{\"rules\":[{\"id\":\"block.edit.outside\",\"effect\":\"block\",\"tool\":\"edit\",\"pathPrefix\":\".\",\"pathPrefixNegate\":true,\"reason\":\"outside\"}]}"
+                                                ) ;string->json
+                         ) ;sh-guard-parse-policy
+       ) ;sh-guard-policy?
+  =>
+  #t
+) ;check
+
+;; tool 缺省为 bash，pathPrefixNegate 缺省为 #f。
+(let ((rule
+        (car (sh-guard-policy-rules (sh-guard-parse-policy (string->json "{\"rules\":[{\"id\":\"plain\",\"effect\":\"block\",\"command\":\"rm\"}]}"
+                                                           ) ;string->json
+                                    ) ;sh-guard-parse-policy
+             ) ;sh-guard-policy-rules
+        ) ;car
+      ) ;rule
+     ) ;
+  (check (sh-guard-rule-tool rule) => "bash")
+  (check (sh-guard-rule-path-prefix rule) => #f)
+  (check (sh-guard-rule-path-prefix-negate rule) => #f)
+) ;let
+
+;; pathPrefixNegate 必须与 pathPrefix 同时出现。
+(check-catch 'sh-guard-config-error
+  (sh-guard-parse-policy (string->json "{\"rules\":[{\"id\":\"bad\",\"effect\":\"block\",\"tool\":\"edit\",\"pathPrefixNegate\":true,\"reason\":\"r\"}]}"
+                         ) ;string->json
+  ) ;sh-guard-parse-policy
+) ;check-catch
+
+;; pathPrefixNegate 必须是布尔值。
+(check-catch 'sh-guard-config-error
+  (sh-guard-parse-policy (string->json "{\"rules\":[{\"id\":\"bad\",\"effect\":\"block\",\"tool\":\"edit\",\"pathPrefix\":\".\",\"pathPrefixNegate\":\"yes\",\"reason\":\"r\"}]}"
+                         ) ;string->json
+  ) ;sh-guard-parse-policy
+) ;check-catch
+
 (check-report)

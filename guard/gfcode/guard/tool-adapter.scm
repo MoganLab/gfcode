@@ -10,6 +10,7 @@
     (liii string)
     (gfcode guard ast)
     (gfcode guard config)
+    (gfcode guard policy)
     (gfcode guard types)
   ) ;import
   (export sh-guard-check-bash sh-guard-check-tool-call sh-guard-decision-reason)
@@ -75,22 +76,70 @@
       ) ;and
     ) ;define
 
+    (define (payload-field payload key)
+      (let ((entry (or (assq key payload) (assoc key payload))))
+        (and entry (cdr entry))
+      ) ;let
+    ) ;define
+
+    (define (input-path input)
+      (and (list? input)
+        (let ((entry (or (assoc "path" input) (assq 'path input))))
+          (and entry (cdr entry))
+        ) ;let
+      ) ;and
+    ) ;define
+
+    ;; edit / write 工具：把 path 合成 invocation 交给同一套策略匹配，
+    ;; 写目标恒为入参 path。
+    (define (file-tool-invocation tool raw-path)
+      (list (cons 'tool tool)
+        (cons 'command tool)
+        (cons 'args (list raw-path))
+        (cons 'dynamic-command? #f)
+        (cons 'dynamic-args? #f)
+        (cons 'write-target raw-path)
+      ) ;list
+    ) ;define
+
+    ;; 拿不到 path 就无法判断是否越出工作区，按 fail-closed 处理。
+    (define (sh-guard-check-file-tool tool input cwd policy)
+      (cond ((sh-guard-policy-config-error policy)
+             (make-sh-guard-block (sh-guard-policy-config-error policy) "config.error")
+            ) ;
+            ((not (string? (input-path input)))
+             (make-sh-guard-block (string-append "Guard requires " tool " input.path to be a string")
+               "input.error"
+             ) ;make-sh-guard-block
+            ) ;
+            (else
+              (sh-guard-decide-invocations (list (file-tool-invocation tool (input-path input)))
+                policy
+                cwd
+              ) ;sh-guard-decide-invocations
+            ) ;else
+      ) ;cond
+    ) ;define
+
+    (define (check-payload payload cwd policy)
+      (let ((tool (payload-field payload 'tool)) (input (payload-field payload 'input)))
+        (cond
+         ((equal? tool "bash")
+          (decision->event (sh-guard-check-bash (input-command input) cwd policy))
+         ) ;
+         ((member tool '("edit" "write"))
+          (decision->event (sh-guard-check-file-tool tool input cwd policy))
+         ) ;
+         (else 'continue)
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (sh-guard-check-tool-call cwd . opt-paths)
       (let ((policy (apply sh-guard-load-policy cwd opt-paths)))
         (lambda (payload)
           (catch #t
-            (lambda ()
-              (let ((tool-entry (assq 'tool payload)))
-                (if (and tool-entry (equal? (cdr tool-entry) "bash"))
-                  (let* ((input-entry (assq 'input payload))
-                         (input (and input-entry (cdr input-entry)))
-                        ) ;
-                    (decision->event (sh-guard-check-bash (input-command input) cwd policy))
-                  ) ;let*
-                  'continue
-                ) ;if
-              ) ;let
-            ) ;lambda
+            (lambda () (check-payload payload cwd policy))
             (lambda (key . args)
               (list 'block
                 (string-append "Guard internal error; execution blocked: "

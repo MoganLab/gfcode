@@ -11,12 +11,13 @@
     sh-guard-rule-id sh-guard-rule-effect sh-guard-rule-priority
     sh-guard-rule-command sh-guard-rule-args sh-guard-rule-subcommand
     sh-guard-rule-required-options sh-guard-rule-forbidden-options
-    sh-guard-rule-dynamic-args sh-guard-rule-reason make-sh-guard-violation
-    sh-guard-violation? sh-guard-violation-rule-id sh-guard-violation-effect
-    sh-guard-violation-priority sh-guard-violation-reason
-    sh-guard-violation-command sh-guard-violation-dynamic?
-    make-sh-guard-decision sh-guard-decision? sh-guard-decision-effect
-    sh-guard-decision-risk sh-guard-decision-violations
+    sh-guard-rule-dynamic-args sh-guard-rule-reason sh-guard-rule-tool
+    sh-guard-rule-path-prefix sh-guard-rule-path-prefix-negate
+    make-sh-guard-violation sh-guard-violation? sh-guard-violation-rule-id
+    sh-guard-violation-effect sh-guard-violation-priority
+    sh-guard-violation-reason sh-guard-violation-command
+    sh-guard-violation-dynamic? make-sh-guard-decision sh-guard-decision?
+    sh-guard-decision-effect sh-guard-decision-risk sh-guard-decision-violations
     sh-guard-decision-parse-error make-sh-guard-allow make-sh-guard-block
   ) ;export
   (begin
@@ -30,7 +31,8 @@
 
     (define-record-type <sh-guard-rule>
       (make-sh-guard-rule id effect priority command args subcommand
-        required-options forbidden-options dynamic-args reason
+        required-options forbidden-options dynamic-args reason tool path-prefix
+        path-prefix-negate
       ) ;make-sh-guard-rule
       sh-guard-rule?
       (id sh-guard-rule-id)
@@ -43,6 +45,9 @@
       (forbidden-options sh-guard-rule-forbidden-options)
       (dynamic-args sh-guard-rule-dynamic-args)
       (reason sh-guard-rule-reason)
+      (tool sh-guard-rule-tool)
+      (path-prefix sh-guard-rule-path-prefix)
+      (path-prefix-negate sh-guard-rule-path-prefix-negate)
     ) ;define-record-type
 
     (define-record-type <sh-guard-violation>
