@@ -85,4 +85,18 @@
 
 (check (effect (decide "ls -r" grep-whitelist)) => 'allow)
 
+;; 命令链里有一条递归 grep 即应整体 block：优先级只在单条 invocation 内部比较，
+;; 跨 invocation 任一 block 生效。以下三条覆盖 | / && / ; 三种连接符，且递归
+;; 命令分别位于链首、链首、链尾，防止高优先级 allow 掩盖 block。
+
+;; 管道：前段 grep -r 是 block(0)，后段 grep 是 allow(10)，整体 block。
+(check (effect (decide "grep -r foo . | grep bar" grep-whitelist)) => 'block)
+;; && 链首：grep -r foo . 是 block(0)，grep foo b.txt 是 allow(10)，整体 block。
+(check (effect (decide "grep -r foo . && grep foo b.txt" grep-whitelist)) => 'block)
+;; ; 链尾：grep (无参) 不匹配，grep -r foo . 是 block(0)，整体 block。
+(check (effect (decide "grep ; grep -r foo ." grep-whitelist)) => 'block)
+;; 反向验证：链中两条均非递归时仍放行（无误伤）。
+(check (effect (decide "grep foo a.txt | grep bar" grep-whitelist)) => 'allow)
+(check (effect (decide "grep foo a.txt && grep bar b.txt" grep-whitelist)) => 'allow)
+
 (check-report)
