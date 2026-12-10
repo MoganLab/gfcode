@@ -20,20 +20,16 @@
   ) ;append
 ) ;set!
 
-(import (scheme base)
-  (liii check)
-  (gfcode guard workspace)
-) ;import
+(import (scheme base) (liii check) (gfcode guard workspace))
 (check-set-mode! 'report-failed)
 
 ;; 默认空列表
 (check (sh-guard-extra-workspaces) => '())
 
 ;; 作用域内返回绑定值，结束后恢复为空
-(check
-  (sh-guard-with-extra-workspaces '("/a" "/b")
-    (lambda () (sh-guard-extra-workspaces))
-  ) ;sh-guard-with-extra-workspaces
+(check (sh-guard-with-extra-workspaces '("/a" "/b")
+         (lambda () (sh-guard-extra-workspaces))
+       ) ;sh-guard-with-extra-workspaces
   =>
   '("/a" "/b")
 ) ;check

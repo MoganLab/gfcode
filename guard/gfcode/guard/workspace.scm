@@ -9,17 +9,22 @@
 
 (define-library (gfcode guard workspace)
   (import (scheme base))
-  (export sh-guard-extra-workspaces sh-guard-with-extra-workspaces
+  (export sh-guard-extra-workspaces
+    sh-guard-with-extra-workspaces
     sh-guard-extra-workspace-prefixes
   ) ;export
   (begin
 
     (define %extra-workspaces (make-parameter '()))
 
-    (define (sh-guard-extra-workspaces) (%extra-workspaces))
+    (define (sh-guard-extra-workspaces)
+      (%extra-workspaces)
+    ) ;define
 
     (define (sh-guard-with-extra-workspaces dirs thunk)
-      (parameterize ((%extra-workspaces dirs)) (thunk))
+      (parameterize ((%extra-workspaces dirs))
+        (thunk)
+      ) ;parameterize
     ) ;define
 
     ;; 把当前 extra workspace 目录用 resolve-fn 解析为前缀列表（过滤非字符串）。

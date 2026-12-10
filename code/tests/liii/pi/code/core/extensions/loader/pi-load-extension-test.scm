@@ -113,4 +113,19 @@
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
 ) ;let*
 
+;; 8. 变参工厂 (api . opt-context) 也应收到 ctx：
+;; arity 最小值为 1，但能接受 2 个参数，不能据此丢弃 ctx。
+(let* ((api (make-extension-api))
+       (ctx (make-extension-context
+              :session-id "s-variadic"
+              :registry   (extension-api-registry api)
+            ) ;make-extension-context
+       ) ;ctx
+       (path (string-append (get-fixtures-dir) "/valid-variadic-ctx.scm"))
+       (res (pi-load-extension path api ctx))
+      ) ;
+  (check (eq? (cdr (assq 'status res)) 'ok) => #t)
+  (check (cdr (assq 'value res)) => "variadic-ctx-received")
+) ;let*
+
 (check-report)

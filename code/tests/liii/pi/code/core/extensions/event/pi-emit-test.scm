@@ -198,4 +198,22 @@
   ) ;let
 ) ;let*
 
+;; 6. 变参监听器 (payload . opt-context) 也应收到 ctx：
+;; arity 最小值为 1，但能接受 2 个参数，不能据此丢弃 ctx。
+(let* ((ctx (make-extension-context :session-id "sess-variadic")) (seen 'none))
+  (pi-on! ctx
+    'tool_call
+    (lambda (payload . opt-context)
+      (set! seen
+        (and (pair? opt-context)
+          (extension-context? (car opt-context))
+          (extension-context-session-id (car opt-context))
+        ) ;and
+      ) ;set!
+    ) ;lambda
+  ) ;pi-on!
+  (pi-emit! ctx 'tool_call '((tool . "write")))
+  (check seen => "sess-variadic")
+) ;let*
+
 (check-report)

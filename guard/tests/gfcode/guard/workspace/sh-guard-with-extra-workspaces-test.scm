@@ -94,21 +94,23 @@
   (path-mkdir outside :parents #t :exist-ok #t)
 
   ;; 无 extra：主 cwd 内放行，extra / outside 目录内阻断。
-  (check (effect (decide-file "write"
-                   (path->string (path-join workspace "a.txt"))
-                   outside-workspace
-                   workspace
-                 ) ;decide-file
-         ) ;effect
+  (check
+    (effect (decide-file "write"
+              (path->string (path-join workspace "a.txt"))
+              outside-workspace
+              workspace
+            ) ;decide-file
+    ) ;effect
     =>
     'allow
   ) ;check
-  (check (effect (decide-file "write"
-                   (path->string (path-join extra "b.txt"))
-                   outside-workspace
-                   workspace
-                 ) ;decide-file
-         ) ;effect
+  (check
+    (effect (decide-file "write"
+              (path->string (path-join extra "b.txt"))
+              outside-workspace
+              workspace
+            ) ;decide-file
+    ) ;effect
     =>
     'block
   ) ;check
@@ -165,32 +167,35 @@
   ) ;check
 
   ;; @workspace 记号与 "." 等价：无 extra 时主 cwd 内放行、extra 内阻断。
-  (check (effect (decide-file "write"
-                   (path->string (path-join workspace "a.txt"))
-                   at-workspace
-                   workspace
-                 ) ;decide-file
-         ) ;effect
+  (check
+    (effect (decide-file "write"
+              (path->string (path-join workspace "a.txt"))
+              at-workspace
+              workspace
+            ) ;decide-file
+    ) ;effect
     =>
     'allow
   ) ;check
-  (check (effect (decide-file "write"
-                   (path->string (path-join extra "b.txt"))
-                   at-workspace
-                   workspace
-                 ) ;decide-file
-         ) ;effect
+  (check
+    (effect (decide-file "write"
+              (path->string (path-join extra "b.txt"))
+              at-workspace
+              workspace
+            ) ;decide-file
+    ) ;effect
     =>
     'block
   ) ;check
 
   ;; 作用域结束后 extra 绑定恢复，extra 目录重新视为工作区外。
-  (check (effect (decide-file "write"
-                   (path->string (path-join extra "b.txt"))
-                   outside-workspace
-                   workspace
-                 ) ;decide-file
-         ) ;effect
+  (check
+    (effect (decide-file "write"
+              (path->string (path-join extra "b.txt"))
+              outside-workspace
+              workspace
+            ) ;decide-file
+    ) ;effect
     =>
     'block
   ) ;check
