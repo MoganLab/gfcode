@@ -136,6 +136,8 @@
     browser-login-state-id
     browser-login-state-on-close
     browser-login-state-on-url
+    ;; 安全的 alist 访问：非 pair 或键缺失均返回 #f，避免 (cdr #f) 崩溃
+    pi-completion-assoc-ref
   ) ;export
   (import (scheme base)
     (liii tui component)
@@ -172,15 +174,26 @@
       (set-selector! app selector)
     ) ;define
 
+    ;; 安全的 alist 访问：%pi-app-completion 在无补全时为 #f，且 'menu/'context 等
+    ;; 键随生命周期动态增减；裸 (cdr (assoc k s)) 在键缺失时会对 #f 取 cdr 崩溃，
+    ;; 这里统一兜底：非 pair 或键缺失都返回 #f。
+    (define (pi-completion-assoc-ref s k)
+      (let ((p (and (pair? s) (assoc k s))))
+        (and p (cdr p))
+      ) ;let
+    ) ;define
+
     (define (pi-app-completion-menu app)
       (let ((s (%pi-app-completion app)))
-        (and (pair? s) (cdr (assoc 'menu s)))
+        (pi-completion-assoc-ref s 'menu)
       ) ;let
     ) ;define
     (define (pi-app-slash-command-menu app)
       (let ((s (%pi-app-completion app)))
         (and (pi-app-completion-menu app)
-          (eq? (car (cdr (assoc 'context s))) 'command)
+          (let ((ctx (pi-completion-assoc-ref s 'context)))
+            (and ctx (eq? (car ctx) 'command))
+          ) ;let
           (pi-app-completion-menu app)
         ) ;and
       ) ;let
