@@ -29,11 +29,12 @@
 ;; pi-assistant-message
 ;; 包含 content、stopReason 和 usage；失败时包含 errorMessage。
 ;;
-;; 说明
-;; ----
+;;
 ;; 支持文本与工具调用增量、自动重试、API key 轮换、空闲超时和用户中止。
 
-(import (liii check)
+(import (scheme base)
+  (liii subprocess)
+  (liii check)
   (liii string)
   (liii pi ai api openai-completions)
   (liii pi ai retry)
@@ -61,11 +62,24 @@
   (check (string? (pi-assistant-message-error-message resp)) => #t)
 ) ;let*
 
+;; 使用静默的本地服务端，而非假设保留地址一定丢包而不是拒绝连接。
+
+(define stub
+  (process-spawn '("python3" "tests/stub_gemini_server.py") :stdout 'pipe)
+) ;define
+
+(define timeout-meta
+  (let ((port (substring (process-read-line stub) 5)))
+    (list (cons 'base-url (string-append "http://127.0.0.1:" port "/chat-abort-hang"))
+      (cons 'max-tokens 1024)
+    ) ;list
+  ) ;let
+) ;define
+
 ;; openai-request-stream 客户端超时明确感知秒数（禁用重试）
 (let* ((cfg
          (list (cons 'model-id "kimi-for-coding")
-           (cons 'model-meta '(("base-url" . "http://192.0.2.1")
-                               ("max-tokens" . 1024)))
+           (cons 'model-meta timeout-meta)
            (cons 'api-key "dummy-key")
            (cons 'proxy-url #f)
            (cons 'tools '())
@@ -90,8 +104,7 @@
        ) ;_
        (cfg
          (list (cons 'model-id "kimi-for-coding")
-           (cons 'model-meta '(("base-url" . "http://192.0.2.1")
-                               ("max-tokens" . 1024)))
+           (cons 'model-meta timeout-meta)
            (cons 'api-key "dummy-key")
            (cons 'proxy-url #f)
            (cons 'tools '())
@@ -121,5 +134,9 @@
               ) ;string-contains?
   ) ;check-true
 ) ;let*
+
+(process-kill stub)
+(process-wait stub 1000)
+(process-close stub)
 
 (check-report)

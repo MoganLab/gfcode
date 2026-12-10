@@ -23,6 +23,7 @@
   (liii pi app interactive app)
   (liii pi app interactive state)
   (liii pi app interactive app-queue)
+  (liii pi app interactive selection)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -34,9 +35,11 @@
        (ed (pi-app-editor app))
       ) ;
   (pi-queue-set-busy! q)
+  (pi-app-selection-set! app (make-selection-range '(0 . 0) '(2 . 2) #t))
   (pi-app-queue-steering! app "排队消息 1")
   (editor-set-text! ed "未发草稿")
   (check (pi-app-handle-escape! app) => #t)
+  (check-false (pi-app-selection-active? app))
   ;; 验证：向 abort-chan 发送了 abort 信号
   (check (chan-try-recv! (pi-app-abort-chan app) #f) => 'abort)
   ;; 验证：队列状态转入 cancelling

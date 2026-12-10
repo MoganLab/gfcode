@@ -227,6 +227,16 @@
                    ) ;and
                    #t
                   ) ;
+                  ;; 忙时浮层不能吃掉本轮的中止键；先发中止再通知浮层关闭。
+                  ((and (eq? k 'escape)
+                     (or (pi-queue-busy? q) (pi-app-bash-running? app))
+                     (or (pi-app-active-selector app) (%pi-app-completion app))
+                   ) ;and
+                   (pi-app-handle-escape! app)
+                   (pi-app-handle-input! app k)
+                   (pi-app-render! app)
+                   (loop)
+                  ) ;
                   ;; 按 Escape 时（对齐上游 pi 的 onEscape 优先级链）：
                   ;;   busy：发 abort 信号中断任务（worker 检查点探测后
                   ;;   以 aborted 结算）；队列空闲：仅撤回至 editor；

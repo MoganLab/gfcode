@@ -9,7 +9,7 @@
     (scheme write)
     (liii string)
     (liii json)
-    (liii http)
+    (liii pi ai interruptible-http)
     (liii time)
     (liii pi ai abort)
     (liii pi ai config model-metadata)
@@ -212,16 +212,9 @@
     (define (%post-stream url req-json-str headers proxy-alist cb progress timeout eff-idle)
       (catch #t
         (lambda ()
-          (http-post url
-            :data         req-json-str
-            :headers      headers
-            :proxy        proxy-alist
-            :stream       #t
-            :callback     cb
-            :timeout      timeout
-            :idle-timeout eff-idle
-            :progress     progress
-          ) ;http-post
+          (pi-stream-post url req-json-str headers proxy-alist cb progress
+            timeout eff-idle
+          ) ;pi-stream-post
         ) ;lambda
         (lambda (tag . args)
           (if (eq? tag 'http-client-timeout-error)
@@ -317,7 +310,7 @@
                             ) ;retry-status
                            ) ;
                        (pi-log-retry retry-status attempt provider-r delay-sec ra-sec)
-                       (sleep delay-sec)
+                       (pi-abort-wait delay-sec)
                        (loop (+ attempt 1))
                      ) ;let*
                      (%make-stream-error status resp err-acc provider model-id)

@@ -23,6 +23,7 @@
     (liii pi code core tools read)
     (liii pi code core tools truncate)
     (liii pi code core tools bash gfsh)
+    (liii pi code core tools bash process)
   ) ;import
   (export pi-bash-schema pi-execute-bash pi-find-bash-path pi-find-grep-path
     pi-truncate-bash-output pi-bash-clean-output PI_MAX_TIMEOUT_SECONDS
@@ -221,13 +222,7 @@
             (send-update! #f)
           ) ;when
         ) ;define
-        (let* ((ret (run-streaming-chunks exec-argv
-                      :cwd           cwd
-                      :on-chunk      append-chunk!
-                      :timeout       timeout
-                      :should-abort? check-abort
-                    ) ;run-streaming-chunks
-               ) ;ret
+        (let* ((ret (pi-run-command-chunks exec-argv cwd timeout append-chunk! check-abort))
                ;; 结算只做一次全量清理：clean 同时用于最终帧与返回值，
                ;; 不再经 send-update! 先清理一遍（中止/完成路径曾双次全量
                ;; 清理，MB 级输出时数百毫秒到秒级）；最终帧仅在文本自

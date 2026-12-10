@@ -9,7 +9,7 @@
     (scheme char)
     (liii string)
     (liii json)
-    (liii http)
+    (liii pi ai interruptible-http)
     (liii time)
     (liii pi ai abort)
     (liii pi ai time)
@@ -178,16 +178,9 @@
       (let ((start-sec (pi-current-monotonic-seconds)))
         (catch #t
           (lambda ()
-            (http-post url
-              :data         req-json-str
-              :headers      headers
-              :proxy        proxy-alist
-              :stream       #t
-              :callback     stream-cb
-              :timeout      timeout
-              :idle-timeout eff-idle
-              :progress     progress
-            ) ;http-post
+            (pi-stream-post url req-json-str headers proxy-alist stream-cb
+              progress timeout eff-idle
+            ) ;pi-stream-post
           ) ;lambda
           (lambda (tag . args)
             (%handle-http-stream-error tag args timeout eff-idle start-sec on-idle-timeout)
@@ -255,7 +248,7 @@
              ) ;retry-status
             ) ;
         (pi-log-retry retry-status attempt max-retries delay-sec ra-sec)
-        (sleep delay-sec)
+        (pi-abort-wait delay-sec)
       ) ;let*
     ) ;define
 
