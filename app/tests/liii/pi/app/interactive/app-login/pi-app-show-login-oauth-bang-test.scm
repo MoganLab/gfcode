@@ -146,7 +146,8 @@
           ) ;app
          ) ;
       (pi-app-show-login-oauth! app "gfcode-go-cn" dir)
-      (let* ((old (pi-app-active-selector app)) (id (cadr (component-data old))))
+      (let* ((old (pi-app-active-selector app))
+             (id (browser-login-state-id (cadr (component-data old)))))
         ;; The URL is one logical row even when only its prefix fits on screen.
         (let* ((url (string-append "https://example.test/authorize?state=" (make-string 140 #\x))
                ) ;url
@@ -183,7 +184,7 @@
           (%login-event! app (list 'browser_login id 'waiting "unused" #f))
           (%login-event! app (list 'browser_login id 'done #t))
           (check-true (eq? new (pi-app-active-selector app)))
-          (check-false (equal? id (cadr (component-data new))))
+          (check-false (equal? id (browser-login-state-id (cadr (component-data new)))))
           (component-handle-input new 'escape)
         ) ;let
       ) ;let*

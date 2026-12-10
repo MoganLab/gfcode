@@ -51,6 +51,10 @@
     %pi-app-markdown %pi-app-markdown-set! pi-app-session-dir
     pi-app-prompt-history-seeded? %pi-app-prompt-history-seeded?-set!
     pi-app-session-file %pi-app-session-file-set!
+    ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
+    %make-browser-login-state browser-login-state?
+    browser-login-state-id browser-login-state-on-close
+    browser-login-state-on-url
   ) ;export
   (import (scheme base)
     (liii tui component)
@@ -59,12 +63,25 @@
   ) ;import
   (begin
 
+    ;; browser-login 选择器的 component-data 承载结构：
+    ;; 旧实现是裸 (list 'browser-login id on-close on-url)，靠 caddr/list-ref 取值，
+    ;; guard 只挡 (pair? data) 时会越界；改用命名 record + 类型谓词消除位置索引风险。
+    (define-record-type <browser-login-state>
+      (%make-browser-login-state id on-close on-url)
+      browser-login-state?
+      (id browser-login-state-id)
+      (on-close browser-login-state-on-close)
+      (on-url browser-login-state-on-url)
+    ) ;define-record-type
+
     (define (%pi-app-active-selector-set! app selector)
       (let* ((old (pi-app-active-selector app))
              (data (and (component? old) (component-data old)))
             ) ;
-        (when (and (not (eq? old selector)) (pair? data) (eq? (car data) 'browser-login))
-          ((caddr data))
+        (when (and (not (eq? old selector))
+                   (pair? data) (eq? (car data) 'browser-login)
+                   (browser-login-state? (cadr data)))
+          ((browser-login-state-on-close (cadr data)))
         ) ;when
       ) ;let*
       ((%pi-app-completion-jobs app) 'cancel)

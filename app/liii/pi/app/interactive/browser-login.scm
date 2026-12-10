@@ -93,9 +93,10 @@
             ) ;
         (component-data-set! view
           (list 'browser-login
-            id
-            (lambda () (pi-app-selection-clear! app) (chan-close! cancel))
-            (lambda (link opened?) (set! url link) (set! manual? (not opened?)))
+            (%make-browser-login-state id
+              (lambda () (pi-app-selection-clear! app) (chan-close! cancel))
+              (lambda (link opened?) (set! url link) (set! manual? (not opened?)))
+            ) ;%make-browser-login-state
           ) ;list
         ) ;component-data-set!
         (pi-app-selection-clear! app)
@@ -106,13 +107,18 @@
       ) ;let*
     ) ;define
     (define (%browser-login-event! app ev)
-      (let* ((view (pi-app-active-selector app)) (data (and view (component-data view))))
-        (when (and (pair? data)
-                (eq? 'browser-login (car data))
-                (equal? (cadr data) (cadr ev))
-              ) ;and
+      (let* ((view (pi-app-active-selector app))
+             (data (and view (component-data view)))
+             (state (and (pair? data)
+                      (eq? 'browser-login (car data))
+                      (browser-login-state? (cadr data))
+                      (cadr data)
+                    ) ;and
+             ) ;state
+            ) ;
+        (when (and state (equal? (browser-login-state-id state) (cadr ev)))
           (case (caddr ev)
-                ((waiting) ((list-ref data 3) (list-ref ev 3) (list-ref ev 4)))
+                ((waiting) ((browser-login-state-on-url state) (list-ref ev 3) (list-ref ev 4)))
                 ((done)
                  (%pi-app-active-selector-set! app #f)
                  (editor-set-focused! (pi-app-editor app) #t)
