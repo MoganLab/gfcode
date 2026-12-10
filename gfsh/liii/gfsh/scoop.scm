@@ -128,6 +128,7 @@
         ("df" . "uutils-coreutils")
         ("du" . "uutils-coreutils")
         ("env" . "uutils-coreutils")
+        ("test" . "uutils-coreutils")
         ("expr" . "uutils-coreutils")
         ("basename" . "uutils-coreutils")
         ("dirname" . "uutils-coreutils")
