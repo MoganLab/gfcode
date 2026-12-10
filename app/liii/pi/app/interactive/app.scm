@@ -372,6 +372,7 @@
                     0
                     session-dir
                     #f
+                    session-file
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))

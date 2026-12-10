@@ -19,10 +19,10 @@ jobs:
           sudo apt-get install -y /tmp/goldfish.deb libglib2.0-bin
       - name: Install Goldfish on Windows
         if: runner.os == 'Windows'
-        shell: bash
+        shell: pwsh
         run: |
-          curl -fsSL https://github.com/MoganLab/goldfish/releases/download/v18.11.76/goldfish-scheme-x64-v18.11.76-win.zip -o gf.zip
-          unzip -q gf.zip -d "$RUNNER_TEMP/goldfish"
-          cygpath -w "$RUNNER_TEMP/goldfish/bin" >> "$GITHUB_PATH"
+          Invoke-WebRequest -UseBasicParsing -Uri https://github.com/MoganLab/goldfish/releases/download/v18.11.76/goldfish-scheme-x64-v18.11.76-win.zip -OutFile gf.zip
+          Expand-Archive -Path gf.zip -DestinationPath "$env:RUNNER_TEMP\goldfish" -Force
+          "$env:RUNNER_TEMP\goldfish\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - run: gf test gfsh/tests/liii/gfsh/builtin/rm
       - run: gf -I gfsh gfsh/tests/recycle-smoke.scm
