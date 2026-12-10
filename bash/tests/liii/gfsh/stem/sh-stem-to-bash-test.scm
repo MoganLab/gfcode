@@ -199,6 +199,17 @@
   "for x in $(seq 1 10); do echo $x; done"
 ) ;check
 
+;; 4.9.1 while 循环逆向生成（与 bash->sh-stem 往返一致）
+(check (sh-stem->bash '(sh-while (true) (echo "1")))
+  =>
+  "while true; do echo 1; done"
+) ;check
+(check
+  (sh-stem->bash '(sh-while ([ (sh-ref "i") "-lt" "10" "]") (echo (sh-ref "i"))))
+  =>
+  "while [ $i -lt 10 \"]\"; do echo $i; done"
+) ;check
+
 ;; sh-tilde 还原为 ~（与 bash->sh-stem 往返一致）
 (check (sh-stem->bash '(cd (sh-tilde))) => "cd ~")
 (check

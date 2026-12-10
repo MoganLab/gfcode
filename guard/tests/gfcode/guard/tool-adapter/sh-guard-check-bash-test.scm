@@ -50,6 +50,15 @@
   'block
 ) ;check
 
+;; while 循环不再被 guard 整条拦截：解析成功产出 sh-while 节点，
+;; guard 能分析其中的 echo 命令（空策略下 allow）。
+;; 执行层不支持 while 是 sh-stem-eval 的职责，与 guard 无关。
+(check (sh-guard-decision-effect (sh-guard-check-bash "while true; do echo 1; done" "." policy)
+       ) ;sh-guard-decision-effect
+  =>
+  'allow
+) ;check
+
 (define broken (make-sh-guard-policy '() "broken policy"))
 (check (sh-guard-decision-effect (sh-guard-check-bash "echo ok" "." broken))
   =>

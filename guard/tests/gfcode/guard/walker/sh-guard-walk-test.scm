@@ -56,6 +56,24 @@
   =>
   1
 ) ;check
+;; while 循环：guard 需遍历条件与循环体中的命令（不再整条拦截）
+(check (length (sh-guard-walk (bash->sh-stem "while true; do echo 1; done")))
+  =>
+  2
+) ;check
+(check (length (sh-guard-walk (bash->sh-stem "while read line; do echo $line; done")))
+  =>
+  2
+) ;check
+;; while 内的危险命令仍能被 guard 分析（不因 while 被拦截而漏检）
+;; 第一个是 cond 中的 true，第二个才是 body 中的 rm
+(check
+  (field (cadr (sh-guard-walk (bash->sh-stem "while true; do rm -rf /; done")))
+    'command
+  ) ;field
+  =>
+  "rm"
+) ;check
 (check (length (sh-guard-walk (bash->sh-stem "echo $(date)"))) => 2)
 (check (length (sh-guard-walk (bash->sh-stem "echo hi > out.txt"))) => 1)
 (check (length (sh-guard-walk (bash->sh-stem "echo hi > $(mktemp)"))) => 2)

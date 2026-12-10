@@ -252,6 +252,16 @@
             ) ;string-append
           ) ;let
          ) ;
+         ((sh-while)
+          (let ((cond-ast (car args)) (body (cadr args)))
+            (string-append "while "
+              (sh-stem->bash cond-ast)
+              "; do "
+              (sh-stem->bash body)
+              "; done"
+            ) ;string-append
+          ) ;let
+         ) ;
          ((sh-list) (string-join (map format-arg-string args) " "))
          ((gfsh) (string-append "( " (string-join (map sh-stem->bash args) "; ") " )"))
          ((sh-group)
