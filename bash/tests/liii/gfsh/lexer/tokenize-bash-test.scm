@@ -120,15 +120,9 @@
   =>
   '((WORD "echo") (WORD "@{u}foo}bar"))
 ) ;check
-(check (tokenize-bash "echo a}b}c")
-  =>
-  '((WORD "echo") (WORD "a}b}c"))
-) ;check
+(check (tokenize-bash "echo a}b}c") => '((WORD "echo") (WORD "a}b}c")))
 ;; 未闭合的 { 也按字面字符处理（与 bash 一致）
-(check (tokenize-bash "echo @{u")
-  =>
-  '((WORD "echo") (WORD "@{u"))
-) ;check
+(check (tokenize-bash "echo @{u") => '((WORD "echo") (WORD "@{u")))
 
 ;; 进程替换 <(...)：产出 PROCSUB_IN token，值为内部命令文本（不含外层 <( )）
 (check (tokenize-bash "diff <(echo a) <(echo b)")

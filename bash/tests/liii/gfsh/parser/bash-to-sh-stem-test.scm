@@ -408,7 +408,8 @@
 ;; 与 bash 一致：非 $ 引导的 { } 是普通字面字符，不做配对。
 (check (bash->sh-stem "git rev-parse --abbrev-ref @{u}")
   =>
-  '(git "rev-parse" "--abbrev-ref" "@{u}"))
+  '(git "rev-parse" "--abbrev-ref" "@{u}")
+) ;check
 (check (bash->sh-stem "git log HEAD@{1}") => '(git "log" "HEAD@{1}"))
 (check (bash->sh-stem "echo @{u}foo}bar") => '(echo "@{u}foo}bar"))
 (check (bash->sh-stem "echo a}b}c") => '(echo "a}b}c"))
