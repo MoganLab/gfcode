@@ -16,6 +16,7 @@
     (liii pi ai models)
     (liii pi ai config settings)
     (liii pi ai config model-metadata)
+    (liii pi app cli startup-profile)
   ) ;import
   (begin
 
@@ -77,41 +78,45 @@
     ;; TUI footer 右下角显示实际生效的供应商与模型：与后台 worker 内的解析同源同输入
     ;; （纯本地文件读取，无网络开销），配置解析失败时回退到 CLI 原始参数
     (define (pi-tui-footer-info parsed)
-      (catch #t
+      (pi-startup-phase "footer-info"
         (lambda ()
-          (let* ((cfg (resolve-pi-config parsed (get-environment-variables) :tui? #t))
-                 (session-state (pi-load-session-state parsed cfg))
-                ) ;
-            ;; 恢复会话时页脚与后台请求使用同一份合并结果（警告由 flow 在首轮请求前输出）
-            (let-values (((cfg _warnings) (pi-resolve-session-state cfg session-state parsed)))
-              (%pi-tui-footer-fields cfg)
-            ) ;let-values
-          ) ;let*
+          (catch #t
+            (lambda ()
+              (let* ((cfg (resolve-pi-config parsed (get-environment-variables) :tui? #t))
+                     (session-state (pi-load-session-state parsed cfg))
+                    ) ;
+                ;; 恢复会话时页脚与后台请求使用同一份合并结果（警告由 flow 在首轮请求前输出）
+                (let-values (((cfg _warnings) (pi-resolve-session-state cfg session-state parsed)))
+                  (%pi-tui-footer-fields cfg)
+                ) ;let-values
+              ) ;let*
+            ) ;lambda
+            (lambda args
+              ;; 配置解析失败时的兜底：思考级别用默认级别 medium（对齐上游
+              ;; DEFAULT_THINKING_LEVEL），而不是 off；default-tl 留 #f 表示未配置
+              (let ((provider (or (pi-args-ref parsed 'provider) PI_DEFAULT_PROVIDER)))
+                (list provider
+                  (or (pi-args-ref parsed 'model) (pi-provider-default-model provider))
+                  (or (pi-args-ref parsed 'thinking-level) "medium")
+                  #t
+                  #f
+                  (gf-get-config-dir)
+                  '()
+                  #f
+                  #f
+                  '()
+                  #f
+                  #t
+                  (and (string? (pi-args-ref parsed 'thinking-level))
+                    (not (string-null? (string-trim-both (pi-args-ref parsed 'thinking-level))))
+                  ) ;and
+                  '()
+                ) ;list
+              ) ;let
+            ) ;lambda
+          ) ;catch
         ) ;lambda
-        (lambda args
-          ;; 配置解析失败时的兜底：思考级别用默认级别 medium（对齐上游
-          ;; DEFAULT_THINKING_LEVEL），而不是 off；default-tl 留 #f 表示未配置
-          (let ((provider (or (pi-args-ref parsed 'provider) PI_DEFAULT_PROVIDER)))
-            (list provider
-              (or (pi-args-ref parsed 'model) (pi-provider-default-model provider))
-              (or (pi-args-ref parsed 'thinking-level) "medium")
-              #t
-              #f
-              (gf-get-config-dir)
-              '()
-              #f
-              #f
-              '()
-              #f
-              #t
-              (and (string? (pi-args-ref parsed 'thinking-level))
-                (not (string-null? (string-trim-both (pi-args-ref parsed 'thinking-level))))
-              ) ;and
-              '()
-            ) ;list
-          ) ;let
-        ) ;lambda
-      ) ;catch
+      ) ;pi-startup-phase
     ) ;define
   ) ;begin
 ) ;define-library

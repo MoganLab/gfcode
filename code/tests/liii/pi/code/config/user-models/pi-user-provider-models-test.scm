@@ -100,4 +100,19 @@
   (rmtree tmp-dir #t)
 ) ;let
 
+;; 已知没有 entry：忽略磁盘上的自定义 provider 配置，不再查询它。
+(for-each
+  (lambda (lookup)
+    (let ((dir (string-append FIXTURE "/full")))
+      (check
+        (cdr (assoc "baseUrl" (car (lookup dir "custom-kimi"))))
+        =>
+        "https://mirror.example.com/coding"
+      ) ;check
+      (check (assoc "baseUrl" (car (lookup dir "custom-kimi" #f))) => #f)
+    ) ;let
+  ) ;lambda
+  (list pi-user-provider-models pi-user-provider-model-list)
+) ;for-each
+
 (check-report)

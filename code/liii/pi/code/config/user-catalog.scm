@@ -84,7 +84,7 @@
              (inherit? (not (equal? p-id "gfcode-go-cn")))
              (base-url (and inherit? (%provider-base-url p-entry p-id)))
              (api (and inherit? (%provider-api p-entry p-id)))
-             (models (pi-user-provider-models config-dir p-id))
+             (models (pi-user-provider-models config-dir p-id p-entry))
             ) ;
         (cons p-id
           (append (list (cons "name" (%provider-name p-entry p-id)))
@@ -132,7 +132,7 @@
             (if api (list (cons "api" api)) '())
             (%provider-http-proxy p-entry)
             (list (cons "enabled" (and enabled? #t)))
-            (list (cons "models" (pi-user-provider-model-list config-dir p-id)))
+            (list (cons "models" (pi-user-provider-model-list config-dir p-id p-entry)))
           ) ;append
         ) ;cons
       ) ;let*

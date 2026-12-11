@@ -36,6 +36,7 @@
     (liii pi code core skills)
     (liii pi code config settings)
     (liii pi ai log)
+    (liii pi app cli startup-profile)
   ) ;import
   (export main display-pi-help read-all-stdin run-goldpi run-pi)
   (begin
@@ -168,66 +169,77 @@
       ) ;let-values
     ) ;define
 
-    (define (%run-interactive parsed initial-msg rest-msgs)
+    (define (%run-interactive parsed initial-msg rest-msgs on-first-frame)
       (let* ((info (pi-tui-footer-info parsed))
              (session-name (%tui-session-name parsed))
              (no-skills? (pi-args-ref parsed 'no-skills #f))
              (skill-paths (pi-args-ref parsed 'skill-paths '()))
-             (skills (if no-skills? '() (pi-load-skills :skill-paths skill-paths)))
+             (skills
+               (pi-startup-phase "load-skills"
+                 (lambda () (if no-skills? '() (pi-load-skills :skill-paths skill-paths)))
+               ) ;pi-startup-phase
+             ) ;skills
              (enable-skill-commands? (list-ref info 11))
              (app
-               (make-pi-app
-                 :provider                  (car info)
-                 :model                     (cadr info)
-                 :thinking-level            (caddr info)
-                 :supports-thinking         (cadddr info)
-                 :available-thinking-levels (list-ref info 13)
-                 :default-thinking-level    (list-ref info 4)
-                 :model-thinking-levels     (list-ref info 9)
-                 :on-save-thinking-level
-                 (lambda (level) (pi-save-default-thinking-level! (list-ref info 5) level))
-                 :session-name  session-name
-                 :models        (list-ref info 6)
-                 :default-model (list-ref info 7)
-                 :session-file  (pi-args-ref parsed 'session-file)
-                 ;; 跨会话 Arrow Up 历史来源；--no-session/--no-prompt-history 时为 #f
-                 :session-dir     (pi-prompt-history-session-dir parsed)
-                 :resume-sessions (%make-resume-loader parsed)
-                 :no-session?     (pi-args-ref parsed 'no-session)
-                 :hide-thinking   (list-ref info 8)
-                 :on-save-hide-thinking
-                 (lambda (hide) (pi-save-hide-thinking-block! (list-ref info 5) hide))
-                 ;; 上下文窗口：页脚左下角上下文占比的容量分母
-                 :context-window (list-ref info 10)
-                 :on-save-model
-                 (lambda (provider model-id)
-                   (pi-save-default-model! (list-ref info 5) provider model-id)
+               (pi-startup-phase "make-pi-app"
+                 (lambda ()
+                   (make-pi-app
+                     :provider                  (car info)
+                     :model                     (cadr info)
+                     :thinking-level            (caddr info)
+                     :supports-thinking         (cadddr info)
+                     :available-thinking-levels (list-ref info 13)
+                     :default-thinking-level    (list-ref info 4)
+                     :model-thinking-levels     (list-ref info 9)
+                     :on-save-thinking-level
+                     (lambda (level) (pi-save-default-thinking-level! (list-ref info 5) level))
+                     :session-name  session-name
+                     :models        (list-ref info 6)
+                     :default-model (list-ref info 7)
+                     :session-file  (pi-args-ref parsed 'session-file)
+                     ;; 跨会话 Arrow Up 历史来源；--no-session/--no-prompt-history 时为 #f
+                     :session-dir     (pi-prompt-history-session-dir parsed)
+                     :resume-sessions (%make-resume-loader parsed)
+                     :no-session?     (pi-args-ref parsed 'no-session)
+                     :hide-thinking   (list-ref info 8)
+                     :on-save-hide-thinking
+                     (lambda (hide) (pi-save-hide-thinking-block! (list-ref info 5) hide))
+                     ;; 上下文窗口：页脚左下角上下文占比的容量分母
+                     :context-window (list-ref info 10)
+                     :on-save-model
+                     (lambda (provider model-id)
+                       (pi-save-default-model! (list-ref info 5) provider model-id)
+                     ) ;lambda
+                     :skills                skills
+                     :enable-skill-commands enable-skill-commands?
+                     :thinking-level-explicit
+                     (if (> (length info) 12) (list-ref info 12) #f)
+                   ) ;make-pi-app
                  ) ;lambda
-                 :skills                skills
-                 :enable-skill-commands enable-skill-commands?
-                 :thinking-level-explicit
-                 (if (> (length info) 12) (list-ref info 12) #f)
-               ) ;make-pi-app
+               ) ;pi-startup-phase
              ) ;app
             ) ;
         ;; --continue 复用目录内最新会话：app 未持有 session-file，
         ;; 在此按同一解析入口补齐可见历史（只读，不改写会话文件）；
         ;; 显式 session-file（--resume 的选择结果）已在 make-pi-app 内重建过，不重复重建
         (when (and (pi-args-ref parsed 'continue) (not (pi-args-ref parsed 'session-file)))
-          (pi-app-rebuild-history! app (%tui-history-file parsed))
+          (pi-startup-phase "rebuild-history"
+            (lambda () (pi-app-rebuild-history! app (%tui-history-file parsed)))
+          ) ;pi-startup-phase
         ) ;when
         ;; 扩展通知的 arm 在 worker 会话内进行（pi-tui-agent-worker 体内）：
         ;; go 起的 worker 是独立 s7 会话，主线程 arm 的全局槽位对 worker 不可见
-        (pi-app-run app initial-msg rest-msgs)
+        (pi-app-run app initial-msg rest-msgs :on-first-frame on-first-frame)
         0
       ) ;let*
     ) ;define
 
-    (define (%run-pi-main parsed)
+    (define (%run-pi-main parsed on-first-frame)
       (if (pi-args-ref parsed 'resume)
         (let ((selected (%select-resume-session parsed)))
           (if selected
             (%run-pi-main (pi-args-set (pi-args-set parsed 'resume #f) 'session-file selected)
+              on-first-frame
             ) ;%run-pi-main
             0
           ) ;if
@@ -262,7 +274,7 @@
                    ) ;and
                    (begin
                      (if (and (stdin-tty?) (stdout-tty?))
-                       (%run-interactive parsed "" '())
+                       (%run-interactive parsed "" '() on-first-frame)
                        (display-pi-help)
                      ) ;if
                      0
@@ -278,7 +290,7 @@
                           ) ;mode
                          ) ;
                       (if (eq? mode 'interactive)
-                        (%run-interactive parsed initial-msg rest-msgs)
+                        (%run-interactive parsed initial-msg rest-msgs on-first-frame)
                         (with-extension-registry reg
                           (lambda () (dispatch-pi parsed mode initial-msg rest-msgs))
                         ) ;with-extension-registry
@@ -384,17 +396,18 @@
       ) ;%exec-subcmd
     ) ;define
 
+    (define (%start-pi args)
+      (let ((on-first-frame (pi-startup-timer "time-to-first-frame")))
+        (pi-startup-phase "load-extensions" %ensure-extensions-loaded!)
+        (%run-pi-main (parse-pi-args args) on-first-frame)
+      ) ;let
+    ) ;define
+
     ;; gf pi config：ranger 风格三列配置 TUI。
     ;; 按 q 退出 = 配置完成，直接进入 pi 交互界面；Esc/Ctrl+C = 直接退出。
     (define (%handle-config-command)
       (let ((result (pi-config-run (gf-get-config-dir))))
-        (if (and (eq? result 'chat) (stdin-tty?) (stdout-tty?))
-          (begin
-            (%ensure-extensions-loaded!)
-            (%run-pi-main (parse-pi-args '()))
-          ) ;begin
-          0
-        ) ;if
+        (if (and (eq? result 'chat) (stdin-tty?) (stdout-tty?)) (%start-pi '()) 0)
       ) ;let
     ) ;define
 
@@ -421,11 +434,7 @@
              ((and (pair? stripped) (string=? (car stripped) "login"))
               (run-pi-auth (cons "login" (cdr stripped)))
              ) ;
-             (else (begin
-                     (%ensure-extensions-loaded!)
-                     (%run-pi-main (parse-pi-args stripped))
-                   ) ;begin
-             ) ;else
+             (else (%start-pi stripped))
             ) ;cond
           ) ;let
         ) ;lambda
