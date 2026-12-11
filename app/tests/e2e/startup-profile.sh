@@ -18,7 +18,7 @@ set args {}
 foreach d {app code agent ai highlight bash gfsh guard review web-search} {lappend args -I [file join [pwd] $d]}
 set enabled [expr {$env(PI_STARTUP_PROFILE) eq "on"}]
 if {$env(PI_STARTUP_PROFILE) eq "unset"} {unset env(PI_STARTUP_PROFILE)}
-spawn -noecho gf {*}$args eval {(begin (import (liii pi app cli impl)) (run-pi (list "gf" "pi" "--no-session")))}
+spawn -noecho gf {*}$args eval {(begin (import (gfcode app cli impl)) (run-pi (list "gf" "pi" "--no-session")))}
 expect {
   -exact "gfcode" {}
   timeout {error "no first screen"}

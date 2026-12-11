@@ -21,9 +21,9 @@
   (liii check)
   (liii string)
   (liii tui)
-  (liii pi app interactive)
-  (liii pi app interactive thinking)
-  (liii pi app interactive worker)
+  (gfcode app interactive)
+  (gfcode app interactive thinking)
+  (gfcode app interactive worker)
 ) ;import
 
 (check-set-mode! 'report-failed)
