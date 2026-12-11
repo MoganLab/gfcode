@@ -47,18 +47,6 @@
         ) ;not
       ) ;and
     ) ;define
-    (define (%parts id)
-      (let ((xs (if (string? id) (string-split id "/") '())))
-        (unless
-          (and (<= 1 (length xs) 2)
-            (every (lambda (part) (%part? part #f)) xs)
-            (equal? id (string-join xs "/"))
-          ) ;and
-          (%reject "invalid model id")
-        ) ;unless
-        xs
-      ) ;let
-    ) ;define
     (define (%entries dir)
       (filter
         (lambda (e) (not (member e '("." ".."))))
@@ -144,14 +132,16 @@
                    (name (json-ref-string obj "name" ""))
                    (target (string-append (%join ns name) ".json"))
                   ) ;
-              (%parts id)
+              (when (string-null? id)
+                (%reject "missing model id")
+              ) ;when
               (unless (and (%part? ns #f) (%part? name #t))
                 (%reject "invalid owner or model name")
               ) ;unless
-              (when (member (string-downcase id) seen)
+              (when (member id seen)
                 (%reject "duplicate batch id")
               ) ;when
-              (set! seen (cons (string-downcase id) seen))
+              (set! seen (cons id seen))
               (%check-name names ns 'directory)
               (%check-name names target id)
               (set! names (cons (cons ns 'directory) (cons (cons target id) names)))

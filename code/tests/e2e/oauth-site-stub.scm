@@ -158,17 +158,48 @@
   ) ;let
 ) ;define
 
+(define catalogs 0)
+
+(define (catalog! headers body)
+  (unless
+    (and (equal? (field headers "authorization")
+           (string-append "Bearer fixture-access-" (number->string count))
+         ) ;equal?
+      (equal? (field headers "accept") "application/json")
+      (equal? body "")
+    ) ;and
+    (error "invalid catalog request")
+  ) ;unless
+  (set! catalogs (+ catalogs 1))
+  (path-write-text (path-join mode "catalog-count") (number->string catalogs))
+  "{\"object\":\"list\",\"data\":[{\"id\":\"fixture/id\",\"object\":\"model\",\"owned_by\":\"fixture\",\"name\":\"test\",\"api\":\"openai-completions\",\"reasoning\":false,\"thinkingLevelMap\":{\"off\":\"off\"},\"input\":[\"text\"],\"contextWindow\":10,\"maxTokens\":2}]}"
+) ;define
+
 (define (respond conn)
   (let* ((req (read-request conn))
          (method (car req))
          (target (cadr req))
-         (status (cond ((equal? mode "refresh-revoked") "400 Bad Request")
+         (scenario (and (equal? target "/api/gfcode/models")
+                     (path-exists? (path-join mode "scenario"))
+                     (path-read-text (path-join mode "scenario"))
+                   ) ;and
+         ) ;scenario
+         (status (cond ((equal? scenario "redirect") "302 Found\r\nLocation: /redirect-target")
+                       ((equal? mode "refresh-revoked") "400 Bad Request")
                        ((equal? mode "refresh-unavailable") "503 Service Unavailable")
                        (else "200 OK")
                  ) ;cond
          ) ;status
          (body
            (cond
+            ((and (equal? method "GET") (equal? target "/api/gfcode/models"))
+             (let ((model (catalog! (caddr req) (cadddr req))))
+               (cond ((equal? scenario "timeout") (sleep 32) model)
+                     ((equal? scenario "large") (make-string 4194305 #\x))
+                     (else model)
+               ) ;cond
+             ) ;let
+            ) ;
             ((and (equal? method "POST") (equal? target "/api/v1/oauth2/token"))
              (if (equal? status "200 OK")
                (token! (caddr req) (cadddr req))
@@ -180,6 +211,10 @@
                (string-starts? target "/oauth2-login.html?")
              ) ;and
              (page! target)
+            ) ;
+            ((equal? target "/redirect-target")
+             (path-write-text (path-join mode "followed") "1")
+             ""
             ) ;
             (else (error "unexpected fixture request"))
            ) ;cond

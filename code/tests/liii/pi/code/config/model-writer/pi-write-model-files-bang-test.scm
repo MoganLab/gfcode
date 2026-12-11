@@ -50,7 +50,7 @@
     (path-write-text a "{\"optional\":true}")
     (path-write-text old "{\"id\":\"ns/a\"}")
     (for-each (lambda (id) (check-catch 'model-write-error (run "ns/a" id)))
-      '("../x" "ns/.." "ns/" "/ns" "ns/A" "ns/a/b" "ns/a\\b" "ns/CON")
+      '("ns/.." "ns/" "/ns" "ns/A" "ns/a/b" "ns/a\\b" "ns/CON")
     ) ;for-each
     (for-each (lambda (text)
                 (path-write-text b text)

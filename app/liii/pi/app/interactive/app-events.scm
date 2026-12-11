@@ -317,7 +317,11 @@
              (pi-app-add-tool-result! app "session" '() 'error (cadr ev))
             ) ;
             ((branch_changed) (%pi-app-handle-branch-changed! app ev))
-            ((kimi_oauth_device_code browser_login kimi_oauth_done) (%login-event! app ev))
+            ((kimi_oauth_device_code browser_login kimi_oauth_done catalog_ready
+               catalog_done
+             ) ;kimi_oauth_device_code
+             (%login-event! app ev)
+            ) ;
             ((diff_highlight_result) (%pi-app-handle-highlight! app ev))
             ((run_started diff_result turn_diff_summary)
              (%pi-app-handle-diff-event! app ev)

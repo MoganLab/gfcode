@@ -104,6 +104,9 @@
        ) ;selector
       ) ;
   (component-handle-input selector 'enter)
+  (check-false method)
+  (check-true (login-selector-method-mode? selector))
+  (component-handle-input selector 'enter)
   (check method => '("gfcode-go-cn" "oauth"))
 ) ;let*
 

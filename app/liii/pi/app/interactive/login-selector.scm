@@ -9,7 +9,7 @@
 ;; 选中后进入二级选择「API Key / Kimi Code 订阅（OAuth）」。
 (define-library (liii pi app interactive login-selector)
   (export make-login-selector login-selector? login-selector-cursor-position
-    login-selector-method-mode?
+    login-selector-method-mode? %login-selector-ready!
   ) ;export
   (import (scheme base)
     (rename (only (liii pi app interactive views theme)
@@ -46,9 +46,11 @@
 
     (define-record-type <login-selector-state>
       (%make-login-selector-state current providers config-dir on-select
-        on-cancel on-select-method search list method-provider
+        on-cancel on-select-method search list method-provider probe ticket
       ) ;%make-login-selector-state
       login-selector-state?
+      (probe state-probe)
+      (ticket state-ticket set-ticket!)
       (current login-selector-state-current)
       (providers login-selector-state-providers)
       (config-dir login-selector-state-config-dir)
@@ -174,11 +176,39 @@
 
     (define (%enter-method-mode! state provider)
       (login-selector-state-method-provider-set! state provider)
+      (set-ticket! state #f)
       (login-selector-state-list-set! state
-        (%build-list state (%method-items state) "api_key")
+        (if (equal? provider "gfcode-go-cn")
+          (begin
+            (set-ticket! state ((state-probe state)))
+            (%go-actions state #f)
+          ) ;begin
+          (%build-list state (%method-items state) "api_key")
+        ) ;if
       ) ;login-selector-state-list-set!
     ) ;define
 
+    (define (%go-actions state ready?)
+      (%build-list state
+        (if ready?
+          '(((value . "oauth") (label . "OAuth"))
+            ((value . "sync") (label . "同步模型列表")))
+          '(((value . "oauth") (label . "OAuth")))
+        ) ;if
+        "oauth"
+      ) ;%build-list
+    ) ;define
+    (define (%login-selector-ready! comp ticket)
+      (when (and comp (login-selector? comp))
+        (let ((state (%state comp)))
+          (when (and (equal? ticket (state-ticket state))
+                  (equal? "gfcode-go-cn" (login-selector-state-method-provider state))
+                ) ;and
+            (login-selector-state-list-set! state (%go-actions state #t))
+          ) ;when
+        ) ;let
+      ) ;when
+    ) ;define
     (define (%leave-method-mode! state)
       (login-selector-state-method-provider-set! state #f)
       (%refresh-list! state)
@@ -203,7 +233,7 @@
                       value
                      ) ;
                      (cond ((memq 'browser-oauth (pi-provider-auth-methods value))
-                            ((login-selector-state-on-select-method state) value "oauth")
+                            (%enter-method-mode! state value)
                            ) ;
                            ((pi-provider-oauth value) (%enter-method-mode! state value))
                            (else ((login-selector-state-on-select state) value))
@@ -307,6 +337,8 @@
                (config-dir #f)
                (providers #f)
                (on-select-method #f)
+               (probe (lambda () #f))
+               (initial-method #f)
              ) ;make-login-selector
       (let* ((actual-cfg-dir (or config-dir (gf-get-config-dir)))
              (actual-providers (or providers PI_SUPPORTED_PROVIDERS))
@@ -314,7 +346,7 @@
              (actual-on-method (or on-select-method (lambda (p m) (on-select p))))
              (state (%make-login-selector-state current actual-providers
                       actual-cfg-dir on-select on-cancel actual-on-method #f #f
-                      #f
+                      #f probe #f
                     ) ;%make-login-selector-state
              ) ;state
              (search (make-text-input ""
@@ -329,6 +361,9 @@
         (login-selector-state-list-set! state
           (%build-list state (%provider-items state) current)
         ) ;login-selector-state-list-set!
+        (when initial-method
+          (%enter-method-mode! state initial-method)
+        ) ;when
         (component-data-set! comp (list 'login-selector state))
         comp
       ) ;let*
