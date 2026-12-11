@@ -124,6 +124,8 @@ jobs:
         run: |
           if [ "${{ matrix.domain }}" = "tests" ]; then
             gf test tests/liii
+          elif [ "${{ matrix.domain }}" = "app" ]; then
+            gf test app/tests/gfcode/app
           else
             gf test ${{ matrix.domain }}/tests/liii
           fi
