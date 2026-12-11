@@ -15,9 +15,25 @@
   ) ;import
   (begin
     ;; The worker retains the bound config between jobs, never in the global registry.
+
+    ;; 已绑定 ctx 里的 add-dirs（缺失视为 '()）。幂等判定必须把它算进去：
+    ;; 否则先以缺省 '() 绑定过的调用方（如 TUI worker 预绑定）会让后续带
+    ;; add-dirs 的重绑静默失效，扩展永远看不到额外工作区。
+    (define (bound-add-dirs cfg)
+      (let ((ctx (pi-cfg-ref cfg 'extension-context)))
+        (if (extension-context? ctx)
+          (let ((entry (assq 'add-dirs (extension-context-extra ctx))))
+            (if entry (cdr entry) '())
+          ) ;let
+          '()
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define* (bind-extension-runtime cfg file (add-dirs '()))
       (if (and (pi-cfg-ref cfg 'extension-context)
             (equal? file (pi-cfg-ref cfg 'extension-file))
+            (equal? add-dirs (bound-add-dirs cfg))
           ) ;and
         cfg
         (%bind cfg file add-dirs)
