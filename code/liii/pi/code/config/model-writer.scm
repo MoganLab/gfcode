@@ -169,33 +169,66 @@
         ) ;map
       ) ;let*
     ) ;define
+    (define (%replace-text! dir target text replace!)
+      (let-values (((out tmp) (make-temp-file ".gf-model-" ".tmp" dir)))
+        (dynamic-wind (lambda () #f)
+          (lambda ()
+            (display text out)
+            (close-output-port out)
+            (unless (replace! tmp target)
+              (error "replace failed")
+            ) ;unless
+          ) ;lambda
+          (lambda ()
+            (when (output-port-open? out)
+              (close-output-port out)
+            ) ;when
+            (when (file-exists? tmp)
+              (delete-file tmp)
+            ) ;when
+          ) ;lambda
+        ) ;dynamic-wind
+      ) ;let-values
+    ) ;define
     (define (%commit root plan replace! clean!)
       (let ((dir (%join root (cadr plan))) (target (%join root (caddr plan))))
         (path-mkdir dir :parents #t :exist-ok #t)
-        (let-values (((out tmp) (make-temp-file ".gf-model-" ".tmp" dir)))
-          (dynamic-wind (lambda () #f)
-            (lambda ()
-              (display (list-ref plan 3) out)
-              (close-output-port out)
-              (unless (replace! tmp target)
-                (error "replace failed")
-              ) ;unless
-            ) ;lambda
-            (lambda ()
-              (when (output-port-open? out)
-                (close-output-port out)
-              ) ;when
-              (when (file-exists? tmp)
-                (delete-file tmp)
-              ) ;when
-            ) ;lambda
-          ) ;dynamic-wind
-        ) ;let-values
+        (%replace-text! dir target (list-ref plan 3) replace!)
         (for-each
           (lambda (rel) (unless (clean! (%join root rel)) (error "cleanup failed")))
           (list-ref plan 4)
         ) ;for-each
       ) ;let
+    ) ;define
+    (define (%enabled-ids models)
+      (unless (and (vector? models) (every string? (vector->list models)))
+        (%reject "expected model id array in provider config")
+      ) ;unless
+      (vector->list models)
+    ) ;define
+    (define (%prune-allowlist! dir ids)
+      (let* ((base (%join dir "models")) (p (%join base "gfcode-go-cn.json")))
+        (when (file-exists? p)
+          (unless (path-stat-file? (path-stat p))
+            (%reject "unsafe provider config")
+          ) ;unless
+          (let ((obj (string->json (path-read-text p))))
+            (when (json-contains-key? obj "models")
+              (let* ((enabled (%enabled-ids (json-ref obj "models")))
+                     (kept (filter (lambda (id) (member id ids)) enabled))
+                    ) ;
+                (unless (equal? kept enabled)
+                  (%replace-text! base
+                    p
+                    (json->string (json-set obj "models" (list->vector kept)) :indent 2)
+                    g_rename
+                  ) ;%replace-text!
+                ) ;unless
+              ) ;let*
+            ) ;when
+          ) ;let
+        ) ;when
+      ) ;let*
     ) ;define
     ;; %scan lists each directory before its children. Re-read in reverse order.
     (define (%prune! dir ids clean!)
@@ -228,6 +261,7 @@
           ) ;lambda
           (reverse entries)
         ) ;for-each
+        (%prune-allowlist! dir ids)
       ) ;let*
     ) ;define
     (define* (pi-write-model-files! config-dir
