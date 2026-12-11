@@ -19,6 +19,7 @@
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
     (liii pi ai message)
+    (liii pi ai api endpoint-query)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions msg)
     (liii pi ai api openai-completions thinking)
@@ -297,7 +298,12 @@
                            (else 8192)
                      ) ;cond
                     ) ;
-                    ((url) (openai-build-endpoint base-url))
+                    ((url)
+                     (pi-endpoint-with-model-query (openai-build-endpoint base-url)
+                       provider
+                       model-id
+                     ) ;pi-endpoint-with-model-query
+                    ) ;
                     ((eff-tool-names) (or tool-names (pi-cfg-ref config 'tools '())))
                     ((tool-resolver) (or (pi-cfg-ref config 'tool-resolver) (lambda (name) #f)))
                     ((tool-decls)

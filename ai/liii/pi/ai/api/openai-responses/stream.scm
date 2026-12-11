@@ -25,6 +25,7 @@
     (liii pi ai log)
     (liii pi ai keyring)
     (liii pi ai message)
+    (liii pi ai api endpoint-query)
     (liii pi ai api openai-responses core)
     (liii pi ai api openai-responses msg)
     (liii pi ai api openai-responses thinking)
@@ -359,7 +360,11 @@
                      (else 8192)
                ) ;cond
              ) ;max-tokens
-             (url (responses-build-endpoint base-url))
+             (url (pi-endpoint-with-model-query (responses-build-endpoint base-url)
+                    (pi-cfg-ref config 'provider)
+                    model-id
+                  ) ;pi-endpoint-with-model-query
+             ) ;url
              (eff-tool-names (or tool-names (pi-cfg-ref config 'tools '())))
              (tool-resolver (or (pi-cfg-ref config 'tool-resolver) (lambda (name) #f)))
              (tool-decls (responses-build-tool-declarations-from-names eff-tool-names tool-resolver)

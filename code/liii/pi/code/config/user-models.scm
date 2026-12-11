@@ -19,6 +19,7 @@
     (liii pi code config user-fs)
     (liii pi code config model-files)
     (liii pi code config user-providers)
+    (liii pi code config oauth-site)
     (liii pi code config types)
   ) ;import
   (export pi-user-provider-models
@@ -152,14 +153,21 @@
     ;; ---------- provider 层字段 ----------
 
     ;; provider 文件的 baseUrl/api/headers（字段级覆盖内置值；支持 record 或 alist）
-    (define (%runtime-fields p-entry p-id)
-      (cond ((not p-entry) '())
-            ((equal? p-id "gfcode-go-cn")
-             (let ((headers (pi-provider-entry-headers p-entry)))
-               (if headers (list (cons "headers" headers)) '())
-             ) ;let
-            ) ;
-            (else (pi-user-provider-fields p-entry))
+    (define (%runtime-fields config-dir p-entry p-id)
+      (cond
+       ((equal? p-id "gfcode-go-cn")
+        (append
+          (list (cons "baseUrl" (string-append (pi-oauth-site config-dir) "/gfcode")))
+          (if p-entry
+            (let ((headers (pi-provider-entry-headers p-entry)))
+              (if headers (list (cons "headers" headers)) '())
+            ) ;let
+            '()
+          ) ;if
+        ) ;append
+       ) ;
+       ((not p-entry) '())
+       (else (pi-user-provider-fields p-entry))
       ) ;cond
     ) ;define
     (define (pi-user-provider-fields p-entry)
@@ -317,7 +325,7 @@
       (if (equal? p-id "all-in-one")
         (map (lambda (m) (%mark #t m)) (all-in-one-models config-dir))
         (let* ((p-entry (%resolve-entry config-dir p-id entry))
-               (p-fields (%runtime-fields p-entry p-id))
+               (p-fields (%runtime-fields config-dir p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
               ) ;
@@ -340,7 +348,7 @@
       (if (equal? p-id "all-in-one")
         (all-in-one-models config-dir)
         (let* ((p-entry (%resolve-entry config-dir p-id entry))
-               (p-fields (%runtime-fields p-entry p-id))
+               (p-fields (%runtime-fields config-dir p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
                (builtin (%builtin-table p-id))
               ) ;
