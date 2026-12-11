@@ -98,7 +98,8 @@
 (let* ((base '((tools "read")))
        (ctx-add-dirs
          (lambda (cfg)
-           (cdr (assq 'add-dirs (extension-context-extra (pi-cfg-ref cfg 'extension-context))))
+           (cdr (assq 'add-dirs (extension-context-extra (pi-cfg-ref cfg 'extension-context)))
+           ) ;cdr
          ) ;lambda
        ) ;ctx-add-dirs
       ) ;
