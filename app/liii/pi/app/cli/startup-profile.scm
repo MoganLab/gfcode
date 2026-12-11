@@ -7,7 +7,7 @@
 ;; TUI 启动性能剖析（PI_STARTUP_PROFILE）
 ;;
 ;; 排查 TUI 启动慢问题：仅在 PI_STARTUP_PROFILE=on/1/true/yes（大小写、首尾
-;; 空白不敏感）开启，默认关闭，零开销、零输出，对正常使用与 CI 无影响。
+;; 空白不敏感）开启，默认不写启动剖析日志。
 ;;
 ;; 开启后按阶段计时（墙钟毫秒，current-monotonic-millis），经 (liii logging)
 ;; 落盘到 ~/.gf/agent/logs/pi-startup-YYYY-MM-DD.log，格式：
@@ -26,14 +26,11 @@
   ) ;import
   (begin
 
-    ;; 开关：PI_STARTUP_PROFILE 为 off/0/false/no（大小写、首尾空白不敏感）视为关闭；
-    ;; 其余任何非空取值视为开启。
     (define (pi-startup-profile?)
       (let ((v (get-environment-variable "PI_STARTUP_PROFILE")))
         (and (string? v)
-          (not (string-null? (string-trim-both v)))
-          (not (member (string-downcase (string-trim-both v)) '("off" "0"
-                                                                "false" "no")))
+          (member (string-downcase (string-trim-both v)) '("on" "1" "true" "yes"))
+          #t
         ) ;and
       ) ;let
     ) ;define

@@ -52,6 +52,16 @@ The `write` and `edit` tools cannot target the original workspace. On Windows, b
 
 ## Configuration
 
+### Diagnose slow TUI startup
+
+No startup profile is written by default. To profile one launch in Bash or Zsh, run:
+
+```bash
+PI_STARTUP_PROFILE=on gf pi
+```
+
+Once the first frame is drawn, `~/.gf/agent/logs/pi-startup-YYYY-MM-DD.log` contains `time-to-first-frame` and individual phase timings in milliseconds. You do not need to exit the TUI. The command above enables profiling for this launch only. If you previously exported the variable, run `unset PI_STARTUP_PROFILE` to restore the default. Only `on`, `1`, `true`, and `yes` enable profiling (case-insensitive, ignoring surrounding whitespace). This switch does not affect regular `PI_LOG` logging.
+
 ### One-command Login
 
 Currently, only **Kimi Coding** supports OAuth login:

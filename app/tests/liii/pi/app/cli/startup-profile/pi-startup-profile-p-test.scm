@@ -12,9 +12,8 @@
 ;; 返回值
 ;; ----
 ;; boolean
-;; 环境变量 PI_STARTUP_PROFILE 为 off、0、false、no（大小写与首尾空白不敏感）时
-;; 返回 #f；未设置或为任何其它非空取值时返回 #t。
-;; 读取异常不影响调用本身（始终返回布尔值）。
+;; 仅 PI_STARTUP_PROFILE 为 on、1、true 或 yes 时返回 #t（忽略大小写及首尾空白）；
+;; 未设置、空值及其他值均返回 #f。
 
 (import (liii check) (liii os) (liii pi app cli startup-profile))
 
@@ -29,15 +28,15 @@
             (putenv "PI_STARTUP_PROFILE" value)
             (check (pi-startup-profile?) => #f)
           ) ;lambda
-  '("off" "0" "false" "no" "OFF" "Off" "  off  " "\tno\t")
+  '("off" "0" "false" "no" "OFF" "Off" "  off  " "\tno\t" "" "  " "debug" "onn")
 ) ;for-each
 
-;; 3. 其它非空取值：开启（#t）
+;; 3. 仅明确开启值返回 #t
 (for-each (lambda (value)
             (putenv "PI_STARTUP_PROFILE" value)
             (check (pi-startup-profile?) => #t)
           ) ;lambda
-  '("on" "1" "true" "yes" "debug" "ON" "Yes" " anything ")
+  '("on" "1" "true" "yes" "ON" "Yes" " TRUE\t")
 ) ;for-each
 
 ;; 4. 恢复未设置状态
