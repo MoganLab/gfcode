@@ -1,0 +1,142 @@
+;; pi-sync-model-catalog!
+;; 按本站授权目录更新本地模型，测试不连接外网。
+;;
+;; 语法
+;; ----
+;; (pi-sync-model-catalog! dir cfg [get access refresh write! session])
+;; 参数
+;; ----
+;; dir 为配置目录；可注入传输、凭据解析、写入及会话快照。
+;; 返回值
+;; ----
+;; 成功或部分成功返回写入器报告；提交前失败抛 catalog-error。
+(import (liii check)
+  (liii list)
+  (liii json)
+  (liii tempfile)
+  (liii path)
+  (liii pi code config model-catalog-sync)
+  (liii pi code config model-files)
+  (liii pi code config model-writer)
+) ;import
+(check-set-mode! 'report-failed)
+
+(define model
+  "{\"object\":\"model\",\"id\":\"gateway/v2/model:fast\",\"owned_by\":\"team\",\"name\":\"模型\",\"api\":\"openai-responses\",\"reasoning\":true,\"thinkingLevelMap\":{\"medium\":\"low\"},\"input\":[\"text\"],\"contextWindow\":99,\"maxTokens\":9,\"baseUrl\":\"ignored\",\"cost\":{\"input\":0,\"output\":2,\"cacheRead\":0,\"cacheWrite\":1},\"inputLimits\":{\"images\":{\"resize\":{\"jpegQuality\":80,\"extra\":9}}}}"
+) ;define
+
+(define (batch rows)
+  (string-append "{\"object\":\"list\",\"data\":[" rows "]}")
+) ;define
+
+(define (changed-model entry)
+  (json->string
+    (cons entry
+      (filter
+        (lambda (kv) (not (equal? (car kv) (car entry))))
+        (string->json model)
+      ) ;filter
+    ) ;cons
+  ) ;json->string
+) ;define
+(with-temp-dir
+  (lambda (dir)
+    (define gets 0)
+    (define refreshes 0)
+    (define writes 0)
+    (define identity 'first)
+    (define (sync codes body refreshed switch?)
+      (pi-sync-model-catalog! dir
+        '()
+        (lambda (url access)
+          (check url => "http://127.0.0.1:1/site/api/gfcode/models")
+          (check access => (if (= gets 0) "first" "second"))
+          (set! gets (+ gets 1))
+          (when switch?
+            (set! identity 'other)
+          ) ;when
+          (let ((status (car codes)))
+            (set! codes (cdr codes))
+            (cons status body)
+          ) ;let
+        ) ;lambda
+        (lambda () "first")
+        (lambda (key) (set! refreshes (+ refreshes 1)) refreshed)
+        (lambda (d models) (set! writes (+ writes 1)) (pi-write-model-files! d models))
+        (lambda () identity)
+      ) ;pi-sync-model-catalog!
+    ) ;define
+    (path-mkdir (path-join dir "models"))
+    (path-write-text (path-join dir "models/gfcode-go-cn.json")
+      "{\"baseUrl\":\"http://127.0.0.1:1/site\"}"
+    ) ;path-write-text
+    (path-mkdir (path-join dir "models/gfcode-go-cn"))
+    (path-write-text (path-join dir "models/gfcode-go-cn/old.json")
+      "{\"id\":\"gateway/v2/model:fast\",\"baseUrl\":\"obsolete\"}"
+    ) ;path-write-text
+    (sync '(401 200) (batch model) "second" #f)
+    (check (list gets refreshes writes) => '(2 1 1))
+    (check-false (path-exists? (path-join dir "models/gfcode-go-cn/old.json")))
+    (check-true (path-exists? (path-join dir "models/gfcode-go-cn/team/模型.json"))
+    ) ;check-true
+    (let ((m (%model-file dir "gfcode-go-cn" "gateway/v2/model:fast")))
+      (check (json-ref m "api") => "openai-responses")
+      (check (json-ref (json-ref m "cost") "output") => 2)
+      (let ((r (json-ref (json-ref (json-ref m "inputLimits") "images") "resize")))
+        (check (json-ref r "jpegQuality") => 80)
+        (check-false (json-contains-key? r "extra"))
+      ) ;let
+      (check-false (json-contains-key? m "baseUrl"))
+    ) ;let
+    (for-each
+      (lambda (args)
+        (set! gets 0)
+        (set! writes 0)
+        (set! refreshes 0)
+        (check-catch 'catalog-error (apply sync (car args)))
+        (check (list gets refreshes writes) => (cadr args))
+      ) ;lambda
+      (append
+        (map
+          (lambda (status) (list (list (list status) "" #f #f) '(1 0 0)))
+          '(301 403 404 429 500)
+        ) ;map
+        (map
+          (lambda (entry)
+            (list (list '(200) (batch (changed-model entry)) #f #f) '(1 0 0))
+          ) ;lambda
+          '(("reasoning" . "true")
+            ("input" . #("text" "text"))
+            ("maxTokens" . 100)
+            ("api" . "unknown")
+            ("thinkingLevelMap" ("other" . "low"))
+            ("cost" . -1)
+            ("inputLimits" ("maxRequestBytes" . 0)))
+        ) ;map
+        (list
+          (list
+            (list '(200)
+              (json->string `(("object" . "list")
+                              ("data" . ,(make-vector 4097 'null))))
+              #f
+              #f
+            ) ;list
+            '(1 0 0)
+          ) ;list
+          (list (list '(401 401) "" "second" #f) '(2 1 0))
+          (list (list '(401) "" #f #f) '(1 1 0))
+          (list (list '(200) (batch (string-append model ",{}")) #f #f) '(1 0 0))
+          (list (list '(200) (batch model) #f #t) '(1 0 0))
+        ) ;list
+      ) ;append
+    ) ;for-each
+    (set! gets 0)
+    (sync '(200) (batch "") #f #f)
+    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/v2/model:fast") "name")
+      =>
+      "模型"
+    ) ;check
+  ) ;lambda
+) ;with-temp-dir
+
+(check-report)

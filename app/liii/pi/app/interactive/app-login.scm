@@ -19,6 +19,7 @@
   ) ;export
   (import (scheme base)
     (liii go)
+    (liii uuid)
     (liii string)
     (liii list)
     (liii path)
@@ -44,6 +45,18 @@
       (case (car ev)
             ((kimi_oauth_device_code) (pi-app-handle-oauth-device-code! app ev))
             ((kimi_oauth_done) (pi-app-handle-oauth-done! app ev))
+            ((catalog_ready)
+             (%login-selector-ready! (pi-app-active-selector app) (cadr ev))
+             (pi-app-render! app)
+            ) ;
+            ((catalog_done)
+             (when (pi-app-jobs-chan app)
+               (chan-send! (pi-app-jobs-chan app) (list 'reload_models (cadr ev)) 1000)
+             ) ;when
+             (container-add! (%pi-app-chat app) (make-assistant-card (caddr ev)))
+             (pi-app-scroll-bottom! app)
+             (pi-app-render! app)
+            ) ;
             ((browser_login) (%browser-login-event! app ev))
       ) ;case
     ) ;define
@@ -110,20 +123,39 @@
       (pi-app-render! app)
     ) ;define*
 
-    (define* (pi-app-show-login-selector! app (opt-config-dir #f))
+    (define* (pi-app-show-login-selector! app (opt-config-dir #f) (initial-method #f))
       (let ((cfg-dir (or opt-config-dir (gf-get-config-dir))))
         (editor-set-focused! (pi-app-editor app) #f)
         (%pi-app-active-selector-set! app
           (make-login-selector (lambda (provider) (pi-app-show-login-dialog! app provider cfg-dir))
             (lambda () (pi-app-close-login! app))
-            :current    (pi-app-provider app)
-            :config-dir cfg-dir
+            :current        (pi-app-provider app)
+            :config-dir     cfg-dir
+            :initial-method initial-method
+            :probe
+            (lambda ()
+              (let ((ticket (uuid4)))
+                (when (pi-app-jobs-chan app)
+                  (chan-send! (pi-app-jobs-chan app)
+                    (list 'catalog_probe (path->string (path cfg-dir)) ticket)
+                    1000
+                  ) ;chan-send!
+                ) ;when
+                ticket
+              ) ;let
+            ) ;lambda
             :on-select-method
             (lambda (provider method)
-              (if (string=? method "oauth")
-                (pi-app-show-login-oauth! app provider cfg-dir)
-                (pi-app-show-login-dialog! app provider cfg-dir)
-              ) ;if
+              (cond ((equal? method "oauth") (pi-app-show-login-oauth! app provider cfg-dir))
+                    ((equal? method "sync")
+                     (pi-app-close-login! app)
+                     (chan-send! (pi-app-jobs-chan app)
+                       (list 'catalog_sync (path->string (path cfg-dir)))
+                       1000
+                     ) ;chan-send!
+                    ) ;
+                    (else (pi-app-show-login-dialog! app provider cfg-dir))
+              ) ;cond
             ) ;lambda
           ) ;make-login-selector
         ) ;%pi-app-active-selector-set!
@@ -354,7 +386,7 @@
             (cond ((null? args) (pi-app-show-login-selector! app))
                   ((memq 'browser-oauth (pi-provider-auth-methods (car args)))
                    (if (= (length args) 1)
-                     (pi-app-show-login-oauth! app (car args))
+                     (pi-app-show-login-selector! app #f (car args))
                      (begin
                        (container-add! (%pi-app-chat app)
                          (make-assistant-card "This provider requires browser OAuth, not a key")

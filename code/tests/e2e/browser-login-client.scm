@@ -1,6 +1,9 @@
 ;; Browser substitute and virtual TUI client, launched by the E2E driver.
 (import (liii http)
   (liii sys)
+  (liii go)
+  (liii pi code cli args)
+  (liii pi app interactive worker)
   (liii string)
   (liii os)
   (liii time)
@@ -27,6 +30,26 @@
          (error "TUI credential not readable")
        ) ;unless
       ) ;
+      ((equal? action "manual")
+       (let* ((dir (getenv "GF_CONFIG_DIR"))
+              (events (make-chan 4))
+              (cfg (list (cons 'config-dir dir)))
+              (parsed (parse-pi-args '()))
+             ) ;
+         (define (job x)
+           (pi-worker-handle-job x parsed cfg (vector #f) events #f)
+           (chan-try-recv! events #f)
+         ) ;define
+         (unless (equal? (job (list 'catalog_probe dir "test")) '(catalog_ready "test"))
+           (error "probe failed")
+         ) ;unless
+         (unless (equal? (job (list 'catalog_sync dir))
+                   (list 'catalog_done dir "Model catalog synchronized")
+                 ) ;equal?
+           (error "manual sync failed")
+         ) ;unless
+       ) ;let*
+      ) ;
       ((equal? action "tui")
        (let ((app (make-pi-app
                     :terminal (make-virtual-terminal :width 90 :height 24)
@@ -43,6 +66,7 @@
            ) ;string-contains?
            (error "missing CLI credential")
          ) ;unless
+         (component-handle-input (pi-app-active-selector app) 'enter)
          (component-handle-input (pi-app-active-selector app) 'enter)
          (let loop
            ((n 0))

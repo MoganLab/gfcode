@@ -69,7 +69,10 @@
                    (p (pi-user-config-path config-dir "models" p-id rel))
                    (data (pi-user-read-json p))
                   ) ;
-              (if (and (pair? data) (equal? (pi-user-dict-ref data "id" #f) m-id))
+              (if
+                (and (pair? data)
+                  (equal? (pi-user-dict-ref data "id" (string-remove-suffix rel ".json")) m-id)
+                ) ;and
                 data
                 (loop (cdr files))
               ) ;if
@@ -81,19 +84,22 @@
 
     ;; 读 models/<p>/<m>.json；缺失返回 #f，语法错告警后回退按 id 查找
     (define (%model-file config-dir p-id m-id)
-      (let* ((path-str (pi-user-config-path config-dir "models" p-id (string-append m-id ".json"))
-             ) ;path-str
-             (exists (file-exists? path-str))
-             (data (and exists (pi-user-read-json path-str)))
-            ) ;
-        (cond ((pair? data) data)
-              (exists (pi-user-warn (string-append path-str ": JSON 解析失败，已忽略该模型")
-                      ) ;pi-user-warn
-                #f
-              ) ;exists
-              (else (%find-model-file-by-id config-dir p-id m-id))
-        ) ;cond
-      ) ;let*
+      (if (equal? p-id "gfcode-go-cn")
+        (%find-model-file-by-id config-dir p-id m-id)
+        (let* ((path-str (pi-user-config-path config-dir "models" p-id (string-append m-id ".json"))
+               ) ;path-str
+               (exists (file-exists? path-str))
+               (data (and exists (pi-user-read-json path-str)))
+              ) ;
+          (cond ((pair? data) data)
+                (exists (pi-user-warn (string-append path-str ": JSON 解析失败，已忽略该模型")
+                        ) ;pi-user-warn
+                  #f
+                ) ;exists
+                (else (%find-model-file-by-id config-dir p-id m-id))
+          ) ;cond
+        ) ;let*
+      ) ;if
     ) ;define
 
     ;; 列出 models/<p>/ 下的模型 id（递归子目录，去 .json 后缀，

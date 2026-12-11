@@ -10,6 +10,8 @@
     pi-worker-run-extension-command-job!
   ) ;export
   (import (scheme base)
+    (liii pi code config oauth-hook)
+    (liii pi code config model-catalog-sync)
     (scheme write)
     (scheme process-context)
     (liii go)
@@ -201,6 +203,32 @@
       ) ;let*
     ) ;define
 
+    (define (catalog-ready? dir)
+      (catch #t
+        (lambda ()
+         ((pi-make-request-oauth-key-hook '() dir) '((provider . "gfcode-go-cn")))
+        ) ;lambda
+        (lambda args #f)
+      ) ;catch
+    ) ;define
+    (define (catalog-message dir cfg)
+      (catch #t
+        (lambda ()
+          (let ((report (pi-sync-model-catalog! dir cfg)))
+            (if (cdr (assoc 'failed report))
+              "Model catalog partly updated; retry sync"
+              "Model catalog synchronized"
+            ) ;if
+          ) ;let
+        ) ;lambda
+        (lambda (tag details)
+          (if (eq? tag 'catalog-error)
+            (car details)
+            "Model catalog update failed; retry sync"
+          ) ;if
+        ) ;lambda
+      ) ;catch
+    ) ;define
     (define* (pi-worker-handle-job job
                parsed
                cfg
@@ -341,6 +369,16 @@
               ) ;pi-tui-send-event!
             ) ;lambda
           ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'catalog_probe))
+          (when (catalog-ready? (cadr job))
+            (pi-tui-send-event! event-chan (list 'catalog_ready (caddr job)))
+          ) ;when
+         ) ;
+         ((and (pair? job) (eq? (car job) 'catalog_sync))
+          (let ((msg (catalog-message (cadr job) effective-cfg)))
+            (pi-tui-send-event! event-chan (list 'catalog_done (cadr job) msg))
+          ) ;let
          ) ;
          ((and (pair? job) (eq? (car job) 'reload_models))
           (catch #t

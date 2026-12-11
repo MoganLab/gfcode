@@ -3,6 +3,7 @@
   (export pi-browser-oauth-login pi-browser-oauth-error-message)
   (import (scheme base)
     (scheme process-context)
+    (liii pi code config model-catalog-sync)
     (liii path)
     (liii subprocess)
     (liii sys)
@@ -143,14 +144,17 @@
         dir
       ) ;pi-save-auth-oauth!
     ) ;define
-    (define* (pi-browser-oauth-login dir
-               notify!
-               cancelled?
-               (open! web-browser-open)
-               (exchange! pi-oauth-code-exchange)
-               (save! store!)
-               (timeout-ms 180000)
-             ) ;pi-browser-oauth-login
+    (define*
+      (pi-browser-oauth-login dir
+        notify!
+        cancelled?
+        (open! web-browser-open)
+        (exchange! pi-oauth-code-exchange)
+        (save! store!)
+        (timeout-ms 180000)
+        (sync! pi-sync-model-catalog!)
+        (on-catalog (lambda (msg) #f))
+      ) ;pi-browser-oauth-login
       (let* ((site (at-stage 'oauth-site-error (pi-oauth-site dir)))
              (deadline (+ (pi-current-time-millis) timeout-ms))
              (child (at-stage 'oauth-spawn-error (start-listener)))
@@ -177,6 +181,24 @@
                 (unless (at-stage 'oauth-save-error (save! dir site cred))
                   (error 'oauth-save-error "Credential not saved")
                 ) ;unless
+                (on-catalog
+                  (catch #t
+                    (lambda ()
+                      (let ((report (sync! dir '())))
+                        (if (cdr (assoc 'failed report))
+                          "Model catalog partly updated; retry sync"
+                          "Model catalog synchronized"
+                        ) ;if
+                      ) ;let
+                    ) ;lambda
+                    (lambda (tag details)
+                      (if (eq? tag 'catalog-error)
+                        (car details)
+                        "Model catalog not synchronized; retry sync"
+                      ) ;if
+                    ) ;lambda
+                  ) ;catch
+                ) ;on-catalog
                 #t
               ) ;let*
             ) ;let*

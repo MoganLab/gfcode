@@ -19,6 +19,7 @@
   (liii string)
   (liii tempfile)
   (liii json)
+  (liii pi code config model-files)
 ) ;import
 (load (if (file-exists? "tests/e2e/oauth-site-support.scm")
         "tests/e2e/oauth-site-support.scm"
@@ -89,8 +90,15 @@
           (run (append login '("--key" "x")) 1)
           (run (append login '("--oauth")) 0)
           (check (count!) => 1)
+          (check (path-read-text (path-join dir "catalog-count")) => "1")
+          (check (json-ref (%model-file dir "gfcode-go-cn" "fixture/id") "api")
+            =>
+            "openai-completions"
+          ) ;check
           (run (list client "tui") 0)
           (check (count!) => 2)
+          (check (path-read-text (path-join dir "catalog-count")) => "2")
+          (run (list client "manual") 0)
           (run (list client "read") 0)
           (path-write-text (path-join dir "deny") "1")
           (run (append login '("--oauth")) 1)
@@ -100,6 +108,7 @@
           (path-mkdir (path-join dir "auth.json"))
           (run (append login '("--oauth")) 1)
           (check (count!) => 3)
+          (check (path-read-text (path-join dir "catalog-count")) => "3")
         ) ;lambda
       ) ;with-site
     ) ;let*

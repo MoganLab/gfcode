@@ -290,6 +290,7 @@
                 (flush-output-port)
               ) ;lambda
               (lambda () #f)
+              :on-catalog (lambda (msg) (display msg) (newline))
             ) ;pi-browser-oauth-login
             (display "Saved OAuth credential for gfcode-go-cn\n")
             0
