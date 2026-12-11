@@ -393,17 +393,27 @@
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
-          (pi-worker-run-extension-command-job! job
-            parsed
-            cfg
-            sfile-box
-            event-chan
-            (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
-          ) ;pi-worker-run-extension-command-job!
-          ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
-          (when trigger?
-            (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
-          ) ;when
+          (let* ((prepare (pi-worker-make-prepare-request (or eff-box (pi-make-effective-cfg-box cfg))
+                            req-sel-chan
+                            parsed
+                          ) ;pi-worker-make-prepare-request
+                 ) ;prepare
+                 ;; /review 等扩展命令复用会话内当前模型：每次请求前
+                 ;; 从 eff-box / req-sel-chan 读取最新模型，不回退到默认模型
+                 (cfg (pi-cfg-merge cfg (list (cons 'prepare-request prepare))))
+                ) ;
+            (pi-worker-run-extension-command-job! job
+              parsed
+              cfg
+              sfile-box
+              event-chan
+              (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
+            ) ;pi-worker-run-extension-command-job!
+            ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
+            (when trigger?
+              (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
+            ) ;when
+          ) ;let*
          ) ;
          (else (pi-abort-arm-chan! abort-chan #f)
            (let* ((job-cfg (%worker-job-cfg cfg job parsed))
@@ -476,10 +486,28 @@
           ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
           (let ((job (chan-recv! jobs-chan)))
             (when (and job (not (eof-object? job)))
-              (loop (pi-worker-handle-job job parsed current-cfg sfile-box
+              ;; job 级异常边界：cfg 派生、会话文件创建、扩展运行时绑定都在
+              ;; pi-tui-run-worker 的 catch 之外执行，抛错会直接终止 worker
+              ;; goroutine，TUI 收不到 error / agent_settled 而永久卡在运行态。
+              ;; 这里兜底回投错误并沿用上一份 cfg 继续接收后续 job。
+              (loop
+                (catch #t
+                  (lambda ()
+                    (pi-worker-handle-job job parsed current-cfg sfile-box
                       event-chan abort-chan steering-chan follow-up-chan eff-box
                       request-selection-chan display-jobs run-id
                     ) ;pi-worker-handle-job
+                  ) ;lambda
+                  (lambda (tag . err-args)
+                    (pi-tui-send-event! event-chan
+                      (list 'error
+                        (string-append (object->string tag) ": " (object->string err-args))
+                      ) ;list
+                    ) ;pi-tui-send-event!
+                    (pi-tui-send-event! event-chan (list 'agent_settled #f))
+                    current-cfg
+                  ) ;lambda
+                ) ;catch
                 (+ run-id 1)
               ) ;loop
             ) ;when
