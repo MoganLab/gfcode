@@ -121,6 +121,8 @@ jobs:
           gf version
 
       - name: Run tests
+        env:
+          PI_BUILTIN_EXTENSIONS_DIR: .gf/gfcode
         run: |
           if [ "${{ matrix.domain }}" = "tests" ]; then
             gf test tests/liii
