@@ -64,7 +64,23 @@
           (reverse acc)
           (let* ((root (path (car roots)))
                  (gfcode-dir (path-join root "gfcode"))
-                 (next-acc (if (%extension-dir? gfcode-dir) (cons gfcode-dir acc) acc))
+                 ;; 跳过 domain 库根：<root>/gfcode/<root-name>/ 存在时，该
+                 ;; gfcode 目录是 domain 内部库子树（如 app/gfcode/app/...）
+                 ;; 而非扩展目录；扩展目录下直接放 extension 包或 .scm。
+                 (domain-lib-root?
+                   (let ((root-name (path-name root)))
+                     (and (string? root-name)
+                       (not (string-null? root-name))
+                       (path-exists? (path-join gfcode-dir root-name))
+                       (path-dir? (path-join gfcode-dir root-name))
+                     ) ;and
+                   ) ;let
+                 ) ;domain-lib-root?
+                 (next-acc (if (and (%extension-dir? gfcode-dir) (not domain-lib-root?))
+                             (cons gfcode-dir acc)
+                             acc
+                           ) ;if
+                 ) ;next-acc
                 ) ;
             (loop (cdr roots)
               (let dedup
