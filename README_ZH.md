@@ -52,6 +52,16 @@ gf help | grep pi
 
 ## 配置
 
+### 排查 TUI 启动慢
+
+默认不写启动剖析日志。要临时诊断一次启动，在 Bash 或 Zsh 中运行：
+
+```bash
+PI_STARTUP_PROFILE=on gf pi
+```
+
+首帧绘制完成后即可查看 `~/.gf/agent/logs/pi-startup-YYYY-MM-DD.log` 中的 `time-to-first-frame` 和各阶段耗时（毫秒），不必退出 TUI。上述开关只对这次启动有效。若之前用 `export` 长期开启，可用 `unset PI_STARTUP_PROFILE` 恢复默认。仅 `on`、`1`、`true`、`yes` 表示开启（忽略大小写和首尾空白）；其他值均不写启动剖析日志。此开关不影响普通运行日志 `PI_LOG`。
+
 ### 一键登录
 
 目前仅 **Kimi Coding** 支持 OAuth 登录：
