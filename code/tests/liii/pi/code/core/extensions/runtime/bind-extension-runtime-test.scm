@@ -3,16 +3,18 @@
 ;;
 ;; 语法
 ;; ----
-;; (bind-extension-runtime cfg file)
+;; (bind-extension-runtime cfg file [add-dirs])
 ;;
 ;; 参数
 ;; ----
 ;; cfg : 请求配置，可注入 registry、active-leaf、extension-ui 和 trigger-extension-turn。
 ;; file : 会话路径或 #f（不落盘）。
+;; add-dirs : 额外工作区目录列表（缺省 '()），写入 ctx extra 的 add-dirs。
 ;;
 ;; 返回值
 ;; ----
-;; 新配置中的 extension-context 供监听器与命令共享；同一配置和文件再次绑定不重置状态。
+;; 新配置中的 extension-context 供监听器与命令共享；同一配置、文件和 add-dirs
+;; 再次绑定不重置状态，add-dirs 变化时重新绑定。
 ;; 非法工具名返回 #f 且不改集合；无 UI 或取消返回 #f，空文本保留。非法叶追加抛错。
 (import (scheme base)
   (liii check)
@@ -89,6 +91,35 @@
   (check items => '(one "working"))
   (call 'widget 'one #f)
   (check items => '(one #f))
+) ;let*
+
+;; add-dirs：写入 ctx extra；同一文件下 add-dirs 变化必须重新绑定，
+;; 否则先以缺省 '() 绑定的调用方（TUI worker 预绑定）会让后续重绑静默失效。
+(let* ((base '((tools "read")))
+       (ctx-add-dirs
+         (lambda (cfg)
+           (cdr (assq 'add-dirs (extension-context-extra (pi-cfg-ref cfg 'extension-context)))
+           ) ;cdr
+         ) ;lambda
+       ) ;ctx-add-dirs
+      ) ;
+  ;; 1. add-dirs 透传到 ctx extra
+  (let ((cfg (bind-extension-runtime base #f '("../a" "../b"))))
+    (check (ctx-add-dirs cfg) => '("../a" "../b"))
+    ;; 2. 同一文件 + 同一 add-dirs：幂等，不重新绑定
+    (check (eq? cfg (bind-extension-runtime cfg #f '("../a" "../b"))) => #t)
+    ;; 3. 同一文件 + 不同 add-dirs：重新绑定，ctx 随之更新
+    (let ((rebound (bind-extension-runtime cfg #f '("../c"))))
+      (check (eq? cfg rebound) => #f)
+      (check (ctx-add-dirs rebound) => '("../c"))
+    ) ;let
+  ) ;let
+  ;; 4. 缺省绑定后再带 add-dirs 重绑：add-dirs 必须生效
+  (let ((cfg (bind-extension-runtime (bind-extension-runtime base #f) #f '("../d"))))
+    (check (ctx-add-dirs cfg) => '("../d"))
+  ) ;let
+  ;; 5. 缺省绑定保持 '()
+  (check (ctx-add-dirs (bind-extension-runtime base #f)) => '())
 ) ;let*
 
 (check-report)

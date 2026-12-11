@@ -247,9 +247,12 @@
              (runtime-job?
                (and (pair? job) (or (string? (car job)) (eq? (car job) 'extension_command)))
              ) ;runtime-job?
+             ;; 预绑定必须带上 add-dirs：guard 等扩展从 ctx extra 读取额外工作区，
+             ;; 漏传会让 TUI 会话整体退化为"只有主工作区"。
              (cfg (if runtime-job?
                     (bind-extension-runtime cfg
                       (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                      (pi-args-ref parsed 'add-dirs '())
                     ) ;bind-extension-runtime
                     cfg
                   ) ;if
