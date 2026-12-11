@@ -1,0 +1,137 @@
+;; openai-site-endpoint
+;; 在回环站点上验证模型目录同步后的推理端点。
+;; 语法
+;; ----
+;; gf test code/tests/e2e/openai-site-endpoint-test.scm
+;; 参数
+;; ----
+;; 无；使用临时配置目录和两个回环站点。
+;; 返回值
+;; ----
+;; 同步后的模型通过两种协议发出普通及流式请求；换站不复用旧凭据。
+(import (scheme base)
+  (liii check)
+  (liii json)
+  (liii path)
+  (liii subprocess)
+  (liii tempfile)
+  (liii pi ai auth)
+  (liii pi ai dispatch)
+  (liii pi ai message)
+  (liii pi ai config runtime)
+  (liii pi ai config model-metadata)
+  (liii pi code config model-catalog-sync)
+  (liii pi code cli args)
+  (only (liii pi code config) resolve-pi-config)
+) ;import
+(check-set-mode! 'report-failed)
+
+(define provider "gfcode-go-cn")
+
+(define stub
+  (if (file-exists? "tests/stub_gfcode_endpoint_server.py")
+    "tests/stub_gfcode_endpoint_server.py"
+    "code/tests/stub_gfcode_endpoint_server.py"
+  ) ;if
+) ;define
+
+(define (with-server log run)
+  (let ((p (process-spawn (list "python3" stub log) :stdout 'pipe)))
+    (dynamic-wind (lambda () #f)
+      (lambda ()
+        (let ((line (process-read-line p)))
+          (run (string-append "http://127.0.0.1:" (substring line 5) "/team"))
+        ) ;let
+      ) ;lambda
+      (lambda () (process-kill p) (process-wait p 2000) (process-close p))
+    ) ;dynamic-wind
+  ) ;let
+) ;define
+
+(define (set-site! dir site)
+  (path-write-text (path-join dir "models/gfcode-go-cn.json")
+    (json->string `(("baseUrl" . ,(string-append site "/"))))
+  ) ;path-write-text
+) ;define
+
+(define (reload dir site id)
+  (let ((cfg (resolve-pi-config (parse-pi-args (list "--provider" provider "--model" id))
+               (list (cons "PI_CODING_AGENT_DIR" dir))
+             ) ;resolve-pi-config
+        ) ;cfg
+       ) ;
+    ;; Never dispatch to a fallback host, even when endpoint resolution regresses.
+    (unless (equal? (pi-model-metadata-base-url (pi-cfg-ref cfg 'model-meta))
+              (string-append site "/gfcode")
+            ) ;equal?
+      (error "unexpected non-fixture base URL")
+    ) ;unless
+    cfg
+  ) ;let
+) ;define
+
+(define (request cfg stream?)
+  (let ((msgs (list (pi-user-message "ping"))))
+    (if stream?
+      (pi-request-provider-stream provider cfg msgs #f '() #f 5)
+      (pi-request-provider provider cfg msgs #f '() 5)
+    ) ;if
+  ) ;let
+) ;define
+
+(define (verify-model dir site id route log)
+  (let ((cfg (reload dir site id))
+        (target (string-append "/team/gfcode/v1/" route "?model=" id))
+        (file (path-join dir (string-append "models/gfcode-go-cn/fixture/" id ".json")))
+       ) ;
+    (check-false (json-contains-key? (string->json (path-read-text file)) "baseUrl")
+    ) ;check-false
+    (for-each
+      (lambda (stream?)
+        (let ((resp (request cfg stream?)))
+          (check (pi-assistant-message-stop-reason resp) => "stop")
+          (check (pi-text-block-text (car (pi-assistant-message-content resp))) => "PONG")
+          (check (string->json (path-read-text log))
+            =>
+            (vector target id (if stream? 'true 'false) 'true)
+          ) ;check
+        ) ;let
+      ) ;lambda
+      '(#f #t)
+    ) ;for-each
+  ) ;let
+) ;define
+
+(define (verify-switch dir site log)
+  (set-site! dir site)
+  (request (reload dir site "model-v2") #f)
+  (when (file-exists? log)
+    (check (vector-ref (string->json (path-read-text log)) 3) => 'false)
+  ) ;when
+) ;define
+(with-temp-dir
+  (lambda (dir)
+    (let ((log (path->string (path-join dir "requests")))
+          (other (path->string (path-join dir "other")))
+         ) ;
+      (path-mkdir (path-join dir "models"))
+      (with-server log
+        (lambda (site)
+          (set-site! dir site)
+          (pi-save-auth-oauth! provider "fixture-access" "fixture-refresh"
+            9999999999999 site dir
+          ) ;pi-save-auth-oauth!
+          (check (pi-sync-model-catalog! dir '())
+            =>
+            '((completed "model-v2" "response-v2") (failed . #f))
+          ) ;check
+          (verify-model dir site "model-v2" "chat/completions" log)
+          (verify-model dir site "response-v2" "responses" log)
+          (with-server other (lambda (new-site) (verify-switch dir new-site other)))
+        ) ;lambda
+      ) ;with-server
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
+(check-report)

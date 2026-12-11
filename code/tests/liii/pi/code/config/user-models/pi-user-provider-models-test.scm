@@ -100,6 +100,59 @@
   (rmtree tmp-dir #t)
 ) ;let
 
+;; gfcode-go-cn 缺少 provider 文件时，两种枚举入口均使用当前 OAuth 站点的运行时端点。
+(let ((tmp-dir (path->string (path-join (path-temp-dir) "pi-gfcode-runtime-fields-test"))
+      ) ;tmp-dir
+     ) ;
+  (when (file-exists? tmp-dir)
+    (rmtree tmp-dir #t)
+  ) ;when
+  (path-mkdir (path->string (path-join tmp-dir "models" "gfcode-go-cn"))
+    :parents  #t
+    :exist-ok #t
+  ) ;path-mkdir
+  (path-write-text (path->string (path-join tmp-dir "models/gfcode-go-cn/fixture-id.json"))
+    "{\"id\":\"fixture-id\",\"api\":\"openai-completions\"}"
+  ) ;path-write-text
+  (let ((expected "https://liiistem.cn/gfcode"))
+    (for-each
+      (lambda (lookup)
+        (check
+          (cdr (assoc "baseUrl" (car (lookup tmp-dir "gfcode-go-cn"))))
+          =>
+          expected
+        ) ;check
+      ) ;lambda
+      (list pi-user-provider-models pi-user-provider-model-list)
+    ) ;for-each
+  ) ;let
+  (path-write-text (path-join tmp-dir "models/gfcode-go-cn.json")
+    "{\"models\":[\"fixture-id\"]}"
+  ) ;path-write-text
+  (check
+    (cdr (assoc "baseUrl" (car (pi-user-provider-models tmp-dir "gfcode-go-cn"))))
+    =>
+    "https://liiistem.cn/gfcode"
+  ) ;check
+  (path-write-text (path->string (path-join tmp-dir "models/gfcode-go-cn.json"))
+    "{\"baseUrl\":\"http://127.0.0.1:8123/team/\",\"api\":\"legacy-api\",\"headers\":{\"X-Fixture\":\"yes\"}}"
+  ) ;path-write-text
+  (let ((entry (car (pi-user-provider-models tmp-dir "gfcode-go-cn"))))
+    (check (cdr (assoc "baseUrl" entry)) => "http://127.0.0.1:8123/team/gfcode")
+    (check (cdr (assoc "api" entry)) => "openai-completions")
+    (check (cdr (assoc "headers" entry)) => '(("X-Fixture" . "yes")))
+  ) ;let
+  (path-write-text (path->string (path-join tmp-dir "models/gfcode-go-cn/fixture-id.json"))
+    "{\"id\":\"fixture-id\",\"api\":\"openai-responses\",\"baseUrl\":\"https://legacy.example/v1/responses?key=keep\"}"
+  ) ;path-write-text
+  (check
+    (cdr (assoc "baseUrl" (car (pi-user-provider-models tmp-dir "gfcode-go-cn"))))
+    =>
+    "https://legacy.example/v1/responses?key=keep"
+  ) ;check
+  (rmtree tmp-dir #t)
+) ;let
+
 ;; 已知没有 entry：忽略磁盘上的自定义 provider 配置，不再查询它。
 (for-each
   (lambda (lookup)

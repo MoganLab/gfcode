@@ -107,7 +107,19 @@
     (define (%directory-model-ids config-dir p-id)
       (let ((dir-str (pi-user-config-path config-dir "models" p-id)))
         (if (file-exists? dir-str)
-          (map (lambda (rel) (string-remove-suffix rel ".json"))
+          (map
+            (lambda (rel)
+              (let ((fallback (string-remove-suffix rel ".json")))
+                ;; 同步器按 owner/name 写盘；请求使用文件中声明的原始 id。
+                (if (equal? p-id "gfcode-go-cn")
+                  (pi-user-dict-ref (pi-user-read-json (string-append dir-str "/" rel))
+                    "id"
+                    fallback
+                  ) ;pi-user-dict-ref
+                  fallback
+                ) ;if
+              ) ;let
+            ) ;lambda
             (%collect-model-files dir-str "")
           ) ;map
           '()

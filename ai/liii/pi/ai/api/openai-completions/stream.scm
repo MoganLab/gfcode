@@ -21,6 +21,7 @@
     (liii pi ai log)
     (liii pi ai keyring)
     (liii pi ai message)
+    (liii pi ai api endpoint-query)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions msg)
     (liii pi ai api openai-completions thinking)
@@ -380,6 +381,7 @@
                (idle-timeout #f)
              ) ;openai-request-stream
       (let* ((model-id (pi-cfg-ref config 'model-id))
+             (provider (pi-cfg-ref config 'provider))
              (model-meta (pi-cfg-ref config 'model-meta))
              (proxy-url (pi-cfg-ref config 'proxy-url))
              (base-url
@@ -406,7 +408,11 @@
                      (else 8192)
                ) ;cond
              ) ;max-tokens
-             (url (openai-build-endpoint base-url))
+             (url (pi-endpoint-with-model-query (openai-build-endpoint base-url)
+                    provider
+                    model-id
+                  ) ;pi-endpoint-with-model-query
+             ) ;url
              (eff-tool-names (or tool-names (pi-cfg-ref config 'tools '())))
              (tool-resolver (or (pi-cfg-ref config 'tool-resolver) (lambda (name) #f)))
              (tool-decls (openai-build-tool-declarations-from-names eff-tool-names tool-resolver)
