@@ -169,8 +169,8 @@
       ) ;let-values
     ) ;define
 
-    (define (%run-interactive parsed initial-msg rest-msgs)
-      (let* ((info (pi-startup-phase "footer-info" (lambda () (pi-tui-footer-info parsed))))
+    (define (%run-interactive parsed initial-msg rest-msgs on-first-frame)
+      (let* ((info (pi-tui-footer-info parsed))
              (session-name (%tui-session-name parsed))
              (no-skills? (pi-args-ref parsed 'no-skills #f))
              (skill-paths (pi-args-ref parsed 'skill-paths '()))
@@ -229,18 +229,17 @@
         ) ;when
         ;; 扩展通知的 arm 在 worker 会话内进行（pi-tui-agent-worker 体内）：
         ;; go 起的 worker 是独立 s7 会话，主线程 arm 的全局槽位对 worker 不可见
-        (pi-startup-phase "pi-app-run"
-          (lambda () (pi-app-run app initial-msg rest-msgs))
-        ) ;pi-startup-phase
+        (pi-app-run app initial-msg rest-msgs :on-first-frame on-first-frame)
         0
       ) ;let*
     ) ;define
 
-    (define (%run-pi-main parsed)
+    (define (%run-pi-main parsed on-first-frame)
       (if (pi-args-ref parsed 'resume)
         (let ((selected (%select-resume-session parsed)))
           (if selected
             (%run-pi-main (pi-args-set (pi-args-set parsed 'resume #f) 'session-file selected)
+              on-first-frame
             ) ;%run-pi-main
             0
           ) ;if
@@ -275,7 +274,7 @@
                    ) ;and
                    (begin
                      (if (and (stdin-tty?) (stdout-tty?))
-                       (%run-interactive parsed "" '())
+                       (%run-interactive parsed "" '() on-first-frame)
                        (display-pi-help)
                      ) ;if
                      0
@@ -291,7 +290,7 @@
                           ) ;mode
                          ) ;
                       (if (eq? mode 'interactive)
-                        (%run-interactive parsed initial-msg rest-msgs)
+                        (%run-interactive parsed initial-msg rest-msgs on-first-frame)
                         (with-extension-registry reg
                           (lambda () (dispatch-pi parsed mode initial-msg rest-msgs))
                         ) ;with-extension-registry
@@ -397,17 +396,18 @@
       ) ;%exec-subcmd
     ) ;define
 
+    (define (%start-pi args)
+      (let ((on-first-frame (pi-startup-timer "time-to-first-frame")))
+        (pi-startup-phase "load-extensions" %ensure-extensions-loaded!)
+        (%run-pi-main (parse-pi-args args) on-first-frame)
+      ) ;let
+    ) ;define
+
     ;; gf pi config：ranger 风格三列配置 TUI。
     ;; 按 q 退出 = 配置完成，直接进入 pi 交互界面；Esc/Ctrl+C = 直接退出。
     (define (%handle-config-command)
       (let ((result (pi-config-run (gf-get-config-dir))))
-        (if (and (eq? result 'chat) (stdin-tty?) (stdout-tty?))
-          (begin
-            (%ensure-extensions-loaded!)
-            (pi-startup-phase "run-pi-total" (lambda () (%run-pi-main (parse-pi-args '()))))
-          ) ;begin
-          0
-        ) ;if
+        (if (and (eq? result 'chat) (stdin-tty?) (stdout-tty?)) (%start-pi '()) 0)
       ) ;let
     ) ;define
 
@@ -434,14 +434,7 @@
              ((and (pair? stripped) (string=? (car stripped) "login"))
               (run-pi-auth (cons "login" (cdr stripped)))
              ) ;
-             (else
-               (begin
-                 (%ensure-extensions-loaded!)
-                 (pi-startup-phase "run-pi-total"
-                   (lambda () (%run-pi-main (parse-pi-args stripped)))
-                 ) ;pi-startup-phase
-               ) ;begin
-             ) ;else
+             (else (%start-pi stripped))
             ) ;cond
           ) ;let
         ) ;lambda

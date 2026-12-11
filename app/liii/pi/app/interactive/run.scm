@@ -153,6 +153,7 @@
                (force-exit pi-app-force-exit)
                (clipboard-reader native-clipboard-text)
                (clipboard-image-reader native-clipboard-image-path)
+               (on-first-frame #f)
              ) ;pi-app-run
       (let* ((term (pi-app-term app))
              (ed (pi-app-editor app))
@@ -175,6 +176,9 @@
                         (terminal-mouse-mode! term #t)
                         (terminal-hide-cursor! term)
                         (pi-app-render! app)
+                        (when on-first-frame
+                          (on-first-frame)
+                        ) ;when
                       ) ;lambda
           (lambda ()
             (pi-app-submit-initial! app initial-msg rest-msgs)

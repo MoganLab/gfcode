@@ -15,7 +15,7 @@
 ;; 起止各一条。任何 I/O 异常静默忽略，绝不影响启动本身。
 
 (define-library (liii pi app cli startup-profile)
-  (export pi-startup-profile? pi-startup-phase)
+  (export pi-startup-profile? pi-startup-phase pi-startup-timer)
   (import (scheme base)
     (scheme process-context)
     (scheme char)
@@ -81,22 +81,39 @@
       ) ;catch
     ) ;define
 
+    ;; 从现在计到调用回调时；未开启时不读取时钟。
+    (define (pi-startup-timer name)
+      (and (pi-startup-profile?)
+        (let ((start (current-monotonic-millis)))
+          (lambda ()
+            (%startup-log-line
+              (string-append "[phase="
+                name
+                " ms="
+                (number->string (- (current-monotonic-millis) start))
+                "]"
+              ) ;string-append
+            ) ;%startup-log-line
+          ) ;lambda
+        ) ;let
+      ) ;and
+    ) ;define
+
     ;; 阶段计时器：记录 thunk 的墙钟耗时（毫秒）并落盘。
     ;; 未开启剖析时直接调用 thunk，无任何额外开销。
     (define (pi-startup-phase name thunk)
-      (if (pi-startup-profile?)
-        (let ((t0 (current-monotonic-millis)))
-          (%startup-log-line (string-append "[phase=" name " begin]"))
-          (let ((result (thunk)))
-            (let ((elapsed (- (current-monotonic-millis) t0)))
-              (%startup-log-line (string-append "[phase=" name " ms=" (number->string elapsed) "]")
-              ) ;%startup-log-line
+      (let ((finish (pi-startup-timer name)))
+        (if finish
+          (begin
+            (%startup-log-line (string-append "[phase=" name " begin]"))
+            (let ((result (thunk)))
+              (finish)
               result
             ) ;let
-          ) ;let
-        ) ;let
-        (thunk)
-      ) ;if
+          ) ;begin
+          (thunk)
+        ) ;if
+      ) ;let
     ) ;define
 
   ) ;begin
