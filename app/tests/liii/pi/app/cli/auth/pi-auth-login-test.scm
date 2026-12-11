@@ -23,6 +23,7 @@
 ;; 退出码：成功写入返回 0，失败返回 1。
 
 (import (liii check)
+  (liii pi code config models-http-list kimi-coding)
   (liii path)
   (liii string)
   (liii tempfile)
@@ -44,7 +45,21 @@
   (check (pi-resolve-provider-key "deepseek" creds '()) => "sk-cli-123")
 
   ;; 2. 支持位置参数格式：gf pi auth login <provider> <key>
-  (let ((status2 (run-pi-auth '("login" "kimi-coding" "sk-kimi-pos") tmp)))
+  (define gets 0)
+  (let ((status2
+          (parameterize
+            ((%kimi-http (lambda (url key)
+                           (check key => "sk-kimi-pos")
+                           (set! gets (+ gets 1))
+                           (cons 200 "{\"data\":[]}")
+                         ) ;lambda
+             ) ;%kimi-http
+            ) ;
+            (run-pi-auth '("login" "kimi-coding" "sk-kimi-pos") tmp)
+          ) ;parameterize
+        ) ;status2
+       ) ;
+    (check gets => 1)
     (check status2 => 0)
     (let ((creds2 (pi-load-auth tmp)))
       (check (length creds2) => 2)

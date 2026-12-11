@@ -13,6 +13,7 @@
 ;; 模型是否可用由 models/<provider>.json 的 models 数组决定，缺该键 = 内置目录全量可用。
 (define-library (liii pi app config files)
   (import (scheme base)
+    (liii pi code config models-http-list models-public source)
     (scheme file)
     (liii base)
     (liii list)
@@ -86,10 +87,16 @@
                    (pi-config-model-id model)
                  ) ;if
              ) ;id
-             (rel (if provider-column?
-                    (pi-config-rel-provider id)
-                    (pi-config-rel-model (pi-config-provider-id provider) id)
-                  ) ;if
+             (rel
+               (if provider-column?
+                 (pi-config-rel-provider id)
+                 (or (%source-relative-name (pi-config-state-dir st)
+                       (pi-config-provider-id provider)
+                       id
+                     ) ;%source-relative-name
+                   (pi-config-rel-model (pi-config-provider-id provider) id)
+                 ) ;or
+               ) ;if
              ) ;rel
              (content (pi-config-read-text st rel))
             ) ;

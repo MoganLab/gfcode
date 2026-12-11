@@ -1,6 +1,6 @@
 (define-library (liii pi code config models-http-list models-public writer)
   (export %write-models! %replace-text! %part? %existing-dir %entries
-    %stable-name %rename!
+    %stable-name %display-name %rename! %strict-entries
   ) ;export
   (import (scheme base)
     (scheme char)
@@ -13,9 +13,10 @@
     (liii os)
     (liii json)
     (liii tempfile)
+    (liii pi ai auth storage)
   ) ;import
   (begin
-    (define %rename! g_rename)
+    (define %rename! %atomic-rename!)
     (define (%join a b)
       (string-append a "/" b)
     ) ;define
@@ -79,7 +80,7 @@
         ) ;unless
         (if (json-contains-key? obj "id")
           (json-ref obj "id")
-          (if complete? 'other (string-remove-suffix rel ".json"))
+          (if (eq? complete? #t) 'other (string-remove-suffix rel ".json"))
         ) ;if
       ) ;let
     ) ;define
@@ -98,9 +99,9 @@
                ((string-ends? rel ".json")
                 (list
                   (cons rel
-                    (if complete?
+                    (if (eq? complete? #t)
                       (catch #t (lambda () (%file-id p rel #t)) (lambda args 'other))
-                      (%file-id p rel #f)
+                      (%file-id p rel complete?)
                     ) ;if
                   ) ;cons
                 ) ;list
@@ -112,6 +113,45 @@
           (%entries (%join root prefix))
         ) ;map
       ) ;apply
+    ) ;define
+    (define (%strict-entries root)
+      (let ((entries (%scan root "" 'strict)) (ids '()))
+        (for-each
+          (lambda (e)
+            (unless (memq (cdr e) '(directory other))
+              (unless
+                (and (string? (cdr e)) (not (string-null? (cdr e))) (not (member (cdr e) ids)))
+                (%reject "Invalid or duplicate model id")
+              ) ;unless
+              (set! ids (cons (cdr e) ids))
+            ) ;unless
+          ) ;lambda
+          entries
+        ) ;for-each
+        entries
+      ) ;let
+    ) ;define
+    (define (entries-for root mode)
+      (cond ((not root) '())
+            ((eq? mode 'strict) (%strict-entries root))
+            (else (%scan root "" mode))
+      ) ;cond
+    ) ;define
+    (define (with-overrides row root rel)
+      (let ((old (string->json (path-read-text (%join root rel)))))
+        (let loop
+          ((keys '("api" "baseUrl" "headers" "compat")) (obj row))
+          (if (null? keys)
+            obj
+            (loop (cdr keys)
+              (if (json-contains-key? old (car keys))
+                (cons (cons (car keys) (json-ref old (car keys))) obj)
+                obj
+              ) ;if
+            ) ;loop
+          ) ;if
+        ) ;let
+      ) ;let
     ) ;define
     (define (%check-name entries name expected)
       (for-each
@@ -136,14 +176,19 @@
     (define (%plans dir provider models complete? naming)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
-             (entries (if root (%scan root "" complete?) '()))
+             (entries (entries-for root complete?))
              (names entries)
              (seen '())
             ) ;
         (map
           (lambda (obj)
             (let* ((id (json-ref-string obj "id" ""))
-                   (target (naming obj entries))
+                   (target (naming obj (if (eq? complete? 'strict) names entries)))
+                   (row (if (and (eq? complete? 'strict) (assoc target entries))
+                          (with-overrides obj root target)
+                          obj
+                        ) ;if
+                   ) ;row
                    (parts (string-split target "/"))
                    (ns
                      (string-join (reverse (cdr (reverse parts))) "/")
@@ -175,7 +220,7 @@
               (list id
                 ns
                 target
-                (json->string (json-set obj "$schema" "https://case-lambda.org/agent/model.schema.json")
+                (json->string (json-set row "$schema" "https://case-lambda.org/agent/model.schema.json")
                 ) ;json->string
                 (%old-files entries id target)
               ) ;list
@@ -217,10 +262,10 @@
       ) ;let
     ) ;define
     ;; %scan lists each directory before its children. Re-read in reverse order.
-    (define (%prune! dir provider ids clean! after!)
+    (define (%prune! dir provider ids clean! after! mode)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
-             (entries (if root (%scan root "" #t) '()))
+             (entries (entries-for root mode))
             ) ;
         (for-each
           (lambda (e)
@@ -264,7 +309,7 @@
         (%reject "expected model array")
       ) ;unless
       (let* ((plans
-               (if (zero? (vector-length models))
+               (if (and (not (eq? complete? 'strict)) (zero? (vector-length models)))
                  '()
                  (catch #t
                    (lambda () (%plans config-dir provider (vector->list models) complete? naming))
@@ -287,7 +332,7 @@
                           (unless (current?)
                             (%reject "credential changed")
                           ) ;unless
-                          (%prune! config-dir provider done clean! after!)
+                          (%prune! config-dir provider done clean! after! complete?)
                           #f
                         ) ;lambda
                         (lambda args 'cleanup)
@@ -311,6 +356,63 @@
         ) ;let
       ) ;let*
     ) ;define*
+    ;; Keep the original ID in JSON. Names are single portable path components.
+    (define (%display-name obj entries)
+      (define id (json-ref obj "id"))
+      (define old (find (lambda (e) (equal? id (cdr e))) entries))
+      (define (safe-char c)
+        (if (or (< (char->integer c) 32)
+              (= (char->integer c) 127)
+              (memv c (string->list "<>:\"/\\|?*"))
+            ) ;or
+          #\_
+          c
+        ) ;if
+      ) ;define
+      (define (safe-stem name)
+        (let* ((s
+                 (list->string (map safe-char (string->list (string-trim-both name))))
+               ) ;s
+               (short (substring s 0 (min 48 (string-length s))))
+              ) ;
+          (cond ((%part? short #t) short)
+                ((string-null? short) "model")
+                (else
+                  (string-append "model-"
+                    (list->string
+                      (map
+                        (lambda (c) (if (memv c '(#\. #\space)) #\_ c))
+                        (string->list short)
+                      ) ;map
+                    ) ;list->string
+                  ) ;string-append
+                ) ;else
+          ) ;cond
+        ) ;let*
+      ) ;define
+      (if old
+        (car old)
+        (let ((stem (safe-stem (json-ref-string obj "name" id))))
+          (let loop
+            ((n 0))
+            (let* ((suffix
+                     (cond ((zero? n) "")
+                           ((= n 1) (string-append "-" (substring (sha256 id) 0 12)))
+                           (else (string-append "-" (number->string n)))
+                     ) ;cond
+                   ) ;suffix
+                   (file (string-append stem suffix ".json"))
+                  ) ;
+              (if
+                (find (lambda (e) (string-ci=? file (car e))) entries)
+                (loop (+ n 1))
+                file
+              ) ;if
+            ) ;let*
+          ) ;let
+        ) ;let
+      ) ;if
+    ) ;define
     (define (%stable-name obj entries)
       (let* ((id (json-ref obj "id")) (old (find (lambda (e) (equal? id (cdr e))) entries)))
         (if old (car old) (string-append "m-" (sha256 id) ".json"))

@@ -19,7 +19,7 @@
 ;; ----
 ;; pi-config?
 ;; 注入共享 oauth-store 与钩子后的配置；401 刷新后新 token 生效，
-;; 轮换的 refresh token 落盘、access 仅内存。
+;; 轮换的 refresh token 与 access 同时落盘。
 
 (import (scheme base)
   (scheme file)
@@ -136,12 +136,10 @@
       (check (response-text second) => "PlainOK:stub-access-token-2")
       (check (pi-cfg-ref copy 'api-key) => "old-access")
     ) ;let*
-    ;; 刷新后 access 仅内存，盘上 access 仍为旧值；轮换后的 refresh token 落盘。
-    (check-true (string-contains? (path-read-text auth-file) "old-access"))
+    (check-false (string-contains? (path-read-text auth-file) "old-access"))
     (check-true (string-contains? (path-read-text auth-file) "stub-refresh-token-2")
     ) ;check-true
-    (check-false (string-contains? (path-read-text auth-file) "stub-access-token-2")
-    ) ;check-false
+    (check-true (string-contains? (path-read-text auth-file) "stub-access-token-2"))
   ) ;let
   (process-kill oauth-proc)
   (process-kill proc)

@@ -1,6 +1,6 @@
 (define-library (liii pi code config model-catalog-sync)
   (export pi-sync-model-catalog! %catalog-kind %catalog-ready? %sync-provider!
-    %catalog-strategies %provider-key-context
+    %catalog-strategies %provider-key-context %catalog-stamp
   ) ;export
   (import (scheme base)
     (scheme process-context)
@@ -10,24 +10,11 @@
     (liii pi ai config runtime)
     (liii pi code config models-http-list models-public sync)
     (liii pi code config catalog-commit)
+    (liii pi code config models-http-list kimi-coding)
+    (liii pi code config oauth kimi-coding)
     (liii pi code config oauth-hook)
   ) ;import
   (begin
-    (define (%provider-key-context dir provider env-name)
-      (%key-context (lambda () (and env-name (get-environment-variable env-name)))
-        (lambda ()
-          (let* ((p (path->string (path-join dir "auth.json")))
-                 (auth (and (file-exists? p) (string->json (path-read-text p))))
-                 (entry (and auth (json-contains-key? auth provider) (json-ref auth provider)))
-                ) ;
-            (and (json-object? entry)
-              (equal? (json-ref-string entry "type" "") "api_key")
-              (json-ref-string entry "key" "")
-            ) ;and
-          ) ;let*
-        ) ;lambda
-      ) ;%key-context
-    ) ;define
     (define* (pi-sync-model-catalog! dir
                cfg
                (http #f)
@@ -57,29 +44,52 @@
       ) ;not
     ) ;define
     (define %catalog-strategies
-      (make-parameter (list (list "gfcode-go-cn" 'oauth go-ready? pi-sync-model-catalog!))
+      (make-parameter (list (list "gfcode-go-cn" 'oauth go-ready? pi-sync-model-catalog!)
+                        (list "kimi-coding" '(oauth api-key) %kimi-ready? %kimi-sync!)
+                      ) ;list
       ) ;make-parameter
     ) ;define
-    (define (%catalog-kind provider)
-      (let ((s (assoc provider (%catalog-strategies))))
-        (and s (cadr s))
-      ) ;let
+    (define (%catalog-stamp dir provider)
+      (and (equal? provider "kimi-coding") (%kimi-stamp (%kimi-disk dir)))
     ) ;define
+    (define* (%catalog-kind provider (dir #f))
+      (let ((s (assoc provider (%catalog-strategies))))
+        (and s
+          (if (and dir (pair? (cadr s)))
+            (let loop
+              ((kinds (cadr s)))
+              (and (pair? kinds)
+                (if (%catalog-ready? dir provider (car kinds)) (car kinds) (loop (cdr kinds)))
+              ) ;and
+            ) ;let
+            (cadr s)
+          ) ;if
+        ) ;and
+      ) ;let
+    ) ;define*
     (define (%catalog-ready? dir provider kind)
       (let ((s (assoc provider (%catalog-strategies))))
         (and s
-          (eq? kind (cadr s))
-          (catch #t (lambda () ((caddr s) dir)) (lambda args #f))
+          (catch #t
+            (lambda ()
+              (if (pair? (cadr s))
+                (and (memq kind (cadr s)) ((caddr s) dir kind))
+                (and (eq? kind (cadr s)) ((caddr s) dir))
+              ) ;if
+            ) ;lambda
+            (lambda args #f)
+          ) ;catch
         ) ;and
       ) ;let
     ) ;define
-    (define (%sync-provider! dir cfg provider kind)
+    (define* (%sync-provider! dir cfg provider kind (expected (%catalog-stamp dir provider)))
       (let ((s (assoc provider (%catalog-strategies))))
-        (unless (and s (eq? kind (cadr s)))
+        (unless
+          (and s (if (pair? (cadr s)) (memq kind (cadr s)) (eq? kind (cadr s))))
           (error 'catalog-error "Unsupported model catalog")
         ) ;unless
-        ((cadddr s) dir cfg)
+        (if (pair? (cadr s)) ((cadddr s) dir cfg kind expected) ((cadddr s) dir cfg))
       ) ;let
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

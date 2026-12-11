@@ -60,6 +60,19 @@
          (pi-auth-write-json! (path tmp) '(("a" ("key" . "1"))))
        ) ;target
       ) ;
+  (let ((old (path-read-text target)))
+    (parameterize ((%auth-replace! (lambda args #f)))
+      (check
+        (catch #t
+          (lambda () (pi-auth-write-json! (path tmp) '(("replacement" . 1))) #f)
+          (lambda args #t)
+        ) ;catch
+        =>
+        #t
+      ) ;check
+    ) ;parameterize
+    (check (path-read-text target) => old)
+  ) ;let
   (pi-auth-write-json! (path tmp) '(("b" ("key" . "2"))))
   (let ((data (string->json (path-read-text (path target)))))
     (check (assoc "a" data) => #f)

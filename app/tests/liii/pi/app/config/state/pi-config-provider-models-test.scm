@@ -40,8 +40,7 @@
 ) ;define
 
 (let ((ms (pi-config-provider-models (prov "kimi-coding"))))
-  (check (length ms) => 5)
-  (check (pi-config-model-id (car ms)) => "k3.1-pro")
+  (check (map pi-config-model-id ms) => '("k3.1-pro"))
 ) ;let
 
 (check-report)

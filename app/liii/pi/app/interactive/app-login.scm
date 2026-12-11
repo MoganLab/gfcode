@@ -15,10 +15,12 @@
     pi-app-handle-oauth-done!
     ;; go worker 会话只能看到导出绑定：worker 调用链上的助手须导出
     %kimi-oauth-login-worker
+    %begin-kimi-attempt!
     %login-event!
   ) ;export
   (import (scheme base)
     (liii pi code config model-catalog-sync)
+    (liii pi code config oauth kimi-coding)
     (liii go)
     (liii uuid)
     (liii string)
@@ -29,6 +31,7 @@
     (liii tui component)
     (liii pi ai auth)
     (liii pi ai providers registry)
+    (liii pi app interactive kimi-login-attempt)
     (liii pi app interactive browser-login)
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
@@ -48,6 +51,16 @@
             ((kimi_oauth_done) (pi-app-handle-oauth-done! app ev))
             ((catalog_ready)
              (apply %login-selector-ready! (pi-app-active-selector app) (cdr ev))
+             (pi-app-render! app)
+            ) ;
+            ((catalog_reload_failed)
+             (container-add! (%pi-app-chat app)
+               (make-tool-card "sync"
+                 '()
+                 'error
+                 "Catalog reload failed; previous view retained"
+               ) ;make-tool-card
+             ) ;container-add!
              (pi-app-render! app)
             ) ;
             ((catalog_done)
@@ -70,6 +83,7 @@
     ) ;define
 
     (define (pi-app-close-login! app)
+      (%cancel-attempt! app)
       (%pi-app-active-selector-set! app #f)
       (editor-set-focused! (pi-app-editor app) #t)
       (pi-app-render! app)
@@ -91,8 +105,14 @@
               (catch #t
                 (lambda ()
                   (chan-send! (pi-app-jobs-chan app)
-                    (if (eq? (%catalog-kind provider) 'api-key)
-                      (list 'catalog_sync (path->string (path cfg-dir)) provider 'api-key (uuid4))
+                    (if (eq? (%catalog-kind provider cfg-dir) 'api-key)
+                      (list 'catalog_sync
+                        (path->string (path cfg-dir))
+                        provider
+                        'api-key
+                        (uuid4)
+                        (%kimi-key-stamp (string-trim-both key))
+                      ) ;list
                       (list 'reload_models (path->string (path cfg-dir)))
                     ) ;if
                     1000
@@ -132,6 +152,7 @@
 
     (define* (pi-app-show-login-selector! app (opt-config-dir #f) (initial-method #f))
       (let ((cfg-dir (or opt-config-dir (gf-get-config-dir))))
+        (%cancel-attempt! app)
         (editor-set-focused! (pi-app-editor app) #f)
         (%pi-app-active-selector-set! app
           (make-login-selector (lambda (provider) (pi-app-show-login-dialog! app provider cfg-dir))
@@ -160,8 +181,9 @@
                        (list 'catalog_sync
                          (path->string (path cfg-dir))
                          provider
-                         (%catalog-kind provider)
+                         (%catalog-kind provider cfg-dir)
                          (uuid4)
+                         (%catalog-stamp cfg-dir provider)
                        ) ;list
                        1000
                      ) ;chan-send!
@@ -191,12 +213,13 @@
     ) ;define*
 
     (define (show-kimi-login! app provider opt-config-dir)
-      (let ((cfg-dir
-              (path->string (path (or opt-config-dir (gf-get-config-dir))))
-            ) ;cfg-dir
-            (oauth-host (kimi-oauth-host))
-            (cancel-chan (make-chan 1))
-           ) ;
+      (let* ((cfg-dir
+               (path->string (path (or opt-config-dir (gf-get-config-dir))))
+             ) ;cfg-dir
+             (oauth-host (kimi-oauth-host))
+             (cancel-chan (make-chan 1))
+             (ticket (%begin-kimi-attempt! app cfg-dir cancel-chan))
+            ) ;
         (editor-set-focused! (pi-app-editor app) #f)
         (%pi-app-active-selector-set! app
           (make-component
@@ -227,85 +250,26 @@
               oauth-host
               (pi-app-event-chan app)
               cancel-chan
+              ticket
             ) ;%kimi-oauth-login-worker
         ) ;go
         (pi-app-render! app)
-      ) ;let
-    ) ;define
-
-    ;; 后台 worker：设备授权 → device_code 事件 → 轮询 → done 事件。
-    ;; 取消探测：主线程 Esc 时向 cancel-chan 发信号（非阻塞探测）
-    (define (%kimi-oauth-login-worker provider cfg-dir oauth-host event-chan cancel-chan)
-      (define (cancelled?)
-        (let ((sig (catch #t (lambda () (chan-try-recv! cancel-chan #f)) (lambda args #f))))
-          (and sig (not (eof-object? sig)) #t)
-        ) ;let
-      ) ;define
-      (define (notify! ev)
-        (chan-send! event-chan
-          (list 'kimi_oauth_device_code
-            provider
-            (cadr ev)
-            (caddr ev)
-            (cadddr ev)
-            (car (cddddr ev))
-          ) ;list
-          1000
-        ) ;chan-send!
-      ) ;define
-      (let ((result
-              (catch #t
-                (lambda ()
-                  (kimi-oauth-login notify!
-                    cancelled?
-                    provider
-                    (list (cons "KIMI_CODE_OAUTH_HOST" oauth-host))
-                  ) ;kimi-oauth-login
-                ) ;lambda
-                (lambda (tag . info)
-                  (list 'error
-                    tag
-                    (if (and (pair? info) (string? (car info)))
-                      (car info)
-                      (catch-error->string tag info)
-                    ) ;if
-                  ) ;list
-                ) ;lambda
-              ) ;catch
-            ) ;result
-           ) ;
-        (if (and (pair? result) (eq? (car result) 'error))
-          (chan-send! event-chan
-            (list 'kimi_oauth_done provider #f #f #f #f (cadr result) (caddr result))
-            1000
-          ) ;chan-send!
-          (chan-send! event-chan
-            (list 'kimi_oauth_done
-              provider
-              (pi-credential-access result)
-              (pi-credential-refresh result)
-              (pi-credential-expires result)
-              (pi-credential-region result)
-              #f
-              #f
-            ) ;list
-            1000
-          ) ;chan-send!
-        ) ;if
-      ) ;let
+      ) ;let*
     ) ;define
 
     ;; device_code 事件：(kimi_oauth_device_code provider user-code uri interval expires)
     ;; 用真实 user_code/URL 替换占位组件
     (define (pi-app-handle-oauth-device-code! app ev)
-      (%pi-app-active-selector-set! app
-        (make-login-device-code (cadr ev)
-          (list-ref ev 2)
-          (list-ref ev 3)
-          (lambda () (pi-app-close-login! app))
-        ) ;make-login-device-code
-      ) ;%pi-app-active-selector-set!
-      (pi-app-render! app)
+      (when (%attempt-for app ev)
+        (%pi-app-active-selector-set! app
+          (make-login-device-code (cadr ev)
+            (list-ref ev 2)
+            (list-ref ev 3)
+            (lambda () (pi-app-close-login! app))
+          ) ;make-login-device-code
+        ) ;%pi-app-active-selector-set!
+        (pi-app-render! app)
+      ) ;when
     ) ;define
 
     ;; done 事件：成功落盘 + reload_models + 上屏；失败上屏错误卡片；
@@ -319,14 +283,26 @@
             (err-tag (list-ref ev 6))
             (err-msg (list-ref ev 7))
            ) ;
-        (%kimi-oauth-job-done! app provider access refresh expires region
-          err-tag err-msg
-        ) ;%kimi-oauth-job-done!
+        (let ((attempt (%attempt-for app ev)))
+          (when attempt
+            (%clear-attempt! app)
+            (%kimi-oauth-job-done! app
+              provider
+              access
+              refresh
+              expires
+              region
+              err-tag
+              err-msg
+              (cadr attempt)
+            ) ;%kimi-oauth-job-done!
+          ) ;when
+        ) ;let
       ) ;let
     ) ;define
 
     (define (%kimi-oauth-job-done! app provider access refresh expires region
-              err-tag err-msg
+              err-tag err-msg cfg-dir
             ) ;%kimi-oauth-job-done!
       (cond
         (err-tag
@@ -344,8 +320,7 @@
           ) ;unless
         ) ;err-tag
         (else
-          (let* ((cfg-dir (gf-get-config-dir))
-                 (saved-path (catch #t
+          (let* ((saved-path (catch #t
                                (lambda () (pi-save-auth-oauth! provider access refresh expires region cfg-dir))
                                (lambda (tag . info) #f)
                              ) ;catch
@@ -358,7 +333,13 @@
                   (catch #t
                     (lambda ()
                       (chan-send! (pi-app-jobs-chan app)
-                        (list 'reload_models (path->string (path cfg-dir)))
+                        (list 'catalog_sync
+                          (path->string (path cfg-dir))
+                          provider
+                          'oauth
+                          (uuid4)
+                          (%kimi-oauth-stamp access refresh region)
+                        ) ;list
                         1000
                       ) ;chan-send!
                     ) ;lambda

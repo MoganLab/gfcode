@@ -45,11 +45,9 @@
       ) ;and
     ) ;define
 
-    ;; 优先使用凭据中记录的 region；未记录时沿用 Kimi 的主机解析逻辑。
-    (define (%oauth-credential-host cred opt-env)
-      (or (pi-credential-region cred)
-        (kimi-oauth-host (if (pair? opt-env) (car opt-env) '()))
-      ) ;or
+    ;; 无 region 的旧凭据属于默认站点，不能随登录后的环境变动迁移。
+    (define (%oauth-credential-host cred)
+      (or (pi-credential-region cred) KIMI_OAUTH_DEFAULT_HOST)
     ) ;define
 
     ;; 刷新 oauth 凭据并经 save! 落盘。401/403/invalid_grant 时经 remove!
@@ -58,7 +56,7 @@
     ;; save! : (lambda (cred) ...)  remove! : (lambda (provider) ...)
     (define (%pi-refresh-oauth-credential! cred opt-env save! remove!)
       (let* ((provider (pi-credential-provider cred))
-             (host (%oauth-credential-host cred opt-env))
+             (host (%oauth-credential-host cred))
              (site (if (equal? provider "gfcode-go-cn") (pi-credential-region cred) host))
              (refreshed
                (catch #t
@@ -79,21 +77,15 @@
         (cond
          ((pi-credential? refreshed)
           (if (equal? provider "gfcode-go-cn")
-            (save! refreshed)
+            (begin
+              (save! refreshed)
+              (pi-credential-access refreshed)
+            ) ;begin
             (catch #t
-              (lambda () (save! refreshed))
-              (lambda (tag . args)
-                (pi-log-error! (string-append "[oauth-refresh] save failed provider="
-                                 (or provider "")
-                                 " error="
-                                 (object->string (cons tag args))
-                               ) ;string-append
-                ) ;pi-log-error!
-                #f
-              ) ;lambda
+              (lambda () (save! refreshed) (pi-credential-access refreshed))
+              (lambda args (pi-log-error! "OAuth credential save failed") #f)
             ) ;catch
           ) ;if
-          (pi-credential-access refreshed)
          ) ;
          ((and (pair? refreshed)
             (or (eq? (car refreshed) 'kimi-oauth-unauthorized)

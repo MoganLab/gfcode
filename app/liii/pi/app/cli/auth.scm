@@ -20,6 +20,8 @@
     (liii pi ai config credential)
     (liii pi ai auth oauth kimi-coding-oauth)
     (liii pi code config)
+    (liii pi code config model-catalog-sync)
+    (liii pi code config oauth kimi-coding)
     (liii pi code modes output)
   ) ;import
   (export parse-pi-auth-args pi-auth-print-api-key pi-auth-login run-pi-auth
@@ -246,6 +248,22 @@
       ) ;let*
     ) ;define
 
+    (define (sync-saved! dir provider kind stamp)
+      (when (equal? provider "kimi-coding")
+        (catch #t
+          (lambda ()
+            (let ((r (%sync-provider! dir '() provider kind stamp)))
+              (display (if (cdr (assoc 'failed r))
+                         "Model catalog partly updated\n"
+                         "Model catalog synchronized\n"
+                       ) ;if
+              ) ;display
+            ) ;let
+          ) ;lambda
+          (lambda args (display-stderr "Model catalog update failed; retry sync\n"))
+        ) ;catch
+      ) ;when
+    ) ;define
     (define (pi-auth-login provider key . opt-args)
       (let* ((config-dir (if (pair? opt-args) (car opt-args) (gf-get-config-dir)))
              (saved (catch #t
@@ -256,6 +274,11 @@
             ) ;
         (if saved
           (begin
+            (sync-saved! config-dir
+              provider
+              'api-key
+              (%kimi-key-stamp (string-trim-both key))
+            ) ;sync-saved!
             (display (string-append "Saved API key for provider '" provider "' to " saved "\n")
             ) ;display
             0
@@ -269,8 +292,7 @@
       ) ;let*
     ) ;define
 
-    ;; 非交互 device flow（headless 友好）：打印 verification URL 让用户
-    ;; 手动打开，轮询成功后落盘 oauth 凭据（1402 §5.4 可选子项）
+    ;; 非交互设备授权：打印 verification URL，授权后保存并同步。
     (define (pi-auth-login-oauth provider . opt-args)
       (cond
        ((memq 'browser-oauth (pi-provider-auth-methods provider))
@@ -350,6 +372,14 @@
                ) ;
             (if saved
               (begin
+                (sync-saved! config-dir
+                  provider
+                  'oauth
+                  (%kimi-oauth-stamp (pi-credential-access cred)
+                    (pi-credential-refresh cred)
+                    (pi-credential-region cred)
+                  ) ;%kimi-oauth-stamp
+                ) ;sync-saved!
                 (display (string-append "Saved OAuth credential for provider '"
                            provider "' to " saved "\n"
                          ) ;string-append

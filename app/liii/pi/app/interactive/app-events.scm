@@ -318,7 +318,7 @@
             ) ;
             ((branch_changed) (%pi-app-handle-branch-changed! app ev))
             ((kimi_oauth_device_code browser_login kimi_oauth_done catalog_ready
-               catalog_done
+               catalog_reload_failed catalog_done
              ) ;kimi_oauth_device_code
              (%login-event! app ev)
             ) ;

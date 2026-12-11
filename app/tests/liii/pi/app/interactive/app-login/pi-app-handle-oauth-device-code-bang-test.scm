@@ -20,6 +20,7 @@
 
 (import (scheme base)
   (liii check)
+  (liii go)
   (liii tui)
   (liii pi app interactive state)
   (liii pi app interactive app)
@@ -38,8 +39,14 @@
       ) ;app
      ) ;
   (pi-app-handle-oauth-device-code! app
-    '(kimi_oauth_device_code "kimi-coding" "ABCD-1234"
-       "https://www.kimi.com/code/authorize_device?user_code=ABCD-1234" 1 900)
+    (list 'kimi_oauth_device_code
+      "kimi-coding"
+      "ABCD-1234"
+      "https://www.kimi.com/code/authorize_device?user_code=ABCD-1234"
+      1
+      900
+      (%begin-kimi-attempt! app "." (make-chan 1))
+    ) ;list
   ) ;pi-app-handle-oauth-device-code!
   (let ((sel (pi-app-active-selector app)))
     (check-true (login-device-code? sel))

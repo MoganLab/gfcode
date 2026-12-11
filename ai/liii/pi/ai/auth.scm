@@ -329,11 +329,8 @@
       (let* ((p-str (%normalize-provider-key provider))
              (k-str (%normalize-auth-key key))
              (dir-path (pi-auth-dir-path opt-config-dir))
-             (auth-file-str (path->string (path-join dir-path "auth.json")))
-             (existing (or (%read-json-file auth-file-str) '()))
-             (existing-alist (if (pair? existing) existing '()))
-             (updated (%update-auth-alist existing-alist p-str k-str))
-             (auth-path (pi-auth-write-json! dir-path updated))
+             (auth-path (%auth-update! dir-path (lambda (old) (%update-auth-alist old p-str k-str)))
+             ) ;auth-path
             ) ;
         ;; auth.json 落盘后把该 provider 合并进 models/providers.json 白名单，
         ;; 使 /model 与 --list-models 立即把该 provider 视为已启用（对齐上游 login
@@ -361,22 +358,21 @@
              (a-str (pi-auth-normalize-secret "pi-save-auth-oauth!" "access" access))
              (r-str (pi-auth-normalize-secret "pi-save-auth-oauth!" "refresh" refresh))
              (dir-path (pi-auth-dir-path opt-config-dir))
-             (auth-file-str (path->string (path-join dir-path "auth.json")))
-             (existing (or (%read-json-file auth-file-str) '()))
-             (existing-alist (if (pair? existing) existing '()))
              (auth-path
-               (pi-auth-write-json! dir-path
-                 (pi-auth-replace-entry existing-alist
-                   p-str
-                   (append (list (cons "type" "oauth")
-                             (cons "access" a-str)
-                             (cons "refresh" r-str)
-                             (cons "expires" expires)
-                           ) ;list
-                     (if region (list (cons "region" region)) '())
-                   ) ;append
-                 ) ;pi-auth-replace-entry
-               ) ;pi-auth-write-json!
+               (%auth-update! dir-path
+                 (lambda (old)
+                   (pi-auth-replace-entry old
+                     p-str
+                     (append (list (cons "type" "oauth")
+                               (cons "access" a-str)
+                               (cons "refresh" r-str)
+                               (cons "expires" expires)
+                             ) ;list
+                       (if region (list (cons "region" region)) '())
+                     ) ;append
+                   ) ;pi-auth-replace-entry
+                 ) ;lambda
+               ) ;%auth-update!
              ) ;auth-path
             ) ;
         ;; 与 API Key 登录一致：OAuth 凭据落盘后自动激活 provider，

@@ -181,7 +181,12 @@
       (login-selector-state-list-set! state
         (if (%catalog-kind provider)
           (begin
-            (set-ticket! state ((state-probe state) provider (%catalog-kind provider)))
+            (set-ticket! state
+             ((state-probe state)
+              provider
+              (%catalog-kind provider (login-selector-state-config-dir state))
+             ) ;
+            ) ;set-ticket!
             (%catalog-actions state #f)
           ) ;begin
           (%build-list state (%method-items state) "api_key")
@@ -212,10 +217,13 @@
     (define (%login-selector-ready! comp provider kind ticket)
       (when (and comp (login-selector? comp))
         (let ((state (%state comp)))
-          (when (and (equal? ticket (state-ticket state))
-                  (eq? kind (%catalog-kind provider))
-                  (equal? provider (login-selector-state-method-provider state))
-                ) ;and
+          (when
+            (and (equal? ticket (state-ticket state))
+              (and kind
+                (eq? kind (%catalog-kind provider (login-selector-state-config-dir state)))
+              ) ;and
+              (equal? provider (login-selector-state-method-provider state))
+            ) ;and
             (login-selector-state-list-set! state (%catalog-actions state #t))
           ) ;when
         ) ;let

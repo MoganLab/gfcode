@@ -1,6 +1,6 @@
 ;; pi-make-refresh-oauth-hook
 ;; 401 强制刷新更新内存 store，并把轮换后的 refresh/expires 落盘 auth.json
-;; （access token 短命，仅保留内存；盘上 access 保持登录时的旧值）。
+;; 新 access 和轮换后的 refresh 一起持久化。
 ;; 后续 request-oauth-key 即使使用配置副本，也读取最新 access token。
 ;; invalid_grant 时同时清除内存 store 与 auth.json 条目。
 ;;
@@ -23,6 +23,7 @@
 ;; 无 oauth 凭据或 invalid_grant 时返回 #f。
 
 (import (scheme base)
+  (liii pi code config models-http-list kimi-coding)
   (scheme file)
   (liii check)
   (liii path)
@@ -67,19 +68,19 @@
   ) ;if
 ) ;define
 
-(define (write-auth! host refresh-token)
+(define* (write-auth! host refresh-token (ttl 3600000))
   (path-write-text (path->string (path-join (path TMP-DIR) (path "auth.json")))
     (string-append "{\"kimi-coding\":{\"type\":\"oauth\",\"access\":\"old-acc\","
       "\"refresh\":\""
       refresh-token
       "\",\"expires\":"
-      (number->string (+ (pi-current-time-millis) 3600000))
+      (number->string (+ (pi-current-time-millis) ttl))
       ",\"region\":\""
       host
       "\"}}"
     ) ;string-append
   ) ;path-write-text
-) ;define
+) ;define*
 
 (define (stored-credential)
   (car (pi-load-auth TMP-DIR))
@@ -102,8 +103,7 @@
     (check (pi-request-api-key copy) => "stub-access-token-2")
     (check (pi-cfg-ref cfg 'api-key) => "old-acc")
     (check (pi-cfg-ref copy 'api-key) => "old-acc")
-    ;; 刷新后 access 仅内存，盘上 access 仍为旧值；轮换后的 refresh token 落盘。
-    (check (pi-credential-access (stored-credential)) => "old-acc")
+    (check (pi-credential-access (stored-credential)) => "stub-access-token-2")
     (check (pi-credential-refresh (stored-credential)) => "stub-refresh-token-2")
     ;; 后续读取不再触发刷新；再次强刷会使用轮换后的 refresh token。
     (check (pi-request-api-key cfg) => "stub-access-token-2")
@@ -124,7 +124,8 @@
         ) ;
     (check (pi-request-api-key cfg) => "old-acc")
     (check (pi-credential-access (stored-credential)) => "old-acc")
-    ;; 上述快照未过期；用 store 的公开写入接口替换为过期凭据。
+    (write-auth! host "stub-refresh-token" -1000)
+    ;; 锁内会重读真实文件；内存快照也进入续期窗口。
     ((lambda (store)
        (pi-oauth-store-clear! store)
        (pi-oauth-store-load! store
@@ -141,8 +142,11 @@
      ) ;lambda
      (pi-cfg-ref cfg 'oauth-store)
     ) ;
-    (check (pi-request-api-key cfg) => "stub-access-token-2")
-    (check (pi-credential-access (stored-credential)) => "old-acc")
+    (parameterize
+      ((%kimi-http (lambda args (cons 200 "{\"data\":[]}"))))
+      (check (pi-request-api-key cfg) => "stub-access-token-2")
+    ) ;parameterize
+    (check (pi-credential-access (stored-credential)) => "stub-access-token-2")
     ;; 过期刷新同样把轮换后的 refresh token 落盘。
     (check (pi-credential-refresh (stored-credential)) => "stub-refresh-token-2")
   ) ;let*

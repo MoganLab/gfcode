@@ -26,6 +26,7 @@
 
 (import (scheme base)
   (liii check)
+  (liii pi code config models-http-list kimi-coding)
   (liii string)
   (liii path)
   (liii tempfile)
@@ -78,20 +79,30 @@
        (tmp (make-temp-dir "gf-auth-oauth-test-" ""))
        (auth-file (path-join tmp "auth.json"))
       ) ;
-  (let ((status #f))
+  (let ((status #f) (gets 0))
     (let ((out
             (with-output-to-string
               (lambda ()
                 (set! status
-                  (pi-auth-login-oauth "kimi-coding"
-                    tmp
-                    (list (cons "KIMI_CODE_OAUTH_HOST" host))
-                  ) ;pi-auth-login-oauth
+                  (parameterize
+                    ((%kimi-http (lambda (url key)
+                                   (check key => "stub-access-token")
+                                   (set! gets (+ gets 1))
+                                   (cons 200 "{\"data\":[]}")
+                                 ) ;lambda
+                     ) ;%kimi-http
+                    ) ;
+                    (pi-auth-login-oauth "kimi-coding"
+                      tmp
+                      (list (cons "KIMI_CODE_OAUTH_HOST" host))
+                    ) ;pi-auth-login-oauth
+                  ) ;parameterize
                 ) ;set!
               ) ;lambda
             ) ;with-output-to-string
           ) ;out
          ) ;
+      (check gets => 1)
       (check status => 0)
       (check-true (string-contains? out "Open this URL to authorize:"))
     ) ;let
