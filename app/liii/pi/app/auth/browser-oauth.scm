@@ -4,6 +4,7 @@
   (import (scheme base)
     (scheme process-context)
     (liii pi code config model-catalog-sync)
+    (liii pi code config oauth gfcode-go-cn)
     (liii path)
     (liii subprocess)
     (liii sys)
@@ -135,22 +136,13 @@
       (process-wait child 2000)
       (process-close child)
     ) ;define
-    (define (store! dir site cred)
-      (pi-save-auth-oauth! "gfcode-go-cn"
-        (pi-credential-access cred)
-        (pi-credential-refresh cred)
-        (pi-credential-expires cred)
-        site
-        dir
-      ) ;pi-save-auth-oauth!
-    ) ;define
     (define*
       (pi-browser-oauth-login dir
         notify!
         cancelled?
         (open! web-browser-open)
         (exchange! pi-oauth-code-exchange)
-        (save! store!)
+        (save! %go-save!)
         (timeout-ms 180000)
         (sync! pi-sync-model-catalog!)
         (on-catalog (lambda (msg) #f))

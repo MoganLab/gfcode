@@ -35,6 +35,7 @@
     (liii pi ai auth oauth site)
     (liii pi ai providers registry)
     (liii pi code config)
+    (liii pi code config model-catalog-sync)
   ) ;import
   (begin
 
@@ -178,33 +179,44 @@
       (login-selector-state-method-provider-set! state provider)
       (set-ticket! state #f)
       (login-selector-state-list-set! state
-        (if (equal? provider "gfcode-go-cn")
+        (if (%catalog-kind provider)
           (begin
-            (set-ticket! state ((state-probe state)))
-            (%go-actions state #f)
+            (set-ticket! state ((state-probe state) provider (%catalog-kind provider)))
+            (%catalog-actions state #f)
           ) ;begin
           (%build-list state (%method-items state) "api_key")
         ) ;if
       ) ;login-selector-state-list-set!
     ) ;define
 
-    (define (%go-actions state ready?)
-      (%build-list state
-        (if ready?
-          '(((value . "oauth") (label . "OAuth"))
-            ((value . "sync") (label . "同步模型列表")))
-          '(((value . "oauth") (label . "OAuth")))
-        ) ;if
-        "oauth"
-      ) ;%build-list
+    (define (%catalog-actions state ready?)
+      (let* ((p (login-selector-state-method-provider state))
+             (items
+               (cond
+                ((memq 'browser-oauth (pi-provider-auth-methods p))
+                 '(((value . "oauth") (label . "OAuth")))
+                ) ;
+                ((pi-provider-oauth p) (%method-items state))
+                (else '(((value . "api_key") (label . "API Key"))))
+               ) ;cond
+             ) ;items
+            ) ;
+        (%build-list state
+          (append items
+            (if ready? '(((value . "sync") (label . "同步模型列表"))) '())
+          ) ;append
+          (cdr (assoc 'value (car items)))
+        ) ;%build-list
+      ) ;let*
     ) ;define
-    (define (%login-selector-ready! comp ticket)
+    (define (%login-selector-ready! comp provider kind ticket)
       (when (and comp (login-selector? comp))
         (let ((state (%state comp)))
           (when (and (equal? ticket (state-ticket state))
-                  (equal? "gfcode-go-cn" (login-selector-state-method-provider state))
+                  (eq? kind (%catalog-kind provider))
+                  (equal? provider (login-selector-state-method-provider state))
                 ) ;and
-            (login-selector-state-list-set! state (%go-actions state #t))
+            (login-selector-state-list-set! state (%catalog-actions state #t))
           ) ;when
         ) ;let
       ) ;when
@@ -232,11 +244,14 @@
                       (login-selector-state-method-provider state)
                       value
                      ) ;
-                     (cond ((memq 'browser-oauth (pi-provider-auth-methods value))
-                            (%enter-method-mode! state value)
-                           ) ;
-                           ((pi-provider-oauth value) (%enter-method-mode! state value))
-                           (else ((login-selector-state-on-select state) value))
+                     (cond
+                      ((or (%catalog-kind value)
+                         (memq 'browser-oauth (pi-provider-auth-methods value))
+                       ) ;or
+                       (%enter-method-mode! state value)
+                      ) ;
+                      ((pi-provider-oauth value) (%enter-method-mode! state value))
+                      (else ((login-selector-state-on-select state) value))
                      ) ;cond
                     ) ;if
                   ) ;let
@@ -331,15 +346,16 @@
       ) ;let
     ) ;define
 
-    (define* (make-login-selector on-select
-               on-cancel
-               (current #f)
-               (config-dir #f)
-               (providers #f)
-               (on-select-method #f)
-               (probe (lambda () #f))
-               (initial-method #f)
-             ) ;make-login-selector
+    (define*
+      (make-login-selector on-select
+        on-cancel
+        (current #f)
+        (config-dir #f)
+        (providers #f)
+        (on-select-method #f)
+        (probe (lambda (provider kind) #f))
+        (initial-method #f)
+      ) ;make-login-selector
       (let* ((actual-cfg-dir (or config-dir (gf-get-config-dir)))
              (actual-providers (or providers PI_SUPPORTED_PROVIDERS))
              ;; 未注入二级回调时退化：两种方式都走 on-select（旧行为可用）
