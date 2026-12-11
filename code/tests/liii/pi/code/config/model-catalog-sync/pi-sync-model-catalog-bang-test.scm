@@ -62,7 +62,10 @@
         ) ;lambda
         (lambda () "first")
         (lambda (key) (set! refreshes (+ refreshes 1)) refreshed)
-        (lambda (d models) (set! writes (+ writes 1)) (pi-write-model-files! d models))
+        (lambda (d models)
+          (set! writes (+ writes 1))
+          (pi-write-model-files! d models :complete? #t)
+        ) ;lambda
         (lambda () identity)
       ) ;pi-sync-model-catalog!
     ) ;define
@@ -130,12 +133,12 @@
         ) ;list
       ) ;append
     ) ;for-each
+    (check-true (path-exists? (path-join dir "models/gfcode-go-cn/team/模型.json"))
+    ) ;check-true
     (set! gets 0)
     (sync '(200) (batch "") #f #f)
-    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/v2/model:fast") "name")
-      =>
-      "模型"
-    ) ;check
+    (check-false (path-exists? (path-join dir "models/gfcode-go-cn/team")))
+    (check-true (path-exists? (path-join dir "models/gfcode-go-cn")))
   ) ;lambda
 ) ;with-temp-dir
 

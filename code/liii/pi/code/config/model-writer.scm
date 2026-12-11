@@ -68,28 +68,39 @@
         ) ;let
       ) ;and
     ) ;define
-    (define (%file-id p rel)
+    (define (%file-id p rel complete?)
       (let ((obj (string->json (path-read-text p))))
         (unless (json-object? obj)
           (%reject "invalid model file")
         ) ;unless
         (if (json-contains-key? obj "id")
           (json-ref obj "id")
-          (string-remove-suffix rel ".json")
+          (if complete? 'other (string-remove-suffix rel ".json"))
         ) ;if
       ) ;let
     ) ;define
-    (define (%scan root prefix)
+    (define (%scan root prefix complete?)
       (apply append
         (map
           (lambda (name)
             (let* ((rel (string-append prefix name)) (p (%join root rel)) (st (path-stat p)))
               (cond
                ((path-stat-dir? st)
-                (cons (cons rel 'directory) (%scan root (string-append rel "/")))
+                (cons (cons rel 'directory) (%scan root (string-append rel "/") complete?))
                ) ;
-               ((not (path-stat-file? st)) (%reject "non-regular model entry"))
-               ((string-ends? rel ".json") (list (cons rel (%file-id p rel))))
+               ((not (path-stat-file? st))
+                (if complete? (list (cons rel 'other)) (%reject "non-regular model entry"))
+               ) ;
+               ((string-ends? rel ".json")
+                (list
+                  (cons rel
+                    (if complete?
+                      (catch #t (lambda () (%file-id p rel #t)) (lambda args 'other))
+                      (%file-id p rel #f)
+                    ) ;if
+                  ) ;cons
+                ) ;list
+               ) ;
                (else (list (cons rel 'other)))
               ) ;cond
             ) ;let*
@@ -118,10 +129,10 @@
         ) ;filter
       ) ;map
     ) ;define
-    (define (%plans dir models)
+    (define (%plans dir models complete?)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base "gfcode-go-cn"))
-             (entries (if root (%scan root "") '()))
+             (entries (if root (%scan root "" complete?) '()))
              (names entries)
              (seen '())
             ) ;
@@ -186,10 +197,44 @@
         ) ;for-each
       ) ;let
     ) ;define
+    ;; %scan lists each directory before its children. Re-read in reverse order.
+    (define (%prune! dir ids clean!)
+      (let* ((base (%existing-dir dir "models"))
+             (root (%existing-dir base "gfcode-go-cn"))
+             (entries (if root (%scan root "" #t) '()))
+            ) ;
+        (for-each
+          (lambda (e)
+            (when
+              (and (string? (cdr e)) (not (string-null? (cdr e))) (not (member (cdr e) ids)))
+              (unless (clean! (%join root (car e)))
+                (error "cleanup failed")
+              ) ;unless
+            ) ;when
+          ) ;lambda
+          entries
+        ) ;for-each
+        (for-each
+          (lambda (e)
+            (when (eq? 'directory (cdr e))
+              (let ((p (%join root (car e))))
+                (when (null? (%entries p))
+                  (unless (rmdir p)
+                    (error "directory cleanup failed")
+                  ) ;unless
+                ) ;when
+              ) ;let
+            ) ;when
+          ) ;lambda
+          (reverse entries)
+        ) ;for-each
+      ) ;let*
+    ) ;define
     (define* (pi-write-model-files! config-dir
                models
                (replace! g_rename)
                (clean! delete-file)
+               (complete? #f)
              ) ;pi-write-model-files!
       (unless (vector? models)
         (%reject "expected model array")
@@ -198,7 +243,7 @@
                (if (zero? (vector-length models))
                  '()
                  (catch #t
-                   (lambda () (%plans config-dir (vector->list models)))
+                   (lambda () (%plans config-dir (vector->list models) complete?))
                    (lambda args (%reject "model file preflight failed"))
                  ) ;catch
                ) ;if
@@ -208,7 +253,17 @@
         (let loop
           ((todo plans) (done '()))
           (if (null? todo)
-            `((completed . ,(reverse done)) (failed . #f))
+            (let ((failed
+                    (and complete?
+                      (catch #t
+                        (lambda () (%prune! config-dir done clean!) #f)
+                        (lambda args 'cleanup)
+                      ) ;catch
+                    ) ;and
+                  ) ;failed
+                 ) ;
+              `((completed . ,(reverse done)) (failed . ,failed))
+            ) ;let
             (let* ((plan (car todo))
                    (id (car plan))
                    (ok (catch #t (lambda () (%commit root plan replace! clean!) #t) (lambda args #f))

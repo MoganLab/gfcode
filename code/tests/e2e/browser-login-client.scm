@@ -12,11 +12,36 @@
   (liii pi app interactive state)
   (liii pi app interactive app-login)
   (liii pi ai auth)
+  (liii pi ai config runtime)
+  (liii pi code config oauth-hook)
+  (liii path)
 ) ;import
 
 (define action (car (reverse (argv))))
 (cond ((string-starts? action "http://127.0.0.1:")
        (http-ok? (http-get action :timeout 5))
+      ) ;
+      ((member action '("waiter-a" "waiter-b"))
+       (let* ((dir (getenv "GF_CONFIG_DIR"))
+              (cfg
+                (pi-sync-oauth-refresh-hook `((provider . "gfcode-go-cn")
+                                              (config-dir . ,dir)))
+              ) ;cfg
+             ) ;
+         (path-write-text (path-join dir action) "ready")
+         (let loop
+           ((n 200))
+           (cond
+            ((path-exists? (path-join dir "go"))
+             (unless (equal? ((pi-cfg-ref cfg 'request-oauth-key) cfg) "fixture-access-1")
+               (error "unexpected key")
+             ) ;unless
+            ) ;
+            ((zero? n) (error "waiter timed out"))
+            (else (sleep 0.05) (loop (- n 1)))
+           ) ;cond
+         ) ;let
+       ) ;let*
       ) ;
       ((equal? action "read")
        (unless
@@ -30,7 +55,7 @@
          (error "TUI credential not readable")
        ) ;unless
       ) ;
-      ((equal? action "manual")
+      ((member action '("reload" "manual"))
        (let* ((dir (getenv "GF_CONFIG_DIR"))
               (events (make-chan 4))
               (cfg (list (cons 'config-dir dir)))
@@ -40,14 +65,21 @@
            (pi-worker-handle-job x parsed cfg (vector #f) events #f)
            (chan-try-recv! events #f)
          ) ;define
-         (unless (equal? (job (list 'catalog_probe dir "test")) '(catalog_ready "test"))
-           (error "probe failed")
-         ) ;unless
-         (unless (equal? (job (list 'catalog_sync dir))
-                   (list 'catalog_done dir "Model catalog synchronized")
-                 ) ;equal?
-           (error "manual sync failed")
-         ) ;unless
+         (if (equal? action "reload")
+           (unless (equal? (job (list 'reload_models dir)) (list 'models_updated dir))
+             (error "reload failed")
+           ) ;unless
+           (begin
+             (unless (equal? (job (list 'catalog_probe dir "test")) '(catalog_ready "test"))
+               (error "probe failed")
+             ) ;unless
+             (unless (equal? (job (list 'catalog_sync dir))
+                       (list 'catalog_done dir "Model catalog synchronized")
+                     ) ;equal?
+               (error "manual sync failed")
+             ) ;unless
+           ) ;begin
+         ) ;if
        ) ;let*
       ) ;
       ((equal? action "tui")

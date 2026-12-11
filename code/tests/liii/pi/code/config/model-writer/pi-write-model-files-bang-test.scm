@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (pi-write-model-files! config-dir models [replace! clean!])
+;; (pi-write-model-files! config-dir models [replace! clean! complete?])
 ;;
 ;; 参数
 ;; ----
@@ -11,6 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
+;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录。
 ;; 返回 completed、failed；预检失败抛 model-write-error，不修改任何文件。
 (import (scheme base)
   (scheme file)
@@ -132,6 +133,86 @@
       =>
       "Renamed"
     ) ;check
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define root (path-join dir "models/gfcode-go-cn"))
+    (define stale (path-join root "retired/old-name.json"))
+    (define shared (path-join root "ns/wrong-name.json"))
+    (define keep (path-join root "retired/.keep"))
+    (define foreign (path-join dir "models/other/model.json"))
+    (define config (path-join dir "models/gfcode-go-cn.json"))
+    (define unknown (path-join root "notes.json"))
+    (define (exists? p)
+      (path-exists? p)
+    ) ;define
+    (define (replace tmp target)
+      (check-true (exists? stale))
+      (path-write-text target (path-read-text tmp))
+      #t
+    ) ;define
+    (path-mkdir (path-parent stale) :parents #t)
+    (path-mkdir (path-parent foreign) :parents #t)
+    (path-mkdir (path-parent shared))
+    (for-each (lambda (p) (path-write-text p "{\"id\":\"NS/A\"}"))
+      (list shared stale foreign)
+    ) ;for-each
+    (path-write-text config "{}")
+    (path-write-text keep "")
+    (path-write-text unknown "not JSON")
+    (unless (os-windows?)
+      (let ((p
+              (process-spawn (list "ln"
+                               "-s"
+                               (path->string (path-parent foreign))
+                               (path->string (path-join root "outside"))
+                             ) ;list
+              ) ;process-spawn
+            ) ;p
+           ) ;
+        (check (process-wait p) => 0)
+        (process-close p)
+      ) ;let
+    ) ;unless
+    (pi-write-model-files! dir
+      (batch "ns/a" "ns/b")
+      :complete? #t
+      :replace!
+      (lambda (tmp target)
+        (and
+          (not (equal? target (path->string (path-join root "ns/b.json"))))
+          (replace tmp target)
+        ) ;and
+      ) ;lambda
+    ) ;pi-write-model-files!
+    (check-true (exists? stale))
+    (check-true (exists? shared))
+    (pi-write-model-files! dir (batch "ns/a") :complete? #t :replace! replace)
+    (check-false (exists? stale))
+    (check-false (exists? shared))
+    (check-true (exists? (path-join root "ns/a.json")))
+    (let ((r (pi-write-model-files! dir #() :complete? #t :clean! (lambda args #f))))
+      (check (cdr (assoc 'failed r)) => 'cleanup)
+    ) ;let
+    (pi-write-model-files! dir #() :complete? #t)
+    (check-false (exists? (path-join root "ns")))
+    (for-each (lambda (p) (check-true (exists? p)))
+      (list keep unknown foreign config root)
+    ) ;for-each
+    (check-false
+      (cdr
+        (assoc 'failed
+          (pi-write-model-files! dir
+            #()
+            :complete? #t
+            :clean!    (lambda args (error "unexpected deletion"))
+          ) ;pi-write-model-files!
+        ) ;assoc
+      ) ;cdr
+    ) ;check-false
+    (check-true (exists? keep))
   ) ;lambda
 ) ;with-temp-dir
 

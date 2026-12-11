@@ -134,10 +134,13 @@
       (and (equal? (field headers "content-type") "application/x-www-form-urlencoded")
         (if protocol?
           (protocol-form? f)
-          (and (equal? (field f "code") "test")
-            (equal? (field f "redirect_uri") redirect)
-            (equal? (pi-oauth-pkce-challenge (field f "code_verifier")) challenge)
-          ) ;and
+          (if (equal? (field f "grant_type") "refresh_token")
+            (equal? (field f "refresh_token") "fixture-refresh")
+            (and (equal? (field f "code") "test")
+              (equal? (field f "redirect_uri") redirect)
+              (equal? (pi-oauth-pkce-challenge (field f "code_verifier")) challenge)
+            ) ;and
+          ) ;if
         ) ;if
       ) ;and
       (error "invalid token request")
@@ -146,6 +149,10 @@
     (unless protocol?
       (path-write-text (path-join mode "count") (number->string count))
     ) ;unless
+    (when (and (not protocol?) (path-exists? (path-join mode "block-save")))
+      (path-unlink (path-join mode "auth.json"))
+      (path-mkdir (path-join mode "auth.json"))
+    ) ;when
     (json->string `(("access_token"
                      . ,(if protocol?
                           "access"
@@ -184,11 +191,18 @@
                      (path-read-text (path-join mode "scenario"))
                    ) ;and
          ) ;scenario
-         (status (cond ((equal? scenario "redirect") "302 Found\r\nLocation: /redirect-target")
-                       ((equal? mode "refresh-revoked") "400 Bad Request")
-                       ((equal? mode "refresh-unavailable") "503 Service Unavailable")
-                       (else "200 OK")
-                 ) ;cond
+         (status
+           (cond ((equal? scenario "redirect") "302 Found\r\nLocation: /redirect-target")
+                 ((equal? scenario "unauthorized") "401 Unauthorized")
+                 ((and (equal? target "/api/v1/oauth2/token")
+                    (path-exists? (path-join mode "reject-refresh"))
+                  ) ;and
+                  "400 Bad Request"
+                 ) ;
+                 ((equal? mode "refresh-revoked") "400 Bad Request")
+                 ((equal? mode "refresh-unavailable") "503 Service Unavailable")
+                 (else "200 OK")
+           ) ;cond
          ) ;status
          (body
            (cond
