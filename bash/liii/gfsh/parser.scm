@@ -720,10 +720,12 @@
             (cons 'env (map parse-word-or-string (cdr words)))
            ) ;
            (else
-             (let ((cmd-sym (string->symbol (token-val first-tok)))
+             (let ((cmd-head (parse-word-or-string first-tok))
                    (args (map parse-word-or-string (cdr words)))
                   ) ;
-               (cons cmd-sym args)
+               ;; 命令名位的 $()/`...` 命令替换同样展开为 sh-cmd 节点；
+               ;; 纯字面词仍转成 symbol，保持 (echo ...) 的既有 AST 约定。
+               (cons (if (string? cmd-head) (string->symbol cmd-head) cmd-head) args)
              ) ;let
            ) ;else
           ) ;cond
