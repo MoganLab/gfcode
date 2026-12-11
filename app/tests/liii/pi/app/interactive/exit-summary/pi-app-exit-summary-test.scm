@@ -22,6 +22,7 @@
   (liii string)
   (liii tui)
   (liii pi app interactive app)
+  (liii pi app interactive state)
   (liii pi app interactive exit-summary)
 ) ;import
 
@@ -68,6 +69,21 @@
            ) ;make-pi-app
       ) ;app
      ) ;
+  (check (pi-app-exit-summary app) => #f)
+) ;let
+
+;; 4. 启动后未发消息即退出：session-file 为 #f 时不再回退到 session-dir 内最新
+;;    会话文件，即使该目录存在含助手回合的历史会话，也返回 #f，避免误打印上一次
+;;    会话的摘要（worker 仅在首次处理消息时才回投 session_file）
+(let ((app (make-pi-app
+             :terminal     (make-virtual-terminal :width 80 :height 24)
+             :session-dir  "tests/fixtures"
+             :session-file #f
+             :handler      (lambda (a msg) #t)
+           ) ;make-pi-app
+      ) ;app
+     ) ;
+  (check (pi-app-session-file app) => #f)
   (check (pi-app-exit-summary app) => #f)
 ) ;let
 

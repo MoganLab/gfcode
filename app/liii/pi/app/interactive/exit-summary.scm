@@ -14,26 +14,21 @@
     (liii tui)
     (liii pi app interactive state)
     (liii pi code core session-stats)
-    (liii pi code core session-manager)
   ) ;import
   (begin
 
     ;; 计算退出摘要文本：返回一行式统计，或 #f（无会话文件 / 无助手回合）。
     ;;
-    ;; 会话文件取自 pi-app-session-file（--resume 启动或 /resume 切换后由
-    ;; make-pi-app / session_resumed 记录）；为 #f 时（新建/--continue 启动）
-    ;; 回退到 session-dir 内字典序最新的会话文件（与 worker --continue 同源）。
-    ;; --no-session 或无助手回合时返回 #f，避免噪声。任何异常都返回 #f。
+    ;; 会话文件取自 pi-app-session-file：--resume 启动或 /resume 切换后由
+    ;; make-pi-app / session_resumed 直接记录；新建/--continue 会话则由 worker
+    ;; 首次处理消息时惰性创建并回投 session_file 事件记录。因此仅当本轮确有
+    ;; 消息往来（worker 已回投路径）才输出摘要；启动后未发消息即退出时
+    ;; pi-app-session-file 仍为 #f，返回 #f 不打印，避免误用上一次会话。
+    ;; --no-session 或无助手回合时同样返回 #f。任何异常都返回 #f。
     (define (pi-app-exit-summary app)
       (catch #t
         (lambda ()
-          (let* ((stored (pi-app-session-file app))
-                 (sdir (pi-app-session-dir app))
-                 (file (or (and (string? stored) (file-exists? stored) stored)
-                         (and (string? sdir) (file-exists? sdir) (find-latest-session-file sdir))
-                       ) ;or
-                 ) ;file
-                ) ;
+          (let ((file (pi-app-session-file app)))
             (if (not (and (string? file) (file-exists? file)))
               #f
               (let ((stats (pi-get-session-stats file)))
@@ -44,7 +39,7 @@
                 ) ;if
               ) ;let
             ) ;if
-          ) ;let*
+          ) ;let
         ) ;lambda
         (lambda args #f)
       ) ;catch
