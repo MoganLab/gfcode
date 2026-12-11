@@ -429,4 +429,21 @@
 (check (bash->sh-stem "echo a}b}c") => '(echo "a}b}c"))
 (check (bash->sh-stem "echo @{u") => '(echo "@{u"))
 
+;; 4.14 `=` 结尾 WORD 与紧邻引号串合并为一个词：lexer 因 " 是 special-char
+;; 在 = 处断词拆成 WORD+STRING，parser 需还原为单个参数（与赋值 MSG="..." 同类），
+;; 否则 git 的 --pretty 值会被拆成独立参数。
+(check (bash->sh-stem "git show --pretty=\"%H%n%s%n%n%b\" b108326")
+  =>
+  '(git "show" "--pretty=%H%n%s%n%n%b" "b108326")
+) ;check
+(check (bash->sh-stem "git log --format=\"%h %s\" HEAD")
+  =>
+  '(git "log" "--format=%h %s" "HEAD")
+) ;check
+;; 引号串内有变量：合并后仍经 parse-word-elements 展开
+(check (bash->sh-stem "git show --pretty=\"$H\" b")
+  =>
+  '(git "show" (sh-concat "--pretty=" (sh-ref "H")) "b")
+) ;check
+
 (check-report)

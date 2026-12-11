@@ -700,28 +700,65 @@
       ) ;let-values
     ) ;define
 
+    ;; 合并以 = 结尾的 WORD 与其紧邻的 STRING/SQUOTE：bash 中
+    ;; --pretty="%H%n%s" 是一个词，lexer 因 " 是 special-char 在 = 处
+    ;; 断词拆成 WORD("--pretty=") + STRING("...")，此处还原为单个
+    ;; WORD，使参数位（含赋值前缀）与 bash 分词语义一致。
+    ;; $()/`...` 在词内已被 lexer 消费为单个 WORD，不进此合并。
+    ;; 连续多个引号串（--a="x""y"）与引号后跟字面（--a=""y）无法
+    ;; 与有空格的写法区分（lexer 不保留空白信息），仅合并首个紧邻引号串，
+    ;; 覆盖 --opt="value" 这一常见用法。
+    (define (merge-eq-quoted-words words)
+      (let loop
+        ((cur words) (acc '()))
+        (if (null? cur)
+          (reverse acc)
+          (let ((tok (car cur)))
+            (if
+              (and (eq? (token-type tok) 'WORD)
+                (let ((val (token-val tok)))
+                  (and (> (string-length val) 0)
+                    (char=? (string-ref val (- (string-length val) 1)) #\=)
+                  ) ;and
+                ) ;let
+                (not (null? (cdr cur)))
+                (memq (token-type (cadr cur)) '(STRING SQUOTE))
+              ) ;and
+              (loop (cddr cur)
+                (cons
+                  (list 'WORD (string-append (token-val tok) (token-val (cadr cur))))
+                  acc
+                ) ;cons
+              ) ;loop
+              (loop (cdr cur) (cons tok acc))
+            ) ;if
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (build-command-ast words)
       (if (null? words)
         '(noop)
-        (let ((first-tok (car words)))
+        (let* ((merged (merge-eq-quoted-words words)) (first-tok (car merged)))
           (cond
            ((eq? (token-type first-tok) 'EXPORT)
-            (let-values (((assigns rest) (collect-assignments (cdr words))))
+            (let-values (((assigns rest) (collect-assignments (cdr merged))))
               (unless (and (not (null? assigns)) (null? rest))
-                (error 'value-error "gfsh: export 后必须是 KEY=VALUE 赋值" words)
+                (error 'value-error "gfsh: export 后必须是 KEY=VALUE 赋值" merged)
               ) ;unless
               (assigns->stem assigns)
             ) ;let-values
            ) ;
            ((and (eq? (token-type first-tok) 'WORD) (assignment-str? (token-val first-tok)))
-            (build-assigns-or-env words)
+            (build-assigns-or-env merged)
            ) ;
            ((and (eq? (token-type first-tok) 'WORD) (string=? (token-val first-tok) "env"))
-            (cons 'env (map parse-word-or-string (cdr words)))
+            (cons 'env (map parse-word-or-string (cdr merged)))
            ) ;
            (else
              (let ((cmd-head (parse-word-or-string first-tok))
-                   (args (map parse-word-or-string (cdr words)))
+                   (args (map parse-word-or-string (cdr merged)))
                   ) ;
                ;; 命令名位的 $()/`...` 命令替换同样展开为 sh-cmd 节点；
                ;; 纯字面词仍转成 symbol，保持 (echo ...) 的既有 AST 约定。
@@ -729,7 +766,7 @@
              ) ;let
            ) ;else
           ) ;cond
-        ) ;let
+        ) ;let*
       ) ;if
     ) ;define
 
