@@ -15,7 +15,9 @@
 ;; 起止各一条。任何 I/O 异常静默忽略，绝不影响启动本身。
 
 (define-library (liii pi app cli startup-profile)
-  (export pi-startup-profile? pi-startup-phase pi-startup-timer)
+  (export pi-startup-profile? pi-startup-phase pi-startup-timer
+    with-pi-startup-report
+  ) ;export
   (import (scheme base)
     (scheme process-context)
     (scheme char)
@@ -26,13 +28,37 @@
   ) ;import
   (begin
 
-    (define (pi-startup-profile?)
-      (let ((v (get-environment-variable "PI_STARTUP_PROFILE")))
+    (define (%enabled? name)
+      (let ((v (get-environment-variable name)))
         (and (string? v)
           (member (string-downcase (string-trim-both v)) '("on" "1" "true" "yes"))
           #t
         ) ;and
       ) ;let
+    ) ;define
+
+    (define (pi-startup-profile?)
+      (%enabled? "PI_STARTUP_PROFILE")
+    ) ;define
+
+    ;; 每次 CLI 调用独立收集；退出（包括异常）后恢复上一层。
+    (define %record-phase (make-parameter #f))
+
+    (define (with-pi-startup-report run)
+      (if (%enabled? "PI_STARTUP_TIME")
+        (let ((rows '()))
+          (parameterize
+            ((%record-phase
+               (lambda (name ms)
+                 (set! rows (cons (string-append name ": " (number->string ms) " ms") rows))
+               ) ;lambda
+             ) ;%record-phase
+            ) ;
+            (run (lambda () (reverse rows)))
+          ) ;parameterize
+        ) ;let
+        (run #f)
+      ) ;if
     ) ;define
 
     ;; 启动剖析日志目录：与 pi-log-dir 同源（~/.gf/agent/logs）
@@ -80,20 +106,23 @@
 
     ;; 从现在计到调用回调时；未开启时不读取时钟。
     (define (pi-startup-timer name)
-      (and (pi-startup-profile?)
-        (let ((start (current-monotonic-millis)))
-          (lambda ()
-            (%startup-log-line
-              (string-append "[phase="
-                name
-                " ms="
-                (number->string (- (current-monotonic-millis) start))
-                "]"
-              ) ;string-append
-            ) ;%startup-log-line
-          ) ;lambda
-        ) ;let
-      ) ;and
+      (let ((file? (pi-startup-profile?)) (record (%record-phase)))
+        (and (or file? record)
+          (let ((start (current-monotonic-millis)))
+            (lambda ()
+              (let ((ms (- (current-monotonic-millis) start)))
+                (when record
+                  (record name ms)
+                ) ;when
+                (when file?
+                  (%startup-log-line (string-append "[phase=" name " ms=" (number->string ms) "]")
+                  ) ;%startup-log-line
+                ) ;when
+              ) ;let
+            ) ;lambda
+          ) ;let
+        ) ;and
+      ) ;let
     ) ;define
 
     ;; 阶段计时器：记录 thunk 的墙钟耗时（毫秒）并落盘。
@@ -102,7 +131,9 @@
       (let ((finish (pi-startup-timer name)))
         (if finish
           (begin
-            (%startup-log-line (string-append "[phase=" name " begin]"))
+            (when (pi-startup-profile?)
+              (%startup-log-line (string-append "[phase=" name " begin]"))
+            ) ;when
             (let ((result (thunk)))
               (finish)
               result

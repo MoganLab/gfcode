@@ -37,6 +37,7 @@
     (liii pi code config settings)
     (liii pi ai log)
     (liii pi app cli startup-profile)
+    (only (liii pi app interactive app-events) pi-app-add-status-message!)
   ) ;import
   (export main display-pi-help read-all-stdin run-goldpi run-pi)
   (begin
@@ -229,7 +230,21 @@
         ) ;when
         ;; 扩展通知的 arm 在 worker 会话内进行（pi-tui-agent-worker 体内）：
         ;; go 起的 worker 是独立 s7 会话，主线程 arm 的全局槽位对 worker 不可见
-        (pi-app-run app initial-msg rest-msgs :on-first-frame on-first-frame)
+        (pi-app-run app
+          initial-msg
+          rest-msgs
+          :on-first-frame
+          (and on-first-frame
+            (lambda ()
+              (let ((rows (on-first-frame)))
+                (when rows
+                  (for-each (lambda (line) (pi-app-add-status-message! app line)) rows)
+                  (pi-app-render! app)
+                ) ;when
+              ) ;let
+            ) ;lambda
+          ) ;and
+        ) ;pi-app-run
         0
       ) ;let*
     ) ;define
@@ -397,10 +412,16 @@
     ) ;define
 
     (define (%start-pi args)
-      (let ((on-first-frame (pi-startup-timer "time-to-first-frame")))
-        (pi-startup-phase "load-extensions" %ensure-extensions-loaded!)
-        (%run-pi-main (parse-pi-args args) on-first-frame)
-      ) ;let
+      (with-pi-startup-report
+        (lambda (report)
+          (let ((finish (pi-startup-timer "time-to-first-frame")))
+            (pi-startup-phase "load-extensions" %ensure-extensions-loaded!)
+            (%run-pi-main (parse-pi-args args)
+              (and finish (lambda () (finish) (and report (report))))
+            ) ;%run-pi-main
+          ) ;let
+        ) ;lambda
+      ) ;with-pi-startup-report
     ) ;define
 
     ;; gf pi config：ranger 风格三列配置 TUI。

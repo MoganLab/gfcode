@@ -54,7 +54,9 @@ The `write` and `edit` tools cannot target the original workspace. On Windows, b
 
 ### Diagnose slow TUI startup
 
-No startup profile is written by default. To profile one launch in Bash or Zsh, run:
+To see timings without writing a startup log, set `export PI_STARTUP_TIME=on` in Bash or Zsh and run `gf pi`. Once the first frame is drawn, the TUI shows `phase: N ms` for each stage and `time-to-first-frame`. Use `unset PI_STARTUP_TIME` to hide the report.
+
+File logging is independent and off by default. Enable it alongside the display or on its own:
 
 ```bash
 PI_STARTUP_PROFILE=on gf pi

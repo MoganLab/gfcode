@@ -6,7 +6,7 @@
     pi-app-add-assistant-text! pi-app-add-retry-message! pi-app-drain-queue!
     pi-app-poll-events! %pi-app-job-payload pi-app-queue-steering!
     pi-app-queue-follow-up! pi-app-remove-pending-message!
-    pi-app-restore-queues!
+    pi-app-restore-queues! pi-app-add-status-message!
   ) ;export
   (import (scheme base)
     (scheme write)

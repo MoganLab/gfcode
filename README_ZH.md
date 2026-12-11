@@ -54,7 +54,9 @@ gf help | grep pi
 
 ### 排查 TUI 启动慢
 
-默认不写启动剖析日志。要临时诊断一次启动，在 Bash 或 Zsh 中运行：
+平时只想看耗时：在 Bash 或 Zsh 中设置 `export PI_STARTUP_TIME=on`，再运行 `gf pi`。首帧绘制完成后，TUI 会按 `阶段: N ms` 显示各阶段和 `time-to-first-frame`，不会因此写启动剖析日志。用 `unset PI_STARTUP_TIME` 关闭显示。
+
+落盘由独立开关控制，默认关闭。需要时可与显示开关同时使用，也可只记录文件：
 
 ```bash
 PI_STARTUP_PROFILE=on gf pi
