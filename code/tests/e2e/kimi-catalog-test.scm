@@ -1,0 +1,229 @@
+;; kimi-catalog
+;; 本地凭据探测不依赖当前聊天模型或进程中的 Key。
+;; 语法
+;; ----
+;; gf test code/tests/e2e/kimi-catalog-test.scm
+;; 参数
+;; ----
+;; 无；只读写临时凭据文件。
+;; 返回值
+;; ----
+;; 只对已存的凭据类型返回真。
+(import (scheme base)
+  (liii tempfile)
+  (liii time)
+  (liii subprocess)
+  (liii string)
+  (liii path)
+  (liii check)
+  (liii json)
+  (liii pi ai thinking)
+  (liii pi code config user-models)
+  (liii pi code config models-http-list kimi-coding)
+  (liii pi code config model-catalog-sync)
+) ;import
+(load (if (file-exists? "tests/e2e/oauth-site-support.scm")
+        "tests/e2e/oauth-site-support.scm"
+        "code/tests/e2e/oauth-site-support.scm"
+      ) ;if
+) ;load
+(check-set-mode! 'report-failed)
+(with-temp-dir
+  (lambda (dir)
+    (define provider "kimi-coding")
+    (define (ready? kind)
+      (%catalog-ready? dir provider kind)
+    ) ;define
+    (define (save! entry)
+      (path-write-text (path-join dir "auth.json")
+        (string-append "{\"kimi-coding\":" entry "}")
+      ) ;path-write-text
+    ) ;define
+    (define calls 0)
+    (define (sync kind key body)
+      (parameterize
+        ((%kimi-http (lambda (url actual)
+                       (set! calls (+ calls 1))
+                       (check actual => key)
+                       (check url => "https://api.kimi.com/coding/v1/models")
+                       (cons 200 body)
+                     ) ;lambda
+         ) ;%kimi-http
+        ) ;
+        (%sync-provider! dir '() provider kind)
+      ) ;parameterize
+    ) ;define
+    (define row
+      "{\"data\":[{\"id\":\"team/a\",\"limit\":{\"context\":8192},\"reasoning\":{\"type\":\"only\",\"effort\":{\"valid\":[\"high\"]}},\"baseUrl\":\"untrusted\"}]}"
+    ) ;define
+    (define file (path-join dir "models/kimi-coding/team/a.json"))
+    (check-catch 'catalog-error (sync 'api-key "" row))
+    (check calls => 0)
+    (check-false (ready? 'oauth))
+    (check-false (ready? 'api-key))
+    (save! "{\"type\":\"api_key\",\"key\":\"fixture-stored\"}")
+    (check-true (ready? 'api-key))
+    (path-mkdir (path-parent file) :parents #t)
+    (path-write-text file "{\"baseUrl\":\"local\"}")
+    (sync 'api-key "fixture-stored" row)
+    (let ((m (car (pi-user-provider-models dir provider))))
+      (check (json-ref m "id") => "team/a")
+      (check (json-ref m "baseUrl") => "local")
+      (check (pi-model-thinking-levels m) => '("high"))
+    ) ;let
+    (for-each
+      (lambda (type valid expected)
+        (sync 'api-key
+          "fixture-stored"
+          (string-append "{\"data\":[{\"id\":\"team/a\",\"limit\":{\"context\":1},\"reasoning\":{\"type\":\""
+            type "\",\"effort\":{\"valid\":[\"" valid "\"]}}}]}"
+          ) ;string-append
+        ) ;sync
+        (check (pi-model-thinking-levels (car (pi-user-provider-models dir provider)))
+          =>
+          expected
+        ) ;check
+      ) ;lambda
+      '("both" "none" "only")
+      '("medium" "high" "unknown")
+      '(("off" "medium") ("off") ())
+    ) ;for-each
+    (check-catch 'catalog-error
+      (sync 'api-key "fixture-stored" "{\"data\":[],\"has_more\":true}")
+    ) ;check-catch
+    (check-catch 'catalog-error
+      (sync 'api-key "fixture-stored" "{\"data\":[{\"id\":\"bad\"}]}")
+    ) ;check-catch
+    (let ((stamp (%catalog-stamp dir provider)))
+      (save! "{\"type\":\"api_key\",\"key\":\"replaced\"}")
+      (check-catch 'catalog-error (%sync-provider! dir '() provider 'api-key stamp))
+    ) ;let
+    (check-false (ready? 'oauth))
+    (save! "{\"type\":\"oauth\",\"access\":\"fixture-access\",\"refresh\":\"fixture-refresh\",\"expires\":9999999999999}"
+    ) ;save!
+    (check-true (ready? 'oauth))
+    (let ((bad (path-join (path-parent file) "bad.json")))
+      (path-write-text bad "bad")
+      (check-catch 'catalog-error (sync 'oauth "fixture-access" "{\"data\":[]}"))
+      (check-true (path-exists? file))
+      (path-unlink bad)
+    ) ;let
+    (let ((duplicate (path-join (path-parent file) "duplicate.json")))
+      (path-write-text duplicate "{\"id\":\"team/a\"}")
+      (check-catch 'catalog-error (sync 'oauth "fixture-access" "{\"data\":[]}"))
+      (check-true (path-exists? file))
+      (path-unlink duplicate)
+    ) ;let
+    (sync 'oauth "fixture-access" "{\"data\":[]}")
+    (check-false (path-exists? file))
+    (check calls => 9)
+    (check-false (ready? 'api-key))
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define count-path (path->string (path-join dir "token-posts")))
+    (define stub
+      (if (file-exists? "tests/stub_kimi_oauth_server.py")
+        "tests/stub_kimi_oauth_server.py"
+        "code/tests/stub_kimi_oauth_server.py"
+      ) ;if
+    ) ;define
+    (define proc
+      (process-spawn (list "python3" stub "refresh-ok" count-path) :stdout 'pipe)
+    ) ;define
+    (define host
+      (string-append "http://127.0.0.1:"
+        (string-trim-both (substring (process-read-line proc) 5))
+      ) ;string-append
+    ) ;define
+    (define auth (path-join dir "auth.json"))
+    (define* (oauth! (expiry "9999999999999"))
+      (path-write-text auth
+        (string-append "{\"kimi-coding\":{\"type\":\"oauth\",\"access\":\"old\",\"refresh\":\"r\",\"expires\":"
+          expiry ",\"region\":\"" host "\"}}"
+        ) ;string-append
+      ) ;path-write-text
+    ) ;define*
+    (define (key!)
+      (path-write-text auth
+        "{\"kimi-coding\":{\"type\":\"api_key\",\"key\":\"local\"}}"
+      ) ;path-write-text
+    ) ;define
+    (define (sync kind send)
+      (parameterize ((%kimi-http send))
+        (%sync-provider! dir '() "kimi-coding" kind)
+      ) ;parameterize
+    ) ;define
+    (dynamic-wind (lambda () #f)
+      (lambda ()
+        (key!)
+        (check-catch 'catalog-error (sync 'api-key (lambda args (cons 401 ""))))
+        (oauth!)
+        (check-catch 'catalog-error (sync 'oauth (lambda args (cons 403 ""))))
+        (check-catch 'catalog-error (sync 'oauth (lambda args (key!) (cons 401 ""))))
+        (check-false (file-exists? count-path))
+        (oauth!)
+        (let ((gets 0))
+          (sync 'oauth
+            (lambda (url token)
+              (set! gets (+ gets 1))
+              (if (= gets 1)
+                (cons 401 "")
+                (begin
+                  (check token => "stub-access-token-2")
+                  (cons 200 "{\"data\":[]}")
+                ) ;begin
+              ) ;if
+            ) ;lambda
+          ) ;sync
+          (check gets => 2)
+        ) ;let
+        (check (path-read-text count-path) => "POST\n")
+        (oauth! "1")
+        (let ((children
+                (map
+                  (lambda (id)
+                    (process-spawn (list (executable) (fixture "kimi-renew-client.scm") dir id)
+                      :cwd test-root
+                    ) ;process-spawn
+                  ) ;lambda
+                  '("a" "b")
+                ) ;map
+              ) ;children
+             ) ;
+          (dynamic-wind (lambda () #f)
+            (lambda ()
+              (let loop
+                ((n 500))
+                (unless (and (path-exists? (path-join dir "ready-a"))
+                          (path-exists? (path-join dir "ready-b"))
+                        ) ;and
+                  (when (zero? n)
+                    (error "Child did not reach refresh barrier")
+                  ) ;when
+                  (sleep 0.02)
+                  (loop (- n 1))
+                ) ;unless
+              ) ;let
+              (path-write-text (path-join dir "go") "1")
+              (for-each (lambda (p) (check (process-wait p 10000) => 0)) children)
+              (check (path-read-text count-path) => "POST\nPOST\n")
+              (check (equal? (path-exists? (path-join dir "get-a"))
+                       (path-exists? (path-join dir "get-b"))
+                     ) ;equal?
+                =>
+                #f
+              ) ;check
+            ) ;lambda
+            (lambda () (for-each stop-child children))
+          ) ;dynamic-wind
+        ) ;let
+      ) ;lambda
+      (lambda () (process-kill proc) (process-close proc))
+    ) ;dynamic-wind
+  ) ;lambda
+) ;with-temp-dir
+
+(check-report)

@@ -35,6 +35,7 @@
   (liii pi app interactive state)
   (liii pi app interactive app)
   (liii pi app interactive app-login)
+  (only (liii pi app interactive kimi-login-attempt) %cancel-attempt!)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -61,7 +62,16 @@
   (path-mkdir (path-join tmp "models") :parents #t :exist-ok #t)
   (path-write-text (path-join tmp "models" "providers.json") "[\"google\"]\n")
   (pi-app-handle-oauth-done! app
-    (list 'kimi_oauth_done "kimi-coding" "acc-tok" "ref-tok" 1893456000000 #f #f #f)
+    (list 'kimi_oauth_done
+      "kimi-coding"
+      "acc-tok"
+      "ref-tok"
+      1893456000000
+      #f
+      #f
+      #f
+      (%begin-kimi-attempt! app tmp (make-chan 1))
+    ) ;list
   ) ;pi-app-handle-oauth-done!
   (check-false (pi-app-active-selector app))
   (let ((creds (pi-load-auth tmp)))
@@ -79,7 +89,8 @@
   ) ;check-true
   ;; reload_models 任务已入队
   (let ((job (chan-recv! (pi-app-jobs-chan app) 1000 'none)))
-    (check (and (pair? job) (car job)) => 'reload_models)
+    (check (and (pair? job) (car job)) => 'catalog_sync)
+    (check (cadddr job) => 'oauth)
   ) ;let
   (if saved-env (putenv "GF_CONFIG_DIR" saved-env) (unsetenv "GF_CONFIG_DIR"))
   (path-unlink (path (path-join tmp "auth.json")))
@@ -95,7 +106,16 @@
       ) ;
   (putenv "GF_CONFIG_DIR" tmp)
   (pi-app-handle-oauth-done! app
-    (list 'kimi_oauth_done "kimi-coding" #f #f #f #f 'kimi-oauth-error "denied")
+    (list 'kimi_oauth_done
+      "kimi-coding"
+      #f
+      #f
+      #f
+      #f
+      'kimi-oauth-error
+      "denied"
+      (%begin-kimi-attempt! app tmp (make-chan 1))
+    ) ;list
   ) ;pi-app-handle-oauth-done!
   (check-false (pi-app-active-selector app))
   (check-true (any (lambda (l) (string-contains? l "OAuth login failed")) (chat-lines app))
@@ -121,5 +141,27 @@
   (check-false (any (lambda (l) (string-contains? l "OAuth login failed")) (chat-lines app))
   ) ;check-false
 ) ;let
+
+(with-temp-dir
+  (lambda (dir)
+    (let* ((app (make-test-app))
+           (cancel (make-chan 1))
+           (old (%begin-kimi-attempt! app dir cancel))
+           (next (%begin-kimi-attempt! app dir (make-chan 1)))
+          ) ;
+      (define (late id)
+        (pi-app-handle-oauth-done! app
+          (list 'kimi_oauth_done "kimi-coding" "old" "refresh" 9999999999999 #f #f #f id)
+        ) ;pi-app-handle-oauth-done!
+      ) ;define
+      (check (chan-try-recv! cancel #f) => 'cancel)
+      (late old)
+      (%cancel-attempt! app)
+      (late next)
+      (check-false (path-exists? (path-join dir "auth.json")))
+      (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+    ) ;let*
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

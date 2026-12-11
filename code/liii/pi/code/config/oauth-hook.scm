@@ -15,6 +15,9 @@
     (liii pi code config oauth oauth-public credential)
     (liii pi code config oauth oauth-public refresh)
     (liii pi code config oauth gfcode-go-cn)
+    (liii pi code config oauth kimi-coding)
+    (liii pi code config models-http-list kimi-coding)
+    (liii json)
     (liii pi code config catalog-commit)
     (liii pi ai config credential)
     (liii pi ai auth oauth resolve)
@@ -53,6 +56,33 @@
         (and notify? (lambda (key) (sync-after-refresh cfg store env dir key)))
         rejected-key
       ) ;%refresh-for-request
+    ) ;define
+    (define (kimi-key cfg store env dir notify? rejected)
+      (define (completed key)
+        (let* ((entry (%kimi-disk dir))
+               (notify (pi-cfg-ref cfg 'catalog-updated))
+               (msg
+                 (catch #t
+                   (lambda ()
+                     (unless (equal? key (json-ref entry "access"))
+                       (error "Login changed")
+                     ) ;unless
+                     (if
+                       (cdr (assoc 'failed (%kimi-sync! dir cfg 'oauth (%kimi-stamp entry))))
+                       "Model catalog partly updated; retry sync"
+                       "Model catalog synchronized"
+                     ) ;if
+                   ) ;lambda
+                   (lambda args "Model catalog update failed; retry sync")
+                 ) ;catch
+               ) ;msg
+              ) ;
+          (when notify
+            (notify dir msg "kimi-coding")
+          ) ;when
+        ) ;let*
+      ) ;define
+      (%kimi-refresh store dir env rejected (and notify? (not rejected) completed) #f)
     ) ;define
     (define (sync-after-refresh cfg store env dir renewed)
       (define (retry key)
@@ -100,7 +130,10 @@
                 access
                 (if (equal? p "gfcode-go-cn")
                   (go-key cfg store captured-env captured-dir notify? #f)
-                  (rotate! store cred captured-env captured-dir)
+                  (if (equal? p "kimi-coding")
+                    (kimi-key cfg store captured-env captured-dir notify? #f)
+                    (rotate! store cred captured-env captured-dir)
+                  ) ;if
                 ) ;if
               ) ;if
             ) ;let
@@ -119,7 +152,10 @@
           (and (%go-usable? cred captured-dir)
             (if (equal? p "gfcode-go-cn")
               (go-key cfg store captured-env captured-dir notify? current-key)
-              (rotate! store cred captured-env captured-dir)
+              (if (equal? p "kimi-coding")
+                (kimi-key cfg store captured-env captured-dir #f current-key)
+                (rotate! store cred captured-env captured-dir)
+              ) ;if
             ) ;if
           ) ;and
         ) ;let*

@@ -39,8 +39,8 @@
   (check (pair? models) => #t)
   (check (cdr (assoc "id" first)) => "k3.1-pro")
   (check (cdr (assoc "enabled" first)) => #t)
-  ;; 白名单外的内置模型以 enabled #f 出现在后面
-  (check (cdr (assoc "enabled" (list-ref models 1))) => #f)
+  ;; 文件目录是候选全集，不能将仅内置的下架项追加到灰显列表。
+  (check (length models) => 1)
 ) ;let*
 
 ;; 含斜杠 id 的模型文件位于子目录（models/<p>/<org>/<model>.json）：

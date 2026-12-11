@@ -1,8 +1,10 @@
 (define-library (liii pi code config models-http-list models-public sync)
-  (export %sync! %context %key-context)
+  (export %provider-key-context %sync! %context %key-context)
   (import (scheme base)
     (only (srfi srfi-1) delete-duplicates)
     (liii json)
+    (scheme process-context)
+    (scheme file)
     (liii list)
     (liii time)
     (liii path)
@@ -10,6 +12,22 @@
     (liii subprocess)
   ) ;import
   (begin
+    (define (%provider-key-context dir provider env-name . valid)
+      (%key-context (lambda () (and env-name (get-environment-variable env-name)))
+        (lambda ()
+          (let* ((p (path->string (path-join dir "auth.json")))
+                 (auth (and (file-exists? p) (string->json (path-read-text p))))
+                 (entry (and auth (json-contains-key? auth provider) (json-ref auth provider)))
+                ) ;
+            (and (or (null? valid) ((car valid)))
+              (json-object? entry)
+              (equal? (json-ref-string entry "type" "") "api_key")
+              (json-ref-string entry "key" "")
+            ) ;and
+          ) ;let*
+        ) ;lambda
+      ) ;%key-context
+    ) ;define
     (define limit 4194304)
     (define (reject msg)
       (error 'catalog-error msg)
@@ -72,13 +90,16 @@
         ) ;dynamic-wind
       ) ;let*
     ) ;define
-    (define (report-error status)
-      (reject (case status
-               ((401) "Please sign in again")
-               ((403) "No permission to read catalog")
-               ((404) "Model catalog endpoint not deployed")
-               (else "Catalog unavailable; retry later")
-              ) ;case
+    (define (report-error status kind)
+      (reject
+        (case status
+         ((401)
+          (if (eq? kind 'api-key) "Check the saved API key" "Please sign in again")
+         ) ;
+         ((403) "No permission to read catalog")
+         ((404) "Model catalog endpoint not deployed")
+         (else "Catalog unavailable; retry later")
+        ) ;case
       ) ;reject
     ) ;define
     (define (locked dir thunk)
@@ -168,7 +189,7 @@
                    ) ;response
                   ) ;
               (unless (= 200 (car response))
-                (report-error (car response))
+                (report-error (car response) (kind-of ctx))
               ) ;unless
               (require!
                 (<= (bytevector-length (string->utf8 (cdr response))) limit)

@@ -74,9 +74,15 @@
                 (lambda () (%poll-one-injected steering-chan event-chan))
               ) ;cons
           (cons 'catalog-updated
-            (lambda (dir msg)
+            (lambda (dir msg . actual)
               (pi-tui-send-event! event-chan
-                (list 'catalog_done dir msg (pi-cfg-ref cfg 'provider) 'oauth (uuid4))
+                (list 'catalog_done
+                  dir
+                  msg
+                  (if (pair? actual) (car actual) "gfcode-go-cn")
+                  'oauth
+                  (uuid4)
+                ) ;list
               ) ;pi-tui-send-event!
             ) ;lambda
           ) ;cons
@@ -212,10 +218,10 @@
       ) ;let*
     ) ;define
 
-    (define (catalog-message dir cfg provider kind)
+    (define (catalog-message dir cfg provider kind . stamp)
       (catch #t
         (lambda ()
-          (let ((report (%sync-provider! dir cfg provider kind)))
+          (let ((report (apply %sync-provider! dir cfg provider kind stamp)))
             (if (cdr (assoc 'failed report))
               "Model catalog partly updated; retry sync"
               "Model catalog synchronized"
@@ -380,16 +386,26 @@
           ) ;when
          ) ;
          ((and (pair? job) (eq? (car job) 'catalog_sync))
-          (let ((msg (catalog-message (cadr job) effective-cfg (caddr job) (cadddr job))))
+          (let ((msg (apply catalog-message
+                       (cadr job)
+                       effective-cfg
+                       (caddr job)
+                       (cadddr job)
+                       (list-tail job 5)
+                     ) ;apply
+                ) ;msg
+               ) ;
             (pi-tui-send-event! event-chan
-              (append (list 'catalog_done (cadr job) msg) (cddr job))
+              (list 'catalog_done (cadr job) msg (caddr job) (cadddr job) (list-ref job 4))
             ) ;pi-tui-send-event!
           ) ;let
          ) ;
          ((and (pair? job) (eq? (car job) 'reload_models))
           (catch #t
             (lambda () (set! effective-cfg (%worker-reload-cfg cfg job event-chan)))
-            (lambda args #f)
+            (lambda args
+              (pi-tui-send-event! event-chan (list 'catalog_reload_failed (cadr job)))
+            ) ;lambda
           ) ;catch
           (when eff-box
             (pi-effective-cfg-set! eff-box effective-cfg)

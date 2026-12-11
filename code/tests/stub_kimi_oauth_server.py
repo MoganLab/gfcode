@@ -75,6 +75,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/oauth/token":
+            if len(sys.argv) > 2:
+                with open(sys.argv[2], "a", encoding="ascii") as counter:
+                    counter.write("POST\n")
             grant = form.get("grant_type")
             if grant == "urn:ietf:params:oauth:grant-type:device_code":
                 if form.get("device_code") != "stub-device-code":

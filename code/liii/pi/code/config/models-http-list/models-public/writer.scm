@@ -1,6 +1,6 @@
 (define-library (liii pi code config models-http-list models-public writer)
   (export %write-models! %replace-text! %part? %existing-dir %entries
-    %stable-name %rename!
+    %stable-name %rename! %strict-entries
   ) ;export
   (import (scheme base)
     (scheme char)
@@ -13,9 +13,10 @@
     (liii os)
     (liii json)
     (liii tempfile)
+    (liii pi ai auth storage)
   ) ;import
   (begin
-    (define %rename! g_rename)
+    (define %rename! %atomic-rename!)
     (define (%join a b)
       (string-append a "/" b)
     ) ;define
@@ -79,7 +80,7 @@
         ) ;unless
         (if (json-contains-key? obj "id")
           (json-ref obj "id")
-          (if complete? 'other (string-remove-suffix rel ".json"))
+          (if (eq? complete? #t) 'other (string-remove-suffix rel ".json"))
         ) ;if
       ) ;let
     ) ;define
@@ -98,9 +99,9 @@
                ((string-ends? rel ".json")
                 (list
                   (cons rel
-                    (if complete?
+                    (if (eq? complete? #t)
                       (catch #t (lambda () (%file-id p rel #t)) (lambda args 'other))
-                      (%file-id p rel #f)
+                      (%file-id p rel complete?)
                     ) ;if
                   ) ;cons
                 ) ;list
@@ -112,6 +113,45 @@
           (%entries (%join root prefix))
         ) ;map
       ) ;apply
+    ) ;define
+    (define (%strict-entries root)
+      (let ((entries (%scan root "" 'strict)) (ids '()))
+        (for-each
+          (lambda (e)
+            (unless (memq (cdr e) '(directory other))
+              (unless
+                (and (string? (cdr e)) (not (string-null? (cdr e))) (not (member (cdr e) ids)))
+                (%reject "Invalid or duplicate model id")
+              ) ;unless
+              (set! ids (cons (cdr e) ids))
+            ) ;unless
+          ) ;lambda
+          entries
+        ) ;for-each
+        entries
+      ) ;let
+    ) ;define
+    (define (entries-for root mode)
+      (cond ((not root) '())
+            ((eq? mode 'strict) (%strict-entries root))
+            (else (%scan root "" mode))
+      ) ;cond
+    ) ;define
+    (define (with-overrides row root rel)
+      (let ((old (string->json (path-read-text (%join root rel)))))
+        (let loop
+          ((keys '("api" "baseUrl" "headers" "compat")) (obj row))
+          (if (null? keys)
+            obj
+            (loop (cdr keys)
+              (if (json-contains-key? old (car keys))
+                (cons (cons (car keys) (json-ref old (car keys))) obj)
+                obj
+              ) ;if
+            ) ;loop
+          ) ;if
+        ) ;let
+      ) ;let
     ) ;define
     (define (%check-name entries name expected)
       (for-each
@@ -136,7 +176,7 @@
     (define (%plans dir provider models complete? naming)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
-             (entries (if root (%scan root "" complete?) '()))
+             (entries (entries-for root complete?))
              (names entries)
              (seen '())
             ) ;
@@ -144,6 +184,11 @@
           (lambda (obj)
             (let* ((id (json-ref-string obj "id" ""))
                    (target (naming obj entries))
+                   (row (if (and (eq? complete? 'strict) (assoc target entries))
+                          (with-overrides obj root target)
+                          obj
+                        ) ;if
+                   ) ;row
                    (parts (string-split target "/"))
                    (ns
                      (string-join (reverse (cdr (reverse parts))) "/")
@@ -175,7 +220,7 @@
               (list id
                 ns
                 target
-                (json->string (json-set obj "$schema" "https://case-lambda.org/agent/model.schema.json")
+                (json->string (json-set row "$schema" "https://case-lambda.org/agent/model.schema.json")
                 ) ;json->string
                 (%old-files entries id target)
               ) ;list
@@ -217,10 +262,10 @@
       ) ;let
     ) ;define
     ;; %scan lists each directory before its children. Re-read in reverse order.
-    (define (%prune! dir provider ids clean! after!)
+    (define (%prune! dir provider ids clean! after! mode)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
-             (entries (if root (%scan root "" #t) '()))
+             (entries (entries-for root mode))
             ) ;
         (for-each
           (lambda (e)
@@ -264,7 +309,7 @@
         (%reject "expected model array")
       ) ;unless
       (let* ((plans
-               (if (zero? (vector-length models))
+               (if (and (not (eq? complete? 'strict)) (zero? (vector-length models)))
                  '()
                  (catch #t
                    (lambda () (%plans config-dir provider (vector->list models) complete? naming))
@@ -287,7 +332,7 @@
                           (unless (current?)
                             (%reject "credential changed")
                           ) ;unless
-                          (%prune! config-dir provider done clean! after!)
+                          (%prune! config-dir provider done clean! after! complete?)
                           #f
                         ) ;lambda
                         (lambda args 'cleanup)
