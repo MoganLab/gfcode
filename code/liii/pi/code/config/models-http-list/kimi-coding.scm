@@ -134,7 +134,7 @@
         (lambda (rows valid?)
           (%write-models! dir
             "kimi-coding"
-            %stable-name
+            %display-name
             (lambda args #t)
             valid?
             rows

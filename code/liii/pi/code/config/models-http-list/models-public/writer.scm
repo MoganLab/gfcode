@@ -1,6 +1,6 @@
 (define-library (liii pi code config models-http-list models-public writer)
   (export %write-models! %replace-text! %part? %existing-dir %entries
-    %stable-name %rename! %strict-entries
+    %stable-name %display-name %rename! %strict-entries
   ) ;export
   (import (scheme base)
     (scheme char)
@@ -183,7 +183,7 @@
         (map
           (lambda (obj)
             (let* ((id (json-ref-string obj "id" ""))
-                   (target (naming obj entries))
+                   (target (naming obj (if (eq? complete? 'strict) names entries)))
                    (row (if (and (eq? complete? 'strict) (assoc target entries))
                           (with-overrides obj root target)
                           obj
@@ -356,6 +356,63 @@
         ) ;let
       ) ;let*
     ) ;define*
+    ;; Keep the original ID in JSON. Names are single portable path components.
+    (define (%display-name obj entries)
+      (define id (json-ref obj "id"))
+      (define old (find (lambda (e) (equal? id (cdr e))) entries))
+      (define (safe-char c)
+        (if (or (< (char->integer c) 32)
+              (= (char->integer c) 127)
+              (memv c (string->list "<>:\"/\\|?*"))
+            ) ;or
+          #\_
+          c
+        ) ;if
+      ) ;define
+      (define (safe-stem name)
+        (let* ((s
+                 (list->string (map safe-char (string->list (string-trim-both name))))
+               ) ;s
+               (short (substring s 0 (min 48 (string-length s))))
+              ) ;
+          (cond ((%part? short #t) short)
+                ((string-null? short) "model")
+                (else
+                  (string-append "model-"
+                    (list->string
+                      (map
+                        (lambda (c) (if (memv c '(#\. #\space)) #\_ c))
+                        (string->list short)
+                      ) ;map
+                    ) ;list->string
+                  ) ;string-append
+                ) ;else
+          ) ;cond
+        ) ;let*
+      ) ;define
+      (if old
+        (car old)
+        (let ((stem (safe-stem (json-ref-string obj "name" id))))
+          (let loop
+            ((n 0))
+            (let* ((suffix
+                     (cond ((zero? n) "")
+                           ((= n 1) (string-append "-" (substring (sha256 id) 0 12)))
+                           (else (string-append "-" (number->string n)))
+                     ) ;cond
+                   ) ;suffix
+                   (file (string-append stem suffix ".json"))
+                  ) ;
+              (if
+                (find (lambda (e) (string-ci=? file (car e))) entries)
+                (loop (+ n 1))
+                file
+              ) ;if
+            ) ;let*
+          ) ;let
+        ) ;let
+      ) ;if
+    ) ;define
     (define (%stable-name obj entries)
       (let* ((id (json-ref obj "id")) (old (find (lambda (e) (equal? id (cdr e))) entries)))
         (if old (car old) (string-append "m-" (sha256 id) ".json"))

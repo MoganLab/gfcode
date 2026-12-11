@@ -117,6 +117,20 @@
     (sync 'oauth "fixture-access" "{\"data\":[]}")
     (check-false (path-exists? file))
     (check calls => 9)
+    (sync 'oauth
+      "fixture-access"
+      "{\"data\":[{\"id\":\"team/1\",\"display_name\":\"Kimi Pro\",\"limit\":{\"context\":1}},{\"id\":\"team/2\",\"display_name\":\"Kimi Pro\",\"limit\":{\"context\":2}},{\"id\":\"team/3\",\"limit\":{\"context\":3}}]}"
+    ) ;sync
+    (check
+      (json-ref (string->json (path-read-text (path-join dir "models/kimi-coding/Kimi Pro.json"))
+                ) ;string->json
+        "id"
+      ) ;json-ref
+      =>
+      "team/1"
+    ) ;check
+    (check (length (pi-user-provider-models dir provider)) => 3)
+    (check-true (path-exists? (path-join dir "models/kimi-coding/team_3.json")))
     (check-false (ready? 'api-key))
   ) ;lambda
 ) ;with-temp-dir

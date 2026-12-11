@@ -1,5 +1,5 @@
 (define-library (liii pi code config models-http-list models-public source)
-  (export %source-models %file-first-providers)
+  (export %source-models %source-relative-name %file-first-providers)
   (import (scheme base)
     (liii json)
     (liii list)
@@ -8,15 +8,29 @@
   ) ;import
   (begin
     (define %file-first-providers (make-parameter '("kimi-coding")))
+    (define (source-root dir provider)
+      (%existing-dir
+        (catch 'file-not-found-error
+          (lambda () (%existing-dir (path->string (path dir)) "models"))
+          (lambda args #f)
+        ) ;catch
+        provider
+      ) ;%existing-dir
+    ) ;define
+    (define (%source-relative-name dir provider id)
+      (and (member provider (%file-first-providers))
+        (let* ((root (source-root dir provider))
+               (entry
+                 (and root (find (lambda (e) (equal? (cdr e) id)) (%strict-entries root)))
+               ) ;entry
+              ) ;
+          (and entry (string-append "models/" provider "/" (car entry)))
+        ) ;let*
+      ) ;and
+    ) ;define
     (define (%source-models dir provider builtin)
       (and (member provider (%file-first-providers))
-        (let* ((base
-                 (catch 'file-not-found-error
-                   (lambda () (%existing-dir (path->string (path dir)) "models"))
-                   (lambda args #f)
-                 ) ;catch
-               ) ;base
-               (root (%existing-dir base provider))
+        (let* ((root (source-root dir provider))
                (entries (if root (%strict-entries root) '()))
                (models
                  (filter (lambda (e) (string? (cdr e))) entries)
@@ -27,7 +41,10 @@
             (map
               (lambda (e)
                 (let ((obj (string->json (path-read-text (path-join root (car e))))))
-                  (if (json-contains-key? obj "id") obj (cons (cons "id" (cdr e)) obj))
+                  (if (json-contains-key? obj "id")
+                    obj
+                    (cons (cons "id" (cdr e)) (filter pair? obj))
+                  ) ;if
                 ) ;let
               ) ;lambda
               (sort! models (lambda (a b) (string<? (car a) (car b))))

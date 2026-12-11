@@ -236,8 +236,9 @@
 
 ;; 8. 模型启停：已有白名单时增删
 (let* ((dir (make-dir "toggle-model"))
+       (_ (path-write-text (path-join dir "models/kimi-coding/available.json") "{}"))
        (st (pi-config-state (path->string dir) :env '()))
-       ;; kimi-coding 白名单只有 k3.1-pro，其余内置模型为 ×
+       ;; available 有模型文件但不在白名单中，可以从配置界面启用。
        (models (pi-config-provider-models (pi-config-provider st "kimi-coding")))
        (disabled-index
          (list-index (lambda (m) (not (pi-config-model-enabled? m))) models)
@@ -365,6 +366,10 @@
 
 ;; 16. 设默认：被禁用的模型拒绝
 (let* ((dir (make-dir "set-default-disabled"))
+       (_ (path-write-text (path-join dir "models/kimi-coding/Available Model.json")
+            "{\"id\":\"team/disabled\"}"
+          ) ;path-write-text
+       ) ;_
        (st (pi-config-state (path->string dir) :env '()))
        (models (pi-config-provider-models (pi-config-provider st "kimi-coding")))
        (index
@@ -378,6 +383,13 @@
       ) ;
   (check (ref plan "ok") => #f)
   (check (string-contains (ref plan "message") "not enabled") => #t)
+  (check
+    (ref (pi-config-file-view st (pi-config-cursor (p-index st "kimi-coding") index) 1)
+      "path"
+    ) ;ref
+    =>
+    "models/kimi-coding/Available Model.json"
+  ) ;check
 ) ;let*
 
 ;; 17. 设默认：provider 列拒绝（Enter 在 provider 列是"进入"）
