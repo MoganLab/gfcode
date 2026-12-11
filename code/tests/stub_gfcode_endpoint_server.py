@@ -22,7 +22,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path != '/team/api/gfcode/models' or self.headers.get('authorization') != 'Bearer fixture-access':
+        with open(LOG + '.gets', 'a', encoding='utf-8') as out:
+            print(self.path, file=out)
+        if self.path != '/team/api/v1/oauth2/gfcode_models' or self.headers.get('authorization') != 'Bearer fixture-access':
             self.send_error(403)
             return
         models = [dict(id=model, object='model', owned_by='fixture', name=model,
@@ -44,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
         if not parsed.path.startswith("/team/gfcode/v1/"):
             self.send_error(404)
             return
-        if query.get("model") != [model]:
+        if "model" in query:
             self.send_error(400)
             return
         if parsed.path.endswith("/chat/completions"):

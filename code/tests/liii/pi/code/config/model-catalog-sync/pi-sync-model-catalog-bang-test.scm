@@ -49,7 +49,7 @@
       (pi-sync-model-catalog! dir
         '()
         (lambda (url access)
-          (check url => "http://127.0.0.1:1/site/api/gfcode/models")
+          (check url => "http://127.0.0.1:1/site/api/v1/oauth2/gfcode_models")
           (check access => (if (= gets 0) "first" "second"))
           (set! gets (+ gets 1))
           (when switch?

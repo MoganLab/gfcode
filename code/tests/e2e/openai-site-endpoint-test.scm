@@ -79,27 +79,35 @@
   ) ;let
 ) ;define
 
+(define (verify-requests cfg target id log)
+  (for-each
+    (lambda (stream?)
+      (let ((resp (request cfg stream?)))
+        (check (pi-assistant-message-stop-reason resp) => "stop")
+        (check (pi-text-block-text (car (pi-assistant-message-content resp))) => "PONG")
+        (check (string->json (path-read-text log))
+          =>
+          (vector target id (if stream? 'true 'false) 'true)
+        ) ;check
+      ) ;let
+    ) ;lambda
+    '(#f #t)
+  ) ;for-each
+) ;define
+
 (define (verify-model dir site id route log)
-  (let ((cfg (reload dir site id))
-        (target (string-append "/team/gfcode/v1/" route "?model=" id))
-        (file (path-join dir (string-append "models/gfcode-go-cn/fixture/" id ".json")))
-       ) ;
-    (check-false (json-contains-key? (string->json (path-read-text file)) "baseUrl")
-    ) ;check-false
-    (for-each
-      (lambda (stream?)
-        (let ((resp (request cfg stream?)))
-          (check (pi-assistant-message-stop-reason resp) => "stop")
-          (check (pi-text-block-text (car (pi-assistant-message-content resp))) => "PONG")
-          (check (string->json (path-read-text log))
-            =>
-            (vector target id (if stream? 'true 'false) 'true)
-          ) ;check
-        ) ;let
-      ) ;lambda
-      '(#f #t)
-    ) ;for-each
-  ) ;let
+  (let* ((file (path-join dir (string-append "models/gfcode-go-cn/fixture/" id ".json")))
+         (cfg (reload dir site id))
+         (model (string->json (path-read-text file)))
+         (target (string-append "/team/gfcode/v1/" route))
+         (url (string-append site "/gfcode?model=old&lane=test&model=older"))
+         (with-query (pi-cfg-set cfg 'model-meta (pi-model-metadata id id provider url 4096 128))
+         ) ;with-query
+        ) ;
+    (check-false (json-contains-key? model "baseUrl"))
+    (verify-requests cfg target id log)
+    (verify-requests with-query (string-append target "?lane=test") id log)
+  ) ;let*
 ) ;define
 
 (define (verify-switch dir site log)
@@ -124,6 +132,10 @@
           (check (pi-sync-model-catalog! dir '())
             =>
             '((completed "model-v2" "response-v2") (failed . #f))
+          ) ;check
+          (check (path-read-text (string-append log ".gets"))
+            =>
+            "/team/api/v1/oauth2/gfcode_models\n"
           ) ;check
           (verify-model dir site "model-v2" "chat/completions" log)
           (verify-model dir site "response-v2" "responses" log)

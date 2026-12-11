@@ -7,9 +7,7 @@
   (begin
     (define (pi-endpoint-with-model-query url provider model-id)
       (if (equal? provider "gfcode-go-cn")
-        (let ((uri (uri-without-query-param (make-uri url) "model")))
-          (uri->string (uri-extend-query uri (list (cons "model" model-id))))
-        ) ;let
+        (uri->string (uri-without-query-param (make-uri url) "model"))
         url
       ) ;if
     ) ;define

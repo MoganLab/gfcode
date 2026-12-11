@@ -289,7 +289,7 @@
       (guard-catalog
         (lambda ()
           (let* ((site (pi-oauth-site dir))
-                 (url (string-append site "/api/gfcode/models"))
+                 (url (string-append site "/api/v1/oauth2/gfcode_models"))
                  (identity #f)
                 ) ;
             (define (current?)

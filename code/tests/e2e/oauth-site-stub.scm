@@ -179,7 +179,7 @@
   (let* ((req (read-request conn))
          (method (car req))
          (target (cadr req))
-         (scenario (and (equal? target "/api/gfcode/models")
+         (scenario (and (equal? target "/api/v1/oauth2/gfcode_models")
                      (path-exists? (path-join mode "scenario"))
                      (path-read-text (path-join mode "scenario"))
                    ) ;and
@@ -192,7 +192,7 @@
          ) ;status
          (body
            (cond
-            ((and (equal? method "GET") (equal? target "/api/gfcode/models"))
+            ((and (equal? method "GET") (equal? target "/api/v1/oauth2/gfcode_models"))
              (let ((model (catalog! (caddr req) (cadddr req))))
                (cond ((equal? scenario "timeout") (sleep 32) model)
                      ((equal? scenario "large") (make-string 4194305 #\x))
