@@ -73,6 +73,9 @@
         (list (cons 'get-steering-messages
                 (lambda () (%poll-one-injected steering-chan event-chan))
               ) ;cons
+          (cons 'catalog-updated
+            (lambda (dir msg) (pi-tui-send-event! event-chan (list 'catalog_done dir msg)))
+          ) ;cons
           (cons 'get-follow-up-messages
             (lambda () (%poll-one-injected follow-up-chan event-chan))
           ) ;cons
@@ -206,7 +209,13 @@
     (define (catalog-ready? dir)
       (catch #t
         (lambda ()
-         ((pi-make-request-oauth-key-hook '() dir) '((provider . "gfcode-go-cn")))
+          (let* ((cfg
+                   (pi-sync-oauth-refresh-hook `((provider . "gfcode-go-cn")
+                                                 (config-dir . ,dir)))
+                 ) ;cfg
+                ) ;
+            (not (pi-go-oauth-login-message cfg dir))
+          ) ;let*
         ) ;lambda
         (lambda args #f)
       ) ;catch

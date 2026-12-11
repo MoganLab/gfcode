@@ -78,6 +78,11 @@
           ) ;dynamic-wind
         ) ;let
       ) ;define
+      (define stale (path-join dir "models/gfcode-go-cn/retired/not-the-id.json"))
+      (define (seed!)
+        (path-mkdir (path-parent stale) :parents #t :exist-ok #t)
+        (path-write-text stale "{\"id\":\"removed\"}")
+      ) ;define
       (define (count!)
         (string->number (path-read-text (path-join dir "count")))
       ) ;define
@@ -88,7 +93,9 @@
             (json->string (list (cons "baseUrl" site)))
           ) ;path-write-text
           (run (append login '("--key" "x")) 1)
+          (seed!)
           (run (append login '("--oauth")) 0)
+          (check-false (path-exists? (path-parent stale)))
           (check (count!) => 1)
           (check (path-read-text (path-join dir "catalog-count")) => "1")
           (check (json-ref (%model-file dir "gfcode-go-cn" "fixture/id") "api")
@@ -98,7 +105,11 @@
           (run (list client "tui") 0)
           (check (count!) => 2)
           (check (path-read-text (path-join dir "catalog-count")) => "2")
+          (seed!)
+          (run (list client "reload") 0)
+          (check-true (path-exists? stale))
           (run (list client "manual") 0)
+          (check-false (path-exists? (path-parent stale)))
           (run (list client "read") 0)
           (path-write-text (path-join dir "deny") "1")
           (run (append login '("--oauth")) 1)
