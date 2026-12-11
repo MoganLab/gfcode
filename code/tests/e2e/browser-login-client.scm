@@ -70,11 +70,19 @@
              (error "reload failed")
            ) ;unless
            (begin
-             (unless (equal? (job (list 'catalog_probe dir "test")) '(catalog_ready "test"))
+             (unless (equal? (job (list 'catalog_probe dir "gfcode-go-cn" 'oauth "test"))
+                       '(catalog_ready "gfcode-go-cn" oauth "test")
+                     ) ;equal?
                (error "probe failed")
              ) ;unless
-             (unless (equal? (job (list 'catalog_sync dir))
-                       (list 'catalog_done dir "Model catalog synchronized")
+             (unless (equal? (job (list 'catalog_sync dir "gfcode-go-cn" 'oauth "sync"))
+                       (list 'catalog_done
+                         dir
+                         "Model catalog synchronized"
+                         "gfcode-go-cn"
+                         'oauth
+                         "sync"
+                       ) ;list
                      ) ;equal?
                (error "manual sync failed")
              ) ;unless

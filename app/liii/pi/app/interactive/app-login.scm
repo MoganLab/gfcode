@@ -18,6 +18,7 @@
     %login-event!
   ) ;export
   (import (scheme base)
+    (liii pi code config model-catalog-sync)
     (liii go)
     (liii uuid)
     (liii string)
@@ -46,12 +47,15 @@
             ((kimi_oauth_device_code) (pi-app-handle-oauth-device-code! app ev))
             ((kimi_oauth_done) (pi-app-handle-oauth-done! app ev))
             ((catalog_ready)
-             (%login-selector-ready! (pi-app-active-selector app) (cadr ev))
+             (apply %login-selector-ready! (pi-app-active-selector app) (cdr ev))
              (pi-app-render! app)
             ) ;
             ((catalog_done)
              (when (pi-app-jobs-chan app)
-               (chan-send! (pi-app-jobs-chan app) (list 'reload_models (cadr ev)) 1000)
+               (chan-send! (pi-app-jobs-chan app)
+                 (append (list 'reload_models (cadr ev)) (cdddr ev))
+                 1000
+               ) ;chan-send!
              ) ;when
              (container-add! (%pi-app-chat app) (make-assistant-card (caddr ev)))
              (pi-app-scroll-bottom! app)
@@ -87,7 +91,10 @@
               (catch #t
                 (lambda ()
                   (chan-send! (pi-app-jobs-chan app)
-                    (list 'reload_models (path->string (path cfg-dir)))
+                    (if (eq? (%catalog-kind provider) 'api-key)
+                      (list 'catalog_sync (path->string (path cfg-dir)) provider 'api-key (uuid4))
+                      (list 'reload_models (path->string (path cfg-dir)))
+                    ) ;if
                     1000
                   ) ;chan-send!
                 ) ;lambda
@@ -133,11 +140,11 @@
             :config-dir     cfg-dir
             :initial-method initial-method
             :probe
-            (lambda ()
+            (lambda (provider kind)
               (let ((ticket (uuid4)))
                 (when (pi-app-jobs-chan app)
                   (chan-send! (pi-app-jobs-chan app)
-                    (list 'catalog_probe (path->string (path cfg-dir)) ticket)
+                    (list 'catalog_probe (path->string (path cfg-dir)) provider kind ticket)
                     1000
                   ) ;chan-send!
                 ) ;when
@@ -150,7 +157,12 @@
                     ((equal? method "sync")
                      (pi-app-close-login! app)
                      (chan-send! (pi-app-jobs-chan app)
-                       (list 'catalog_sync (path->string (path cfg-dir)))
+                       (list 'catalog_sync
+                         (path->string (path cfg-dir))
+                         provider
+                         (%catalog-kind provider)
+                         (uuid4)
+                       ) ;list
                        1000
                      ) ;chan-send!
                     ) ;

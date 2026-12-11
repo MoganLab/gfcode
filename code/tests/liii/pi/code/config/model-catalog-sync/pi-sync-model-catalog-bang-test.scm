@@ -94,6 +94,7 @@
     (for-each
       (lambda (args)
         (set! gets 0)
+        (set! identity 'first)
         (set! writes 0)
         (set! refreshes 0)
         (check-catch 'catalog-error (apply sync (car args)))
@@ -126,6 +127,17 @@
             ) ;list
             '(1 0 0)
           ) ;list
+          (list (list '(200) "{\"object\":\"list\",\"data\":[],\"has_more\":true}" #f #f)
+            '(1 0 0)
+          ) ;list
+          (list (list '(200) "{\"object\":\"list\",\"data\":[],\"next_page\":2}" #f #f)
+            '(1 0 0)
+          ) ;list
+          (list (list '(200) (batch (string-append model "," model)) #f #f) '(1
+                                                                              0
+                                                                              0))
+          ;; A 401 for a replaced session cannot consume the new refresh token.
+          (list (list '(401) "" "second" #t) '(1 0 0))
           (list (list '(401 401) "" "second" #f) '(2 1 0))
           (list (list '(401) "" #f #f) '(1 1 0))
           (list (list '(200) (batch (string-append model ",{}")) #f #f) '(1 0 0))

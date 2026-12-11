@@ -74,7 +74,11 @@
                 (lambda () (%poll-one-injected steering-chan event-chan))
               ) ;cons
           (cons 'catalog-updated
-            (lambda (dir msg) (pi-tui-send-event! event-chan (list 'catalog_done dir msg)))
+            (lambda (dir msg)
+              (pi-tui-send-event! event-chan
+                (list 'catalog_done dir msg (pi-cfg-ref cfg 'provider) 'oauth (uuid4))
+              ) ;pi-tui-send-event!
+            ) ;lambda
           ) ;cons
           (cons 'get-follow-up-messages
             (lambda () (%poll-one-injected follow-up-chan event-chan))
@@ -192,7 +196,9 @@
              ;; 重建成功后投递 models_updated，触发 app-events 重建 models/default-model
              (models-store (pi-build-user-catalog dir-str))
             ) ;
-        (pi-tui-send-event! event-chan (list 'models_updated dir-str))
+        (pi-tui-send-event! event-chan
+          (append (list 'models_updated dir-str) (if (pair? (cdr job)) (cddr job) '()))
+        ) ;pi-tui-send-event!
         (pi-sync-oauth-refresh-hook
           (%cfg-override
             ;; /login 已更新 auth.json；丢弃旧内存快照后重新初始化。
@@ -206,24 +212,10 @@
       ) ;let*
     ) ;define
 
-    (define (catalog-ready? dir)
+    (define (catalog-message dir cfg provider kind)
       (catch #t
         (lambda ()
-          (let* ((cfg
-                   (pi-sync-oauth-refresh-hook `((provider . "gfcode-go-cn")
-                                                 (config-dir . ,dir)))
-                 ) ;cfg
-                ) ;
-            (not (pi-go-oauth-login-message cfg dir))
-          ) ;let*
-        ) ;lambda
-        (lambda args #f)
-      ) ;catch
-    ) ;define
-    (define (catalog-message dir cfg)
-      (catch #t
-        (lambda ()
-          (let ((report (pi-sync-model-catalog! dir cfg)))
+          (let ((report (%sync-provider! dir cfg provider kind)))
             (if (cdr (assoc 'failed report))
               "Model catalog partly updated; retry sync"
               "Model catalog synchronized"
@@ -383,13 +375,15 @@
           ) ;catch
          ) ;
          ((and (pair? job) (eq? (car job) 'catalog_probe))
-          (when (catalog-ready? (cadr job))
-            (pi-tui-send-event! event-chan (list 'catalog_ready (caddr job)))
+          (when (%catalog-ready? (cadr job) (caddr job) (cadddr job))
+            (pi-tui-send-event! event-chan (cons 'catalog_ready (cddr job)))
           ) ;when
          ) ;
          ((and (pair? job) (eq? (car job) 'catalog_sync))
-          (let ((msg (catalog-message (cadr job) effective-cfg)))
-            (pi-tui-send-event! event-chan (list 'catalog_done (cadr job) msg))
+          (let ((msg (catalog-message (cadr job) effective-cfg (caddr job) (cadddr job))))
+            (pi-tui-send-event! event-chan
+              (append (list 'catalog_done (cadr job) msg) (cddr job))
+            ) ;pi-tui-send-event!
           ) ;let
          ) ;
          ((and (pair? job) (eq? (car job) 'reload_models))
