@@ -1,5 +1,5 @@
 ;; pi-endpoint-with-model-query
-;; 为 gfcode-go-cn 最终操作端点设置唯一的 model 查询参数。
+;; 为 gfcode-go-cn 最终操作端点移除全部 model 查询参数。
 ;;
 ;; 语法
 ;; ----
@@ -13,7 +13,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 返回 URL 字符串；仅目标 provider 会替换 model 查询参数并编码模型 ID。
+;; 返回 URL 字符串；仅目标 provider 会移除 model 查询参数，模型 ID 不写入 URL。
 (import (scheme base) (liii check) (liii uri) (liii pi ai api endpoint-query))
 
 (check-set-mode! 'report-failed)
@@ -23,21 +23,21 @@
          "model-v2"
        ) ;pi-endpoint-with-model-query
   =>
-  "https://example.test/team/gfcode/v1/responses?x=1&model=model-v2"
+  "https://example.test/team/gfcode/v1/responses?x=1"
 ) ;check
 (check (pi-endpoint-with-model-query "https://example.test/v1/chat/completions"
          "gfcode-go-cn"
          "a&b"
        ) ;pi-endpoint-with-model-query
   =>
-  "https://example.test/v1/chat/completions?model=a%26b"
+  "https://example.test/v1/chat/completions"
 ) ;check
-(check (pi-endpoint-with-model-query "https://example.test/v1/chat/completions?x=1"
+(check (pi-endpoint-with-model-query "https://example.test/v1/chat/completions?x=1&model=keep"
          "other-provider"
          "a&b"
        ) ;pi-endpoint-with-model-query
   =>
-  "https://example.test/v1/chat/completions?x=1"
+  "https://example.test/v1/chat/completions?x=1&model=keep"
 ) ;check
 
 (check-report)
