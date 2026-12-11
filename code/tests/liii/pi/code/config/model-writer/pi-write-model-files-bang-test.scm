@@ -11,7 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录。
+;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录，并从已有启用白名单中移除下架 ID。
 ;; 返回 completed、failed；预检失败抛 model-write-error，不修改任何文件。
 (import (scheme base)
   (scheme file)
@@ -92,7 +92,7 @@
                (process-spawn (list "ln" "-s" (path->string (path-parent a)) link))
              ) ;proc
             ) ;
-        (process-wait proc)
+        (check (process-wait proc 5000) => 0)
         (process-close proc)
         (check-catch 'model-write-error (run "alias/a"))
       ) ;let*
@@ -172,7 +172,7 @@
               ) ;process-spawn
             ) ;p
            ) ;
-        (check (process-wait p) => 0)
+        (check (process-wait p 5000) => 0)
         (process-close p)
       ) ;let
     ) ;unless
@@ -213,6 +213,29 @@
       ) ;cdr
     ) ;check-false
     (check-true (exists? keep))
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define config (path-join dir "models/gfcode-go-cn.json"))
+    (define original
+      '(("baseUrl" . "https://example.invalid")
+        ("models" . #("ns/b" "ns/gone" "ns/a")))
+    ) ;define
+    (define (settings)
+      (string->json (path-read-text config))
+    ) ;define
+    (define models (batch "ns/a" "ns/new" "ns/b"))
+    (path-mkdir (path-parent config))
+    (path-write-text config (json->string original))
+    (pi-write-model-files! dir models)
+    (pi-write-model-files! dir models :complete? #t :replace! (lambda args #f))
+    (check (settings) => original)
+    (pi-write-model-files! dir models :complete? #t)
+    (check (settings) => (json-set original "models" #("ns/b" "ns/a")))
+    (pi-write-model-files! dir #() :complete? #t)
+    (check (settings) => (json-set original "models" #()))
   ) ;lambda
 ) ;with-temp-dir
 
