@@ -355,7 +355,8 @@
       ) ;prompt-history-seeded?
       ;; 退出统计用的当前会话文件路径：--resume/显式 session-file 启动时由
       ;; make-pi-app 设置，/resume 切换后由 session_resumed 事件更新；
-      ;; 新建/--continue 启动时为 #f，退出时回退到 session-dir 内最新文件
+      ;; 新建/--continue 启动时为 #f，worker 首次处理消息后惰性创建并回投
+      ;; session_file 事件设置。未发消息即退出时保持 #f，不打印退出摘要。
       (session-file pi-app-session-file %pi-app-session-file-set!)
     ) ;define-record-type
 
