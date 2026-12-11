@@ -220,6 +220,13 @@
 (check (bash->sh-stem "echo $(date)") => '(echo (sh-cmd (date))))
 (check (bash->sh-stem "echo `seq 1 10`") => '(echo (sh-cmd (seq "1" "10"))))
 
+;; 4.6.1 命令名位的命令替换：词首 $() 与 `...` 同样展开为 sh-cmd 节点，
+;; 不再被当作带 $ 的字面 symbol。内部可含 || 等复合结构。
+(check (bash->sh-stem "$(echo hi)") => '((sh-cmd (echo "hi"))))
+(check (bash->sh-stem "`echo hi`") => '((sh-cmd (echo "hi"))))
+(check (bash->sh-stem "$(a || b)") => '((sh-cmd (sh-or (a) (b)))))
+(check (bash->sh-stem "$(echo hi) extra") => '((sh-cmd (echo "hi")) "extra"))
+
 ;; 4.7 子shell
 (check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
 (check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
