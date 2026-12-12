@@ -13,6 +13,7 @@
     (liii os)
     (liii sort)
     (liii pi code core tools read)
+    (liii pi code core extensions discovery project)
   ) ;import
   (export pi-scan-extension-dir pi-discover-extensions
     pi-default-builtin-extensions-dir pi-disable-guard! pi-guard-disabled?
@@ -64,38 +65,16 @@
           (reverse acc)
           (let* ((root (path (car roots)))
                  (gfcode-dir (path-join root "gfcode"))
-                 ;; 跳过 domain 库根：<root>/gfcode/<root-name>/ 存在时，该
-                 ;; gfcode 目录是 domain 内部库子树（如 app/gfcode/app/...）
-                 ;; 而非扩展目录；扩展目录下直接放 extension 包或 .scm。
-                 (domain-lib-root?
-                   (let ((root-name (path-name root)))
-                     (and (string? root-name)
-                       (not (string-null? root-name))
-                       (path-exists? (path-join gfcode-dir root-name))
-                       (path-dir? (path-join gfcode-dir root-name))
-                     ) ;and
-                   ) ;let
-                 ) ;domain-lib-root?
-                 (next-acc (if (and (%extension-dir? gfcode-dir) (not domain-lib-root?))
+                 ;; 跳过 domain 库根：gfproject.json 声明的 domain 根目录
+                 ;; 下的 gfcode/ 是 domain 内部库子树，而非扩展目录。
+                 (domain-lib? (%domain-lib-root? root (%project-domain-roots root)))
+                 (next-acc (if (and (%extension-dir? gfcode-dir) (not domain-lib?))
                              (cons gfcode-dir acc)
                              acc
                            ) ;if
                  ) ;next-acc
                 ) ;
-            (loop (cdr roots)
-              (let dedup
-                ((rest next-acc) (seen '()) (out '()))
-                (if (null? rest)
-                  (reverse out)
-                  (let ((key (%normalize-path (car rest))))
-                    (dedup (cdr rest)
-                      (cons key seen)
-                      (if (member key seen) out (cons (car rest) out))
-                    ) ;dedup
-                  ) ;let
-                ) ;if
-              ) ;let
-            ) ;loop
+            (loop (cdr roots) (%dedup-paths next-acc %normalize-path))
           ) ;let*
         ) ;if
       ) ;let
@@ -366,45 +345,29 @@
                ) ;if
              ) ;builtin-dir
              (cwd-dir (pi-keyword-value :cwd options (getcwd)))
+             ;; 项目根：cwd 向上最近的 gfproject.json 所在目录；
+             ;; 源码树 domain 扫描与项目级 .gf/gfcode 均以它为基准。
+             (project-root (%find-project-root cwd-dir))
+             (project-base (if project-root project-root (path cwd-dir)))
+             (project-gfcode-dir (path-join project-base ".gf" "gfcode"))
              (include-builtin? (pi-keyword-value ':include-builtin? options #t))
              (user-entries (pi-scan-extension-dir (path-join (%config-library-root) "gfcode"))
              ) ;user-entries
-             (project-entries (pi-scan-extension-dir (path-join (path cwd-dir) ".gf" "gfcode"))
-             ) ;project-entries
-             ;; 内置层 = 默认内置目录 + 源码树各 domain 的 gfcode/ 目录；
-             ;; 按归一化路径去重，同名扩展由 %merge-extension-layer 仲裁。
-             ;; PI_BUILTIN_EXTENSIONS_DIR 显式指定时只用该目录，保证隔离。
+             (project-entries (pi-scan-extension-dir project-gfcode-dir))
+             ;; 内置层扫描目录见 %resolve-builtin-dirs；按归一化路径去重，
+             ;; 同名扩展由 %merge-extension-layer 仲裁。
              (builtin-dirs
-               (let dedup
-                 ((rest
-                    (cond ((not include-builtin?) '())
-                          ((get-environment-variable "PI_BUILTIN_EXTENSIONS_DIR")
-                           =>
-                           (lambda (dir) (list dir))
-                          ) ;
-                          (else (append (list builtin-dir)
-                                  (%source-tree-extension-candidates)
-                                  (list (path ".gf/gfcode") (path "../.gf/gfcode"))
-                                ) ;append
-                          ) ;else
-                    ) ;cond
-                  ) ;rest
-                  (seen '())
-                  (out '())
-                 ) ;
-                 (if (null? rest)
-                   (reverse out)
-                   (let ((key (%normalize-path (car rest))))
-                     (dedup (cdr rest)
-                       (cons key seen)
-                       (if (member key seen) out (cons (car rest) out))
-                     ) ;dedup
-                   ) ;let
-                 ) ;if
-               ) ;let
+               (%dedup-paths (if include-builtin?
+                               (%resolve-builtin-dirs builtin-dir
+                                 (%source-tree-extension-candidates)
+                                 project-root
+                               ) ;%resolve-builtin-dirs
+                               '()
+                             ) ;if
+                 %normalize-path
+               ) ;%dedup-paths
              ) ;builtin-dirs
              (builtin-entries (append-map pi-scan-extension-dir builtin-dirs))
-             (project-gfcode-dir (path-join (path cwd-dir) ".gf" "gfcode"))
              ;; 内置扩展与项目扩展统一位于 .gf/gfcode：cwd 的 .gf/gfcode 即内置目录
              ;; 时只扫描一次，避免同名副本重复注册；用户级 ~/.gf/gfcode 作为中间层。
              (builtin-is-project? (string=? (%normalize-path builtin-dir) (%normalize-path project-gfcode-dir))

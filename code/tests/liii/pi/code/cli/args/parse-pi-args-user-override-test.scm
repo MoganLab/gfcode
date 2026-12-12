@@ -56,9 +56,15 @@
        (saved-builtin (get-environment-variable "PI_BUILTIN_EXTENSIONS_DIR"))
        (saved-agent (get-environment-variable "PI_CODING_AGENT_DIR"))
        (saved-gf (get-environment-variable "GF_CONFIG_DIR"))
+       ;; 隔离项目层：临时 cwd 不含 .gf/gfcode，避免仓库真实项目扩展
+       ;; （如 tps 的 agent_end listener）混入计数断言。
+       (saved-cwd (getcwd))
+       (isolated-cwd (path-join root "cwd"))
       ) ;
   (path-mkdir builtin :parents #t :exist-ok #t)
   (path-mkdir user-ext :parents #t :exist-ok #t)
+  (path-mkdir isolated-cwd :parents #t :exist-ok #t)
+  (chdir (path->string isolated-cwd))
   (path-write-text (path-join builtin "user-override-probe.scm")
     (%probe-source "builtin")
   ) ;path-write-text
@@ -92,7 +98,8 @@
     1
   ) ;check
 
-  ;; 恢复环境变量
+  ;; 恢复环境变量与 cwd
+  (chdir saved-cwd)
   (if saved-home (putenv "HOME" saved-home) (unsetenv "HOME"))
   (when (os-windows?)
     (if saved-profile (putenv "USERPROFILE" saved-profile) (unsetenv "USERPROFILE"))
