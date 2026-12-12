@@ -272,9 +272,10 @@
       ) ;let
     ) ;define
 
-    ;; 最后一条 assistant 消息是否被用户中止（ESC）：abort 不触发续轮，
-    ;; 扩展 agent_end（如 TPS）只需内存 usage，不依赖落盘，可提前于 persist 触发，
-    ;; 让 TPS 在 ESC 后尽快上屏而非等待会话落盘完成
+    ;; 最后一条 assistant 消息是否被用户中止（ESC）：扩展 agent_end（如 TPS）
+    ;; 只需内存 usage、不依赖落盘，可提前于 persist 触发，让 TPS 在 ESC 后尽快上屏
+    ;; 而非等待会话落盘完成。注意 abort 后仍可能因扩展排队消息而续轮，
+    ;; 提前触发期间的落盘顺序由 %settle-turn! 的写入闸门保证
     (define (%last-assistant-aborted? msgs)
       (and (pair? msgs)
         (let ((last (car (reverse msgs))))
@@ -288,6 +289,48 @@
           ) ;let
         ) ;let
       ) ;and
+    ) ;define
+
+    ;; 结算一轮：扩展 agent_end 与落盘的先后顺序。
+    ;; abort（ESC）时扩展（如 TPS）只需内存 usage、不依赖落盘，可先于 persist
+    ;; 触发以缩短 ESC → TPS 延迟；但 agent_end 钩子可能通过 ctx 追加会话条目
+    ;; （send-message! / send-user-message! / append-state!），若本回合消息此时
+    ;; 尚未落盘，扩展条目会插到它们之前，落盘链顺序与内存消息顺序不一致，
+    ;; 恢复会话时回放顺序随之错乱。
+    ;; 故提前触发期间给扩展写入装一道闸门：钩子一旦写会话，先把本回合消息落盘
+    ;; 再放行扩展条目；只读钩子不受影响，仍然先于 persist 触发。
+    ;; 运行时未提供闸门（无扩展运行时）时退回"先落盘再触发"的稳妥顺序。
+    (define (%settle-turn! cfg res-msgs persisted-count aborted?)
+      (let ((emit (pi-cfg-ref cfg 'emit-extension-event))
+            (set-guard (pi-cfg-ref cfg 'extension-before-write-set!))
+            (flushed? #f)
+           ) ;
+        ;; 幂等落盘：闸门重入（%persist-runtime! 自身也走 extension-write）时不再重复写
+        (define (flush!)
+          (unless flushed?
+            (set! flushed? #t)
+            (%persist-runtime! cfg (drop res-msgs persisted-count))
+          ) ;unless
+        ) ;define
+        (define (emit-agent-end!)
+          (when (procedure? emit)
+            (emit 'agent_end (list (cons 'messages res-msgs)))
+          ) ;when
+        ) ;define
+        (if (and aborted? (procedure? set-guard))
+          (begin
+            (set-guard flush!)
+            (dynamic-wind (lambda () #t)
+              emit-agent-end!
+              (lambda () (set-guard #f) (flush!))
+            ) ;dynamic-wind
+          ) ;begin
+          (begin
+            (flush!)
+            (emit-agent-end!)
+          ) ;begin
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%session-context parsed sfile sdir session-file-override cfg)
@@ -386,24 +429,7 @@
                        ) ;res-msgs
                        (aborted? (%last-assistant-aborted? res-msgs))
                       ) ;
-                  (if aborted?
-                    ;; abort 不续轮：扩展 agent_end（TPS 等）只需内存 usage，
-                    ;; 先触发再落盘，缩短 ESC → TPS 延迟（原序需等 persist 完成）
-                    (begin
-                     ((pi-cfg-ref cfg 'emit-extension-event)
-                      'agent_end
-                      (list (cons 'messages res-msgs))
-                     ) ;
-                     (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
-                    ) ;begin
-                    (begin
-                      (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
-                      ((pi-cfg-ref cfg 'emit-extension-event)
-                       'agent_end
-                       (list (cons 'messages res-msgs))
-                      ) ;
-                    ) ;begin
-                  ) ;if
+                  (%settle-turn! cfg res-msgs (vector-ref state 1) aborted?)
                   (let ((rest (if (and (not follow?) (pair? remaining)) (cdr remaining) remaining)))
                     (cond (((pi-cfg-ref cfg 'extension-trigger-pending?)) (loop rest res-msgs #t))
                           ((pair? rest) (loop rest res-msgs #f))

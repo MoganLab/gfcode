@@ -49,6 +49,9 @@
              (busy? #f)
              (ending? #f)
              (scheduled? #f)
+             ;; 写入闸门：flow 在提前触发扩展 agent_end（abort 路径）期间安装，
+             ;; 保证扩展条目不会插到尚未落盘的本回合消息之前
+             (before-write #f)
              (trigger (pi-cfg-ref cfg 'trigger-extension-turn))
              (reg (or (pi-cfg-ref cfg 'registry)
                     (current-extension-registry)
@@ -85,6 +88,9 @@
           ) ;if
         ) ;define
         (define (append-entry build)
+          ;; 先让闸门把该落盘的回合消息补齐，再追加本条目，
+          ;; 否则父链会绕过未落盘的消息，恢复回放顺序与内存消息顺序不一致
+          (when (procedure? before-write) (before-write))
           (let* ((path (and file (not leaf) (entries)))
                  (parent
                    (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
@@ -208,6 +214,7 @@
               (cons 'extension-saved? (lambda (msg) (memq msg delivered)))
               (cons 'extension-pending-ids (lambda () (map cadr pending)))
               (cons 'extension-write append-entry)
+              (cons 'extension-before-write-set! (lambda (fn) (set! before-write fn)))
               (cons 'extension-leaf (lambda () leaf))
             ) ;list
           ) ;pi-cfg-merge
