@@ -36,13 +36,17 @@
     ;; 读取 gfproject.json 的 domains 声明，返回 ((name . root-dir) ...)。
     ;; 文件缺失、解析失败或无 domains 时返回 '()。
     (define (%read-domain-roots marker)
-      (if (not (path-exists? marker))
-        '()
-        (catch #t
-          (lambda () (%parse-domain-roots (string->json (path-read-text marker))))
-          (lambda args '())
-        ) ;catch
-      ) ;if
+      ;; 先词法绝对化：path-join 会折叠 "." 段（如 (path-join "." "x") => "x"），
+      ;; 相对 marker 在 domain 根 cwd 下会误指 cwd 自身而非父目录。
+      (let ((marker (path-absolute marker)))
+        (if (not (path-exists? marker))
+          '()
+          (catch #t
+            (lambda () (%parse-domain-roots (string->json (path-read-text marker))))
+            (lambda args '())
+          ) ;catch
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%parse-domain-roots data)
@@ -81,27 +85,51 @@
       ) ;let
     ) ;define
 
-    ;; domain 内部库子树判定：gfproject.json 声明的 domain 根目录
-    ;; （或其父目录）下的 gfcode/ 是 domain 内部库子树（如 app/gfcode/app/...）
-    ;; 而非扩展目录；扩展目录下直接放 extension 包或 .scm
-    ;; （如 review/gfcode/code-review/，review 未声明为 domain）。
-    (define (%domain-lib-root? root domain-roots)
+    ;; domain 内部库子树判定：gfcode/<域名>/ 存在且不是带 index.scm 的
+    ;; 扩展包时，该 gfcode/ 是 domain 内部库子树（如 app/gfcode/app/）
+    ;; 而非扩展目录。带 index.scm 的包（web-search/gfcode/web-search/、
+    ;; guard/gfcode/guard/）是扩展包，即使与 domain 同名也仍须扫描。
+    ;; normalize 为词法路径归一化函数，由调用方提供。
+    (define (%domain-lib-root? root domain-roots normalize)
       (let ((root-name (path-name root)))
         (and (string? root-name)
           (not (string-null? root-name))
-          (or (assoc root-name domain-roots) (%parent-domain-match? root domain-roots))
+          (or (%domain-self-subdir? root root-name)
+            (%parent-domain-match? root domain-roots normalize)
+          ) ;or
         ) ;and
       ) ;let
     ) ;define
 
-    (define (%parent-domain-match? root domain-roots)
-      (let ((parent (path-parent root)))
-        (find (lambda (d) (%domain-dir=? root parent d)) domain-roots)
+    (define (%domain-self-subdir? root root-name)
+      (let ((self-dir (path-join root "gfcode" root-name)))
+        (and (path-exists? self-dir)
+          (path-dir? self-dir)
+          (not (path-exists? (path-join self-dir "index.scm")))
+        ) ;and
       ) ;let
     ) ;define
 
-    (define (%domain-dir=? root parent d)
-      (path=? (path-absolute root) (path-absolute (path-join parent (path (cdr d)))))
+    ;; 父目录层的 domain 声明匹配：root 本身是声明的 domain 根
+    ;; （如 <repo>/app）且 gfcode/<域名>/ 是库子树时同样跳过。
+    ;; 先绝对化 root 再取 parent：相对路径的 path-parent 会停在 "."，
+    ;; 导致 "../app" 的父目录误判为仓库根自身。
+    (define (%parent-domain-match? root domain-roots normalize)
+      (let ((parent (path-parent (path-absolute root))))
+        (find (lambda (d)
+                (and (%domain-dir=? root parent d normalize)
+                  (%domain-self-subdir? root (car d))
+                ) ;and
+              ) ;lambda
+          domain-roots
+        ) ;find
+      ) ;let
+    ) ;define
+
+    ;; 词法归一化后比较（折叠 .. 段）：load-path 常含 "../app" 这类
+    ;; 相对路径，path-absolute 不折叠 ..，直接 path=? 会漏判。
+    (define (%domain-dir=? root parent d normalize)
+      (string=? (normalize root) (normalize (path-join parent (path (cdr d)))))
     ) ;define
 
     ;; 内置层扫描目录：PI_BUILTIN_EXTENSIONS_DIR 显式指定时只用该目录，

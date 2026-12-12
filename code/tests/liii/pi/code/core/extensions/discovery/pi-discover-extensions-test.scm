@@ -200,9 +200,9 @@
   (rmtree (path->string parent) #t)
 ) ;let*
 
-;; 4c. gfproject.json 声明的 domain 根下的 gfcode/ 是 domain 内部库子树
-;;     （如 app/gfcode/app/...），不得被当作扩展目录扫描；
-;;     未声明为 domain 的根（如 review/）下的 gfcode/ 仍是扩展目录。
+;; 4c. gfproject.json 声明的 domain 根下存在 gfcode/<域名>/ 时，该 gfcode/
+;;     是 domain 内部库子树（如 app/gfcode/app/...），不得被当作扩展目录；
+;;     声明为 domain 但 gfcode/ 下是包名不同的扩展包（如 web-search/）仍扫描。
 (let* ((root (path-join (path-temp-dir) "pi-discover-declared-domain"))
        (marker (path-join root "gfproject.json"))
        (dom-dir (path-join root "appdom" "gfcode" "appdom"))
@@ -212,7 +212,7 @@
   (path-mkdir dom-dir :parents #t :exist-ok #t)
   (path-mkdir ext-dir :parents #t :exist-ok #t)
   (path-write-text marker
-    "{\"domains\":{\"appdom\":{\"root\":\"appdom/\"}}}"
+    "{\"domains\":{\"appdom\":{\"root\":\"appdom/\"},\"extdom\":{\"root\":\"extdom/\"}}}"
   ) ;path-write-text
   (path-write-text (path-join dom-dir "lib.scm")
     (string-append "(define-library (gfcode appdom lib)\n"

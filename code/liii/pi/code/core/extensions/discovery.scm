@@ -63,11 +63,15 @@
         ((roots *load-path*) (acc '()))
         (if (null? roots)
           (reverse acc)
-          (let* ((root (path (car roots)))
+          ;; 先绝对化：load-path 常含 "."，其 path-name 为空会绕过
+          ;; domain 判定；gf test 以 domain 根为 cwd 时 "." 即 app/ 等，
+          ;; 其 gfcode/ 是内部库子树，必须按绝对化后的域名跳过。
+          (let* ((root (path-absolute (path (car roots))))
                  (gfcode-dir (path-join root "gfcode"))
                  ;; 跳过 domain 库根：gfproject.json 声明的 domain 根目录
                  ;; 下的 gfcode/ 是 domain 内部库子树，而非扩展目录。
-                 (domain-lib? (%domain-lib-root? root (%project-domain-roots root)))
+                 (domain-lib? (%domain-lib-root? root (%project-domain-roots root) %normalize-path)
+                 ) ;domain-lib?
                  (next-acc (if (and (%extension-dir? gfcode-dir) (not domain-lib?))
                              (cons gfcode-dir acc)
                              acc
