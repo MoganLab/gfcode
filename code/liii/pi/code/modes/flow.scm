@@ -21,6 +21,7 @@
     (liii pi code core session-name)
     (liii pi agent loop)
     (liii pi ai dispatch)
+    (liii pi ai message)
     (liii pi ai types)
     (liii pi code event)
     (liii pi code core compaction session)
@@ -271,6 +272,24 @@
       ) ;let
     ) ;define
 
+    ;; 最后一条 assistant 消息是否被用户中止（ESC）：abort 不触发续轮，
+    ;; 扩展 agent_end（如 TPS）只需内存 usage，不依赖落盘，可提前于 persist 触发，
+    ;; 让 TPS 在 ESC 后尽快上屏而非等待会话落盘完成
+    (define (%last-assistant-aborted? msgs)
+      (and (pair? msgs)
+        (let ((last (car (reverse msgs))))
+          (let ((sr (if (pi-assistant-message? last)
+                      (pi-assistant-message-stop-reason last)
+                      (pi-agent-assoc-val 'stopReason "stopReason" last #f)
+                    ) ;if
+                ) ;sr
+               ) ;
+            (and (string? sr) (string=? sr "aborted"))
+          ) ;let
+        ) ;let
+      ) ;and
+    ) ;define
+
     (define (%session-context parsed sfile sdir session-file-override cfg)
       ;; 会话文件覆盖（TUI worker 复用同一文件）时始终携带既有上下文；
       ;; 否则 --continue / --resume 时恢复历史
@@ -365,12 +384,26 @@
                                    (pi-cfg-ref cfg 'request-fn)
                                  ) ;run-agent-loop-with-timeout
                        ) ;res-msgs
+                       (aborted? (%last-assistant-aborted? res-msgs))
                       ) ;
-                  (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
-                  ((pi-cfg-ref cfg 'emit-extension-event)
-                   'agent_end
-                   (list (cons 'messages res-msgs))
-                  ) ;
+                  (if aborted?
+                    ;; abort 不续轮：扩展 agent_end（TPS 等）只需内存 usage，
+                    ;; 先触发再落盘，缩短 ESC → TPS 延迟（原序需等 persist 完成）
+                    (begin
+                     ((pi-cfg-ref cfg 'emit-extension-event)
+                      'agent_end
+                      (list (cons 'messages res-msgs))
+                     ) ;
+                     (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
+                    ) ;begin
+                    (begin
+                      (%persist-runtime! cfg (drop res-msgs (vector-ref state 1)))
+                      ((pi-cfg-ref cfg 'emit-extension-event)
+                       'agent_end
+                       (list (cons 'messages res-msgs))
+                      ) ;
+                    ) ;begin
+                  ) ;if
                   (let ((rest (if (and (not follow?) (pair? remaining)) (cdr remaining) remaining)))
                     (cond (((pi-cfg-ref cfg 'extension-trigger-pending?)) (loop rest res-msgs #t))
                           ((pair? rest) (loop rest res-msgs #f))
