@@ -90,7 +90,9 @@
         (define (append-entry build)
           ;; 先让闸门把该落盘的回合消息补齐，再追加本条目，
           ;; 否则父链会绕过未落盘的消息，恢复回放顺序与内存消息顺序不一致
-          (when (procedure? before-write) (before-write))
+          (when (procedure? before-write)
+            (before-write)
+          ) ;when
           (let* ((path (and file (not leaf) (entries)))
                  (parent
                    (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
