@@ -1,0 +1,541 @@
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;; Licensed under the MIT License
+(define-library (gfcode app interactive worker)
+  ;; worker 线程通过重新 import 库并求值 procedure-source 执行，调用链内部函数须全部导出
+  (export make-tui-emit pi-tui-agent-worker pi-tui-run-worker pi-tui-send-event!
+    pi-cfg-with-thinking pi-cfg-with-model %worker-job-cfg %cfg-override
+    pi-worker-ensure-session-file! pi-worker-handle-job %assistant-error-text
+    %poll-one-injected %pi-worker-poll-cfg %worker-cfg-with-session-id
+    %job-explicit pi-tui-run-extension-command!
+    pi-worker-run-extension-command-job!
+  ) ;export
+  (import (scheme base)
+    (liii pi code config oauth-hook)
+    (liii pi code config model-catalog-sync)
+    (scheme write)
+    (scheme process-context)
+    (liii go)
+    (liii uuid)
+    (liii list)
+    (liii string)
+    (liii path)
+    (liii pi ai abort)
+    (liii pi ai auth)
+    (liii pi ai config credential)
+    (liii pi ai config model-metadata)
+    (liii pi ai models meta)
+    (liii pi ai models route)
+    (liii pi code cli args)
+    (liii pi code config)
+    (liii pi code config user-catalog)
+    (liii pi code core session-manager)
+    (liii pi code core session-name)
+    (liii pi code core session-stats)
+    (liii pi code session-state)
+    (liii pi ai retry)
+    (liii pi code core extensions runtime)
+    (liii pi code core extension-notify)
+    (liii pi code core extensions)
+    (gfcode app interactive diff-capture)
+    (gfcode app interactive worker-emit)
+    (gfcode app interactive worker-extension-command)
+    (gfcode app interactive extension-ui)
+    (gfcode app interactive questionnaire)
+    (gfcode app interactive worker-model)
+    (liii pi code modes flow)
+    (liii pi code modes output)
+  ) ;import
+  (begin
+
+    (define (%cfg-override cfg pairs)
+      (pi-cfg-merge cfg pairs)
+    ) ;define
+
+    ;; 轮询一条注入消息：非阻塞拉取并同步回发事件
+    (define (%poll-one-injected chan event-chan)
+      (let ((msg
+              (and chan (catch #t (lambda () (chan-try-recv! chan #f)) (lambda args #f)))
+            ) ;msg
+           ) ;
+        (if (and (string? msg) (not (string-null? msg)))
+          (begin
+            (pi-tui-send-event! event-chan (list 'user_message msg))
+            (list msg)
+          ) ;begin
+          '()
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; worker 运行期 cfg：注入 steering / follow-up 轮询回调，同名键一律替换
+    (define (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan)
+      (%cfg-override cfg
+        (list (cons 'get-steering-messages
+                (lambda () (%poll-one-injected steering-chan event-chan))
+              ) ;cons
+          (cons 'catalog-updated
+            (lambda (dir msg . actual)
+              (pi-tui-send-event! event-chan
+                (list 'catalog_done
+                  dir
+                  msg
+                  (if (pair? actual) (car actual) "gfcode-go-cn")
+                  'oauth
+                  (uuid4)
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;cons
+          (cons 'get-follow-up-messages
+            (lambda () (%poll-one-injected follow-up-chan event-chan))
+          ) ;cons
+        ) ;list
+      ) ;%cfg-override
+    ) ;define
+
+    (define (pi-cfg-with-thinking cfg tl . opt-explicit)
+      (pi-cfg-merge cfg
+        (cons (cons 'thinking-level tl)
+          (if (pair? opt-explicit)
+            (list (cons 'thinking-level-explicit? (car opt-explicit)))
+            (if (pi-cfg-ref cfg 'thinking-level-explicit?)
+              (list (cons 'thinking-level-explicit? #t))
+              '()
+            ) ;if
+          ) ;if
+        ) ;cons
+      ) ;pi-cfg-merge
+    ) ;define
+
+    ;; 覆盖 cfg 的模型相关项（会话内 /model 切换后下一条消息生效，对齐上游 setModel）。
+    ;; 1404：委派 worker-model 的共享实现，含 oauth 401 刷新钩子重同步。
+    (define (pi-cfg-with-model cfg provider model-id)
+      (pi-worker-merge-model cfg provider model-id)
+    ) ;define
+
+    (define (%job-explicit job cfg)
+      (if (>= (length job) 5)
+        (list-ref job 4)
+        (pi-cfg-ref cfg 'thinking-level-explicit?)
+      ) ;if
+    ) ;define
+
+    (define (%worker-job-cfg cfg job . opt-parsed)
+      (let* ((base (pi-cfg-with-thinking cfg (cadr job) (%job-explicit job cfg)))
+             (model-job? (and (> (length job) 3) (string? (list-ref job 2)) (string? (list-ref job 3)))
+             ) ;model-job?
+             (provider (and model-job? (list-ref job 2)))
+             (old-provider (pi-cfg-ref cfg 'provider))
+            ) ;
+        (if (not model-job?)
+          base
+          (let ((cfg* (pi-cfg-with-model base provider (list-ref job 3))))
+            (if (equal? provider old-provider)
+              cfg*
+              (augment-pi-config cfg* (if (pair? opt-parsed) (car opt-parsed) #f))
+            ) ;if
+          ) ;let
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (%worker-cfg-with-session-id cfg id)
+      (if (string? id) (%cfg-override cfg (list (cons 'session-id id))) cfg)
+    ) ;define
+
+    (define* (pi-tui-run-worker parsed
+               cfg
+               user-text
+               event-chan
+               (session-file #f)
+               (window #f)
+               (diff #f)
+             ) ;pi-tui-run-worker
+      (%pi-with-turn-diff diff
+        cfg
+        (make-tui-emit event-chan (or window (%cfg-context-window cfg)) #t)
+        (lambda (run-cfg emit)
+          (catch #t
+            (lambda ()
+              (%worker-assert-cred! run-cfg)
+              (run-session-flow parsed
+                run-cfg
+                user-text
+                emit
+                (lambda (res-msgs) (emit 'worker_job_finished))
+                session-file
+                '()
+                #f
+              ) ;run-session-flow
+            ) ;lambda
+            (lambda (tag . err-args)
+              (pi-tui-send-event! event-chan
+                (list 'error
+                  (string-append (object->string tag) ": " (object->string err-args))
+                ) ;list
+              ) ;pi-tui-send-event!
+              (pi-tui-send-event! event-chan (list 'agent_settled #f))
+            ) ;lambda
+          ) ;catch
+        ) ;lambda
+      ) ;%pi-with-turn-diff
+    ) ;define*
+
+    (define (pi-worker-ensure-session-file! parsed cfg sfile-box)
+      (unless (vector-ref sfile-box 0)
+        (let-values (((sf _sdir) (setup-session-file-with-name parsed cfg (path->string (path-cwd))))
+                    ) ;
+          (vector-set! sfile-box 0 sf)
+        ) ;let-values
+      ) ;unless
+      (vector-ref sfile-box 0)
+    ) ;define
+
+    (define (%worker-reload-cfg cfg job event-chan)
+      (let* ((dir
+               (if (and (> (length job) 1) (cadr job)) (cadr job) (pi-cfg-config-dir cfg))
+             ) ;dir
+             (dir-str (if (string? dir) dir (path->string dir)))
+             (cur-p (pi-cfg-ref cfg 'provider))
+             (new-key (and cur-p (pi-resolve-provider-key cur-p (pi-load-auth dir-str) '() dir-str))
+             ) ;new-key
+             ;; 重建成功后投递 models_updated，触发 app-events 重建 models/default-model
+             (models-store (pi-build-user-catalog dir-str))
+            ) ;
+        (pi-tui-send-event! event-chan
+          (append (list 'models_updated dir-str) (if (pair? (cdr job)) (cddr job) '()))
+        ) ;pi-tui-send-event!
+        (pi-sync-oauth-refresh-hook
+          (%cfg-override
+            ;; /login 已更新 auth.json；丢弃旧内存快照后重新初始化。
+            (pi-cfg-set cfg 'oauth-store #f)
+            (list (cons 'models-store models-store)
+              (cons 'settings (pi-load-settings dir))
+              (cons 'api-key new-key)
+            ) ;list
+          ) ;%cfg-override
+        ) ;pi-sync-oauth-refresh-hook
+      ) ;let*
+    ) ;define
+
+    (define (catalog-message dir cfg provider kind . stamp)
+      (catch #t
+        (lambda ()
+          (let ((report (apply %sync-provider! dir cfg provider kind stamp)))
+            (if (cdr (assoc 'failed report))
+              "Model catalog partly updated; retry sync"
+              "Model catalog synchronized"
+            ) ;if
+          ) ;let
+        ) ;lambda
+        (lambda (tag details)
+          (if (eq? tag 'catalog-error)
+            (car details)
+            "Model catalog update failed; retry sync"
+          ) ;if
+        ) ;lambda
+      ) ;catch
+    ) ;define
+    (define* (pi-worker-handle-job job
+               parsed
+               cfg
+               sfile-box
+               event-chan
+               abort-chan
+               (steering-chan #f)
+               (follow-up-chan #f)
+               (eff-box #f)
+               (req-sel-chan #f)
+               (display-jobs #f)
+               (run-id #f)
+             ) ;pi-worker-handle-job
+      (let* ((trigger? #f)
+             (cfg (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan))
+             (runtime-job?
+               (and (pair? job) (or (string? (car job)) (eq? (car job) 'extension_command)))
+             ) ;runtime-job?
+             ;; 预绑定必须带上 add-dirs：guard 等扩展从 ctx extra 读取额外工作区，
+             ;; 漏传会让 TUI 会话整体退化为"只有主工作区"。
+             (cfg (if runtime-job?
+                    (bind-extension-runtime cfg
+                      (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                      (pi-args-ref parsed 'add-dirs '())
+                    ) ;bind-extension-runtime
+                    cfg
+                  ) ;if
+             ) ;cfg
+             (effective-cfg cfg)
+            ) ;
+        (cond
+         ((and (pair? job) (eq? (car job) 'bash_record))
+          (catch #t
+            (lambda ()
+              (append-bash-execution! (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                (cadr job)
+                (caddr job)
+                (cadddr job)
+              ) ;append-bash-execution!
+            ) ;lambda
+            (lambda (tag . args)
+              (pi-tui-send-event! event-chan
+                (list 'error
+                  (string-append "bash record failed: " (object->string (cons tag args)))
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'session_stats))
+          (catch #t
+            (lambda ()
+              (let* ((sfile (pi-worker-ensure-session-file! parsed cfg sfile-box))
+                     (stats (pi-get-session-stats sfile))
+                    ) ;
+                (pi-tui-send-event! event-chan (list 'session_stats stats))
+              ) ;let*
+            ) ;lambda
+            (lambda (tag . args)
+              (pi-tui-send-event! event-chan
+                (list 'session_stats_error
+                  (string-append "Failed to read session stats: "
+                    (object->string (cons tag args))
+                  ) ;string-append
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'session_name))
+          (catch #t
+            (lambda ()
+              (let ((name (pi-normalize-session-name (cadr job))))
+                (append-session-info! (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                  name
+                ) ;append-session-info!
+                (pi-tui-send-event! event-chan (list 'session_name_changed name))
+              ) ;let
+            ) ;lambda
+            (lambda (tag . args)
+              (pi-tui-send-event! event-chan
+                (list 'session_name_error
+                  (string-append "Failed to set session name: " (object->string (cons tag args)))
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'session_state))
+          (catch #t
+            (lambda ()
+              (append-session-state-entry! (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                (cadr job)
+                (caddr job)
+              ) ;append-session-state-entry!
+            ) ;lambda
+            (lambda (tag . args)
+              (pi-tui-send-event! event-chan
+                (list 'session_state_error
+                  (string-append "Failed to record session state: "
+                    (object->string (cons tag args))
+                  ) ;string-append
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'session_resume))
+          (catch #t
+            (lambda ()
+              (let* ((path (cadr job)) (normalized (if (string? path) path (path->string path))))
+                (cond ((pi-args-ref parsed 'no-session)
+                       (pi-tui-send-event! event-chan
+                         (list 'session_resume_error "Session persistence is disabled (--no-session)")
+                       ) ;pi-tui-send-event!
+                      ) ;
+                      ((not (file-exists? normalized))
+                       (pi-tui-send-event! event-chan
+                         (list 'session_resume_error
+                           (string-append "Session file not found: " normalized)
+                         ) ;list
+                       ) ;pi-tui-send-event!
+                      ) ;
+                      (else (vector-set! sfile-box 0 normalized)
+                        (pi-tui-send-event! event-chan
+                          (list 'session_resumed
+                            normalized
+                            (get-session-name normalized)
+                            (pi-session-state-of normalized)
+                          ) ;list
+                        ) ;pi-tui-send-event!
+                      ) ;else
+                ) ;cond
+              ) ;let*
+            ) ;lambda
+            (lambda (tag . args)
+              (pi-tui-send-event! event-chan
+                (list 'session_resume_error
+                  (string-append "Failed to resume session: " (object->string (cons tag args)))
+                ) ;list
+              ) ;pi-tui-send-event!
+            ) ;lambda
+          ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'catalog_probe))
+          (when (%catalog-ready? (cadr job) (caddr job) (cadddr job))
+            (pi-tui-send-event! event-chan (cons 'catalog_ready (cddr job)))
+          ) ;when
+         ) ;
+         ((and (pair? job) (eq? (car job) 'catalog_sync))
+          (let ((msg (apply catalog-message
+                       (cadr job)
+                       effective-cfg
+                       (caddr job)
+                       (cadddr job)
+                       (list-tail job 5)
+                     ) ;apply
+                ) ;msg
+               ) ;
+            (pi-tui-send-event! event-chan
+              (list 'catalog_done (cadr job) msg (caddr job) (cadddr job) (list-ref job 4))
+            ) ;pi-tui-send-event!
+          ) ;let
+         ) ;
+         ((and (pair? job) (eq? (car job) 'reload_models))
+          (catch #t
+            (lambda () (set! effective-cfg (%worker-reload-cfg cfg job event-chan)))
+            (lambda args
+              (pi-tui-send-event! event-chan (list 'catalog_reload_failed (cadr job)))
+            ) ;lambda
+          ) ;catch
+          (when eff-box
+            (pi-effective-cfg-set! eff-box effective-cfg)
+          ) ;when
+         ) ;
+         ((and (pair? job) (eq? (car job) 'extension_command))
+          ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
+          (pi-abort-arm-chan! abort-chan #f)
+          ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
+          (let* ((prepare (pi-worker-make-prepare-request (or eff-box (pi-make-effective-cfg-box cfg))
+                            req-sel-chan
+                            parsed
+                          ) ;pi-worker-make-prepare-request
+                 ) ;prepare
+                 ;; /review 等扩展命令复用会话内当前模型：每次请求前
+                 ;; 从 eff-box / req-sel-chan 读取最新模型，不回退到默认模型
+                 (cfg (pi-cfg-merge cfg (list (cons 'prepare-request prepare))))
+                ) ;
+            (pi-worker-run-extension-command-job! job
+              parsed
+              cfg
+              sfile-box
+              event-chan
+              (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
+            ) ;pi-worker-run-extension-command-job!
+            ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
+            (when trigger?
+              (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
+            ) ;when
+          ) ;let*
+         ) ;
+         (else (pi-abort-arm-chan! abort-chan #f)
+           (let* ((job-cfg (%worker-job-cfg cfg job parsed))
+                  ;; /model 或 /thinking 变更由 prepare-request 在请求前读取。
+                  (eff-local (or eff-box (pi-make-effective-cfg-box job-cfg)))
+                 ) ;
+             (when eff-box
+               (pi-effective-cfg-set! eff-box job-cfg)
+             ) ;when
+             (let* ((prepare (pi-worker-make-prepare-request eff-local req-sel-chan parsed))
+                    (cfg-with-prepare (pi-cfg-merge job-cfg (list (cons 'prepare-request prepare))))
+                    ;; 优先使用 all-in-one 节点窗口，否则使用 effective-cfg。
+                    (window-getter (lambda () (%cfg-context-window (pi-effective-cfg-ref eff-local)))
+                    ) ;window-getter
+                    (sfile (pi-worker-ensure-session-file! parsed cfg sfile-box))
+                   ) ;
+               (set! effective-cfg job-cfg)
+               ;; 首次惰性创建会话文件后回投 session_file，供 app 记录退出统计依据
+               (when (string? sfile)
+                 (pi-tui-send-event! event-chan (list 'session_file sfile))
+               ) ;when
+               (pi-tui-run-worker parsed
+                 cfg-with-prepare
+                 (car job)
+                 event-chan
+                 sfile
+                 window-getter
+                 (and display-jobs (%pi-make-diff-capture run-id display-jobs event-chan))
+               ) ;pi-tui-run-worker
+             ) ;let*
+           ) ;let*
+         ) ;else
+        ) ;cond
+        effective-cfg
+      ) ;let*
+    ) ;define*
+
+    (define* (pi-tui-agent-worker jobs-chan
+               event-chan
+               abort-chan
+               (initial-session-file #f)
+               (steering-chan #f)
+               (follow-up-chan #f)
+               (request-selection-chan #f)
+               (display-jobs #f)
+               (ui-answers #f)
+             ) ;pi-tui-agent-worker
+      (default-extension-registry)
+      (let* ((parsed (parse-pi-args (cdr (command-line))))
+             (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
+                    parsed
+                  ) ;augment-pi-config
+             ) ;cfg
+             (cfg (if ui-answers
+                    (pi-cfg-set cfg 'extension-ui (make-extension-ui event-chan ui-answers))
+                    cfg
+                  ) ;if
+             ) ;cfg
+             (cfg (pi-cfg-set cfg 'questionnaire-port (make-questionnaire-port event-chan)))
+             (sfile-box (vector initial-session-file))
+             (eff-box (pi-make-effective-cfg-box cfg))
+            ) ;
+        (set-pi-retry-logger! (lambda (msg) (pi-tui-send-event! event-chan (list 'retry msg)))
+        ) ;set-pi-retry-logger!
+        ;; arm 扩展通知：worker 会话内生效（go 起独立 s7 会话），扩展经 ctx.ui.notify
+        ;; 输出提示行由此投递回主线程渲染为聊天区状态行（同属会话级注入模式）
+        (pi-extension-notify-set! (lambda (msg) (pi-tui-send-event! event-chan (list 'tps_report msg)) #t)
+        ) ;pi-extension-notify-set!
+        (let loop
+          ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
+          (let ((job (chan-recv! jobs-chan)))
+            (when (and job (not (eof-object? job)))
+              ;; job 级异常边界：cfg 派生、会话文件创建、扩展运行时绑定都在
+              ;; pi-tui-run-worker 的 catch 之外执行，抛错会直接终止 worker
+              ;; goroutine，TUI 收不到 error / agent_settled 而永久卡在运行态。
+              ;; 这里兜底回投错误并沿用上一份 cfg 继续接收后续 job。
+              (loop
+                (catch #t
+                  (lambda ()
+                    (pi-worker-handle-job job parsed current-cfg sfile-box
+                      event-chan abort-chan steering-chan follow-up-chan eff-box
+                      request-selection-chan display-jobs run-id
+                    ) ;pi-worker-handle-job
+                  ) ;lambda
+                  (lambda (tag . err-args)
+                    (pi-tui-send-event! event-chan
+                      (list 'error
+                        (string-append (object->string tag) ": " (object->string err-args))
+                      ) ;list
+                    ) ;pi-tui-send-event!
+                    (pi-tui-send-event! event-chan (list 'agent_settled #f))
+                    current-cfg
+                  ) ;lambda
+                ) ;catch
+                (+ run-id 1)
+              ) ;loop
+            ) ;when
+          ) ;let
+        ) ;let
+      ) ;let*
+    ) ;define*
+  ) ;begin
+) ;define-library

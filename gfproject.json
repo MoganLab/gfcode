@@ -87,8 +87,8 @@
     "pi": {
       "tools_dir": ".",
       "tool": "app",
-      "organization": "liii",
-      "module": "pi/app/cli",
+      "organization": "gfcode",
+      "module": "app/cli",
       "description": {
         "en_US": "gf pi subcommand",
         "zh_CN": "gf pi 子命令"

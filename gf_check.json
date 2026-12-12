@@ -23,11 +23,11 @@
         "reason": "会话流核心，原已贴近行数上限"
       },
       {
-        "path": "app/liii/pi/app/interactive/worker.scm",
+        "path": "app/gfcode/app/interactive/worker.scm",
         "reason": "后台 worker 核心循环，原已贴近行数上限"
       },
       {
-        "path": "app/liii/pi/app/cli/impl.scm",
+        "path": "app/gfcode/app/cli/impl.scm",
         "reason": "CLI 分发核心，原已贴近行数上限；新增 PI_STARTUP_PROFILE 启动剖析埋点"
       }
     ]

@@ -30,6 +30,15 @@
 
 (check-set-mode! 'report-failed)
 
+;; PI_BUILTIN_EXTENSIONS_DIR 显式指定时内置层只用该目录（隔离语义），
+;; 本文件验证默认发现行为（含源码树 domain 扫描），故先解除该变量，
+;; 测试结束后恢复，避免影响其它测试文件。
+
+(define %saved-builtin-env
+  (get-environment-variable "PI_BUILTIN_EXTENSIONS_DIR")
+) ;define
+(unsetenv "PI_BUILTIN_EXTENSIONS_DIR")
+
 (define %FIX (path->string (path-resolve "code/tests/fixtures")))
 
 (define (%entry-name entry)
@@ -192,6 +201,57 @@
   ) ;let
   (set! *load-path* saved-load-path)
   (rmtree (path->string parent) #t)
+) ;let*
+
+;; 4c. gfproject.json 声明的 domain 根下存在 gfcode/<域名>/ 时，该 gfcode/
+;;     是 domain 内部库子树（如 app/gfcode/app/...），不得被当作扩展目录；
+;;     声明为 domain 但 gfcode/ 下是包名不同的扩展包（如 web-search/）仍扫描。
+(let* ((root (path-join (path-temp-dir) "pi-discover-declared-domain"))
+       (marker (path-join root "gfproject.json"))
+       (dom-dir (path-join root "appdom" "gfcode" "appdom"))
+       (ext-dir (path-join root "extdom" "gfcode" "some-ext"))
+       (saved-load-path *load-path*)
+      ) ;
+  (path-mkdir dom-dir :parents #t :exist-ok #t)
+  (path-mkdir ext-dir :parents #t :exist-ok #t)
+  (path-write-text marker
+    "{\"domains\":{\"appdom\":{\"root\":\"appdom/\"},\"extdom\":{\"root\":\"extdom/\"}}}"
+  ) ;path-write-text
+  (path-write-text (path-join dom-dir "lib.scm")
+    (string-append "(define-library (gfcode appdom lib)\n"
+      "  (import (scheme base)) (export extension)\n"
+      "  (begin (define (extension api) \"should-not-load\"))))\n"
+    ) ;string-append
+  ) ;path-write-text
+  (path-write-text (path-join ext-dir "index.scm")
+    (string-append "(define-library (gfcode some-ext index)\n"
+      "  (import (scheme base)) (export extension)\n"
+      "  (begin (define (extension api) \"some-ext\"))))\n"
+    ) ;string-append
+  ) ;path-write-text
+  (set! *load-path*
+    (append (list (path->string (path-join root "appdom"))
+              (path->string (path-join root "extdom"))
+            ) ;list
+      *load-path*
+    ) ;append
+  ) ;set!
+  (let ((entries (pi-discover-extensions :cwd (path->string root) :builtin-dir %FIX)))
+    (check-false
+      (and
+        (find (lambda (e) (equal? (%entry-name e) '(gfcode appdom lib))) entries)
+        #t
+      ) ;and
+    ) ;check-false
+    (check-true
+      (and
+        (find (lambda (e) (equal? (%entry-name e) '(gfcode some-ext index))) entries)
+        #t
+      ) ;and
+    ) ;check-true
+  ) ;let
+  (set! *load-path* saved-load-path)
+  (rmtree (path->string root) #t)
 ) ;let*
 
 ;; 5. 多文件扩展包只收录 index.scm 入口，同目录内部子库不作为扩展。
@@ -372,5 +432,10 @@
   (set! *load-path* saved-load-path)
   (rmtree (path->string root) #t)
 ) ;let*
+
+(if %saved-builtin-env
+  (putenv "PI_BUILTIN_EXTENSIONS_DIR" %saved-builtin-env)
+  (unsetenv "PI_BUILTIN_EXTENSIONS_DIR")
+) ;if
 
 (check-report)
