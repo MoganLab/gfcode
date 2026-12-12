@@ -116,11 +116,12 @@
     ;; 导致 "../app" 的父目录误判为仓库根自身。
     (define (%parent-domain-match? root domain-roots normalize)
       (let ((parent (path-parent (path-absolute root))))
-        (find (lambda (d)
-                (and (%domain-dir=? root parent d normalize)
-                  (%domain-self-subdir? root (car d))
-                ) ;and
-              ) ;lambda
+        (find
+          (lambda (d)
+            (and (%domain-dir=? root parent d normalize)
+              (%domain-self-subdir? root (car d))
+            ) ;and
+          ) ;lambda
           domain-roots
         ) ;find
       ) ;let

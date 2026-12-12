@@ -33,7 +33,10 @@
 ;; PI_BUILTIN_EXTENSIONS_DIR 显式指定时内置层只用该目录（隔离语义），
 ;; 本文件验证默认发现行为（含源码树 domain 扫描），故先解除该变量，
 ;; 测试结束后恢复，避免影响其它测试文件。
-(define %saved-builtin-env (get-environment-variable "PI_BUILTIN_EXTENSIONS_DIR"))
+
+(define %saved-builtin-env
+  (get-environment-variable "PI_BUILTIN_EXTENSIONS_DIR")
+) ;define
 (unsetenv "PI_BUILTIN_EXTENSIONS_DIR")
 
 (define %FIX (path->string (path-resolve "code/tests/fixtures")))
@@ -235,10 +238,16 @@
   ) ;set!
   (let ((entries (pi-discover-extensions :cwd (path->string root) :builtin-dir %FIX)))
     (check-false
-      (and (find (lambda (e) (equal? (%entry-name e) '(gfcode appdom lib))) entries) #t)
+      (and
+        (find (lambda (e) (equal? (%entry-name e) '(gfcode appdom lib))) entries)
+        #t
+      ) ;and
     ) ;check-false
     (check-true
-      (and (find (lambda (e) (equal? (%entry-name e) '(gfcode some-ext index))) entries) #t)
+      (and
+        (find (lambda (e) (equal? (%entry-name e) '(gfcode some-ext index))) entries)
+        #t
+      ) ;and
     ) ;check-true
   ) ;let
   (set! *load-path* saved-load-path)
