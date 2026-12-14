@@ -249,7 +249,7 @@
     ) ;define
 
     (define (sync-saved! dir provider kind stamp)
-      (when (equal? provider "kimi-coding")
+      (when (%catalog-ready? dir provider kind)
         (catch #t
           (lambda ()
             (let ((r (%sync-provider! dir '() provider kind stamp)))
@@ -274,11 +274,7 @@
             ) ;
         (if saved
           (begin
-            (sync-saved! config-dir
-              provider
-              'api-key
-              (%kimi-key-stamp (string-trim-both key))
-            ) ;sync-saved!
+            (sync-saved! config-dir provider 'api-key (%catalog-key-stamp provider key))
             (display (string-append "Saved API key for provider '" provider "' to " saved "\n")
             ) ;display
             0
