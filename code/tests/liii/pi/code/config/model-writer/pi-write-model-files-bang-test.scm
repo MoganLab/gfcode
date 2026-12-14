@@ -11,7 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录，并从已有启用白名单中移除下架 ID。
+;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录，并启用本次返回的全部模型。
 ;; 返回 completed、failed；预检失败抛 model-write-error，不修改任何文件。
 (import (scheme base)
   (scheme file)
@@ -247,14 +247,19 @@
     (define (settings)
       (string->json (path-read-text config))
     ) ;define
-    (define models (batch "ns/a" "ns/new" "ns/b"))
+    (define models (batch "ns/a" "ns/new" "ns/b" "ns/last"))
+    (define providers (path-join dir "models/providers.json"))
     (path-mkdir (path-parent config))
     (path-write-text config (json->string original))
     (pi-write-model-files! dir models)
     (pi-write-model-files! dir models :complete? #t :replace! (lambda args #f))
     (check (settings) => original)
+    (check-false (path-exists? providers))
     (pi-write-model-files! dir models :complete? #t)
-    (check (settings) => (json-set original "models" #("ns/b" "ns/a")))
+    (check (settings)
+      =>
+      (json-set original "models" #("ns/b" "ns/a" "ns/new" "ns/last"))
+    ) ;check
     (pi-write-model-files! dir #() :complete? #t)
     (check (settings) => (json-set original "models" #()))
   ) ;lambda
