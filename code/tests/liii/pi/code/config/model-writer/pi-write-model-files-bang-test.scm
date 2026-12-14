@@ -7,7 +7,7 @@
 ;;
 ;; 参数
 ;; ----
-;; config-dir 为配置目录；models 为模型对象向量。name 决定根层文件名，id 保持为请求标识。
+;; config-dir 为配置目录；models 为模型对象向量。含 / 的 id 按完整层级写入，否则按 name 平铺。
 ;;
 ;; 返回值
 ;; ----
@@ -37,8 +37,8 @@
 (with-temp-dir
   (lambda (dir)
     (define root (path-join dir "models/gfcode-go-cn"))
-    (define a (path-join root "a.json"))
-    (define b (path-join root "b.json"))
+    (define a (path-join root "ns/a.json"))
+    (define b (path-join root "ns/b.json"))
     (define old (path-join root "ns/legacy.json"))
     (define original "{\"id\":\"ns/a\",\"optional\":true}")
     (define (run . ids)
@@ -50,7 +50,7 @@
     (path-write-text a original)
     (path-write-text old "{\"id\":\"ns/a\"}")
     (for-each (lambda (id) (check-catch 'model-write-error (run "ns/a" id)))
-      '("ns/.." "ns/" "/ns" "ns/A" "ns/a/b" "ns/a\\b" "ns/CON")
+      '("ns/.." "ns/" "/ns" "ns/A" "ns/a//b" "ns/a\\b" "ns/CON")
     ) ;for-each
     (for-each (lambda (text)
                 (path-write-text b text)
@@ -108,7 +108,7 @@
     (define (run . models)
       (pi-write-model-files! dir (list->vector models) :complete? #t)
     ) ;define
-    (define id "gateway/v2/model:fast")
+    (define id "plain-id")
     (define m (model id "模型 V2"))
     (define root (path-join dir "models/gfcode-go-cn"))
     (define file (path-join root "模型 V2.json"))
@@ -198,7 +198,7 @@
         :replace!
         (lambda (tmp target)
           (and
-            (not (equal? target (path->string (path-join root "b.json"))))
+            (not (equal? target (path->string (path-join root "ns/b.json"))))
             (replace tmp target)
           ) ;and
         ) ;lambda
@@ -211,8 +211,8 @@
     (pi-write-model-files! dir (batch "ns/a") :complete? #t :replace! replace)
     (check-false (exists? stale))
     (check-false (exists? shared))
-    (check-true (exists? (path-join root "a.json")))
-    (check-false (exists? (path-join root "ns")))
+    (check-true (exists? (path-join root "ns/a.json")))
+    (check-false (exists? (path-join root "a.json")))
     (check-true (exists? keep))
     (let ((r (pi-write-model-files! dir #() :complete? #t :clean! (lambda args #f))))
       (check (cdr (assoc 'failed r)) => 'cleanup)
@@ -270,12 +270,12 @@
     (define root (path-join dir "models/gfcode-go-cn"))
     (define a (path-join root "old/a.json"))
     (define b (path-join root "b.json"))
-    (define target (path-join root "模型 V2.json"))
+    (define target (path-join root "org/a.json"))
     (define local
-      "{\"id\":\"a\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"medium\":\"medium\",\"max\":null}}"
+      "{\"id\":\"org/a\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"medium\":\"medium\",\"max\":null}}"
     ) ;define
     (define rows
-      #((("id" . "a")
+      #((("id" . "org/a")
          ("name" . "模型 V2")
          ("contextWindow" . 65536)
          ("maxTokens" . 8192)
@@ -287,12 +287,12 @@
     ) ;define
     (path-mkdir (path-parent a) :parents #t)
     (path-write-text a local)
-    (path-write-text b "{\"id\":\"a\"}")
+    (path-write-text b "{\"id\":\"org/a\"}")
     (check-catch 'model-write-error (run))
     (check-false (path-exists? target))
     (check (path-read-text a) => local)
     (path-write-text b
-      "{\"id\":\"a\",\"name\":\"V1\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"max\":null,\"medium\":\"medium\"}}"
+      "{\"id\":\"org/a\",\"name\":\"V1\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"max\":null,\"medium\":\"medium\"}}"
     ) ;path-write-text
     (check
       (cdr (assoc 'failed
@@ -300,8 +300,9 @@
            ) ;assoc
       ) ;cdr
       =>
-      "a"
+      "org/a"
     ) ;check
+    (check (path-read-text a) => local)
     (let ((m (string->json (path-read-text target))))
       (check (json-ref m "contextWindow") => 32768)
       (check (json-ref m "maxTokens") => 4096)
@@ -312,6 +313,60 @@
     (check-false (path-exists? a))
     (check-false (path-exists? b))
     (check (json-ref (string->json (path-read-text target)) "maxTokens") => 1024)
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define root (path-join dir "models/gfcode-go-cn"))
+    (define id "deepseek-ai/deepseek1017")
+    (define target (path-join root "deepseek-ai/deepseek1017.json"))
+    (define other (path-join root "other/v2/deepseek1017.json"))
+    (define flat (path-join root "Display.json"))
+    (define (model key)
+      `(("id" . ,key) ("name" . "Display"))
+    ) ;define
+    (define (run . ids)
+      (pi-write-model-files! dir (list->vector (map model ids)) :complete? #t)
+    ) ;define
+    (for-each (lambda (bad) (check-catch 'model-write-error (run bad)))
+      '("/abs" "org/" "a//b" "a/../b" "./b" "org/CON" "org/a\\b")
+    ) ;for-each
+    (check-false (path-exists? root))
+    (run id "other/v2/deepseek1017" "plain" "org/a:fast" "org/a%3Afast")
+    (check-true (path-exists? (path-join root "org/a%3Afast.json")))
+    (check-true (path-exists? (path-join root "org/a%253Afast.json")))
+    (check (json-ref (string->json (path-read-text target)) "id") => id)
+    (check (json-ref (string->json (path-read-text other)) "id")
+      =>
+      "other/v2/deepseek1017"
+    ) ;check
+    (check (json-ref (string->json (path-read-text flat)) "id") => "plain")
+    ;; Both the unrelated destination and the original flat copy must survive preflight failure.
+    (path-write-text target "{\"id\":\"unrelated\"}")
+    (path-write-text flat (json->string (model id)))
+    (check-catch 'model-write-error (run id))
+    (check (path-read-text target) => "{\"id\":\"unrelated\"}")
+    (check (path-read-text flat) => (json->string (model id)))
+    (delete-file (path->string target))
+    (check (pi-write-model-files! dir
+             (vector (model id))
+             :replace!  (lambda args #f)
+             :complete? #t
+           ) ;pi-write-model-files!
+      =>
+      `((completed) (failed . ,id))
+    ) ;check
+    (check (path-read-text flat) => (json->string (model id)))
+    (check-true (path-exists? other))
+    (run id)
+    (check-false (path-exists? flat))
+    (let ((text (path-read-text target)))
+      (run id)
+      (check (path-read-text target) => text)
+      (check (%directory-model-ids dir "gfcode-go-cn") => (list id))
+      (check (json-ref (%model-file dir "gfcode-go-cn" id) "name") => "Display")
+    ) ;let
   ) ;lambda
 ) ;with-temp-dir
 

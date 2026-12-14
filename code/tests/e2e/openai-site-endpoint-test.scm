@@ -95,8 +95,8 @@
   ) ;for-each
 ) ;define
 
-(define (verify-model dir site id name encoded route log)
-  (let* ((file (path-join dir (string-append "models/gfcode-go-cn/" name ".json")))
+(define (verify-model dir site id stem encoded route log)
+  (let* ((file (path-join dir (string-append "models/gfcode-go-cn/" stem ".json")))
          (headers '(("Model" . "old")
                     ("model" . "older")
                     ("x-test" . "preserved")))
@@ -151,8 +151,9 @@
             =>
             "/team/api/v1/oauth2/gfcode_models\n"
           ) ;check
-          (verify-model dir site "gateway/v2/model:fast" "模型 V2"
-            "gateway%2Fv2%2Fmodel%3Afast" "chat/completions" log
+          (verify-model dir site "gateway/v2/model:fast"
+            "gateway/v2/model%3Afast" "gateway%2Fv2%2Fmodel%3Afast"
+            "chat/completions" log
           ) ;verify-model
           (check (string->json (path-read-text (string-append log ".retry")))
             =>

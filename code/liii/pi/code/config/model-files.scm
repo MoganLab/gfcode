@@ -110,7 +110,7 @@
           (map
             (lambda (rel)
               (let ((fallback (string-remove-suffix rel ".json")))
-                ;; gfcode-go-cn 按 <name>.json 平铺；新旧文件均以内容中的原始 id 为准。
+                ;; gfcode-go-cn 的分层文件和旧的平铺文件均以内容中的原始 id 为准。
                 (if (equal? p-id "gfcode-go-cn")
                   (pi-user-dict-ref (pi-user-read-json (string-append dir-str "/" rel))
                     "id"

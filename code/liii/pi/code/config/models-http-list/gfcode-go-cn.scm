@@ -6,6 +6,7 @@
     (liii path stat)
     (liii path)
     (liii list)
+    (liii string)
     (liii json)
     (liii os)
     (liii pi ai auth)
@@ -239,9 +240,19 @@
       ) ;let*
     ) ;define
     (define (go-name obj entries)
-      (let ((name (json-ref-string obj "name" "")))
-        (require! (%part? name #t))
-        (string-append name ".json")
+      ;; 不沿用旧路径：写入器按 ID 合并旧副本，目标替换成功后才清理。
+      (let ((id (json-ref-string obj "id" "")))
+        (if (string-contains? id "/")
+          ;; 冒号不能用于 Windows 文件名；先转义 %，避免与字面量 %3A 冲突。
+          (let ((stem (string-replace (string-replace id "%" "%25") ":" "%3A")))
+            (require! (every (lambda (part) (%part? part #t)) (string-split stem "/")))
+            (string-append stem ".json")
+          ) ;let
+          (let ((name (json-ref-string obj "name" "")))
+            (require! (%part? name #t))
+            (string-append name ".json")
+          ) ;let
+        ) ;if
       ) ;let
     ) ;define
     (define* (%go-write! config-dir
