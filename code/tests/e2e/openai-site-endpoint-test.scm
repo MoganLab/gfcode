@@ -165,7 +165,7 @@
               "preserved"
             ) ;#
           ) ;check
-          (verify-model dir site "team%2Fmodel-v2" "Responses"
+          (verify-model dir site "team%2Fmodel-v2" "team%252Fmodel-v2"
             "team%252Fmodel-v2" "responses" log
           ) ;verify-model
           (with-server other (lambda (new-site) (verify-switch dir new-site other)))

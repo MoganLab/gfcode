@@ -7,7 +7,7 @@
 ;;
 ;; 参数
 ;; ----
-;; config-dir 为配置目录；models 为模型对象向量。含 / 的 id 按完整层级写入，否则按 name 平铺。
+;; config-dir 为配置目录；models 为模型对象向量。按 id 命名，/ 分隔子目录，name 仅用于展示。
 ;;
 ;; 返回值
 ;; ----
@@ -111,43 +111,46 @@
     (define id "plain-id")
     (define m (model id "模型 V2"))
     (define root (path-join dir "models/gfcode-go-cn"))
-    (define file (path-join root "模型 V2.json"))
-    (define old (path-join root "team/old.json"))
+    (define file (path-join root "plain-id.json"))
+    (define old (path-join root "模型 V2.json"))
+    (define local (json->string (cons '("maxTokens" . 512) m)))
     (for-each (lambda (bad)
                 (check-catch 'model-write-error (run m bad))
                 (check-false (path-exists? file))
               ) ;lambda
       (list (model id "Other")
-        (model "other" "模型 V2")
-        (model "other" "模型 v2")
-        (model "other" "bad/name")
-        (model "other" "bad.")
-        (model "other" "bad ")
-        '(("id" . "only"))
+        (model "PLAIN-ID" "Other")
+        (model "CON" "Other")
+        (model "bad." "Other")
+        (model "bad " "Other")
+        '(("name" . "Missing ID"))
       ) ;list
     ) ;for-each
     (path-mkdir (path-parent old) :parents #t)
-    (path-write-text old (json->string m))
+    (path-write-text old local)
     (check (json-ref (%model-file dir "gfcode-go-cn" id) "name") => "模型 V2")
     (check (pi-write-model-files! dir (vector m) :replace! (lambda args #f) :complete? #t)
       =>
       `((completed) (failed . ,id))
     ) ;check
-    (check (path-read-text old) => (json->string m))
+    (check (path-read-text old) => local)
     (check-false (path-exists? file))
     (run m)
-    (check-false (path-exists? (path-parent old)))
+    (check-false (path-exists? old))
+    (check (json-ref (string->json (path-read-text file)) "maxTokens") => 512)
     (run m)
     (check (%directory-model-ids dir "gfcode-go-cn") => (list id))
     (check (json-ref (string->json (path-read-text file)) "id") => id)
-    (check-catch 'model-write-error
-      (run (model "first" "First") (model "other" "模型 V2"))
-    ) ;check-catch
-    (check-false (path-exists? (path-join root "First.json")))
-    (check (json-ref (string->json (path-read-text file)) "id") => id)
-    (run (model id "Renamed"))
-    (check-false (path-exists? file))
-    (check (json-ref (%model-file dir "gfcode-go-cn" id) "name") => "Renamed")
+    (run m (model "other" "模型 V2"))
+    (check-true (path-exists? (path-join root "other.json")))
+    (check-true (path-exists? file))
+    (run (model id "Renamed/Display"))
+    (check (json-ref (string->json (path-read-text file)) "name")
+      =>
+      "Renamed/Display"
+    ) ;check
+    (check (json-ref (%model-file dir "gfcode-go-cn" id) "maxTokens") => 512)
+    (check (%directory-model-ids dir "gfcode-go-cn") => (list id))
   ) ;lambda
 ) ;with-temp-dir
 
@@ -341,7 +344,12 @@
       =>
       "other/v2/deepseek1017"
     ) ;check
-    (check (json-ref (string->json (path-read-text flat)) "id") => "plain")
+    (check-false (path-exists? flat))
+    (check
+      (json-ref (string->json (path-read-text (path-join root "plain.json"))) "id")
+      =>
+      "plain"
+    ) ;check
     ;; Both the unrelated destination and the original flat copy must survive preflight failure.
     (path-write-text target "{\"id\":\"unrelated\"}")
     (path-write-text flat (json->string (model id)))
