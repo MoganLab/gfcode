@@ -265,4 +265,54 @@
   ) ;lambda
 ) ;with-temp-dir
 
+(with-temp-dir
+  (lambda (dir)
+    (define root (path-join dir "models/gfcode-go-cn"))
+    (define a (path-join root "old/a.json"))
+    (define b (path-join root "b.json"))
+    (define target (path-join root "模型 V2.json"))
+    (define local
+      "{\"id\":\"a\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"medium\":\"medium\",\"max\":null}}"
+    ) ;define
+    (define rows
+      #((("id" . "a")
+         ("name" . "模型 V2")
+         ("contextWindow" . 65536)
+         ("maxTokens" . 8192)
+         ("thinkingLevelMap" ("medium" . "low") ("high" . "high")))
+      ) ;#
+    ) ;define
+    (define (run)
+      (pi-write-model-files! dir rows :complete? #t)
+    ) ;define
+    (path-mkdir (path-parent a) :parents #t)
+    (path-write-text a local)
+    (path-write-text b "{\"id\":\"a\"}")
+    (check-catch 'model-write-error (run))
+    (check-false (path-exists? target))
+    (check (path-read-text a) => local)
+    (path-write-text b
+      "{\"id\":\"a\",\"name\":\"V1\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"max\":null,\"medium\":\"medium\"}}"
+    ) ;path-write-text
+    (check
+      (cdr (assoc 'failed
+             (pi-write-model-files! dir rows :complete? #t :clean! (lambda args #f))
+           ) ;assoc
+      ) ;cdr
+      =>
+      "a"
+    ) ;check
+    (let ((m (string->json (path-read-text target))))
+      (check (json-ref m "contextWindow") => 32768)
+      (check (json-ref m "maxTokens") => 4096)
+      (check-false (json-contains-key? (json-ref m "thinkingLevelMap") "high"))
+      (path-write-text target (json->string (json-set m "maxTokens" 1024)))
+    ) ;let
+    (run)
+    (check-false (path-exists? a))
+    (check-false (path-exists? b))
+    (check (json-ref (string->json (path-read-text target)) "maxTokens") => 1024)
+  ) ;lambda
+) ;with-temp-dir
+
 (check-report)

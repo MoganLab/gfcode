@@ -172,4 +172,79 @@
   ) ;lambda
 ) ;with-temp-dir
 
+(with-temp-dir
+  (lambda (dir)
+    (define (file provider name)
+      (path-join dir "models" provider name)
+    ) ;define
+    (define target (file "deepseek" "shared.json"))
+    (define stale (file "deepseek" "other.json"))
+    (define rows
+      #((("id" . "Shared") ("name" . "New"))
+        (("id" . "shared")
+         ("name" . "Changed")
+         ("maxTokens" . 16)
+         ("input" . #("text" "image"))
+         ("thinkingLevelMap" ("high" . "new")))
+      ) ;#
+    ) ;define
+    (define (run p)
+      (%write-models! dir
+        p
+        %display-name
+        (lambda args #t)
+        (lambda () #t)
+        rows
+        :complete? 'strict
+      ) ;%write-models!
+    ) ;define
+    (path-mkdir (path-parent target) :parents #t)
+    (path-write-text stale "{\"id\":\"gone\",\"contextWindow\":100}")
+    (for-each
+      (lambda (text)
+        (path-write-text target text)
+        (check-catch 'model-write-error (run "deepseek"))
+        (check-false (path-exists? (file "deepseek" "New.json")))
+        (check-true (path-exists? stale))
+        (check (path-read-text target) => text)
+      ) ;lambda
+      '("{\"contextWindow\":8}" "{\"maxTokens\":0}" "{\"contextWindow\":2.5}"
+        "{\"maxTokens\":null}" "{\"thinkingLevelMap\":[]}"
+        "{\"thinkingLevelMap\":null}" "{\"thinkingLevelMap\":{\"high\":\"\"}}"
+        "{\"thinkingLevelMap\":{\"max\":false}}")
+    ) ;for-each
+    (for-each
+      (lambda (provider window)
+        (let ((path (file provider "shared.json")))
+          (path-mkdir (path-parent path) :parents #t :exist-ok #t)
+          (path-write-text path
+            (json->string `(("contextWindow" . ,window) ("thinkingLevelMap" ())))
+          ) ;path-write-text
+          (run provider)
+          (let ((m (string->json (path-read-text path))))
+            (check (json-ref m "contextWindow") => window)
+            (check (json-ref m "thinkingLevelMap") => '(()))
+            (check (json-ref m "input") => #("text" "image"))
+          ) ;let
+          (check-false
+            (json-contains-key? (string->json (path-read-text (file provider "New.json")))
+              "contextWindow"
+            ) ;json-contains-key?
+          ) ;check-false
+        ) ;let
+      ) ;lambda
+      '("kimi-coding" "deepseek")
+      '(32 64)
+    ) ;for-each
+    (check-false (path-exists? stale))
+    (check
+      (json-ref (string->json (path-read-text (file "kimi-coding" "shared.json")))
+        "contextWindow"
+      ) ;json-ref
+      =>
+      32
+    ) ;check
+  ) ;lambda
+) ;with-temp-dir
+
 (check-report)

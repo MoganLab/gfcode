@@ -30,6 +30,7 @@
         "code/tests/e2e/oauth-site-support.scm"
       ) ;if
 ) ;load
+(load (fixture "catalog-format-support.scm"))
 (check-set-mode! 'report-failed)
 
 (define ds "deepseek")
@@ -341,6 +342,56 @@
         (seed! target)
       ) ;lambda
       '("kimi-coding" "deepseek")
+    ) ;for-each
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define file (path-join dir "models/deepseek/Flash.json"))
+    (define basic (row "deepseek-flash"))
+    (define (run model)
+      (parameterize
+        ((%deepseek-http (lambda args (cons 200 (body model)))))
+        (sync dir)
+      ) ;parameterize
+    ) ;define
+    (define (read-model)
+      (string->json (path-read-text file))
+    ) ;define
+    (save! dir "fixture")
+    (run flash)
+    (check-catalog-format file (lambda () (run flash)) "off")
+    (let ((m (read-model)))
+      (check (json-ref m "contextWindow") => 8192)
+      (check (json-ref m "maxTokens") => 2048)
+      (check (json-ref m "thinkingLevelMap" "low") => "low")
+    ) ;let
+    (path-write-text file
+      "{\"id\":\"deepseek-flash\",\"contextWindow\":4096,\"maxTokens\":512,\"thinkingLevelMap\":{\"high\":null},\"headers\":{\"X-Test\":\"local\"},\"api\":\"custom\",\"compat\":{},\"baseUrl\":\"local\"}"
+    ) ;path-write-text
+    (check-catch 'catalog-error (run (json-set flash "context_window" -1)))
+    (for-each
+      (lambda (model)
+        (run model)
+        (let ((m (read-model)))
+          (check (json-ref m "contextWindow") => 4096)
+          (check (json-ref m "maxTokens") => 512)
+          (check (json-ref m "thinkingLevelMap") => '(("high" . null)))
+          (check (json-ref m "headers" "X-Test") => "local")
+          (check (json-ref m "api") => "custom")
+          (check (json-ref m "baseUrl") => "local")
+          (check (json-ref m "compat") => '(()))
+        ) ;let
+      ) ;lambda
+      (list flash basic)
+    ) ;for-each
+    (check (json-ref (read-model) "name") => "deepseek-flash")
+    (path-write-text file "{\"id\":\"deepseek-flash\"}")
+    (run basic)
+    (for-each
+      (lambda (k) (check-false (json-contains-key? (read-model) k)))
+      '("contextWindow" "maxTokens" "thinkingLevelMap")
     ) ;for-each
   ) ;lambda
 ) ;with-temp-dir
