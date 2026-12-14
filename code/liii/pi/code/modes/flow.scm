@@ -21,6 +21,7 @@
     (liii pi code core session-name)
     (liii pi agent loop)
     (liii pi agent tools)
+    (liii pi ai abort)
     (liii pi ai dispatch)
     (liii pi ai message)
     (liii pi ai types)
@@ -273,23 +274,45 @@
       ) ;let
     ) ;define
 
-    ;; 最后一条 assistant 消息是否被用户中止（ESC）：扩展 agent_end（如 TPS）
+    ;; 消息的 stop-reason（无则 #f）：兼容 record 与 JSON alist 两种形态；
+    ;; toolResult/user 等 record 非 alist，不能对其调 assoc（type-error）
+    (define (%msg-stop-reason msg)
+      (cond ((pi-assistant-message? msg) (pi-assistant-message-stop-reason msg))
+            ((pi-message? msg) #f)
+            ((list? msg) (pi-agent-assoc-val 'stopReason "stopReason" msg #f))
+            (else #f)
+      ) ;cond
+    ) ;define
+
+    ;; 本轮是否被用户中止（ESC）：扩展 agent_end（如 TPS）
     ;; 只需内存 usage、不依赖落盘，可提前于 persist 触发，让 TPS 在 ESC 后尽快上屏
     ;; 而非等待会话落盘完成。注意 abort 后仍可能因扩展排队消息而续轮，
-    ;; 提前触发期间的落盘顺序由 %settle-turn! 的写入闸门保证
-    (define (%last-assistant-aborted? msgs)
-      (and (pair? msgs)
-        (let ((last (car (reverse msgs))))
-          (let ((sr (if (pi-assistant-message? last)
-                      (pi-assistant-message-stop-reason last)
-                      (pi-agent-assoc-val 'stopReason "stopReason" last #f)
-                    ) ;if
-                ) ;sr
-               ) ;
-            (and (string? sr) (string=? sr "aborted"))
-          ) ;let
-        ) ;let
-      ) ;and
+    ;; 提前触发期间的落盘顺序由 %settle-turn! 的写入闸门保证。
+    ;; 两种中止形态：流式期间 ESC → 最后一条 assistant 的 stop-reason 为
+    ;; "aborted"；工具执行期间 ESC → assistant 仍是 "toolUse"，其后跟着已产生
+    ;; 的 toolResult（run-agent-loop 在轮边界探测到中止后直接返回，不补
+    ;; aborted 消息），需结合 pi-aborted? 信号识别
+    (define (%turn-aborted? msgs)
+      (let ((sr
+              (let loop
+                ((rest (reverse msgs)))
+                (cond ((null? rest) #f)
+                      ((or (pi-assistant-message? (car rest))
+                         (and (list? (car rest))
+                           (equal? (pi-agent-assoc-val 'role "role" (car rest) #f) "assistant")
+                         ) ;and
+                       ) ;or
+                       (%msg-stop-reason (car rest))
+                      ) ;
+                      (else (loop (cdr rest)))
+                ) ;cond
+              ) ;let
+            ) ;sr
+           ) ;
+        (or (and (string? sr) (string=? sr "aborted"))
+          (and (pi-aborted?) (string? sr) (string=? sr "toolUse"))
+        ) ;or
+      ) ;let
     ) ;define
 
     ;; 结算一轮：扩展 agent_end 与落盘的先后顺序。
@@ -428,7 +451,7 @@
                                    (pi-cfg-ref cfg 'request-fn)
                                  ) ;run-agent-loop-with-timeout
                        ) ;res-msgs
-                       (aborted? (%last-assistant-aborted? res-msgs))
+                       (aborted? (%turn-aborted? res-msgs))
                       ) ;
                   (%settle-turn! cfg res-msgs (vector-ref state 1) aborted?)
                   (let ((rest (if (and (not follow?) (pair? remaining)) (cdr remaining) remaining)))
