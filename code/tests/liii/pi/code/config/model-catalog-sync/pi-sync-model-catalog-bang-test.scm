@@ -12,6 +12,7 @@
 ;; 成功或部分成功返回写入器报告；提交前失败抛 catalog-error。
 (import (liii check)
   (liii list)
+  (liii os)
   (liii json)
   (liii tempfile)
   (liii path)
@@ -22,7 +23,7 @@
 (check-set-mode! 'report-failed)
 
 (define model
-  "{\"object\":\"model\",\"id\":\"gateway/v2/model:fast\",\"owned_by\":\"team\",\"name\":\"模型\",\"api\":\"openai-responses\",\"reasoning\":true,\"thinkingLevelMap\":{\"medium\":\"low\"},\"input\":[\"text\"],\"contextWindow\":99,\"maxTokens\":9,\"baseUrl\":\"ignored\",\"cost\":{\"input\":0,\"output\":2,\"cacheRead\":0,\"cacheWrite\":1},\"inputLimits\":{\"images\":{\"resize\":{\"jpegQuality\":80,\"extra\":9}}}}"
+  "{\"object\":\"model\",\"id\":\"gateway/v2/model:fast\",\"name\":\"模型 V2\",\"api\":\"openai-responses\",\"reasoning\":true,\"thinkingLevelMap\":{\"medium\":\"low\"},\"input\":[\"text\"],\"contextWindow\":99,\"maxTokens\":9,\"baseUrl\":\"ignored\",\"$schema\":\"ignored\",\"cost\":{\"input\":0,\"output\":2,\"cacheRead\":0,\"cacheWrite\":1},\"inputLimits\":{\"images\":{\"resize\":{\"jpegQuality\":80,\"extra\":9}}}}"
 ) ;define
 
 (define (batch rows)
@@ -41,6 +42,8 @@
 ) ;define
 (with-temp-dir
   (lambda (dir)
+    (define root (path-join dir "models/gfcode-go-cn"))
+    (define file (path-join root "模型 V2.json"))
     (define gets 0)
     (define refreshes 0)
     (define writes 0)
@@ -80,9 +83,29 @@
     (sync '(401 200) (batch model) "second" #f)
     (check (list gets refreshes writes) => '(2 1 1))
     (check-false (path-exists? (path-join dir "models/gfcode-go-cn/old.json")))
-    (check-true (path-exists? (path-join dir "models/gfcode-go-cn/team/模型.json"))
-    ) ;check-true
+    (check-true (path-exists? file))
+    (check (%directory-model-ids dir "gfcode-go-cn") => '("gateway/v2/model:fast"))
+    (set! gets 0)
+    (sync '(200) (batch (changed-model '("owned_by" . "../ignored"))) #f #f)
+    (check
+      (filter
+        (lambda (s) (not (member s '("." ".."))))
+        (vector->list (listdir (path->string root)))
+      ) ;filter
+      =>
+      '("模型 V2.json")
+    ) ;check
     (let ((m (%model-file dir "gfcode-go-cn" "gateway/v2/model:fast")))
+      (define keys
+        '("$schema" "id" "name" "api" "reasoning" "thinkingLevelMap" "input"
+          "contextWindow" "maxTokens" "cost" "inputLimits")
+      ) ;define
+      (check (length (json-keys m)) => (length keys))
+      (for-each (lambda (key) (check-true (json-contains-key? m key))) keys)
+      (check (json-ref m "$schema")
+        =>
+        "https://case-lambda.org/agent/model.schema.json"
+      ) ;check
       (check (json-ref m "api") => "openai-responses")
       (check (json-ref (json-ref m "cost") "output") => 2)
       (let ((r (json-ref (json-ref (json-ref m "inputLimits") "images") "resize")))
@@ -109,7 +132,9 @@
           (lambda (entry)
             (list (list '(200) (batch (changed-model entry)) #f #f) '(1 0 0))
           ) ;lambda
-          '(("reasoning" . "true")
+          '(("id" . "")
+            ("name" . "")
+            ("reasoning" . "true")
             ("input" . #("text" "text"))
             ("maxTokens" . 100)
             ("api" . "unknown")
@@ -145,11 +170,10 @@
         ) ;list
       ) ;append
     ) ;for-each
-    (check-true (path-exists? (path-join dir "models/gfcode-go-cn/team/模型.json"))
-    ) ;check-true
+    (check-true (path-exists? file))
     (set! gets 0)
     (sync '(200) (batch "") #f #f)
-    (check-false (path-exists? (path-join dir "models/gfcode-go-cn/team")))
+    (check-false (path-exists? file))
     (check-true (path-exists? (path-join dir "models/gfcode-go-cn")))
   ) ;lambda
 ) ;with-temp-dir

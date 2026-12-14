@@ -79,7 +79,7 @@
   ) ;let
 ) ;define
 
-(define (verify-requests cfg target id log)
+(define (verify-requests cfg target id encoded log)
   (for-each
     (lambda (stream?)
       (let ((resp (request cfg stream?)))
@@ -87,7 +87,7 @@
         (check (pi-text-block-text (car (pi-assistant-message-content resp))) => "PONG")
         (check (string->json (path-read-text log))
           =>
-          (vector target id (if stream? 'true 'false) 'true)
+          (vector target id (if stream? 'true 'false) 'true (vector encoded) "preserved")
         ) ;check
       ) ;let
     ) ;lambda
@@ -95,9 +95,21 @@
   ) ;for-each
 ) ;define
 
-(define (verify-model dir site id route log)
-  (let* ((file (path-join dir (string-append "models/gfcode-go-cn/fixture/" id ".json")))
-         (cfg (reload dir site id))
+(define (verify-model dir site id name encoded route log)
+  (let* ((file (path-join dir (string-append "models/gfcode-go-cn/" name ".json")))
+         (headers '(("Model" . "old")
+                    ("model" . "older")
+                    ("x-test" . "preserved")))
+         (settings '((headers ("MODEL" . "ignored"))
+                     (retry (enabled . #t)
+                       (max-retries . 1)
+                       (base-delay-ms . 10)))
+         ) ;settings
+         (cfg (pi-cfg-set (pi-cfg-set (reload dir site id) 'headers headers)
+                'settings
+                settings
+              ) ;pi-cfg-set
+         ) ;cfg
          (model (string->json (path-read-text file)))
          (target (string-append "/team/gfcode/v1/" route))
          (url (string-append site "/gfcode?model=old&lane=test&model=older"))
@@ -105,14 +117,15 @@
          ) ;with-query
         ) ;
     (check-false (json-contains-key? model "baseUrl"))
-    (verify-requests cfg target id log)
-    (verify-requests with-query (string-append target "?lane=test") id log)
+    (check (json-ref model "id") => id)
+    (verify-requests cfg target id encoded log)
+    (verify-requests with-query (string-append target "?lane=test") id encoded log)
   ) ;let*
 ) ;define
 
 (define (verify-switch dir site log)
   (set-site! dir site)
-  (request (reload dir site "model-v2") #f)
+  (request (reload dir site "gateway/v2/model:fast") #f)
   (when (file-exists? log)
     (check (vector-ref (string->json (path-read-text log)) 3) => 'false)
   ) ;when
@@ -131,14 +144,29 @@
           ) ;pi-save-auth-oauth!
           (check (pi-sync-model-catalog! dir '())
             =>
-            '((completed "model-v2" "response-v2") (failed . #f))
+            '((completed "gateway/v2/model:fast" "team%2Fmodel-v2")
+              (failed . #f))
           ) ;check
           (check (path-read-text (string-append log ".gets"))
             =>
             "/team/api/v1/oauth2/gfcode_models\n"
           ) ;check
-          (verify-model dir site "model-v2" "chat/completions" log)
-          (verify-model dir site "response-v2" "responses" log)
+          (verify-model dir site "gateway/v2/model:fast" "模型 V2"
+            "gateway%2Fv2%2Fmodel%3Afast" "chat/completions" log
+          ) ;verify-model
+          (check (string->json (path-read-text (string-append log ".retry")))
+            =>
+            #("/team/gfcode/v1/chat/completions?lane=test"
+              "gateway/v2/model:fast"
+              false
+              true
+              #("gateway%2Fv2%2Fmodel%3Afast")
+              "preserved"
+            ) ;#
+          ) ;check
+          (verify-model dir site "team%2Fmodel-v2" "Responses"
+            "team%252Fmodel-v2" "responses" log
+          ) ;verify-model
           (with-server other (lambda (new-site) (verify-switch dir new-site other)))
         ) ;lambda
       ) ;with-server

@@ -13,13 +13,13 @@
     (liii uri)
     (liii json)
     (liii http)
-    (liii uuid)
     (liii error)
     (liii time)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
+    (liii pi ai api openai-extra-headers)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions msg)
     (liii pi ai api openai-completions thinking)
@@ -140,38 +140,6 @@
         ) ;append
       ) ;let
     ) ;define*
-
-    (define (%openai-extra-headers url provider session-id config settings)
-      (let* ((cfg-hdrs (or (pi-cfg-ref config 'headers) '()))
-             (set-hdrs
-               (or
-                 (and (pair? settings) (cdr (or (assoc 'headers settings) '(#f
-                                                                            . #f))))
-                 '()
-               ) ;or
-             ) ;set-hdrs
-             (opencode-hdrs
-               (if
-                 (or (and (string? url) (string-contains? url "opencode.ai"))
-                   (and (string? provider)
-                     (or (string=? provider "opencode") (string=? provider "opencode-go"))
-                   ) ;and
-                 ) ;or
-                 (list
-                   (cons "x-opencode-session"
-                     (if (and (string? session-id) (> (string-length session-id) 0))
-                       session-id
-                       (uuid4)
-                     ) ;if
-                   ) ;cons
-                 ) ;list
-                 '()
-               ) ;if
-             ) ;opencode-hdrs
-            ) ;
-        (append cfg-hdrs set-hdrs opencode-hdrs)
-      ) ;let*
-    ) ;define
 
     (define (openai-build-proxy-alist proxy-url)
       (if (and (string? proxy-url) (not (string-null? proxy-url)))
@@ -327,7 +295,8 @@
              ) ;
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
-            (let* ((extra-hdrs (%openai-extra-headers url provider session-id config settings))
+            (let* ((extra-hdrs (pi-openai-extra-headers provider model-id config settings url session-id)
+                   ) ;extra-hdrs
                    (headers (openai-build-headers api-key extra-hdrs))
                    (resp (%post-openai url req-json-str headers proxy-alist timeout))
                    (status (or (%resp-field resp 'status-code) 0))

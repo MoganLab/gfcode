@@ -19,6 +19,7 @@
     (liii pi ai abort)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai api openai-extra-headers)
     (liii pi ai time)
     (liii pi ai retry)
     (liii pi ai limits)
@@ -199,27 +200,12 @@
       (make-responses-stream-state '() #f (responses-map-usage '()) "stop" #f '())
     ) ;define
 
-    (define (%responses-extra-headers config settings)
-      (let* ((cfg-hdrs (or (pi-cfg-ref config 'headers) '()))
-             (set-hdrs
-               (or
-                 (and (pair? settings) (cdr (or (assoc 'headers settings) '(#f
-                                                                            . #f))))
-                 '()
-               ) ;or
-             ) ;set-hdrs
-            ) ;
-        (append cfg-hdrs set-hdrs)
-      ) ;let*
-    ) ;define
-
-    (define (%run-stream-loop config url req-json-str proxy-alist on-ev timeout
-              opt-retry eff-idle
+    (define (%run-stream-loop config model-id url req-json-str proxy-alist on-ev
+              timeout opt-retry eff-idle
             ) ;%run-stream-loop
       (let* ((settings (pi-cfg-ref config 'settings))
              (key-rotation? (pi-key-rotation? config))
              (provider (pi-cfg-ref config 'provider))
-             (model-id (pi-cfg-ref config 'model-id))
             ) ;
         (let-values (((max-r base-delay max-delay provider-r)
                       (pi-resolve-retry-params settings opt-retry)
@@ -227,7 +213,7 @@
                     ) ;
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)))
-            (let* ((extra-hdrs (%responses-extra-headers config settings))
+            (let* ((extra-hdrs (pi-openai-extra-headers provider model-id config settings))
                    (headers (responses-build-headers api-key
                               extra-hdrs
                               (pi-cfg-ref config 'session-id)
@@ -389,8 +375,8 @@
              (proxy-alist (responses-build-proxy-alist proxy-url))
              (eff-idle (or idle-timeout timeout))
             ) ;
-        (%run-stream-loop config url req-json-str proxy-alist on-event timeout
-          opt-retry eff-idle
+        (%run-stream-loop config model-id url req-json-str proxy-alist on-event
+          timeout opt-retry eff-idle
         ) ;%run-stream-loop
       ) ;let*
     ) ;define*

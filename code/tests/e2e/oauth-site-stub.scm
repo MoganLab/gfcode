@@ -172,6 +172,7 @@
     (and (equal? (field headers "authorization")
            (string-append "Bearer fixture-access-" (number->string count))
          ) ;equal?
+      (not (assoc "model" headers))
       (equal? (field headers "accept") "application/json")
       (equal? body "")
     ) ;and
@@ -179,7 +180,7 @@
   ) ;unless
   (set! catalogs (+ catalogs 1))
   (path-write-text (path-join mode "catalog-count") (number->string catalogs))
-  "{\"object\":\"list\",\"data\":[{\"id\":\"fixture/id\",\"object\":\"model\",\"owned_by\":\"fixture\",\"name\":\"test\",\"api\":\"openai-completions\",\"reasoning\":false,\"thinkingLevelMap\":{\"off\":\"off\"},\"input\":[\"text\"],\"contextWindow\":10,\"maxTokens\":2}]}"
+  "{\"object\":\"list\",\"data\":[{\"id\":\"fixture/id\",\"object\":\"model\",\"name\":\"test\",\"api\":\"openai-completions\",\"reasoning\":false,\"thinkingLevelMap\":{\"off\":\"off\"},\"input\":[\"text\"],\"contextWindow\":10,\"maxTokens\":2}]}"
 ) ;define
 
 (define (respond conn)

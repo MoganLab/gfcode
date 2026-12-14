@@ -120,7 +120,7 @@
       (require!
         (and (json-object? m)
           (equal? (v "object") "model")
-          (every (lambda (k) (nonempty? (v k))) '("id" "owned_by" "name"))
+          (every (lambda (k) (nonempty? (v k))) '("id" "name"))
           (member (v "api") '("openai-completions" "openai-responses"))
           (json-contains-key? m "reasoning")
           (boolean? (v "reasoning"))
@@ -132,11 +132,13 @@
         ) ;and
       ) ;require!
       (let ((out (project m
-                   '("id" "owned_by" "name" "api" "reasoning" "thinkingLevelMap"
-                     "input" "contextWindow" "maxTokens")
+                   '("id" "name" "api" "reasoning" "thinkingLevelMap" "input"
+                     "contextWindow" "maxTokens")
                  ) ;project
             ) ;out
            ) ;
+        ;; 写入器用 json-set 替换已有键；预留本地 schema，绝不复制服务端的值。
+        (set! out (cons '("$schema" . null) out))
         (when (json-contains-key? m "cost")
           (set! out (cons (cons "cost" (cost (v "cost"))) out))
         ) ;when
@@ -214,11 +216,9 @@
       ) ;let*
     ) ;define
     (define (go-name obj entries)
-      (let ((ns (json-ref-string obj "owned_by" ""))
-            (name (json-ref-string obj "name" ""))
-           ) ;
-        (require! (and (%part? ns #f) (%part? name #t)))
-        (string-append ns "/" name ".json")
+      (let ((name (json-ref-string obj "name" "")))
+        (require! (%part? name #t))
+        (string-append name ".json")
       ) ;let
     ) ;define
     (define* (%go-write! config-dir
