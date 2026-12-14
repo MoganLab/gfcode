@@ -10,11 +10,12 @@
     (liii string)
     (liii json)
     (liii pi ai interruptible-http)
-    (liii uuid)
     (liii time)
     (liii pi ai abort)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai api openai-extra-headers)
+    (liii pi ai api request-headers)
     (liii pi ai time)
     (liii pi ai retry)
     (liii pi ai limits)
@@ -220,45 +221,12 @@
       (make-openai-stream-state '() #f (openai-map-usage '()) "stop" #f '())
     ) ;define
 
-    (define (%openai-extra-headers url provider session-id config settings)
-      (let* ((cfg-hdrs (or (pi-cfg-ref config 'headers) '()))
-             (set-hdrs
-               (or
-                 (and (pair? settings) (cdr (or (assoc 'headers settings) '(#f
-                                                                            . #f))))
-                 '()
-               ) ;or
-             ) ;set-hdrs
-             (opencode-hdrs
-               (if
-                 (or (and (string? url) (string-contains? url "opencode.ai"))
-                   (and (string? provider)
-                     (or (string=? provider "opencode") (string=? provider "opencode-go"))
-                   ) ;and
-                 ) ;or
-                 (list
-                   (cons "x-opencode-session"
-                     (if (and (string? session-id) (> (string-length session-id) 0))
-                       session-id
-                       (uuid4)
-                     ) ;if
-                   ) ;cons
-                 ) ;list
-                 '()
-               ) ;if
-             ) ;opencode-hdrs
-            ) ;
-        (append cfg-hdrs set-hdrs opencode-hdrs)
-      ) ;let*
-    ) ;define
-
-    (define (%run-stream-loop config url req-json-str proxy-alist on-ev timeout
-              opt-retry eff-idle
+    (define (%run-stream-loop config model-id url req-json-str proxy-alist on-ev
+              timeout opt-retry eff-idle
             ) ;%run-stream-loop
       (let* ((settings (pi-cfg-ref config 'settings))
              (key-rotation? (pi-key-rotation? config))
              (provider (pi-cfg-ref config 'provider))
-             (model-id (pi-cfg-ref config 'model-id))
              (session-id (pi-cfg-ref config 'session-id))
             ) ;
         (let-values (((max-r base-delay max-delay provider-r)
@@ -267,8 +235,9 @@
                     ) ;
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
-            (let* ((extra-hdrs (%openai-extra-headers url provider session-id config settings))
-                   (headers (openai-build-headers api-key extra-hdrs))
+            (let* ((extra-hdrs (pi-openai-extra-headers provider config settings url session-id))
+                   (base-headers (openai-build-headers api-key extra-hdrs))
+                   (headers (pi-apply-provider-headers provider model-id base-headers))
                    (stream-state (%init-openai-stream-state))
                    (idle-timed-out? #f)
                    (emitted? #f)
@@ -439,8 +408,8 @@
              (proxy-alist (openai-build-proxy-alist proxy-url))
              (eff-idle (or idle-timeout timeout))
             ) ;
-        (%run-stream-loop config url req-json-str proxy-alist on-event timeout
-          opt-retry eff-idle
+        (%run-stream-loop config model-id url req-json-str proxy-alist on-event
+          timeout opt-retry eff-idle
         ) ;%run-stream-loop
       ) ;let*
     ) ;define*

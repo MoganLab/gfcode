@@ -12,6 +12,7 @@ LOG = sys.argv[1]
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    retried = False
 
     def _reply(self, body, content_type="application/json"):
         data = body.encode("utf-8")
@@ -24,13 +25,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         with open(LOG + '.gets', 'a', encoding='utf-8') as out:
             print(self.path, file=out)
-        if self.path != '/team/api/v1/oauth2/gfcode_models' or self.headers.get('authorization') != 'Bearer fixture-access':
+        if (self.path != '/team/api/v1/oauth2/gfcode_models'
+                or self.headers.get('authorization') != 'Bearer fixture-access'
+                or self.headers.get_all('model')):
             self.send_error(403)
             return
-        models = [dict(id=model, object='model', owned_by='fixture', name=model,
+        models = [dict(id=model, object='model', name=name,
                        api=api, reasoning=False, thinkingLevelMap={'off': 'off'},
                        input=['text'], contextWindow=4096, maxTokens=128)
-                  for model, api in [('model-v2', 'openai-completions'), ('response-v2', 'openai-responses')]]
+                  for model, name, api in [
+                      ('gateway/v2/model:fast', '模型 V2', 'openai-completions'),
+                      ('team%2Fmodel-v2', 'Responses', 'openai-responses')]]
         self._reply(json.dumps({'object': 'list', 'data': models}))
 
     def do_POST(self):
@@ -39,7 +44,14 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("content-length", 0))
         payload = json.loads(self.rfile.read(length) or b"{}")
         record = [self.path, payload.get('model'), bool(payload.get('stream')),
-                  self.headers.get('authorization') == 'Bearer fixture-access']
+                  self.headers.get('authorization') == 'Bearer fixture-access',
+                  self.headers.get_all('model', []), self.headers.get('x-test')]
+        if query.get('lane') == ['test'] and not Handler.retried:
+            Handler.retried = True
+            with open(LOG + '.retry', 'w', encoding='utf-8') as out:
+                json.dump(record, out)
+            self.send_error(503)
+            return
         with open(LOG, "w", encoding="utf-8") as out:
             out.write(json.dumps(record) + "\n")
         model = payload.get('model')

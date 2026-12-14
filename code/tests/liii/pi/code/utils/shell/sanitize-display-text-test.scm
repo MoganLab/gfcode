@@ -45,7 +45,10 @@
 (check (sanitize-display-text "hello\x1b;[2Kworld") => "helloworld")
 
 ;; 剥除 ANSI OSC 序列（如设置窗口标题）
-(check (sanitize-display-text "\x1b;]0;title\x07;text") => "text")
+(check (sanitize-display-text (string-append "\x1b;]0;title" (string #\alarm) "text"))
+  =>
+  "text"
+) ;check
 
 ;; 删除 C0 控制字符（保留 \t \n \r）
 (check (sanitize-display-text "a\x00;b\x01;c") => "abc")
@@ -55,22 +58,31 @@
 ) ;check
 
 ;; 删除 U+FFF9..U+FFFB
-(check (sanitize-display-text (string-append "a" (utf8->string #u8(239 191 185)) "b"))
+(check
+  (sanitize-display-text (string-append "a" (utf8->string (bytevector 239 191 185)) "b")
+  ) ;sanitize-display-text
   =>
   "ab"
 ) ;check
 
 ;; 修复非法 UTF-8
-(check (sanitize-display-text (string-append "a" (byte-vector->string #u8(255)) "b"))
+(check
+  (sanitize-display-text (string-append "a" (byte-vector->string (bytevector 255)) "b")
+  ) ;sanitize-display-text
   =>
-  (string-append "a" (utf8->string #u8(239 191 189)) "b")
+  (string-append "a" (utf8->string (bytevector 239 191 189)) "b")
 ) ;check
 
 ;; 组合测试：ANSI 颜色 + 控制字符 + 非法 UTF-8
-(check (sanitize-display-text (string-append "\x1b;[31m" "hi\x00;" (byte-vector->string #u8(255)) "\x1b;[0m")
-       ) ;sanitize-display-text
+(check
+  (sanitize-display-text (string-append "\x1b;[31m"
+                           "hi\x00;"
+                           (byte-vector->string (bytevector 255))
+                           "\x1b;[0m"
+                         ) ;string-append
+  ) ;sanitize-display-text
   =>
-  (string-append "hi" (utf8->string #u8(239 191 189)))
+  (string-append "hi" (utf8->string (bytevector 239 191 189)))
 ) ;check
 
 ;; 类型错误检查

@@ -7,11 +7,11 @@
 ;;
 ;; 参数
 ;; ----
-;; config-dir 为配置目录；models 为模型对象向量。owned_by/name 决定文件路径，id 保持为请求标识。
+;; config-dir 为配置目录；models 为模型对象向量。name 决定根层文件名，id 保持为请求标识。
 ;;
 ;; 返回值
 ;; ----
-;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录，并从已有启用白名单中移除下架 ID。
+;; complete? 为真时，全部写入完成后清理完整列表之外的模型及空目录，并启用本次返回的全部模型。
 ;; 返回 completed、failed；预检失败抛 model-write-error，不修改任何文件。
 (import (scheme base)
   (scheme file)
@@ -29,9 +29,7 @@
 (define (batch . ids)
   (list->vector
     (map
-      (lambda (id)
-        (list (cons "id" id) (cons "owned_by" "ns") (cons "name" (substring id 3)))
-      ) ;lambda
+      (lambda (id) (list (cons "id" id) (cons "name" (substring id 3))))
       ids
     ) ;map
   ) ;list->vector
@@ -39,16 +37,17 @@
 (with-temp-dir
   (lambda (dir)
     (define root (path-join dir "models/gfcode-go-cn"))
-    (define a (path-join root "ns/a.json"))
-    (define b (path-join root "ns/b.json"))
-    (define old (path-join root "legacy.json"))
+    (define a (path-join root "a.json"))
+    (define b (path-join root "b.json"))
+    (define old (path-join root "ns/legacy.json"))
+    (define original "{\"id\":\"ns/a\",\"optional\":true}")
     (define (run . ids)
       (pi-write-model-files! dir (apply batch ids))
     ) ;define
     (run)
     (check-false (path-exists? root))
     (path-mkdir (path-join root "ns") :parents #t)
-    (path-write-text a "{\"optional\":true}")
+    (path-write-text a original)
     (path-write-text old "{\"id\":\"ns/a\"}")
     (for-each (lambda (id) (check-catch 'model-write-error (run "ns/a" id)))
       '("ns/.." "ns/" "/ns" "ns/A" "ns/a/b" "ns/a\\b" "ns/CON")
@@ -56,7 +55,7 @@
     (for-each (lambda (text)
                 (path-write-text b text)
                 (check-catch 'model-write-error (run "ns/a" "ns/b"))
-                (check (path-read-text a) => "{\"optional\":true}")
+                (check (path-read-text a) => original)
               ) ;lambda
       '("bad" "{\"id\":\"ns/c\"}")
     ) ;for-each
@@ -67,7 +66,8 @@
       =>
       "ns/a"
     ) ;check
-    (check (path-read-text a) => "{\"optional\":true}")
+    (check (path-read-text a) => original)
+    (check-true (path-exists? old))
     (check
       (cdr (assoc 'failed
              (pi-write-model-files! dir (batch "ns/a") :clean! (lambda args #f))
@@ -94,7 +94,7 @@
             ) ;
         (check (process-wait proc 5000) => 0)
         (process-close proc)
-        (check-catch 'model-write-error (run "alias/a"))
+        (check-catch 'model-write-error (run "ns/new"))
       ) ;let*
     ) ;unless
   ) ;lambda
@@ -102,37 +102,52 @@
 
 (with-temp-dir
   (lambda (dir)
-    (define (model id owner name)
-      `(("id" . ,id) ("owned_by" . ,owner) ("name" . ,name))
+    (define (model id name)
+      `(("id" . ,id) ("name" . ,name))
     ) ;define
     (define (run . models)
-      (pi-write-model-files! dir (list->vector models))
+      (pi-write-model-files! dir (list->vector models) :complete? #t)
     ) ;define
-    (define m (model "gateway/model" "team" "模型 V2"))
-    (define file (path-join dir "models/gfcode-go-cn/team/模型 V2.json"))
+    (define id "gateway/v2/model:fast")
+    (define m (model id "模型 V2"))
+    (define root (path-join dir "models/gfcode-go-cn"))
+    (define file (path-join root "模型 V2.json"))
+    (define old (path-join root "team/old.json"))
     (for-each (lambda (bad)
                 (check-catch 'model-write-error (run m bad))
                 (check-false (path-exists? file))
               ) ;lambda
-      (list (model "other" "team" "模型 V2")
-        (model "other" "TEAM" "safe")
-        (model "other" "../owner" "safe")
-        (model "other" "team" "bad/name")
+      (list (model id "Other")
+        (model "other" "模型 V2")
+        (model "other" "模型 v2")
+        (model "other" "bad/name")
+        (model "other" "bad.")
+        (model "other" "bad ")
         '(("id" . "only"))
       ) ;list
     ) ;for-each
-    (run m)
-    (check (json-ref (string->json (path-read-text file)) "id") => "gateway/model")
-    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/model") "name")
+    (path-mkdir (path-parent old) :parents #t)
+    (path-write-text old (json->string m))
+    (check (json-ref (%model-file dir "gfcode-go-cn" id) "name") => "模型 V2")
+    (check (pi-write-model-files! dir (vector m) :replace! (lambda args #f) :complete? #t)
       =>
-      "模型 V2"
+      `((completed) (failed . ,id))
     ) ;check
-    (run (model "gateway/model" "another" "Renamed"))
+    (check (path-read-text old) => (json->string m))
     (check-false (path-exists? file))
-    (check (json-ref (%model-file dir "gfcode-go-cn" "gateway/model") "name")
-      =>
-      "Renamed"
-    ) ;check
+    (run m)
+    (check-false (path-exists? (path-parent old)))
+    (run m)
+    (check (%directory-model-ids dir "gfcode-go-cn") => (list id))
+    (check (json-ref (string->json (path-read-text file)) "id") => id)
+    (check-catch 'model-write-error
+      (run (model "first" "First") (model "other" "模型 V2"))
+    ) ;check-catch
+    (check-false (path-exists? (path-join root "First.json")))
+    (check (json-ref (string->json (path-read-text file)) "id") => id)
+    (run (model id "Renamed"))
+    (check-false (path-exists? file))
+    (check (json-ref (%model-file dir "gfcode-go-cn" id) "name") => "Renamed")
   ) ;lambda
 ) ;with-temp-dir
 
@@ -176,23 +191,29 @@
         (process-close p)
       ) ;let
     ) ;unless
-    (pi-write-model-files! dir
-      (batch "ns/a" "ns/b")
-      :complete? #t
-      :replace!
-      (lambda (tmp target)
-        (and
-          (not (equal? target (path->string (path-join root "ns/b.json"))))
-          (replace tmp target)
-        ) ;and
-      ) ;lambda
-    ) ;pi-write-model-files!
+    (check
+      (pi-write-model-files! dir
+        (batch "ns/a" "ns/b")
+        :complete? #t
+        :replace!
+        (lambda (tmp target)
+          (and
+            (not (equal? target (path->string (path-join root "b.json"))))
+            (replace tmp target)
+          ) ;and
+        ) ;lambda
+      ) ;pi-write-model-files!
+      =>
+      '((completed "ns/a") (failed . "ns/b"))
+    ) ;check
     (check-true (exists? stale))
     (check-true (exists? shared))
     (pi-write-model-files! dir (batch "ns/a") :complete? #t :replace! replace)
     (check-false (exists? stale))
     (check-false (exists? shared))
-    (check-true (exists? (path-join root "ns/a.json")))
+    (check-true (exists? (path-join root "a.json")))
+    (check-false (exists? (path-join root "ns")))
+    (check-true (exists? keep))
     (let ((r (pi-write-model-files! dir #() :complete? #t :clean! (lambda args #f))))
       (check (cdr (assoc 'failed r)) => 'cleanup)
     ) ;let
@@ -226,14 +247,19 @@
     (define (settings)
       (string->json (path-read-text config))
     ) ;define
-    (define models (batch "ns/a" "ns/new" "ns/b"))
+    (define models (batch "ns/a" "ns/new" "ns/b" "ns/last"))
+    (define providers (path-join dir "models/providers.json"))
     (path-mkdir (path-parent config))
     (path-write-text config (json->string original))
     (pi-write-model-files! dir models)
     (pi-write-model-files! dir models :complete? #t :replace! (lambda args #f))
     (check (settings) => original)
+    (check-false (path-exists? providers))
     (pi-write-model-files! dir models :complete? #t)
-    (check (settings) => (json-set original "models" #("ns/b" "ns/a")))
+    (check (settings)
+      =>
+      (json-set original "models" #("ns/b" "ns/a" "ns/new" "ns/last"))
+    ) ;check
     (pi-write-model-files! dir #() :complete? #t)
     (check (settings) => (json-set original "models" #()))
   ) ;lambda

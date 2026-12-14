@@ -27,7 +27,10 @@
 ) ;define
 
 (define raw
-  "# 中文\x1b;[31m标题\x1b;[0m\n\x1b;]0;bad\x07;**粗体**\x1b;c\n```diff\n+ok\n```\n"
+  (string-append "# 中文\x1b;[31m标题\x1b;[0m\n\x1b;]0;bad"
+    (string #\alarm)
+    "**粗体**\x1b;c\n```diff\n+ok\n```\n"
+  ) ;string-append
 ) ;define
 
 (check (car (%markdown-visual-lines (parse "`(liii tui)`") 80))

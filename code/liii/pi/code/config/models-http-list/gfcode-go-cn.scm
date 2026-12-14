@@ -2,12 +2,14 @@
   (export %sync-catalog! %go-write!)
   (import (scheme base)
     (scheme file)
+    (only (srfi srfi-1) delete-duplicates)
     (liii path stat)
     (liii path)
     (liii list)
     (liii json)
     (liii os)
     (liii pi ai auth)
+    (liii pi ai auth whitelist)
     (liii pi ai config credential)
     (liii pi ai auth oauth resolve)
     (liii pi ai auth oauth site)
@@ -120,7 +122,7 @@
       (require!
         (and (json-object? m)
           (equal? (v "object") "model")
-          (every (lambda (k) (nonempty? (v k))) '("id" "owned_by" "name"))
+          (every (lambda (k) (nonempty? (v k))) '("id" "name"))
           (member (v "api") '("openai-completions" "openai-responses"))
           (json-contains-key? m "reasoning")
           (boolean? (v "reasoning"))
@@ -132,11 +134,13 @@
         ) ;and
       ) ;require!
       (let ((out (project m
-                   '("id" "owned_by" "name" "api" "reasoning" "thinkingLevelMap"
-                     "input" "contextWindow" "maxTokens")
+                   '("id" "name" "api" "reasoning" "thinkingLevelMap" "input"
+                     "contextWindow" "maxTokens")
                  ) ;project
             ) ;out
            ) ;
+        ;; 写入器用 json-set 替换已有键；预留本地 schema，绝不复制服务端的值。
+        (set! out (cons '("$schema" . null) out))
         (when (json-contains-key? m "cost")
           (set! out (cons (cons "cost" (cost (v "cost"))) out))
         ) ;when
@@ -187,7 +191,23 @@
       ) ;unless
       (vector->list models)
     ) ;define
-    (define (%prune-allowlist! dir ids)
+    ;; /model 先按供应商白名单装配；缺省的内置目录不含 gfcode-go-cn。
+    (define (%enable-provider! dir base)
+      (let* ((current (or (pi-auth-read-provider-whitelist dir) (pi-auth-builtin-provider-ids))
+             ) ;current
+             (merged (pi-auth-merge-provider-id current provider))
+            ) ;
+        (unless (equal? current merged)
+          (%replace-text! base
+            (string-append base "/providers.json")
+            (json->string (list->vector merged) :indent 2)
+            %rename!
+          ) ;%replace-text!
+        ) ;unless
+      ) ;let*
+    ) ;define
+
+    (define (%sync-allowlists! dir ids)
       (let* ((base (string-append dir "/models"))
              (p (string-append base "/gfcode-go-cn.json"))
             ) ;
@@ -199,11 +219,13 @@
             (when (json-contains-key? obj "models")
               (let* ((enabled (%enabled-ids (json-ref obj "models")))
                      (kept (filter (lambda (id) (member id ids)) enabled))
+                     ;; 写入器按完成顺序逆序累积 ID；保留用户顺序，再按目录顺序补齐。
+                     (active (delete-duplicates (append kept (reverse ids))))
                     ) ;
-                (unless (equal? kept enabled)
+                (unless (equal? active enabled)
                   (%replace-text! base
                     p
-                    (json->string (json-set obj "models" (list->vector kept)) :indent 2)
+                    (json->string (json-set obj "models" (list->vector active)) :indent 2)
                     %rename!
                   ) ;%replace-text!
                 ) ;unless
@@ -211,14 +233,15 @@
             ) ;when
           ) ;let
         ) ;when
+        (when (pair? ids)
+          (%enable-provider! dir base)
+        ) ;when
       ) ;let*
     ) ;define
     (define (go-name obj entries)
-      (let ((ns (json-ref-string obj "owned_by" ""))
-            (name (json-ref-string obj "name" ""))
-           ) ;
-        (require! (and (%part? ns #f) (%part? name #t)))
-        (string-append ns "/" name ".json")
+      (let ((name (json-ref-string obj "name" "")))
+        (require! (%part? name #t))
+        (string-append name ".json")
       ) ;let
     ) ;define
     (define* (%go-write! config-dir
@@ -230,7 +253,7 @@
       (%write-models! config-dir
         provider
         go-name
-        %prune-allowlist!
+        %sync-allowlists!
         (lambda () #t)
         models
         replace!
@@ -265,7 +288,7 @@
               (%write-models! d
                 provider
                 go-name
-                %prune-allowlist!
+                %sync-allowlists!
                 current?
                 rows
                 :complete? #t

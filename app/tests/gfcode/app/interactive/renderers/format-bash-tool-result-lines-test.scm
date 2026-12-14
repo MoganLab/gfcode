@@ -48,7 +48,7 @@
 ) ;let
 
 ;; 残留 ANSI（含 OSC）与 \r 不出现在渲染行中
-(let ((lines (format-bash-tool-result-lines "\x1b;]0;title\x07;\x1b;[32mok\x1b;[0m\r\ndone"
+(let ((lines (format-bash-tool-result-lines (string-append "\x1b;]0;title" (string #\alarm) "\x1b;[32mok\x1b;[0m\r\ndone")
                80
                #f
              ) ;format-bash-tool-result-lines

@@ -22,6 +22,8 @@
     (liii time)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
+    (liii pi ai api openai-extra-headers)
+    (liii pi ai api request-headers)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
     (liii pi ai api openai-responses core)
@@ -119,20 +121,6 @@
         ) ;append
       ) ;let
     ) ;define*
-
-    (define (%responses-extra-headers config settings)
-      (let* ((cfg-hdrs (or (pi-cfg-ref config 'headers) '()))
-             (set-hdrs
-               (or
-                 (and (pair? settings) (cdr (or (assoc 'headers settings) '(#f
-                                                                            . #f))))
-                 '()
-               ) ;or
-             ) ;set-hdrs
-            ) ;
-        (append cfg-hdrs set-hdrs)
-      ) ;let*
-    ) ;define
 
     (define (responses-build-proxy-alist proxy-url)
       (if (and (string? proxy-url) (not (string-null? proxy-url)))
@@ -286,14 +274,15 @@
         (let ((key-rotation? (pi-key-rotation? config)))
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)))
-            (let* ((extra-hdrs (%responses-extra-headers config settings))
-                   (headers (responses-build-headers api-key
-                              extra-hdrs
-                              (pi-cfg-ref config 'session-id)
-                              provider
-                              url
-                            ) ;responses-build-headers
-                   ) ;headers
+            (let* ((extra-hdrs (pi-openai-extra-headers provider config settings))
+                   (base-headers (responses-build-headers api-key
+                                   extra-hdrs
+                                   (pi-cfg-ref config 'session-id)
+                                   provider
+                                   url
+                                 ) ;responses-build-headers
+                   ) ;base-headers
+                   (headers (pi-apply-provider-headers provider model-id base-headers))
                    (resp (%post-responses url req-json-str headers proxy-alist timeout))
                    (status (or (%resp-field resp 'status-code) 0))
                    (body-str (or (%resp-field resp 'text) ""))
