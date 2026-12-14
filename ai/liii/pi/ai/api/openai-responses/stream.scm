@@ -10,12 +10,10 @@
 ;; - 终态事件（response.completed/incomplete/failed/error）后停止解析
 (define-library (liii pi ai api openai-responses stream)
   (import (scheme base)
-    (scheme write)
+    (scheme char)
     (liii string)
     (liii json)
     (liii pi ai interruptible-http)
-    (liii uuid)
-    (liii time)
     (liii pi ai abort)
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
@@ -46,62 +44,39 @@
       ) ;cond
     ) ;define
 
-    (define (%build-stream-cb stream-state on-event effective-idle on-idle on-abort err-acc)
+    (define (%build-stream-cb stream-state on-event on-failure effective-idle
+              on-idle on-abort err-acc
+            ) ;%build-stream-cb
       (let* ((last-act (pi-current-monotonic-seconds))
-             (decoder (make-responses-stream-decoder stream-state on-event))
+             (decoder (make-responses-stream-decoder stream-state on-event on-failure))
             ) ;
         (lambda (chunk)
-          (cond
-            ;; 用户中止（ESC）：返回 #f 令 C 层中止 HTTP 下载
-            ((pi-aborted?) (on-abort) #f)
-            (else
-              (let ((now (pi-current-monotonic-seconds)))
-                (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
-                (if (and effective-idle (> (- now last-act) effective-idle))
-                  (begin
-                    (on-idle)
-                    #f
-                  ) ;begin
-                  (begin
+          (let ((now (pi-current-monotonic-seconds)))
+            (cond ((pi-aborted?) (on-abort) #f)
+                  ((and effective-idle (> (- now last-act) effective-idle)) (on-idle) #f)
+                  (else (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
                     (set! last-act now)
                     (decoder chunk)
                     #t
-                  ) ;begin
-                ) ;if
-              ) ;let
-            ) ;else
-          ) ;cond
+                  ) ;else
+            ) ;cond
+          ) ;let
         ) ;lambda
       ) ;let*
     ) ;define
 
-    (define (%finalize-stream stream-state provider model-id)
-      (let* ((blocks (responses-stream-state-blocks stream-state))
-             (stop-reason (responses-stream-state-stop-reason stream-state))
-             (err-msg (responses-stream-state-error-message stream-state))
-            ) ;
-        (pi-assistant-message blocks
-          :stop-reason   stop-reason
-          :usage         (responses-stream-state-usage stream-state)
-          :error-message err-msg
-          :provider      provider
-          :model         model-id
-          :api           "openai-responses"
-        ) ;pi-assistant-message
-      ) ;let*
-    ) ;define
-
-    ;; 用户中止（ESC）：保留已收到的部分内容，stop-reason 强制为 aborted
-    (define (%finalize-aborted-stream stream-state provider model-id)
+    (define* (%finalize-stream stream-state provider model-id (aborted? #f))
       (pi-assistant-message (responses-stream-state-blocks stream-state)
-        :stop-reason   "aborted"
-        :usage         (responses-stream-state-usage stream-state)
-        :error-message (responses-stream-state-error-message stream-state)
-        :provider      provider
-        :model         model-id
-        :api           "openai-responses"
+        :stop-reason
+        (if aborted? "aborted" (responses-stream-state-stop-reason stream-state))
+        :usage (responses-stream-state-usage stream-state)
+        :error-message
+        (and (not aborted?) (responses-stream-state-error-message stream-state))
+        :provider provider
+        :model    model-id
+        :api      "openai-responses"
       ) ;pi-assistant-message
-    ) ;define
+    ) ;define*
 
     (define (%make-idle-timeout-error eff-idle provider model-id)
       (pi-assistant-message '()
@@ -118,13 +93,63 @@
       ) ;pi-assistant-message
     ) ;define
 
-    (define (%extract-responses-err-msg body status)
-      (let ((parsed-msg (extract-responses-stream-error-message body)))
-        (if (and (string? parsed-msg) (not (string-null? parsed-msg)))
-          (string-append "HTTP " (number->string status) ": " parsed-msg)
-          (string-append "HTTP " (number->string status) " stream error")
-        ) ;if
+    ;; 日志只收录限长的标识符；服务端的自由文本可能包含用户内容或认证信息。
+    (define (%log-id value)
+      (cond ((not (string? value)) "-")
+            ((or (> (string-length value) 128) (string-starts? value "sk-")) "[redacted]")
+            ((string-every
+               (lambda (c)
+                 (or (char-alphabetic? c) (char-numeric? c) (memv c '(#\_ #\-
+                                                                      #\. #\/
+                                                                      #\:)))
+               ) ;lambda
+               value
+             ) ;string-every
+             value
+            ) ;
+            (else "[redacted]")
+      ) ;cond
+    ) ;define
+
+    (define (%failure-summary provider model event code kind id)
+      (pyfmt "responses-stream-error status=200 provider=%(provider)s model=%(model)s event=%(event)s code=%(code)s type=%(kind)s response_id=%(id)s"
+        :provider (%log-id provider)
+        :model    (%log-id model)
+        :event    event
+        :code     (%log-id code)
+        :kind     (%log-id kind)
+        :id       (%log-id id)
+      ) ;pyfmt
+    ) ;define
+
+    (define (%retry-failure? failure code emitted? attempt budget body provider)
+      (let ((retry? (and (equal? code "middleware_failed")
+                      (not emitted?)
+                      (<= attempt budget)
+                      (not (pi-usage-limit-error? 200 body provider))
+                    ) ;and
+            ) ;retry?
+           ) ;
+        (pi-log-error! (string-append failure
+                         " attempt="
+                         (number->string attempt)
+                         " emitted="
+                         (if emitted? "yes" "no")
+                         " retry="
+                         (if retry? "yes" "no")
+                       ) ;string-append
+        ) ;pi-log-error!
+        retry?
       ) ;let
+    ) ;define
+
+    (define (%wait-retry resp status attempt budget base-delay max-delay)
+      (let* ((ra-sec (pi-parse-retry-after (pi-extract-retry-after resp)))
+             (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
+            ) ;
+        (pi-log-retry status attempt budget delay-sec ra-sec)
+        (pi-abort-wait delay-sec)
+      ) ;let*
     ) ;define
 
     (define (%stream-error-body resp err-acc)
@@ -140,7 +165,6 @@
     (define (%make-stream-error status resp err-acc provider model-id)
       (let* ((resp-err (or (%resp-field resp 'reason) (%resp-field resp 'error) ""))
              (err-text (if (string? resp-err) (string-trim resp-err) ""))
-             (acc-body (vector-ref err-acc 0))
              (body (%stream-error-body resp err-acc))
              (limit (pi-usage-limit-error? status body provider))
              (err-msg
@@ -229,14 +253,28 @@
                    (aborted? #f)
                    (wrapped-on-ev (if (procedure? on-ev) (lambda (ev) (set! emitted? #t) (on-ev ev)) #f)
                    ) ;wrapped-on-ev
+                   (failure #f)
+                   (failure-code #f)
                    (err-acc (vector ""))
-                   (cb (%build-stream-cb stream-state
-                         wrapped-on-ev
-                         eff-idle
-                         (lambda () (set! idle-timed-out? #t))
-                         (lambda () (set! aborted? #t))
-                         err-acc
-                       ) ;%build-stream-cb
+                   (cb
+                     (%build-stream-cb stream-state
+                       wrapped-on-ev
+                       (lambda (event code kind id pending-tools?)
+                         (set! failure (%failure-summary provider model-id event code kind id))
+                         (set! failure-code code)
+                         ;; 没有事件回调时也不能重放已有内容或工具的请求。
+                         (set! emitted?
+                           (or emitted?
+                             pending-tools?
+                             (pair? (responses-stream-state-blocks stream-state))
+                           ) ;or
+                         ) ;set!
+                       ) ;lambda
+                       eff-idle
+                       (lambda () (set! idle-timed-out? #t))
+                       (lambda () (set! aborted? #t))
+                       err-acc
+                     ) ;%build-stream-cb
                    ) ;cb
                    (progress
                      (lambda (dlt dln ult uln) (if (pi-aborted?) (begin (set! aborted? #t) #f) #t))
@@ -267,9 +305,28 @@
                 ) ;pi-log-http-error!
               ) ;when
               (cond ((or aborted? (pi-aborted?))
-                     (%finalize-aborted-stream stream-state provider model-id)
+                     (%finalize-stream stream-state provider model-id #t)
                     ) ;
                     (idle-timed-out? (%make-idle-timeout-error eff-idle provider model-id))
+                    ((and (= status 200) failure)
+                     (if (%retry-failure? failure
+                           failure-code
+                           emitted?
+                           attempt
+                           provider-r
+                           (%stream-error-body resp err-acc)
+                           provider
+                         ) ;%retry-failure?
+                       (begin
+                         (%wait-retry resp failure-code attempt provider-r base-delay max-delay)
+                         (if (pi-aborted?)
+                           (%finalize-stream stream-state provider model-id #t)
+                           (loop (+ attempt 1) api-key)
+                         ) ;if
+                       ) ;begin
+                       (%finalize-stream stream-state provider model-id)
+                     ) ;if
+                    ) ;
                     ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)
                        (not key-rotation?)
                      ) ;and
@@ -288,16 +345,12 @@
                        provider
                      ) ;responses-is-retriable-error?
                      (if (<= attempt provider-r)
-                       (let* ((ra-raw (pi-extract-retry-after resp))
-                              (ra-sec (pi-parse-retry-after ra-raw))
-                              (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
-                              (retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
-                              ) ;retry-status
-                             ) ;
-                         (pi-log-retry retry-status attempt provider-r delay-sec ra-sec)
-                         (pi-abort-wait delay-sec)
+                       (let ((retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
+                             ) ;retry-status
+                            ) ;
+                         (%wait-retry resp retry-status attempt provider-r base-delay max-delay)
                          (loop (+ attempt 1) api-key)
-                       ) ;let*
+                       ) ;let
                        (%make-stream-error status resp err-acc provider model-id)
                      ) ;if
                     ) ;

@@ -65,6 +65,13 @@ class Handler(BaseHTTPRequestHandler):
         want_tool = (not has_tool_output) and ("tool" in self._last_user_text(req).lower())
         events = []
         events.append(("response.created", {"type": "response.created", "response": {"status": "in_progress"}}))
+        scenario = self._last_user_text(req)
+        if scenario.startswith("failure:"):
+            attempt = self.server.attempts.get(scenario, 0) + 1
+            self.server.attempts[scenario] = attempt
+            if scenario != "failure:recover" or attempt == 1:
+                self._fail_stream(events, scenario, attempt)
+                return
         if want_tool:
             events.append(("response.output_item.added", {
                 "type": "response.output_item.added",
@@ -111,6 +118,27 @@ class Handler(BaseHTTPRequestHandler):
             "response": {"status": "completed", "usage": _usage(cached=cached)},
         }))
 
+        self._send_events(events)
+
+    def _fail_stream(self, events, scenario, attempt):
+        if scenario in ("failure:text", "failure:reasoning"):
+            kind = "output_text" if scenario == "failure:text" else "reasoning_text"
+            name = f"response.{kind}.delta"
+            events.append((name, {"type": name, "delta": "private content"}))
+        elif scenario == "failure:tool":
+            events.append(("response.output_item.added", {
+                "type": "response.output_item.added", "output_index": 0,
+                "item": {"type": "function_call", "id": "fc_bad", "name": "bash"},
+            }))
+        code = "invalid_request" if scenario == "failure:other" else "middleware_failed"
+        error = {"code": code, "type": "server_error", "message": "invalid stream"}
+        events.append(("response.failed", {
+            "type": "response.failed", "error": error,
+            "response": {"status": "failed", "id": f"resp_attempt_{attempt}", "error": error},
+        }))
+        self._send_events(events)
+
+    def _send_events(self, events):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -171,5 +199,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.attempts = {}
     print("PORT:%d" % server.server_address[1], flush=True)
     server.serve_forever()

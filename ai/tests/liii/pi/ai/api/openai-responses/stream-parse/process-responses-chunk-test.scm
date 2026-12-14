@@ -1,10 +1,22 @@
 ;; process-responses-chunk
-;; make-responses-stream-decoder
-;; finish-responses-stream
-;; Responses 流式事件解析：把 SSE 事件载荷映射为内部 blocks 与 on-event 事件。
+;; 解析 Responses 事件并更新流状态。
+;;
+;; 语法
+;; ----
+;; (process-responses-chunk json-obj stream-state on-event [on-failure])
+;;
+;; 参数
+;; ----
+;; json-obj 为事件对象，stream-state 为流状态，on-event 为回调或 #f。
+;; 可选 on-failure 接收事件名、错误码、错误类型、响应 ID 和是否有待处理工具。
+;;
+;; 返回值
+;; ----
+;; 返回值未指定。失败时保留正文及用量，记录 error 状态和错误详情。
 
 (import (liii check)
   (liii json)
+  (liii string)
   (liii pi ai api openai-responses)
   (liii pi ai api openai-responses stream-state)
   (liii pi ai api openai-responses stream-parse)
@@ -117,7 +129,40 @@
     emit
   ) ;process-responses-chunk
   (check (responses-stream-state-error-message state) => "bad key")
+  (check (responses-stream-state-stop-reason state) => "error")
 ) ;let*
+
+(define (check-error frame expected)
+  (let ((state (make-state)))
+    (process-responses-chunk (string->json frame) state #f)
+    (check (responses-stream-state-stop-reason state) => "error")
+    (let ((msg (or (responses-stream-state-error-message state) "")))
+      (for-each (lambda (part) (check-true (string-contains? msg part))) expected)
+    ) ;let
+  ) ;let
+) ;define
+
+(check-error "{\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"nested\",\"code\":\"server_busy\"}}}"
+  '("nested" "server_busy")
+) ;check-error
+(check-error "{\"type\":\"response.failed\",\"error\":{\"message\":\"top\"}}"
+  '("top")
+) ;check-error
+(check-error "{\"type\":\"response.failed\"}" '("response.failed"))
+(check-error "{\"type\":\"error\",\"message\":\"denied\",\"code\":\"auth\"}"
+  '("denied" "auth")
+) ;check-error
+(check-error "{\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"nested\"}},\"error\":{\"message\":\"top\",\"code\":\"mixed\"}}"
+  '("nested" "mixed")
+) ;check-error
+
+(let ((state (make-state)))
+  (process-responses-chunk (string->json "{\"type\":\"response.incomplete\"}")
+    state
+    #f
+  ) ;process-responses-chunk
+  (check (responses-stream-state-stop-reason state) => "length")
+) ;let
 
 ;; SSE 解码器：多帧 + 终态
 (let* ((state (make-state))
@@ -136,12 +181,5 @@
   (check (responses-stream-state-stop-reason state) => "stop")
   (check (pi-text-block-text (car (responses-stream-state-blocks state))) => "Hi")
 ) ;let*
-
-;; extract-responses-stream-error-message
-(check (extract-responses-stream-error-message "{\"error\":{\"message\":\"boom\"}}")
-  =>
-  "boom"
-) ;check
-(check (extract-responses-stream-error-message "not json") => #f)
 
 (check-report)
