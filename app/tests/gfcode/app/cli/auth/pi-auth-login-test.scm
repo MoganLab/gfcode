@@ -25,6 +25,7 @@
 (import (liii check)
   (liii pi code config models-http-list kimi-coding)
   (liii pi code config models-http-list deepseek)
+  (liii pi code config models-http-list qwen-token-plan-cn)
   (liii path)
   (liii string)
   (liii tempfile)
@@ -86,7 +87,37 @@
   (path-rmdir tmp)
 ) ;let*
 
-;; 3. 缺失参数时报错并返回 1
+;; 3. qwen-token-plan-cn 登录后用刚保存的 Key 同步一次
+(let* ((tmp (make-temp-dir "gf-auth-cli-qwen-" ""))
+       (requests '())
+       (status
+         (parameterize
+           ((%qwen-http
+              (lambda (url key)
+                (set! requests (cons (list url key) requests))
+                (cons 200 "{\"object\":\"list\",\"data\":[]}")
+              ) ;lambda
+            ) ;%qwen-http
+           ) ;
+           (run-pi-auth '("login" "qwen-token-plan-cn" "sk-qwen-cli") tmp)
+         ) ;parameterize
+       ) ;status
+      ) ;
+  (check status => 0)
+  (check requests
+    =>
+    '(("https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/models"
+       "sk-qwen-cli"))
+  ) ;check
+  (check (pi-resolve-provider-key "qwen-token-plan-cn" (pi-load-auth tmp) '())
+    =>
+    "sk-qwen-cli"
+  ) ;check
+  (path-unlink (path (path-join tmp "auth.json")))
+  (path-rmdir tmp)
+) ;let*
+
+;; 4. 缺失参数时报错并返回 1
 (let* ((tmp (make-temp-dir "gf-auth-cli-" ""))
        (status (run-pi-auth '("login" "--provider" "deepseek") tmp))
       ) ;

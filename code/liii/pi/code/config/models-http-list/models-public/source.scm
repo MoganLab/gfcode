@@ -7,7 +7,9 @@
     (liii pi code config models-http-list models-public writer)
   ) ;import
   (begin
-    (define %file-first-providers (make-parameter '("kimi-coding" "deepseek")))
+    (define %file-first-providers
+      (make-parameter '("kimi-coding" "deepseek" "qwen-token-plan-cn"))
+    ) ;define
     (define (source-root dir provider)
       (%existing-dir
         (catch 'file-not-found-error
