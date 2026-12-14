@@ -71,7 +71,10 @@
     ) ;define
     (define (infer id endpoint)
       (check-true (string-contains? (run (list "--list-models" id)) id))
-      (check-true (string-contains? (run (list "--no-session" "--provider" "qwen-token-plan-cn" "--model" id "--print" "Ping")
+      (check-true (string-contains? (run (list "--no-session" "--provider"
+                                           "qwen-token-plan-cn" "--model" id
+                                           "--print" "Ping"
+                                         ) ;list
                                     ) ;run
                     "PONG"
                   ) ;string-contains?
@@ -93,7 +96,9 @@
         (path-write-text (path-join dir "auth.json")
           "{\"qwen-token-plan-cn\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
-        (path-write-text (path-join dir "models/providers.json") "[\"qwen-token-plan-cn\"]")
+        (path-write-text (path-join dir "models/providers.json")
+          "[\"qwen-token-plan-cn\"]"
+        ) ;path-write-text
         (path-write-text (path-join dir "models/qwen-token-plan-cn/qwen3.8-max.json")
           (json->string `(("baseUrl" . ,host)))
         ) ;path-write-text
