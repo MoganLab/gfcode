@@ -20,7 +20,7 @@
 (check-set-mode! 'report-failed)
 
 (check-true (pair? PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS))
-(check (length PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS) => 10)
+(check (length PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS) => 9)
 
 ;; 模型条目辅助查表：按 id 建索引
 
@@ -56,7 +56,6 @@
 (check-true (pair? (model-by-id "glm-5.3")))
 (check-true (pair? (model-by-id "glm-5.3-prime")))
 (check-true (pair? (model-by-id "glm-5.2")))
-(check-true (pair? (model-by-id "kimi-k3.1-pro-prime")))
 
 ;; 不含已退役 / 当前订阅不可用 / 排除的模型
 (check-false (model-by-id "qwen3.8-max-preview"))
@@ -72,6 +71,8 @@
 (check-false (model-by-id "kimi-k2.5"))
 (check-false (model-by-id "kimi-k2.6"))
 (check-false (model-by-id "kimi-k2.7-code"))
+;; kimi 系列不在该订阅的 /v1/models 列表内，全部排除
+(check-false (model-by-id "kimi-k3.1-pro-prime"))
 
 ;; qwen3.8-max 元数据
 (let ((m (model-by-id "qwen3.8-max")))
@@ -150,15 +151,6 @@
   (check (cdr (assoc "contextWindow" m)) => 1000000)
   (check (cdr (assoc "maxTokens" m)) => 131072)
   (check (cdr (assoc "input" m)) => '("text"))
-  (check (compat-ref m "supportsReasoningEffort") => #t)
-) ;let
-
-;; kimi-k3.1-pro-prime：effort ['low','high','max']，1M 上下文 + 多模态
-(let ((m (model-by-id "kimi-k3.1-pro-prime")))
-  (check (cdr (assoc "name" m)) => "Kimi K3.1 Pro Prime")
-  (check (cdr (assoc "contextWindow" m)) => 1048576)
-  (check (cdr (assoc "maxTokens" m)) => 32768)
-  (check (cdr (assoc "input" m)) => '("text" "image"))
   (check (compat-ref m "supportsReasoningEffort") => #t)
 ) ;let
 

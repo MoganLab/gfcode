@@ -10,6 +10,7 @@
     (liii pi code config catalog-commit)
     (liii pi code config models-http-list kimi-coding)
     (liii pi code config models-http-list deepseek)
+    (liii pi code config models-http-list qwen-token-plan-cn)
     (liii pi code config oauth kimi-coding)
     (liii pi code config oauth-hook)
   ) ;import
@@ -46,12 +47,14 @@
       (make-parameter (list (list "gfcode-go-cn" 'oauth go-ready? pi-sync-model-catalog!)
                         (list "kimi-coding" '(oauth api-key) %kimi-ready? %kimi-sync!)
                         (list "deepseek" '(api-key) %deepseek-ready? %deepseek-sync!)
+                        (list "qwen-token-plan-cn" '(api-key) %qwen-ready? %qwen-sync!)
                       ) ;list
       ) ;make-parameter
     ) ;define
     (define (%catalog-stamp dir provider)
       (cond ((equal? provider "kimi-coding") (%kimi-stamp (%kimi-disk dir)))
             ((equal? provider "deepseek") (%deepseek-stamp dir))
+            ((equal? provider "qwen-token-plan-cn") (%qwen-stamp dir))
             (else #f)
       ) ;cond
     ) ;define
@@ -60,6 +63,7 @@
       (let ((literal (string-trim-both key)))
         (cond ((equal? provider "kimi-coding") (%kimi-key-stamp literal))
               ((equal? provider "deepseek") (sha256 literal))
+              ((equal? provider "qwen-token-plan-cn") (sha256 literal))
               (else #f)
         ) ;cond
       ) ;let

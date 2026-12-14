@@ -15,8 +15,9 @@
 ;; - 思考格式为 qwen：注入 enable_thinking（布尔）+ 可选 reasoning_effort
 ;; - 内置模型清单以上游 qwen-token-plan-models.test.ts 固定的团队版 TEXT_MODELS
 ;;   快照为基础（仅保留 qwen3.8 系列，不含已退役模型），并补充阿里云百炼新上线
-;;   的 qwen4-max / deepseek-v4.1-flash / glm-5.3-prime / kimi-k3.1-pro-prime
+;;   的 qwen4-max / deepseek-v4.1-flash / glm-5.3-prime
 ;;   （models.dev 尚未收录前三者，其 reasoning effort 与上下文规格对齐同族基线）
+;;   kimi 系列不在该订阅的 /v1/models 列表内，不进入内置目录
 ;; - 额度耗尽识别：上游未注册专门 quota handler，初版同样不识别，429 仍按可
 ;;   重试处理（待拿到真实 429 业务码后再补码表）
 
@@ -121,18 +122,6 @@
          ("maxTokens" . 131072)
          ("reasoning" . #t)
          ("input" "text")
-         ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
-        ;; 阿里云百炼新上线：Kimi K3.1 Pro Prime（Prime 通道，always-on 思考；
-        ;; reasoning effort ['low','high','max']，1M 上下文 + 多模态输入）
-        (("id" . "kimi-k3.1-pro-prime")
-         ("name" . "Kimi K3.1 Pro Prime")
-         ,%thinking-map
-         ("baseUrl"
-          . "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1")
-         ("contextWindow" . 1048576)
-         ("maxTokens" . 32768)
-         ("reasoning" . #t)
-         ("input" "text" "image")
          ("compat" ("thinkingFormat" . "qwen") ("supportsReasoningEffort" . #t)))
         (("id" . "qwen3.8-flash")
          ("name" . "Qwen3.8 Flash")

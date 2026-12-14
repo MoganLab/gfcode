@@ -93,4 +93,20 @@
   ) ;let
 ) ;let
 
+;; Qwen Token Plan 未保存 Key 时同样只有 API Key，没有 OAuth。
+(let ((selected #f))
+  (let ((sel (make-sel (lambda (p m) (set! selected (list p m))))))
+    (for-each (lambda (c) (component-handle-input sel c)) '(#\q #\w #\e #\n))
+    (component-handle-input sel 'enter)
+    (check-true (login-selector-method-mode? sel))
+    (let ((menu (string-join (component-render sel 90) "\n")))
+      (check-true (string-contains? menu "API Key"))
+      (check-false (string-contains? menu "OAuth"))
+      (check-false (string-contains? menu "同步模型列表"))
+    ) ;let
+    (component-handle-input sel 'enter)
+    (check selected => '("qwen-token-plan-cn" "api_key"))
+  ) ;let
+) ;let
+
 (check-report)
