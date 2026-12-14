@@ -20,6 +20,7 @@
     (liii pi code core session-manager)
     (liii pi code core session-name)
     (liii pi agent loop)
+    (liii pi agent tools)
     (liii pi ai dispatch)
     (liii pi ai message)
     (liii pi ai types)
