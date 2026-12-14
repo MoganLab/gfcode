@@ -68,7 +68,9 @@
   (check loads => 2)
 ) ;let
 (check
-  (parse (string-append "+\x1b;c\x1b;[2K\x1b;]0;test\x07;\x01;"
+  (parse (string-append "+\x1b;c\x1b;[2K\x1b;]0;test"
+           (string #\alarm)
+           "\x01;"
            (byte-vector->string (make-bytevector 1 255))
            "é"
          ) ;string-append
