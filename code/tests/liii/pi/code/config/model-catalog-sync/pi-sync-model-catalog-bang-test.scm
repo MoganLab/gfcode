@@ -78,7 +78,7 @@
     ) ;path-write-text
     (path-mkdir (path-join dir "models/gfcode-go-cn"))
     (path-write-text (path-join dir "models/gfcode-go-cn/old.json")
-      "{\"id\":\"gateway/v2/model:fast\",\"baseUrl\":\"obsolete\"}"
+      "{\"id\":\"gateway/v2/model:fast\",\"name\":\"模型 V1\",\"api\":\"obsolete\",\"baseUrl\":\"obsolete\",\"contextWindow\":32768,\"maxTokens\":4096,\"thinkingLevelMap\":{\"medium\":\"medium\",\"max\":null}}"
     ) ;path-write-text
     (sync '(401 200) (batch model) "second" #f)
     (check (list gets refreshes writes) => '(2 1 1))
@@ -106,13 +106,30 @@
         =>
         "https://case-lambda.org/agent/model.schema.json"
       ) ;check
+      (check (json-ref m "name") => "模型 V2")
       (check (json-ref m "api") => "openai-responses")
+      (check (json-ref m "contextWindow") => 32768)
+      (check (json-ref m "maxTokens") => 4096)
+      (check (json-ref m "thinkingLevelMap")
+        =>
+        '(("medium" . "medium") ("max" . null))
+      ) ;check
       (check (json-ref (json-ref m "cost") "output") => 2)
       (let ((r (json-ref (json-ref (json-ref m "inputLimits") "images") "resize")))
         (check (json-ref r "jpegQuality") => 80)
         (check-false (json-contains-key? r "extra"))
       ) ;let
       (check-false (json-contains-key? m "baseUrl"))
+    ) ;let
+    (path-write-text file
+      (json->string (json-drop (string->json (path-read-text file)) "maxTokens"))
+    ) ;path-write-text
+    (set! gets 0)
+    (sync '(200) (batch model) #f #f)
+    (let ((m (string->json (path-read-text file))))
+      (check (json-ref m "maxTokens") => 9)
+      (check (json-ref m "contextWindow") => 32768)
+      (check (json-ref m "thinkingLevelMap" "max") => 'null)
     ) ;let
     (for-each
       (lambda (args)

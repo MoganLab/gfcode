@@ -27,6 +27,7 @@
         "code/tests/e2e/oauth-site-support.scm"
       ) ;if
 ) ;load
+(load (fixture "catalog-format-support.scm"))
 (check-set-mode! 'report-failed)
 (with-temp-dir
   (lambda (dir)
@@ -73,6 +74,11 @@
     ) ;let
     (for-each
       (lambda (type valid expected)
+        ;; 删除本地映射，单独验证各类远端映射的转换。
+        (path-write-text file
+          (json->string (json-drop (string->json (path-read-text file)) "thinkingLevelMap")
+          ) ;json->string
+        ) ;path-write-text
         (sync 'api-key
           "fixture-stored"
           (string-append "{\"data\":[{\"id\":\"team/a\",\"limit\":{\"context\":1},\"reasoning\":{\"type\":\""
@@ -237,6 +243,58 @@
       ) ;lambda
       (lambda () (process-kill proc) (process-close proc))
     ) ;dynamic-wind
+  ) ;lambda
+) ;with-temp-dir
+
+(with-temp-dir
+  (lambda (dir)
+    (define file (path-join dir "models/kimi-coding/First.json"))
+    (define (read-model)
+      (string->json (path-read-text file))
+    ) ;define
+    (define first
+      "{\"data\":[{\"id\":\"team/a\",\"display_name\":\"First\",\"limit\":{\"context\":8192},\"modalities\":{\"input\":[\"text\"]},\"reasoning\":{\"type\":\"only\",\"effort\":{\"valid\":[\"high\"]}}}]}"
+    ) ;define
+    (define changed
+      "{\"data\":[{\"id\":\"team/a\",\"display_name\":\"Next\",\"limit\":{\"context\":9999},\"reasoning\":{\"type\":\"none\"},\"api\":\"remote\",\"headers\":{},\"compat\":{},\"baseUrl\":\"remote\"}]}"
+    ) ;define
+    (define (sync kind text)
+      (parameterize
+        ((%kimi-http (lambda args (cons 200 text))))
+        (%sync-provider! dir '() "kimi-coding" kind)
+      ) ;parameterize
+    ) ;define
+    (define (initial!)
+      (sync 'api-key first)
+    ) ;define
+    (path-write-text (path-join dir "auth.json")
+      "{\"kimi-coding\":{\"type\":\"api_key\",\"key\":\"fixture\"}}"
+    ) ;path-write-text
+    (initial!)
+    (check-false (json-contains-key? (read-model) "maxTokens"))
+    (check-catalog-format file initial! "high")
+    (path-write-text file
+      "{\"id\":\"team/a\",\"contextWindow\":4096,\"maxTokens\":512,\"thinkingLevelMap\":{\"medium\":\"low\",\"max\":null},\"api\":\"local\"}"
+    ) ;path-write-text
+    (sync 'api-key changed)
+    (check (json-ref (read-model) "maxTokens") => 512)
+    (path-write-text (path-join dir "auth.json")
+      "{\"kimi-coding\":{\"type\":\"oauth\",\"access\":\"fixture\",\"refresh\":\"stub\",\"expires\":9999999999999}}"
+    ) ;path-write-text
+    (sync 'oauth changed)
+    (let ((m (read-model)))
+      (check (json-ref m "name") => "Next")
+      (check-false (json-ref m "reasoning"))
+      (check (pi-model-thinking-levels m) => '())
+      (check (json-ref m "api") => "local")
+      (for-each (lambda (k) (check-false (json-contains-key? m k)))
+        '("headers" "compat" "baseUrl")
+      ) ;for-each
+      (check (json-ref m "contextWindow") => 4096)
+      (check (json-ref m "maxTokens") => 512)
+      (check (json-ref m "thinkingLevelMap") => '(("medium" . "low")
+                                                  ("max" . null)))
+    ) ;let
   ) ;lambda
 ) ;with-temp-dir
 

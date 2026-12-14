@@ -26,6 +26,7 @@
         "code/tests/e2e/oauth-site-support.scm"
       ) ;if
 ) ;load
+(load (fixture "catalog-format-support.scm"))
 (check-set-mode! 'report-failed)
 (for-each
   (lambda (scenario)
@@ -62,7 +63,10 @@
       (lambda (site)
         (define stale (path-join dir "models/gfcode-go-cn/legacy/Old.json"))
         (path-mkdir (path-parent stale) :parents #t)
-        (path-write-text stale "{\"id\":\"Fixture/id\"}")
+        (path-write-text stale "{\"id\":\"Fixture/id\",\"contextWindow\":90}")
+        (path-write-text (path-join (path-parent stale) "same.json")
+          "{\"id\":\"fixture/id\",\"contextWindow\":32,\"maxTokens\":8,\"thinkingLevelMap\":{\"high\":\"high\",\"max\":null}}"
+        ) ;path-write-text
         (path-write-text (path-join dir "models/gfcode-go-cn.json")
           (json->string `(("baseUrl" . ,site)))
         ) ;path-write-text
@@ -83,7 +87,13 @@
             =>
             "1"
           ) ;check
-          (check (and (%model-file dir "gfcode-go-cn" "fixture/id") #t) => #t)
+          (let ((m (%model-file dir "gfcode-go-cn" "fixture/id")))
+            (check (json-ref m "contextWindow") => 32)
+            (check (json-ref m "maxTokens") => 8)
+            (check (json-ref m "thinkingLevelMap") => '(("high" . "high")
+                                                        ("max" . null)))
+            (check-false (json-ref m "reasoning"))
+          ) ;let
         ) ;let*
       ) ;lambda
     ) ;with-site
@@ -149,6 +159,10 @@
                   ((equal? scenario "catalog")
                    (pi-sync-model-catalog! dir cfg)
                    (check (count-file "catalog-count") => "1")
+                   (check-catalog-format (path-join dir "models/gfcode-go-cn/test.json")
+                     (lambda () (pi-sync-model-catalog! dir cfg))
+                     "off"
+                   ) ;check-catalog-format
                   ) ;
                   ((equal? scenario "unauthorized")
                    (path-write-text (path-join dir "scenario") scenario)

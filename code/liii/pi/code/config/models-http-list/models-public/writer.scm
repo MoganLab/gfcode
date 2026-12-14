@@ -5,6 +5,8 @@
   (import (scheme base)
     (scheme char)
     (liii hashlib)
+    (liii hash-table)
+    (liii pi code config models-http-list models-public merge)
     (scheme file)
     (liii list)
     (liii string)
@@ -73,25 +75,30 @@
         ) ;let
       ) ;and
     ) ;define
-    (define (%file-id p rel complete?)
+    (define (%file-id p rel complete? files)
       (let ((obj (string->json (path-read-text p))))
         (unless (json-object? obj)
           (%reject "invalid model file")
         ) ;unless
+        (when files
+          (hash-table-set! files rel obj)
+        ) ;when
         (if (json-contains-key? obj "id")
           (json-ref obj "id")
           (if (eq? complete? #t) 'other (string-remove-suffix rel ".json"))
         ) ;if
       ) ;let
     ) ;define
-    (define (%scan root prefix complete?)
+    (define (%scan root prefix complete? files)
       (apply append
         (map
           (lambda (name)
             (let* ((rel (string-append prefix name)) (p (%join root rel)) (st (path-stat p)))
               (cond
                ((path-stat-dir? st)
-                (cons (cons rel 'directory) (%scan root (string-append rel "/") complete?))
+                (cons (cons rel 'directory)
+                  (%scan root (string-append rel "/") complete? files)
+                ) ;cons
                ) ;
                ((not (path-stat-file? st))
                 (if complete? (list (cons rel 'other)) (%reject "non-regular model entry"))
@@ -100,8 +107,8 @@
                 (list
                   (cons rel
                     (if (eq? complete? #t)
-                      (catch #t (lambda () (%file-id p rel #t)) (lambda args 'other))
-                      (%file-id p rel complete?)
+                      (catch #t (lambda () (%file-id p rel #t files)) (lambda args 'other))
+                      (%file-id p rel complete? files)
                     ) ;if
                   ) ;cons
                 ) ;list
@@ -114,8 +121,8 @@
         ) ;map
       ) ;apply
     ) ;define
-    (define (%strict-entries root)
-      (let ((entries (%scan root "" 'strict)) (ids '()))
+    (define* (%strict-entries root (files #f))
+      (let ((entries (%scan root "" 'strict files)) (ids '()))
         (for-each
           (lambda (e)
             (unless (memq (cdr e) '(directory other))
@@ -130,29 +137,13 @@
         ) ;for-each
         entries
       ) ;let
-    ) ;define
-    (define (entries-for root mode)
+    ) ;define*
+    (define* (entries-for root mode (files #f))
       (cond ((not root) '())
-            ((eq? mode 'strict) (%strict-entries root))
-            (else (%scan root "" mode))
+            ((eq? mode 'strict) (%strict-entries root files))
+            (else (%scan root "" mode files))
       ) ;cond
-    ) ;define
-    (define (with-overrides row root rel)
-      (let ((old (string->json (path-read-text (%join root rel)))))
-        (let loop
-          ((keys '("api" "baseUrl" "headers" "compat")) (obj row))
-          (if (null? keys)
-            obj
-            (loop (cdr keys)
-              (if (json-contains-key? old (car keys))
-                (cons (cons (car keys) (json-ref old (car keys))) obj)
-                obj
-              ) ;if
-            ) ;loop
-          ) ;if
-        ) ;let
-      ) ;let
-    ) ;define
+    ) ;define*
     (define (%check-name entries name expected)
       (for-each
         (lambda (entry)
@@ -176,7 +167,8 @@
     (define (%plans dir provider models complete? naming)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
-             (entries (entries-for root complete?))
+             (files (and complete? (make-hash-table)))
+             (entries (entries-for root complete? files))
              (names entries)
              (seen '())
             ) ;
@@ -184,11 +176,6 @@
           (lambda (obj)
             (let* ((id (json-ref-string obj "id" ""))
                    (target (naming obj (if (eq? complete? 'strict) names entries)))
-                   (row (if (and (eq? complete? 'strict) (assoc target entries))
-                          (with-overrides obj root target)
-                          obj
-                        ) ;if
-                   ) ;row
                    (parts (string-split target "/"))
                    (ns
                      (string-join (reverse (cdr (reverse parts))) "/")
@@ -217,13 +204,11 @@
               ) ;let
               (%check-name names target id)
               (set! names (cons (cons target id) names))
-              (list id
-                ns
-                target
-                (json->string (json-set row "$schema" "https://case-lambda.org/agent/model.schema.json")
-                ) ;json->string
-                (%old-files entries id target)
-              ) ;list
+              (let* ((others (%old-files entries id target))
+                     (row (if complete? (%merge-model obj complete? files target others) obj))
+                    ) ;
+                (list id ns target (%model-text row) others)
+              ) ;let*
             ) ;let*
           ) ;lambda
           models
