@@ -49,9 +49,8 @@
   ;; 模拟 gfsh "Command aborted" 后 pi-make-tool-result-msg 生成的 record
   (define (exec name . args)
     (chan-send! ch 'abort 0)
-    (list (cons 'content
-            (list (list (cons 'type "text") (cons 'text "Command aborted")))
-          ) ;cons
+    (list
+      (cons 'content (list (list (cons 'type "text") (cons 'text "Command aborted"))))
       (cons 'isError #t)
     ) ;list
   ) ;define
@@ -87,10 +86,7 @@
       ;; 流程结束后本轮消息已落盘（session + user + assistant + toolResult）
       (check (length (pi-read-session-entries file)) => 4)
     ) ;lambda
-    (lambda ()
-      (pi-abort-reset!)
-      (when (file-exists? file) (delete-file file))
-    ) ;lambda
+    (lambda () (pi-abort-reset!) (when (file-exists? file) (delete-file file)))
   ) ;dynamic-wind
 ) ;let
 
