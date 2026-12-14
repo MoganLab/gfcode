@@ -41,7 +41,10 @@
     (define jobs (pi-app-jobs-chan app))
     (define gets 0)
     (define (get url key)
-      (check url => "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/models")
+      (check url
+        =>
+        "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/models"
+      ) ;check
       (check key => "saved")
       (set! gets (+ gets 1))
       (cons 200
