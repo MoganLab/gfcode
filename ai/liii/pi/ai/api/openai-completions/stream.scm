@@ -15,6 +15,7 @@
     (liii pi ai config model-metadata)
     (liii pi ai config runtime)
     (liii pi ai api openai-extra-headers)
+    (liii pi ai api request-headers)
     (liii pi ai time)
     (liii pi ai retry)
     (liii pi ai limits)
@@ -234,9 +235,9 @@
                     ) ;
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
-            (let* ((extra-hdrs (pi-openai-extra-headers provider model-id config settings url session-id)
-                   ) ;extra-hdrs
-                   (headers (openai-build-headers api-key extra-hdrs))
+            (let* ((extra-hdrs (pi-openai-extra-headers provider config settings url session-id))
+                   (base-headers (openai-build-headers api-key extra-hdrs))
+                   (headers (pi-apply-provider-headers provider model-id base-headers))
                    (stream-state (%init-openai-stream-state))
                    (idle-timed-out? #f)
                    (emitted? #f)

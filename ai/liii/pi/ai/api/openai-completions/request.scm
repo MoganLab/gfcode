@@ -20,6 +20,7 @@
     (liii pi ai message)
     (liii pi ai api endpoint-query)
     (liii pi ai api openai-extra-headers)
+    (liii pi ai api request-headers)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions msg)
     (liii pi ai api openai-completions thinking)
@@ -295,9 +296,9 @@
              ) ;
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
-            (let* ((extra-hdrs (pi-openai-extra-headers provider model-id config settings url session-id)
-                   ) ;extra-hdrs
-                   (headers (openai-build-headers api-key extra-hdrs))
+            (let* ((extra-hdrs (pi-openai-extra-headers provider config settings url session-id))
+                   (base-headers (openai-build-headers api-key extra-hdrs))
+                   (headers (pi-apply-provider-headers provider model-id base-headers))
                    (resp (%post-openai url req-json-str headers proxy-alist timeout))
                    (status (or (%resp-field resp 'status-code) 0))
                    (body-str (or (%resp-field resp 'text) ""))
