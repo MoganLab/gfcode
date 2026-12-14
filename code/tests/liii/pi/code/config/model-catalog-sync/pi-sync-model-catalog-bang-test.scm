@@ -19,6 +19,7 @@
   (liii pi code config model-catalog-sync)
   (liii pi code config model-files)
   (liii pi code config model-writer)
+  (liii pi code config user-models)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -43,7 +44,7 @@
 (with-temp-dir
   (lambda (dir)
     (define root (path-join dir "models/gfcode-go-cn"))
-    (define file (path-join root "模型 V2.json"))
+    (define file (path-join root "gateway/v2/model%3Afast.json"))
     (define gets 0)
     (define refreshes 0)
     (define writes 0)
@@ -93,7 +94,7 @@
         (vector->list (listdir (path->string root)))
       ) ;filter
       =>
-      '("模型 V2.json")
+      '("gateway")
     ) ;check
     (let ((m (%model-file dir "gfcode-go-cn" "gateway/v2/model:fast")))
       (define keys
@@ -125,7 +126,14 @@
       (json->string (json-drop (string->json (path-read-text file)) "maxTokens"))
     ) ;path-write-text
     (set! gets 0)
-    (sync '(200) (batch model) #f #f)
+    (sync '(200) (batch (changed-model '("name" . "New name"))) #f #f)
+    (let ((loaded (pi-user-provider-models dir "gfcode-go-cn")))
+      (check (map (lambda (row) (json-ref row "id")) loaded)
+        =>
+        '("gateway/v2/model:fast")
+      ) ;check
+      (check (json-ref (car loaded) "name") => "New name")
+    ) ;let
     (let ((m (string->json (path-read-text file))))
       (check (json-ref m "maxTokens") => 9)
       (check (json-ref m "contextWindow") => 32768)

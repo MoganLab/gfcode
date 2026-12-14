@@ -81,6 +81,9 @@
           (check (key cfg) => "fixture-access-1")
           (check (path-read-text (path-join dir "count")) => "1")
           (check-false (path-exists? (path-parent stale)))
+          (check-true (path-exists? (path-join dir "models/gfcode-go-cn/fixture/id.json"))
+          ) ;check-true
+          (check-false (path-exists? (path-join dir "models/gfcode-go-cn/test.json")))
           (check (and (path-exists? (path-join dir "catalog-count"))
                    (path-read-text (path-join dir "catalog-count"))
                  ) ;and
@@ -159,7 +162,7 @@
                   ((equal? scenario "catalog")
                    (pi-sync-model-catalog! dir cfg)
                    (check (count-file "catalog-count") => "1")
-                   (check-catalog-format (path-join dir "models/gfcode-go-cn/test.json")
+                   (check-catalog-format (path-join dir "models/gfcode-go-cn/fixture/id.json")
                      (lambda () (pi-sync-model-catalog! dir cfg))
                      "off"
                    ) ;check-catalog-format
