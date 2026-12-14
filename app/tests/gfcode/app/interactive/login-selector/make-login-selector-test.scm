@@ -57,12 +57,12 @@
 (let* ((selected #f)
        (selector (make-login-selector (lambda (p) (set! selected p))
                    (lambda () #f)
-                   :providers '("deepseek" "kimi-coding")
+                   :providers '("google" "kimi-coding")
                  ) ;make-login-selector
        ) ;selector
       ) ;
   (component-handle-input selector 'enter)
-  (check selected => "deepseek")
+  (check selected => "google")
 ) ;let*
 
 ;; 5. 空配置目录下 ollama 默认未配置，写入 auth.json 后变为已配置

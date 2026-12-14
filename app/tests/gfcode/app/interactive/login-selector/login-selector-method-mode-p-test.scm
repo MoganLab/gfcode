@@ -1,5 +1,5 @@
 ;; login-selector-method-mode?
-;; 判断选择器是否处于二级登录方式选择态（API Key / Kimi Code OAuth）。
+;; 判断选择器是否处于登录或目录同步的二级选择态。
 ;;
 ;; 语法
 ;; ----
@@ -13,7 +13,7 @@
 ;; 返回值
 ;; ----
 ;; boolean?
-;; 选中登记了 OAuth 的 provider（kimi-coding）后为 #t；
+;; 选中登记了 OAuth 或目录同步的 provider 后为 #t；
 ;; Esc 返回供应商列表后为 #f。
 
 (import (scheme base)
@@ -77,20 +77,19 @@
   ) ;let
 ) ;let
 
-;; 未登记 OAuth 的 provider 不进入二级选择
-(let ((selected '()))
-  (let ((sel
-          (make-login-selector (lambda (p) (set! selected (cons p selected)))
-            (lambda () #f)
-            :config-dir       "/tmp/gf-nonexistent-cfg"
-            :on-select-method (lambda (p m) #f)
-          ) ;make-login-selector
-        ) ;sel
-       ) ;
+;; DeepSeek 未保存 Key 时只有 API Key；不直接进入输入框，也没有 OAuth。
+(let ((selected #f))
+  (let ((sel (make-sel (lambda (p m) (set! selected (list p m))))))
     (for-each (lambda (c) (component-handle-input sel c)) '(#\d #\e #\e #\p))
     (component-handle-input sel 'enter)
-    (check-false (login-selector-method-mode? sel))
-    (check selected => '("deepseek"))
+    (check-true (login-selector-method-mode? sel))
+    (let ((menu (string-join (component-render sel 90) "\n")))
+      (check-true (string-contains? menu "API Key"))
+      (check-false (string-contains? menu "OAuth"))
+      (check-false (string-contains? menu "同步模型列表"))
+    ) ;let
+    (component-handle-input sel 'enter)
+    (check selected => '("deepseek" "api_key"))
   ) ;let
 ) ;let
 

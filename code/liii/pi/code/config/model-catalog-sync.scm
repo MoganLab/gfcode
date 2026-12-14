@@ -1,16 +1,15 @@
 (define-library (liii pi code config model-catalog-sync)
   (export pi-sync-model-catalog! %catalog-kind %catalog-ready? %sync-provider!
-    %catalog-strategies %provider-key-context %catalog-stamp
+    %catalog-strategies %provider-key-context %catalog-stamp %catalog-key-stamp
   ) ;export
   (import (scheme base)
-    (scheme process-context)
-    (scheme file)
-    (liii json)
-    (liii path)
+    (liii hashlib)
+    (liii string)
     (liii pi ai config runtime)
     (liii pi code config models-http-list models-public sync)
     (liii pi code config catalog-commit)
     (liii pi code config models-http-list kimi-coding)
+    (liii pi code config models-http-list deepseek)
     (liii pi code config oauth kimi-coding)
     (liii pi code config oauth-hook)
   ) ;import
@@ -46,11 +45,24 @@
     (define %catalog-strategies
       (make-parameter (list (list "gfcode-go-cn" 'oauth go-ready? pi-sync-model-catalog!)
                         (list "kimi-coding" '(oauth api-key) %kimi-ready? %kimi-sync!)
+                        (list "deepseek" '(api-key) %deepseek-ready? %deepseek-sync!)
                       ) ;list
       ) ;make-parameter
     ) ;define
     (define (%catalog-stamp dir provider)
-      (and (equal? provider "kimi-coding") (%kimi-stamp (%kimi-disk dir)))
+      (cond ((equal? provider "kimi-coding") (%kimi-stamp (%kimi-disk dir)))
+            ((equal? provider "deepseek") (%deepseek-stamp dir))
+            (else #f)
+      ) ;cond
+    ) ;define
+    ;; Bind login jobs to the submitted value, not a later read of auth.json.
+    (define (%catalog-key-stamp provider key)
+      (let ((literal (string-trim-both key)))
+        (cond ((equal? provider "kimi-coding") (%kimi-key-stamp literal))
+              ((equal? provider "deepseek") (sha256 literal))
+              (else #f)
+        ) ;cond
+      ) ;let
     ) ;define
     (define* (%catalog-kind provider (dir #f))
       (let ((s (assoc provider (%catalog-strategies))))

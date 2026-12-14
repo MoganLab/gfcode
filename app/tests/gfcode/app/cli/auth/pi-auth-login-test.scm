@@ -24,6 +24,7 @@
 
 (import (liii check)
   (liii pi code config models-http-list kimi-coding)
+  (liii pi code config models-http-list deepseek)
   (liii path)
   (liii string)
   (liii tempfile)
@@ -35,12 +36,25 @@
 
 ;; 1. 正确解析并执行 auth login，写入 auth.json
 (let* ((tmp (make-temp-dir "gf-auth-cli-" ""))
-       (status (run-pi-auth '("login" "--provider" "deepseek" "--key"
-                              "sk-cli-123") tmp)
+       (requests '())
+       (status
+         (parameterize
+           ((%deepseek-http
+              (lambda (url key)
+                (set! requests (cons (list url key) requests))
+                (cons 200 "{\"object\":\"list\",\"data\":[]}")
+              ) ;lambda
+            ) ;%deepseek-http
+           ) ;
+           (check (pi-auth-login "deepseek" "   " tmp) => 1)
+           (check requests => '())
+           (run-pi-auth '("login" "--provider" "deepseek" "--key" "sk-cli-123") tmp)
+         ) ;parameterize
        ) ;status
        (creds (pi-load-auth tmp))
       ) ;
   (check status => 0)
+  (check requests => '(("https://api.deepseek.com/models" "sk-cli-123")))
   (check (length creds) => 1)
   (check (pi-resolve-provider-key "deepseek" creds '()) => "sk-cli-123")
 

@@ -111,7 +111,7 @@
                         provider
                         'api-key
                         (uuid4)
-                        (%kimi-key-stamp (string-trim-both key))
+                        (%catalog-key-stamp provider key)
                       ) ;list
                       (list 'reload_models (path->string (path cfg-dir)))
                     ) ;if
