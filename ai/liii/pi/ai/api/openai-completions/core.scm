@@ -10,6 +10,7 @@
     (liii json)
     (liii error)
     (liii pi ai message)
+    (liii pi ai api openai-tool-arguments)
     (liii pi ai limits)
   ) ;import
   (export openai-map-stop-reason openai-map-usage openai-parse-response
@@ -88,15 +89,7 @@
              (raw-name (%val "name" fn ""))
              (name (if (string? raw-name) raw-name ""))
              (raw-args (%val "arguments" fn "{}"))
-             (args
-               (cond
-                ((string? raw-args)
-                 (catch #t (lambda () (string->json raw-args)) (lambda args '()))
-                ) ;
-                ((pair? raw-args) raw-args)
-                (else '())
-               ) ;cond
-             ) ;args
+             (args (openai-parse-tool-arguments raw-args))
             ) ;
         (pi-tool-call-block id name args)
       ) ;let*

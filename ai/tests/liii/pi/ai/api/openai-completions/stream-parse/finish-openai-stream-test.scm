@@ -59,4 +59,31 @@
   (check (length (openai-stream-state-blocks stream-state)) => 0)
 ) ;let
 
+;; 合并完增量再处理空白，保留合法 JSON 前导空白后的参数。
+
+(define (finish-args tail)
+  (let ((state (make-openai-stream-state '() #f '() "stop" #f '())))
+    (process-openai-tool-call-delta '(("index" . 0)
+                                      ("id" . "a")
+                                      ("function"
+                                       ("name" . "edit")
+                                       ("arguments" . " ")))
+      state
+      #f
+    ) ;process-openai-tool-call-delta
+    (process-openai-tool-call-delta
+      `(("index" . 0) ("function" ("arguments" . ,tail)))
+      state
+      #f
+    ) ;process-openai-tool-call-delta
+    (finish-openai-stream state #f)
+    (pi-tool-call-block-arguments (car (openai-stream-state-blocks state)))
+  ) ;let
+) ;define
+(check (finish-args "\t\n") => '(()))
+(check (finish-args "{\"edits\":[{\"newText\":\"abc\"}]}")
+  =>
+  '(("edits" . #((("newText" . "abc")))))
+) ;check
+
 (check-report)

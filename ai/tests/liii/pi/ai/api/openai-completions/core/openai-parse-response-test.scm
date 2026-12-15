@@ -128,4 +128,25 @@
   (check (pi-tool-call-block-id (caddr content)) => "call_2")
 ) ;let*
 
+;; 空白参数由 JSON 解析器返回 EOF，不能让它进入工具调用块。
+(for-each
+  (lambda (raw)
+    (let* ((tc
+             `(("id" . "a") ("function" ("name" . "edit") ("arguments" . ,raw)))
+           ) ;tc
+           (choice
+             `(("message" ("tool_calls" . ,(vector tc)))
+               ("finish_reason" . "tool_calls"))
+           ) ;choice
+           (msg
+             (openai-parse-response (list (cons "choices" (vector choice))) 200)
+           ) ;msg
+           (block (car (pi-assistant-message-content msg)))
+          ) ;
+      (check (pi-tool-call-block-arguments block) => '(()))
+    ) ;let*
+  ) ;lambda
+  '("" " \t\n" "{}")
+) ;for-each
+
 (check-report)

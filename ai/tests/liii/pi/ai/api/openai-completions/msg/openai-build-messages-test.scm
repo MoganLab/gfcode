@@ -166,4 +166,17 @@
   (check (cdr (assoc "content" replay)) => "done")
 ) ;let*
 
+(let* ((msg
+         (pi-assistant-message (list (pi-tool-call-block "a" "edit" (eof-object))))
+       ) ;msg
+       (wire (vector-ref (openai-build-messages (list msg) #f) 0))
+       (call (vector-ref (cdr (assoc "tool_calls" wire)) 0))
+      ) ;
+  (check
+    (cdr (assoc "arguments" (cdr (assoc "function" call))))
+    =>
+    "{}"
+  ) ;check
+) ;let*
+
 (check-report)

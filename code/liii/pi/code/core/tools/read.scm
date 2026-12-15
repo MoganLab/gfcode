@@ -34,7 +34,9 @@
             (str-key (if (symbol? key) (symbol->string key) key))
             (sym-key (if (string? key) (string->symbol key) key))
            ) ;
-        (cond ((assoc str-key args) => cdr)
+        ;; JSON 空对象表示为 (())，不是 assoc 可遍历的键值列表。
+        (cond ((equal? args '(())) default-val)
+              ((assoc str-key args) => cdr)
               ((assoc sym-key args) => cdr)
               (else default-val)
         ) ;cond

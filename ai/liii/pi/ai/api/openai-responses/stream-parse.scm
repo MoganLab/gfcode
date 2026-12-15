@@ -12,6 +12,7 @@
     (liii json)
     (liii sse)
     (liii pi ai message)
+    (liii pi ai api openai-tool-arguments)
     (liii pi ai api openai-responses core)
     (liii pi ai api openai-responses stream-state)
   ) ;import
@@ -269,7 +270,7 @@
       (let* ((blocks (responses-stream-state-blocks state))
              (id (%responses-tool-state-id item))
              (name (%responses-tool-state-name item))
-             (args (or (%parse-json (%responses-tool-state-args item)) '()))
+             (args (openai-parse-tool-arguments (%responses-tool-state-args item)))
             ) ;
         (responses-stream-state-blocks-set! state
           (append blocks (list (pi-tool-call-block id name args)))

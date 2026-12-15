@@ -25,4 +25,8 @@
   (check (pi-arg-ref args 'offset #f) => #f)
 ) ;let
 
+;; JSON 空对象没有任何键，仍应返回调用方的默认值。
+(check (pi-arg-ref '(()) "path") => #f)
+(check (pi-arg-ref '(()) 'limit 10) => 10)
+
 (check-report)

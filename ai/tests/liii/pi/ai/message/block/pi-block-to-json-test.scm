@@ -61,4 +61,8 @@
   (check (json-ref j "mimeType") => "image/png")
 ) ;let
 
+(let ((block (pi-tool-call-block "e" "edit" (eof-object))))
+  (check (json-ref (pi-block->json block) "arguments") => '(()))
+) ;let
+
 (check-report)

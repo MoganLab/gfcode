@@ -20,6 +20,7 @@
     (liii string)
     (liii path)
     (liii pi ai abort)
+    (liii pi ai log)
     (liii pi ai auth)
     (liii pi ai config credential)
     (liii pi ai config model-metadata)
@@ -143,6 +144,57 @@
       (if (string? id) (%cfg-override cfg (list (cons 'session-id id))) cfg)
     ) ;define
 
+    ;; 原始堆栈含局部变量和请求内容，只保留 Scheme 文件名和行号。
+    (define (%frame-location line)
+      (let* ((pos (and (string-starts? line "  ")
+                    (not (string-starts? line "   "))
+                    (string-position ".scm:" line)
+                  ) ;and
+             ) ;pos
+             (end (and pos (string-position ":" line (+ pos 5))))
+             (num
+               (and end (string->number (substring line (+ pos 5) end)))
+             ) ;num
+             (file
+               (and (exact-integer? num) (path-name (substring line 2 (+ pos 4))))
+             ) ;file
+            ) ;
+        (and file
+          (not (string-contains? file " "))
+          (string-append file ":" (number->string num))
+        ) ;and
+      ) ;let*
+    ) ;define
+
+    (define (%log-turn-error! tag)
+      (catch #t
+        (lambda ()
+          (let* ((env (owlet))
+                 (file (env 'error-file))
+                 (line (env 'error-line))
+                 (source (if (and (string? file) (integer? line))
+                           (string-append (path-name file) ":" (number->string line))
+                           "unknown"
+                         ) ;if
+                 ) ;source
+                 (frames
+                   (filter string? (map %frame-location (string-split (stacktrace) "\n")))
+                 ) ;frames
+                ) ;
+            (pi-log-error! (string-append "tui-worker-error stage=turn tag="
+                             (if (symbol? tag) (symbol->string tag) "unknown")
+                             " source="
+                             source
+                             " stack="
+                             (string-join frames ",")
+                           ) ;string-append
+            ) ;pi-log-error!
+          ) ;let*
+        ) ;lambda
+        (lambda _ #f)
+      ) ;catch
+    ) ;define
+
     (define* (pi-tui-run-worker parsed
                cfg
                user-text
@@ -169,11 +221,10 @@
               ) ;run-session-flow
             ) ;lambda
             (lambda (tag . err-args)
-              (pi-tui-send-event! event-chan
-                (list 'error
-                  (string-append (object->string tag) ": " (object->string err-args))
-                ) ;list
-              ) ;pi-tui-send-event!
+              (let ((text (string-append (object->string tag) ": " (object->string err-args))))
+                (%log-turn-error! tag)
+                (pi-tui-send-event! event-chan (list 'error text))
+              ) ;let
               (pi-tui-send-event! event-chan (list 'agent_settled #f))
             ) ;lambda
           ) ;catch

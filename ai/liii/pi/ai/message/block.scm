@@ -46,7 +46,7 @@
     ) ;define
 
     (define (%empty-json-obj? v)
-      (or (not v) (null? v) (eq? v 'null) (equal? v '(())))
+      (or (not v) (null? v) (eof-object? v) (eq? v 'null) (equal? v '(())))
     ) ;define
 
     (define (%normalize-json-entry entry)
