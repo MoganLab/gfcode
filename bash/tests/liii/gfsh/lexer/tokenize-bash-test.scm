@@ -40,7 +40,8 @@
   '((WORD "grep") (WORD "-n") (STRING "a\\|b") (WORD "f"))
 ) ;check
 (check (tokenize-bash "echo \"a\\nb\"") => '((WORD "echo") (STRING "a\\nb")))
-(check (tokenize-bash "echo \"a\\$b\"") => '((WORD "echo") (STRING "a$b")))
+;; \$ 以哨兵 U+0001 保留转义信息（issue #242）：展开层据此跳过变量展开
+(check (tokenize-bash "echo \"a\\$b\"") => '((WORD "echo") (STRING "a\x0001;b")))
 (check (tokenize-bash "echo \"a\\\\b\"") => '((WORD "echo") (STRING "a\\b")))
 (check (tokenize-bash "echo \"a\\\"b\"") => '((WORD "echo") (STRING "a\"b")))
 
@@ -73,7 +74,20 @@
 ;; 转义元字符并入词中：a\;b → 词 "a;b"，\$ 抑制变量展开，
 ;; \ 空格是转义空白（词 "x y"）
 (check (tokenize-bash "echo a\\;b") => '((WORD "echo") (WORD "a;b")))
-(check (tokenize-bash "echo \\$HOME") => '((WORD "echo") (WORD "$HOME")))
+(check (tokenize-bash "echo \\$HOME") => '((WORD "echo") (WORD "\x0001;HOME")))
+;; \~ 同样用哨兵 U+0002 保护，不触发波浪号展开
+(check (tokenize-bash "echo \\~") => '((WORD "echo") (WORD "\x0002;")))
+;; \$(cmd) / \${x} 的展开文本整体留在词内（哨兵 + 原文），
+;; 不在 ( / { 处断词产生残缺 token
+(check (tokenize-bash "echo \\$(echo hi)")
+  =>
+  '((WORD "echo") (WORD "\x0001;(echo hi)"))
+) ;check
+(check (tokenize-bash "echo \\${TMP}") => '((WORD "echo") (WORD "\x0001;{TMP}")))
+(check (tokenize-bash "echo \"\\${TMP}\"")
+  =>
+  '((WORD "echo") (STRING "\x0001;{TMP}"))
+) ;check
 (check (tokenize-bash "echo x\\ y") => '((WORD "echo") (WORD "x y")))
 (check (tokenize-bash "echo a\\|b") => '((WORD "echo") (WORD "a|b")))
 ;; 反斜杠+换行是续行符：拼接下一行（不引入分词）
