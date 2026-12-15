@@ -8,7 +8,8 @@
 ;; 无，使用隔离的模型目录，不需要网络或真实凭据。
 ;; 返回值
 ;; ----
-;; 同步供应商没有内置模型；文件删除后默认和显式路由的 pi-config-error 均给出登录菜单操作。
+;; 同步供应商没有内置模型。缺失默认文件时交互界面可启动，未切换前拒绝请求。
+;; 非交互和显式路由仍报 pi-config-error，提示登录或直接同步。
 (import (scheme base)
   (liii check)
   (liii json)
@@ -79,12 +80,23 @@
       (check (models) => '())
       (check (pi-user-provider-model-list dir p) => '())
       (check-false (pi-user-model-exists? dir p id))
+      (let* ((env `(("PI_CODING_AGENT_DIR" . ,dir)))
+             (cfg (resolve-pi-config (parse-pi-args '()) env :tui? #t))
+            ) ;
+        (check (pi-cfg-ref cfg 'provider) => p)
+        (check (pi-cfg-ref cfg 'model-id) => "")
+        (check (pi-cfg-ref cfg 'missing-default-model) => id)
+        (check-catch 'pi-config-error (%assert-request-model! cfg))
+        (check-catch 'pi-config-error
+          (resolve-pi-config (parse-pi-args args) env :tui? #t)
+        ) ;check-catch
+      ) ;let*
       (for-each (lambda (msg)
                   (check-true (string-contains? msg id))
                   (check-true (string-contains? msg p))
                   (check-true (string-contains? msg "/login"))
                   (check-true (string-contains? msg method))
-                  (check-true (string-contains? msg "同步模型列表"))
+                  (check-true (string-contains? msg "or select \"同步模型列表\""))
                   (check-false (string-contains? msg "--list-models"))
                   (check-false (string-contains? msg "add a model file"))
                 ) ;lambda

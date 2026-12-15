@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (pi-tui-agent-worker jobs-chan event-chan abort-chan parsed cfg)
+;; (pi-tui-agent-worker jobs-chan event-chan abort-chan)
 ;;
 ;; 参数
 ;; ----
@@ -13,17 +13,21 @@
 ;; 事件投递通道。
 ;; abort-chan : chan?
 ;; 中断控制通道。
-;; parsed : list?
-;; 命令行参数。
-;; cfg : list?
-;; 配置列表。
 ;;
 ;; 返回值
 ;; ----
 ;; any
-;; worker 过程或退出状态。
+;; 默认模型文件缺失时发送恢复提示并继续处理目录刷新，任务通道关闭时退出。
 
-(import (scheme base) (liii check) (liii go) (gfcode app interactive worker))
+(import (scheme base)
+  (liii check)
+  (liii go)
+  (liii os)
+  (liii path)
+  (liii tempfile)
+  (liii string)
+  (gfcode app interactive worker)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -33,5 +37,34 @@
   (pi-tui-agent-worker jobs-ch ev-ch abort-ch)
   (check-true #t)
 ) ;let*
+
+;; 空目录也能接收 /login 的刷新任务，启动提示不能终止 worker。
+(with-temp-dir
+  (lambda (dir)
+    (define jobs (make-chan 4))
+    (define events (make-chan 4))
+    (define saved (getenv "PI_CODING_AGENT_DIR"))
+    (path-write-text (path-join dir "settings.json")
+      "{\"defaultProvider\":\"gfcode-go-cn\",\"defaultModel\":\"zai-org/glm-5.2-maas\"}"
+    ) ;path-write-text
+    (chan-send! jobs (list 'reload_models dir))
+    (chan-close! jobs)
+    (dynamic-wind (lambda () (putenv "PI_CODING_AGENT_DIR" dir))
+      (lambda () (pi-tui-agent-worker jobs events (make-chan 4)))
+      (lambda ()
+        (if saved (putenv "PI_CODING_AGENT_DIR" saved) (unsetenv "PI_CODING_AGENT_DIR"))
+      ) ;lambda
+    ) ;dynamic-wind
+    (let ((notice (chan-try-recv! events #f)))
+      (check (car notice) => 'assistant_text)
+      (for-each
+        (lambda (text) (check-true (string-contains? (cadr notice) text)))
+        '("gfcode-go-cn" "zai-org/glm-5.2-maas" "/login" "OAuth"
+          "同步模型列表" "/model")
+      ) ;for-each
+    ) ;let
+    (check (chan-try-recv! events #f) => (list 'models_updated dir))
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

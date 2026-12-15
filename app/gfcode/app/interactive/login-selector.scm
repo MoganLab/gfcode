@@ -247,7 +247,8 @@
     (define (%build-list state items preselect)
       (let ((lst
               (make-select-list items
-                (max 1 (min 8 (length items)))
+                ;; 预选末项时也完整显示默认供应商列表。
+                (max 1 (min (length PI_SUPPORTED_PROVIDERS) (length items)))
                 :min-primary-column-width 16
                 :max-primary-column-width 32
                 :selected-text    (lambda (text) (%colored %accent text))
@@ -375,7 +376,11 @@
         (initial-method #f)
       ) ;make-login-selector
       (let* ((actual-cfg-dir (or config-dir (gf-get-config-dir)))
-             (actual-providers (or providers PI_SUPPORTED_PROVIDERS))
+             ;; 仅调整 /login 的默认展示顺序，保留调用方传入的列表。
+             (actual-providers (or providers
+                                 (cons "gfcode-go-cn" (delete "gfcode-go-cn" PI_SUPPORTED_PROVIDERS))
+                               ) ;or
+             ) ;actual-providers
              ;; 未注入二级回调时退化：两种方式都走 on-select（旧行为可用）
              (actual-on-method (or on-select-method (lambda (p m) (on-select p))))
              (state (%make-login-selector-state current actual-providers

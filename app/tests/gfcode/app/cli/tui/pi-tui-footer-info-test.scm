@@ -14,7 +14,9 @@
 ;; ----
 ;; list
 ;; (provider model-id thinking-level supports-thinking default-thinking-level
-;;  config-dir models default-model hide-thinking model-thinking-levels)
+;;  config-dir models default-model hide-thinking model-thinking-levels
+;;  context-window enable-skill-commands thinking-level-explicit? available-thinking-levels)
+;; 同步目录中缺失默认模型文件时，保留其余可用模型并以空选择启动。
 ;;
 ;; 注意：
 ;; 该函数用 catch 兜住配置解析异常并回退到 CLI 原始参数，因此**兜底值一旦
@@ -25,8 +27,11 @@
 
 (import (liii check)
   (liii os)
+  (liii list)
   (liii path)
   (liii tempfile)
+  (liii tui)
+  (gfcode app interactive app)
   (liii pi code config)
   (only (gfcode app interactive worker) %worker-job-cfg)
   (liii pi code cli args)
@@ -138,16 +143,72 @@
       (check (pi-cfg-ref job 'model-id) => (list-ref info 1))
       (check (pi-cfg-ref job 'provider-api) => "anthropic-messages")
     ) ;let*
-    ;; 写入不存在的默认模型，强制解析失败；兜底不带模型目录。
+    ;; 默认供应商没有本地模型时仍可启动。
     (path-write-text (path->string (path-join (getenv "GF_CONFIG_DIR") "settings.json"))
       "{\"defaultModel\":\"no-such-1413-model\"}"
     ) ;path-write-text
     (let ((info (pi-tui-footer-info (parse-pi-args '()))))
       (check (list-ref info 0) => "deepseek")
       (check (list-ref info 1) => "")
-      (check (list-ref info 2) => "medium")
-      (check (list-ref info 6) => '())
+      (check-false (list-ref info 2))
+      (check-true (pair? (list-ref info 6)))
     ) ;let
+  ) ;lambda
+  #t
+) ;with-config-dir
+
+;; 删除默认模型后，首次 /model 即可选择仍在白名单中的其他模型。
+(with-config-dir
+  (lambda ()
+    (define dir (getenv "GF_CONFIG_DIR"))
+    (define parsed (parse-pi-args '()))
+    (define (write-config file text)
+      (path-write-text (path-join dir file) text)
+    ) ;define
+    (path-mkdir (path-join dir "models/gfcode-go-cn") :parents #t)
+    (write-config "settings.json"
+      "{\"defaultProvider\":\"gfcode-go-cn\",\"defaultModel\":\"zai-org/glm-5.2-maas\"}"
+    ) ;write-config
+    (write-config "models/providers.json" "[\"gfcode-go-cn\"]")
+    (write-config "models/gfcode-go-cn.json"
+      "{\"models\":[\"zai-org/glm-5.2-maas\",\"other\"]}"
+    ) ;write-config
+    (write-config "models/gfcode-go-cn/other.json" "{\"id\":\"other\"}")
+    (let* ((info (pi-tui-footer-info parsed))
+           (models (list-ref info 6))
+           (app (make-pi-app
+                  :terminal (make-virtual-terminal :width 100 :height 40)
+                  :handler  (lambda (a msg) #t)
+                  :provider (car info)
+                  :model    (cadr info)
+                  :models   models
+                ) ;make-pi-app
+           ) ;app
+          ) ;
+      (check (car info) => "gfcode-go-cn")
+      (check (cadr info) => "")
+      ;; TUI 启动还会装配 all-in-one，只核对本次供应商的目录。
+      (check
+        (map (lambda (m) (cdr (assq 'id m)))
+          (filter
+            (lambda (m) (equal? (cdr (assq 'provider m)) "gfcode-go-cn"))
+            models
+          ) ;filter
+        ) ;map
+        =>
+        '("other")
+      ) ;check
+      (pi-app-submit! app "/model other")
+      (check (pi-app-model app) => "other")
+      (let* ((cfg
+               (resolve-pi-config parsed `(("PI_CODING_AGENT_DIR" . ,dir)) :tui? #t)
+             ) ;cfg
+             (job (%worker-job-cfg cfg (%pi-app-job-payload app "hello")))
+            ) ;
+        (check (pi-cfg-ref job 'model-id) => "other")
+        (%assert-request-model! job)
+      ) ;let*
+    ) ;let*
   ) ;lambda
   #t
 ) ;with-config-dir

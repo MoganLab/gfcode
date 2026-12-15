@@ -110,16 +110,23 @@
   (check method => '("gfcode-go-cn" "oauth"))
 ) ;let*
 
-;; 逐行移动，覆盖超过首屏的选项，同时验证首行和总数。
+;; 预选末项也能看到首行，逐项核对默认顺序。
 (with-temp-dir
   (lambda (dir)
-    (let ((sel (make-login-selector values values :config-dir dir :current "gfcode-go-cn")
-          ) ;sel
+    (let ((sel (make-login-selector values values :config-dir dir))
+          (last (make-login-selector values
+                  values
+                  :config-dir dir
+                  :current    "qwen-token-plan-cn"
+                ) ;make-login-selector
+          ) ;last
          ) ;
-      (define (menu)
-        (string-join (map strip-ansi (component-render sel 90)) "\n")
-      ) ;define
-      (check-true (string-contains? (menu) "(10/10)"))
+      (check (login-selector-selected-provider last) => "qwen-token-plan-cn")
+      (check-true
+        (string-contains? (strip-ansi (list-ref (component-render last 90) 8))
+          "gfcode-go-cn"
+        ) ;string-contains?
+      ) ;check-true
       (for-each (lambda (p)
                   (check (login-selector-selected-provider sel) => p)
                   (component-handle-input sel 'down)
