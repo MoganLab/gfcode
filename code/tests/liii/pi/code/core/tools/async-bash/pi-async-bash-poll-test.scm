@@ -14,8 +14,10 @@
 ;; 'running，或 (done text is-error? clean-text)。
 
 (import (scheme base)
+  (scheme time)
   (liii check)
   (liii os)
+  (liii string)
   (liii time)
   (liii pi code core tools async-bash)
 ) ;import
@@ -38,5 +40,24 @@
   ) ;let
   (pi-async-bash-close! job)
 ) ;let
+
+;; 持续输出不能让读取循环饿死 deadline 检查。
+(let* ((job
+         (pi-async-bash-start '(("command" . "while true; do printf output; done"))
+           0.1
+           (getcwd)
+           #f
+         ) ;pi-async-bash-start
+       ) ;job
+       (started (current-jiffy))
+      ) ;
+  (sleep 0.15)
+  (let ((result (pi-async-bash-poll job #f)))
+    (check (car result) => 'done)
+    (check-true (string-contains? (cadr result) "Command timed out"))
+    (check-true (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3))
+  ) ;let
+  (pi-async-bash-close! job)
+) ;let*
 
 (check-report)

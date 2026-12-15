@@ -20,6 +20,9 @@
   ) ;export
   (begin
 
+    ;; 每轮最多读取 16 * 64KiB，持续输出也必须返回外层检查退出、abort 和超时。
+    (define %OUTPUT-CHUNKS-PER-POLL 16)
+
     (define-record-type <async-bash>
       (%make-async-bash proc cwd timeout gfsh? deadline text last-update
         last-update-ms
@@ -134,18 +137,20 @@
     (define (%read-output! job on-update)
       (let ((proc (pi-async-bash-proc job)))
         (let loop
-          ()
-          (let ((event (process-poll-io proc 0)))
-            (when (memq event '(stdout both))
-              (let ((chunk (process-read proc)))
-                (when (string? chunk)
-                  (%set-async-bash-text! job (string-append (async-bash-text job) chunk))
-                  (%send-update job on-update)
-                ) ;when
-              ) ;let
-              (loop)
-            ) ;when
-          ) ;let
+          ((remaining %OUTPUT-CHUNKS-PER-POLL))
+          (when (> remaining 0)
+            (let ((event (process-poll-io proc 0)))
+              (when (memq event '(stdout both))
+                (let ((chunk (process-read proc)))
+                  (when (string? chunk)
+                    (%set-async-bash-text! job (string-append (async-bash-text job) chunk))
+                    (%send-update job on-update)
+                  ) ;when
+                ) ;let
+                (loop (- remaining 1))
+              ) ;when
+            ) ;let
+          ) ;when
         ) ;let
       ) ;let
     ) ;define
