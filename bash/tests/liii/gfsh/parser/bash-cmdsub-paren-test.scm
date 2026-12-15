@@ -36,24 +36,16 @@
   '(echo (sh-cmd (grep ")foo" "x")))
 ) ;check
 ;; 单引号内的 ( 同样不参与配对
-(check (bash->sh-stem "echo $(echo 'a(b')")
-  =>
-  '(echo (sh-cmd (echo "a(b")))
-) ;check
+(check (bash->sh-stem "echo $(echo 'a(b')") => '(echo (sh-cmd (echo "a(b"))))
 ;; 双引号内嵌套 $()：内部按完整 shell 语法递归配对
 (check (bash->sh-stem "echo \"$(grep \"(x\" f)\"")
   =>
   '(echo (sh-cmd (grep "(x" "f")))
 ) ;check
 ;; \) 转义的 ) 不闭合外层 $()
-(check (bash->sh-stem "echo $(echo a\\)b)")
-  =>
-  '(echo (sh-cmd (echo "a)b")))
-) ;check
+(check (bash->sh-stem "echo $(echo a\\)b)") => '(echo (sh-cmd (echo "a)b"))))
 ;; 引号外裸 ( 仍计深（bash 同样报未闭合），不得静默吞掉
-(check-catch 'value-error
-  (bash->sh-stem "echo $(echo a(b)")
-) ;check-catch
+(check-catch 'value-error (bash->sh-stem "echo $(echo a(b)"))
 ;; 真正未闭合的 $() 仍报错
 (check-catch 'value-error (bash->sh-stem "echo $(echo a"))
 ;; 闭合 ')' 恰在文本末尾：不得误判未闭合（len 边界回归）

@@ -27,15 +27,15 @@
 ;; 嵌套括号计深
 (check (skip-subshell-span "(a(b)c)" 0 7) => 7)
 ;; 双引号/单引号内的 ( ) 不参与配对
-(define (span-at str p) (skip-subshell-span str p (string-length str)))
+
+(define (span-at str p)
+  (skip-subshell-span str p (string-length str))
+) ;define
 (check (span-at "(grep \"define (foo\" x)" 0)
   =>
   (string-length "(grep \"define (foo\" x)")
 ) ;check
-(check (span-at "(grep \")foo\" x)" 0)
-  =>
-  (string-length "(grep \")foo\" x)")
-) ;check
+(check (span-at "(grep \")foo\" x)" 0) => (string-length "(grep \")foo\" x)"))
 (check (span-at "(echo 'a(b')" 0) => (string-length "(echo 'a(b')"))
 ;; \x 转义的括号不参与配对
 (check (span-at "(echo a\\)b)" 0) => (string-length "(echo a\\)b)"))
