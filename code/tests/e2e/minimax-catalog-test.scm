@@ -283,11 +283,13 @@
       ((%minimax-http
          (lambda args
            (cons 200
-             (body (append (row "MiniMax-M3")
-                     '(("display_name" . "MiniMax M3 Renamed")
-                       ("contextWindow" . 1)
-                       ("thinkingLevelMap" ("high" . "bad"))))
-             ) ;cons
+             (body
+               (append (row "MiniMax-M3")
+                 '(("display_name" . "MiniMax M3 Renamed")
+                   ("contextWindow" . 1)
+                   ("thinkingLevelMap" ("high" . "bad")))
+               ) ;append
+             ) ;body
            ) ;cons
          ) ;lambda
        ) ;%minimax-http

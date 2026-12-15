@@ -28,7 +28,8 @@
   (lambda (dir)
     (define log (path->string (path-join dir "requests")))
     (define stub
-      (path->string (path-join test-root "code/tests/stub_minimax_endpoint_server.py"))
+      (path->string (path-join test-root "code/tests/stub_minimax_endpoint_server.py")
+      ) ;path->string
     ) ;define
     (define server (process-spawn (list "python3" stub log) :stdout 'pipe))
     (define host
@@ -70,10 +71,7 @@
     ) ;define
     (define (infer id)
       (check-true (string-contains? (run (list "--list-models" id)) id))
-      (check-true (string-contains? (run (list "--no-session" "--provider"
-                                           "minimax-cn" "--model" id
-                                           "--print" "Ping"
-                                         ) ;list
+      (check-true (string-contains? (run (list "--no-session" "--provider" "minimax-cn" "--model" id "--print" "Ping")
                                     ) ;run
                     "PONG"
                   ) ;string-contains?
@@ -96,20 +94,21 @@
         (path-write-text (path-join dir "auth.json")
           "{\"minimax-cn\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
-        (path-write-text (path-join dir "models/providers.json")
-          "[\"minimax-cn\"]"
-        ) ;path-write-text
+        (path-write-text (path-join dir "models/providers.json") "[\"minimax-cn\"]")
         ;; 本地模型文件维护规格与端点覆盖；同步只更新身份字段
         (path-write-text (path-join dir "models/minimax-cn/MiniMax-M3.json")
           (json->string `(("baseUrl" . ,host)
                           ("contextWindow" . 1048576)
-                          ("maxTokens" . 512000)))
+                          ("maxTokens" . 512000))
+          ) ;json->string
         ) ;path-write-text
         (fetch! "{\"data\":[{\"id\":\"MiniMax-M3\",\"display_name\":\"MiniMax M3\",\"type\":\"model\",\"baseUrl\":\"bad\"},{\"id\":\"MiniMax-M4\",\"type\":\"model\"}],\"has_more\":false}"
         ) ;fetch!
         (infer "MiniMax-M3")
         ;; 未提供本地规格的新模型走 provider 默认端点，不在本用例推理
-        (check-true (string-contains? (run '("--provider" "minimax-cn" "--list-models"))
+        (check-true (string-contains? (run '("--provider"
+                                             "minimax-cn"
+                                             "--list-models"))
                       "MiniMax-M4"
                     ) ;string-contains?
         ) ;check-true
@@ -120,8 +119,7 @@
                        "MiniMax-M3"
                      ) ;string-contains?
         ) ;check-false
-        (check-false (path-exists? (path-join dir "models/minimax-cn/MiniMax-M3.json"))
-        ) ;check-false
+        (check-false (path-exists? (path-join dir "models/minimax-cn/MiniMax-M3.json")))
         (check-false (file-exists? (string-append log ".gets")))
       ) ;lambda
       (lambda () (stop-child server))
