@@ -197,9 +197,7 @@
                  ;; FOO=\$x 存字面字符串，统一经 sh-expand-arg 展开）。
                  ((sh-set)
                   (sh-var-set! (car args)
-                    (sh-expand-arg (cadr args)
-                      (lambda (c) (eval-cmd-for-output c sh-stem-eval))
-                    ) ;sh-expand-arg
+                    (sh-expand-arg (cadr args) (lambda (c) (eval-cmd-for-output c sh-stem-eval)))
                   ) ;sh-var-set!
                   0
                  ) ;
