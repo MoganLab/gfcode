@@ -12,6 +12,7 @@
     (liii json)
     (liii sse)
     (liii pi ai message)
+    (liii pi ai api openai-tool-arguments)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions stream-state)
     (liii pi ai api openai-completions tool-call-text)
@@ -272,12 +273,7 @@
                        (id (%openai-tool-state-id item))
                        (name (%openai-tool-state-name item))
                        (args-str (%openai-tool-state-args item))
-                       (args-json
-                         (catch #t
-                           (lambda () (if (string-null? args-str) '() (string->json args-str)))
-                           (lambda args '())
-                         ) ;catch
-                       ) ;args-json
+                       (args-json (openai-parse-tool-arguments args-str))
                        (tc-blk (pi-tool-call-block id name args-json))
                        (cur-idx (length (openai-stream-state-blocks stream-state)))
                       ) ;

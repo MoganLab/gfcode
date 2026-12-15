@@ -29,6 +29,8 @@
   (liii go)
   (liii path)
   (liii uuid)
+  (liii shutil)
+  (liii pi ai log)
   (liii pi ai message)
   (liii pi code core extensions)
   (gfcode app interactive worker)
@@ -43,14 +45,31 @@
 ) ;define
 
 ;; 1. 缺失凭证时投递包含 /login 的 error 事件并结束当前轮次
-(let ((ev-ch (make-chan 4)))
-  (pi-tui-run-worker '() (cons '(api-key . #f) synced-model) "test" ev-ch)
-  (let ((ev1 (chan-try-recv! ev-ch #f)) (ev2 (chan-try-recv! ev-ch #f)))
-    (check-true (pair? ev1))
-    (check (car ev1) => 'error)
-    (check-true (string-contains? (cadr ev1) "/login"))
-    (check ev2 => '(agent_settled #f))
-  ) ;let
+(let ((ev-ch (make-chan 4)) (dir (path->string (path-join (path-temp-dir) (uuid4)))))
+  (dynamic-wind (lambda () (pi-log-init! dir))
+    (lambda ()
+      (pi-tui-run-worker '()
+        (cons '(api-key . #f) synced-model)
+        "private-prompt"
+        ev-ch
+      ) ;pi-tui-run-worker
+      (let ((ev1 (chan-try-recv! ev-ch #f)) (ev2 (chan-try-recv! ev-ch #f)))
+        (check (car ev1) => 'error)
+        (check-true (string-contains? (cadr ev1) "/login"))
+        (check ev2 => '(agent_settled #f))
+      ) ;let
+      (let* ((file (pi-log-file-path))
+             (log (if (path-exists? file) (path-read-text file) ""))
+            ) ;
+        (check-true (string-contains? log "tui-worker-error stage=turn tag=credential-error")
+        ) ;check-true
+        (check-true (string-contains? log ".scm:"))
+        (check-false (string-contains? log "private-prompt"))
+        (check-false (string-contains? log "/login"))
+      ) ;let*
+    ) ;lambda
+    (lambda () (pi-log-reset!) (rmtree dir #t))
+  ) ;dynamic-wind
 ) ;let
 
 ;; 一个 job 可以包含扩展触发的续轮；在最终回合之前不得结算 TUI 队列。

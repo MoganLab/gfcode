@@ -15,6 +15,7 @@
 
 (import (liii check)
   (liii json)
+  (liii pi ai message)
   (liii pi ai api openai-responses stream-state)
   (liii pi ai api openai-responses stream-parse)
 ) ;import
@@ -42,5 +43,22 @@
 (failed-tool "{\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"name\":\"bash\",\"arguments\":\"{}\"}}"
   "{\"type\":\"error\",\"message\":\"failed\"}"
 ) ;failed-tool
+
+;; 正常结束但未收到参数增量时，不能把 EOF 写入消息。
+(let ((state (make-responses-stream-state)))
+  (process-responses-chunk '(("type" . "response.output_item.added")
+                             ("item"
+                              ("type" . "function_call")
+                              ("id" . "a")
+                              ("name" . "edit")))
+    state
+    #f
+  ) ;process-responses-chunk
+  (finish-responses-stream state #f)
+  (let ((block (car (responses-stream-state-blocks state))))
+    (check (pi-tool-call-block-id block) => "a")
+    (check (pi-tool-call-block-arguments block) => '(()))
+  ) ;let
+) ;let
 
 (check-report)

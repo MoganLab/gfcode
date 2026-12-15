@@ -15,6 +15,7 @@
     (liii json)
     (liii error)
     (liii pi ai message)
+    (liii pi ai api openai-tool-arguments)
     (liii pi ai limits)
   ) ;import
   (export responses-map-stop-reason responses-map-usage responses-parse-response
@@ -137,15 +138,7 @@
              (call-id (or (%val "call_id" fc-item #f) id))
              (name (%val "name" fc-item ""))
              (raw-args (%val "arguments" fc-item "{}"))
-             (args
-               (cond
-                ((string? raw-args)
-                 (catch #t (lambda () (string->json raw-args)) (lambda args '()))
-                ) ;
-                ((pair? raw-args) raw-args)
-                (else '())
-               ) ;cond
-             ) ;args
+             (args (openai-parse-tool-arguments raw-args))
             ) ;
         (pi-tool-call-block call-id name args)
       ) ;let*

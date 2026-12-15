@@ -138,4 +138,20 @@
   (check-true (string? (pi-assistant-message-error-message resp)))
 ) ;let
 
+(for-each
+  (lambda (raw)
+    (let* ((call `(("type" . "function_call")
+                   ("name" . "edit")
+                   ("arguments" . ,raw)))
+           (msg
+             (responses-parse-response (list (cons "output" (vector call))) 200)
+           ) ;msg
+           (block (car (pi-assistant-message-content msg)))
+          ) ;
+      (check (pi-tool-call-block-arguments block) => '(()))
+    ) ;let*
+  ) ;lambda
+  '("" " \t\n" "{}")
+) ;for-each
+
 (check-report)

@@ -133,4 +133,13 @@
   (check (assoc "stream" body) => #f)
 ) ;let*
 
+(let* ((msg
+         (pi-assistant-message (list (pi-tool-call-block "a" "edit" (eof-object))))
+       ) ;msg
+       (wire (responses-build-messages (list msg) #f))
+       (call (vector-ref wire (- (vector-length wire) 1)))
+      ) ;
+  (check (cdr (assoc "arguments" call)) => "{}")
+) ;let*
+
 (check-report)

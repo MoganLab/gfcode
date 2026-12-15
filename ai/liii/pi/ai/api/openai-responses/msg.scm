@@ -156,17 +156,17 @@
     ) ;define
 
     (define (%ensure-strict-json-string obj)
-      (cond
-       ((string? obj)
-        (let ((parsed (catch #t (lambda () (string->json obj)) (lambda _ #f))))
-          (if (and parsed (not (eof-object? parsed)))
-            (json->string (%normalize-json-keys-to-strings parsed))
-            obj
-          ) ;if
-        ) ;let
-       ) ;
-       ((pair? obj) (json->string (%normalize-json-keys-to-strings obj)))
-       (else (json->string obj))
+      (cond ((eof-object? obj) "{}")
+            ((string? obj)
+             (let ((parsed (catch #t (lambda () (string->json obj)) (lambda _ #f))))
+               (if (and parsed (not (eof-object? parsed)))
+                 (json->string (%normalize-json-keys-to-strings parsed))
+                 obj
+               ) ;if
+             ) ;let
+            ) ;
+            ((pair? obj) (json->string (%normalize-json-keys-to-strings obj)))
+            (else (json->string obj))
       ) ;cond
     ) ;define
 
