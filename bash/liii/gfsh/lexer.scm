@@ -187,6 +187,18 @@
       (and (> p pos) (memv (string-ref text p) '(#\{ #\})))
     ) ;define
 
+    ;; bash 的 { 是保留字而非元字符：仅在词首且后跟空白/分隔符
+    ;; （; & | ( ) < > 换行或行尾）时才构成命令分组，否则是普通词
+    ;; （find -exec 的 {}、{a,b} 花括号展开、{echo x;} 紧凑形式均
+    ;; 按字面处理，与 bash 一致）。单独的 } 仍是分组结束元字符。
+    (define (brace-group-open? text pos len)
+      (or (= (+ pos 1) len)
+        (let ((next (string-ref text (+ pos 1))))
+          (or (char-whitespace? next) (memv next '(#\; #\& #\| #\( #\) #\< #\>)))
+        ) ;let
+      ) ;or
+    ) ;define
+
     (define (read-word text pos len)
       (let loop
         ((p pos))
@@ -320,7 +332,12 @@
           ) ;
           ((#\() (values (list 'LPAREN "(") (+ pos 1)))
           ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
-          ((#\{) (values (list 'LBRACE "{") (+ pos 1)))
+          ((#\{)
+           (if (brace-group-open? text pos len)
+             (values (list 'LBRACE "{") (+ pos 1))
+             (read-word text pos len)
+           ) ;if
+          ) ;
           ((#\}) (values (list 'RBRACE "}") (+ pos 1)))
           ((#\!)
            ;; `!` 仅在词首且独立（后跟空白/元字符）时是命令否定（BANG）；

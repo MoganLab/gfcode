@@ -88,7 +88,8 @@
     (DONE "done"))
 ) ;check
 
-;; 花括号命令分组：花括号是独立 token；未加空格的紧凑形式同样支持
+;; 花括号命令分组：词首的 { 后跟空白/分隔符时才成组（bash 中
+;; { 是保留字而非元字符）
 (check (tokenize-bash "{ echo one; echo two; }")
   =>
   '((LBRACE "{")
@@ -100,10 +101,31 @@
     (SEMI ";")
     (RBRACE "}"))
 ) ;check
+;; { 后紧跟普通字符不构成组：{echo 是普通词（bash 同样如此），
+;; 随后的 } 仍是元字符
 (check (tokenize-bash "{echo one;}")
   =>
-  '((LBRACE "{") (WORD "echo") (WORD "one") (SEMI ";") (RBRACE "}"))
+  '((WORD "{echo") (WORD "one") (SEMI ";") (RBRACE "}"))
 ) ;check
+;; { 后跟 ; & | 等分隔符时仍构成命令分组
+(check (tokenize-bash "{ echo a;}&")
+  =>
+  '((LBRACE "{") (WORD "echo") (WORD "a") (SEMI ";") (RBRACE "}") (AMP "&"))
+) ;check
+;; find -exec 的 {} 占位符是普通词（词首 {} 不构成分组）
+(check (tokenize-bash "find . -name x -exec rm {} ;")
+  =>
+  '((WORD "find")
+    (WORD ".")
+    (WORD "-name")
+    (WORD "x")
+    (WORD "-exec")
+    (WORD "rm")
+    (WORD "{}")
+    (SEMI ";"))
+) ;check
+;; {a,b} 花括号展开式同样是普通词
+(check (tokenize-bash "echo {a,b}") => '((WORD "echo") (WORD "{a,b}")))
 
 ;; 词中的 { / } 是普通字面字符，与 bash 一致：非 $ 引导的花括号不做
 ;; 配对、不构成命令分组（git 的 @{u}、HEAD@{1} 等引用表达式原样保留）。

@@ -256,10 +256,9 @@
 
 ;; 4.8 当前 shell 命令分组：保留 sh-group 边界，不隔离 cwd 或变量
 (check (bash->sh-stem "{ cd /tmp; pwd; }") => '(sh-group (cd "/tmp") (pwd)))
-(check (bash->sh-stem "{echo one;echo two;}")
-  =>
-  '(sh-group (echo "one") (echo "two"))
-) ;check
+;; { 后紧跟普通字符不构成组（bash 中 { 是保留字，需后跟空白；
+;; 词首 {} / {a,b} 等字面词的用例见 bash-brace-word-test.scm）
+(check-catch 'value-error (bash->sh-stem "{echo one;echo two;}"))
 (check (bash->sh-stem "{ echo one; } && { echo two; }")
   =>
   '(sh-and (sh-group (echo "one")) (sh-group (echo "two")))
@@ -419,7 +418,8 @@
   ) ;check
 ) ;let
 
-;; 4.13 词中花括号原样保留（git @{u} / HEAD@{1} 等引用表达式）
+;; 4.13 词中花括号原样保留（git @{u} / HEAD@{1} 等引用表达式；
+;; 词首 {} / {a,b} 见 bash-brace-word-test.scm）
 ;; 与 bash 一致：非 $ 引导的 { } 是普通字面字符，不做配对。
 (check (bash->sh-stem "git rev-parse --abbrev-ref @{u}")
   =>
