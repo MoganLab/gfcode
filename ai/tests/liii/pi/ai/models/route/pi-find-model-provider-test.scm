@@ -34,6 +34,8 @@
 
 (define custom-catalog
   (list
+    '("kimi-coding" ("models" (("id" . "k3")) (("id" . "kimi-for-coding"))))
+    '("deepseek" ("models" (("id" . "deepseek-v4-pro"))))
     (cons "google"
       (list
         (cons "models"
@@ -85,7 +87,7 @@
   "zai-coding-cn"
 ) ;check
 
-;; 2.4 路由到 deepseek (内置目录中的 deepseek-v4-pro)
+;; 2.4 路由到 deepseek (自定义目录中的 deepseek-v4-pro)
 (check (pi-find-model-provider "deepseek-v4-pro" fixture-merged "google")
   =>
   "deepseek"

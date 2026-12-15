@@ -52,11 +52,11 @@
 ;; 缺省值回退
 (let-values (((p m) (pi-resolve-default-target (pi-settings))))
   (check p => "deepseek")
-  (check m => "deepseek-flash")
+  (check-false m)
 ) ;let-values
 
 (let-values (((p m) (pi-resolve-default-target (pi-settings #f #f))))
-  (check (list p m) => '("deepseek" "deepseek-flash"))
+  (check (list p m) => '("deepseek" #f))
 ) ;let-values
 
 (check-report)

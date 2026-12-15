@@ -94,7 +94,7 @@
         ) ;path-write-text
         (path-write-text (path-join dir "models/providers.json") "[\"deepseek\"]")
         (path-write-text (path-join dir "models/deepseek/deepseek-flash.json")
-          (json->string `(("baseUrl" . ,host)))
+          (json->string `(("baseUrl" . ,host) ("api" . "openai-completions")))
         ) ;path-write-text
         (path-write-text (path-join dir "models/deepseek/manual.json")
           (json->string `(("id" . "team/new")
@@ -107,8 +107,12 @@
         (infer "deepseek-flash" "chat/completions")
         (infer "team/new" "responses")
         (fetch! "{\"object\":\"list\",\"data\":[]}")
-        (check-true (string-contains? (run '("--list-models" "deepseek-v4-pro")) "deepseek-v4-pro")
-        ) ;check-true
+        (check-false (string-contains? (run '("--provider"
+                                              "deepseek"
+                                              "--list-models"))
+                       "deepseek-v4-pro"
+                     ) ;string-contains?
+        ) ;check-false
         (check-false (path-exists? (path-join dir "models/deepseek/deepseek-v4-pro.json"))
         ) ;check-false
         (check-false (file-exists? (string-append log ".gets")))

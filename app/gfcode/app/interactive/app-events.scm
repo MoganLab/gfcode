@@ -295,7 +295,7 @@
                   ) ;
         (%pi-app-models-set! app models)
         (%pi-app-default-model-set! app default-model)
-        (pi-app-refresh-thinking! app models)
+        (pi-app-refresh-thinking! app models (and (> (length ev) 2) (caddr ev)))
         (pi-app-render! app)
       ) ;let-values
     ) ;define

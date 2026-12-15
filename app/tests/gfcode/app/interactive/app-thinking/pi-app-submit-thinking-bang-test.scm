@@ -32,6 +32,7 @@
        (app (make-pi-app
               :terminal                  vterm
               :supports-thinking         #t
+              :model                     "deepseek-flash"
               :available-thinking-levels '("medium" "high")
             ) ;make-pi-app
        ) ;app

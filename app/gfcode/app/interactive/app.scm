@@ -275,7 +275,7 @@
                ) ;or
              ) ;actual-tokens
              (provider (or provider PI_DEFAULT_PROVIDER))
-             (model (or model (pi-provider-default-model provider)))
+             (model (or model (pi-provider-default-model provider) ""))
              (footer (make-pi-footer
                        :branch            branch
                        :provider          provider

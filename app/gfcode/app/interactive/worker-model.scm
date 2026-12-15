@@ -41,6 +41,7 @@
     ) ;define
 
     (define (%worker-assert-cred! cfg)
+      (%assert-request-model! cfg)
       (let ((m (pi-missing-credential-msg cfg)))
         (when m
           (error 'credential-error m)
@@ -140,17 +141,15 @@
     ;; 不回退到 run 启动时的旧配置；派生或认证失败由调用方异常路径处理。
     (define (pi-worker-make-prepare-request eff-box request-selection-chan parsed)
       (lambda (cfg)
-        (let ((selection (%drain-last-selection request-selection-chan)))
-          (if (pair? selection)
-            (let ((new-cfg (pi-worker-apply-selection (pi-effective-cfg-ref eff-box) selection parsed)
-                  ) ;new-cfg
-                 ) ;
-              (pi-effective-cfg-set! eff-box new-cfg)
-              new-cfg
-            ) ;let
-            (pi-effective-cfg-ref eff-box)
-          ) ;if
-        ) ;let
+        (let* ((selection (%drain-last-selection request-selection-chan))
+               (base (pi-effective-cfg-ref eff-box))
+               (effective (if (pair? selection) (pi-worker-apply-selection base selection parsed) base)
+               ) ;effective
+              ) ;
+          (%assert-request-model! effective)
+          (pi-effective-cfg-set! eff-box effective)
+          effective
+        ) ;let*
       ) ;lambda
     ) ;define
 

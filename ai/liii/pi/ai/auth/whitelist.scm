@@ -29,11 +29,7 @@
     ;; 白名单缺失或空时，全部内置 provider 视为已配置；all-in-one 为伪 provider
     ;; 不计入登录写入（其可见性由子 provider 是否激活决定），故排除。
     (define (pi-auth-builtin-provider-ids)
-      (list-sort string<?
-        (filter (lambda (p) (not (equal? p "all-in-one")))
-          (map car PI_PROVIDER_BUILTIN_MODELS)
-        ) ;filter
-      ) ;list-sort
+      (list-sort string<? PI_SUPPORTED_PROVIDERS)
     ) ;define
 
     ;; 不重复追加 p-str 到 ids 列表（保持既有顺序，已存在则原样返回）

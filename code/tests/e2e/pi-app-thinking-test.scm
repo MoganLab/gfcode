@@ -99,6 +99,7 @@
          (make-pi-app
            :terminal vterm
            :handler  (lambda (a msg) (set! received (cons msg received)))
+           :model    "deepseek-flash"
            :available-thinking-levels '("off" "minimal")
            :thinking-level            "off"
            :default-thinking-level    "off"

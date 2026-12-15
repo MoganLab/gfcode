@@ -131,7 +131,7 @@
       (and (string? p-id)
         (string? m-id)
         (cond
-         ((%source-models config-dir p-id (%builtin-table p-id))
+         ((%source-models config-dir p-id)
           =>
           (lambda (rows) (and (%find-builtin rows m-id) #t))
          ) ;
@@ -328,17 +328,12 @@
       (if (eq? entry 'not-supplied) (pi-load-provider-entry config-dir p-id) entry)
     ) ;define
 
-    (define (source-view rows wl fields builtin marked?)
+    (define (source-view rows wl fields marked?)
       (define (compose m enabled?)
         (let* ((id (pi-user-dict-ref m "id" ""))
-               (base (%find-builtin builtin id))
                (inline (and wl (%find-builtin (filter pair? wl) id)))
-               (defaults (%compose-model fields base inline))
-               (entry (if (eq? rows builtin)
-                        (%with-id id defaults)
-                        (%merge-fields (or defaults '()) m)
-                      ) ;if
-               ) ;entry
+               (defaults (if inline (%merge-fields fields inline) fields))
+               (entry (%merge-fields defaults m))
               ) ;
           (if marked? (%mark enabled? entry) entry)
         ) ;let*
@@ -374,12 +369,10 @@
         (let* ((p-entry (%resolve-entry config-dir p-id entry))
                (p-fields (%runtime-fields config-dir p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
-               (builtin (%builtin-table p-id))
+               (rows (%source-models config-dir p-id))
+               (builtin (and (not rows) (%builtin-table p-id)))
               ) ;
-          (cond ((%source-models config-dir p-id builtin)
-                 =>
-                 (lambda (rows) (source-view rows wl p-fields builtin #t))
-                ) ;
+          (cond (rows (source-view rows wl p-fields #t))
                 (wl
                   (append (map (lambda (m) (%mark #t m))
                             (%whitelist-models config-dir p-id p-fields builtin wl)
@@ -403,12 +396,10 @@
         (let* ((p-entry (%resolve-entry config-dir p-id entry))
                (p-fields (%runtime-fields config-dir p-entry p-id))
                (wl (and p-entry (pi-provider-entry-models p-entry)))
-               (builtin (%builtin-table p-id))
+               (rows (%source-models config-dir p-id))
+               (builtin (and (not rows) (%builtin-table p-id)))
               ) ;
-          (cond ((%source-models config-dir p-id builtin)
-                 =>
-                 (lambda (rows) (source-view rows wl p-fields builtin #f))
-                ) ;
+          (cond (rows (source-view rows wl p-fields #f))
                 (wl (%whitelist-models config-dir p-id p-fields builtin wl))
                 (else (%full-models config-dir p-id p-fields builtin))
           ) ;cond

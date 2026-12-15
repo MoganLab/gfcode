@@ -8,7 +8,7 @@
 ;; 无；仅使用本地传输、临时目录和测试专用策略。
 ;; 返回值
 ;; ----
-;; 失败不破坏旧目录；完整空批次与删除最后一个文件后恢复内置目录。
+;; 失败不破坏旧目录；完整空批次与删除最后一个文件后目录保持为空。
 (import (scheme base)
   (scheme file)
   (liii json)
@@ -19,7 +19,6 @@
   (liii subprocess)
   (liii pi code config user-models)
   (liii pi code config model-catalog-sync)
-  (liii pi code config models-http-list models-public source)
   (liii pi code config models-http-list models-public writer)
   (liii pi code config models-http-list models-public sync)
 ) ;import
@@ -44,11 +43,11 @@
 (check-set-mode! 'report-failed)
 (with-temp-dir
   (lambda (dir)
-    (define p "google")
-    (define q "ollama")
-    (define nested (path-join dir "models/google/team/local/manual.json"))
-    (define neighbor (path-join dir "models/ollama/neighbor.json"))
-    (define settings (path-join dir "models/google.json"))
+    (define p "deepseek")
+    (define q "kimi-coding")
+    (define nested (path-join dir "models/deepseek/team/local/manual.json"))
+    (define neighbor (path-join dir "models/kimi-coding/neighbor.json"))
+    (define settings (path-join dir "models/deepseek.json"))
     (define ctx (%provider-key-context dir p #f))
     (define (ids provider)
       (map (lambda (m) (json-ref m "id")) (pi-user-provider-models dir provider))
@@ -76,99 +75,98 @@
       ) ;%sync!
     ) ;define
     (path-write-text (path-join dir "auth.json")
-      "{\"google\":{\"type\":\"api_key\",\"key\":\"test-secret\"}}"
+      "{\"deepseek\":{\"type\":\"api_key\",\"key\":\"test-secret\"}}"
     ) ;path-write-text
-    (parameterize ((%file-first-providers (list p q)))
-      (let ((builtin (ids p)) (other (ids q)))
-        (check-true (pair? builtin))
-        (check-true (pair? other))
-        (path-mkdir (path-parent nested) :parents #t)
-        (path-write-text nested "{\"id\":\"opaque/a\"}")
-        (path-write-text (path-join (path-parent nested) "notes.txt") "keep")
-        (check (ids p) => '("opaque/a"))
-        (check (ids q) => other)
-        (restart dir "opaque/a")
-        (check-false (pi-user-model-exists? dir p (car builtin)))
-        (check-true (pi-user-model-exists? dir p "opaque/a"))
-        (path-write-text settings "{\"models\":[\"missing\"]}")
-        (check (ids p) => '())
-        (check (json-ref (car (pi-user-provider-model-list dir p)) "enabled") => #f)
-        (delete-file (path->string settings))
-        (path-mkdir (path-parent neighbor) :parents #t)
-        (path-write-text neighbor "{\"id\":\"other\"}")
-        (unless (os-windows?)
-          (let ((proc
-                  (process-spawn
-                    (list "ln"
-                      "-s"
-                      (path->string neighbor)
-                      (path->string (path-join (path-parent nested) "alias.json"))
-                    ) ;list
-                  ) ;process-spawn
-                ) ;proc
-               ) ;
-            (check (process-wait proc 5000) => 0)
-            (process-close proc)
-          ) ;let
-        ) ;unless
-        (check-catch 'catalog-error (run 401 #()))
-        (check-catch 'catalog-error (run 200 #((("id" . "x")) (("id" . "x")))))
-        (check (ids p) => '("opaque/a"))
-        (run 200 #((("id" . "opaque/a") ("name" . "updated")) (("id" . "unsafe/id"))))
-        (check (json-ref (string->json (path-read-text nested)) "name") => "updated")
-        (check (ids q) => '("other"))
-        (run 200 #())
-        (check (ids p) => builtin)
-        (check (ids q) => '("other"))
-        (path-write-text nested "invalid")
-        (check (catch #t (lambda () (ids p) #f) (lambda args #t)) => #t)
-        (delete-file (path->string nested))
-        (check (ids p) => builtin)
-        (restart dir (car builtin))
-        ;; Both roots use the real curl transport against one loopback fixture.
-        (with-site dir
-          (lambda (site)
-            (for-each
-              (lambda (provider)
-                (%sync! dir
-                  (%key-context (lambda () "fixture-access-0") (lambda () #f))
-                  '(api-key)
-                  (string-append site "/api/v1/oauth2/gfcode_models")
-                  (lambda (body) (json-ref (string->json body) "data"))
-                  (lambda (rows current?)
-                    (%write-models! dir
-                      provider
-                      %stable-name
-                      (lambda args #t)
-                      current?
-                      rows
-                      :complete? #t
-                    ) ;%write-models!
-                  ) ;lambda
-                  #f
-                ) ;%sync!
-              ) ;lambda
-              (list p q)
-            ) ;for-each
-            (check (ids p) => '("fixture/id"))
-            (check (ids q) => '("fixture/id"))
-            (path-write-text (path-join dir "scenario") "unauthorized")
-            (check-catch 'catalog-error
+    (let ((other (ids q)))
+      (check-catch 'catalog-error (run 401 #()))
+      (check (ids p) => '())
+      (check other => '())
+      (path-mkdir (path-parent nested) :parents #t)
+      (path-write-text nested "{\"id\":\"opaque/a\"}")
+      (path-write-text (path-join (path-parent nested) "notes.txt") "keep")
+      (check (ids p) => '("opaque/a"))
+      (check (ids q) => other)
+      (restart dir "opaque/a")
+      (check-false (pi-user-model-exists? dir p "deepseek-flash"))
+      (check-true (pi-user-model-exists? dir p "opaque/a"))
+      (path-write-text settings "{\"models\":[\"missing\"]}")
+      (check (ids p) => '())
+      (check (json-ref (car (pi-user-provider-model-list dir p)) "enabled") => #f)
+      (delete-file (path->string settings))
+      (path-mkdir (path-parent neighbor) :parents #t)
+      (path-write-text neighbor "{\"id\":\"other\"}")
+      (unless (os-windows?)
+        (let ((proc
+                (process-spawn
+                  (list "ln"
+                    "-s"
+                    (path->string neighbor)
+                    (path->string (path-join (path-parent nested) "alias.json"))
+                  ) ;list
+                ) ;process-spawn
+              ) ;proc
+             ) ;
+          (check (process-wait proc 5000) => 0)
+          (process-close proc)
+        ) ;let
+      ) ;unless
+      (check-catch 'catalog-error (run 401 #()))
+      (check-catch 'catalog-error (run 200 #((("id" . "x")) (("id" . "x")))))
+      (check (ids p) => '("opaque/a"))
+      (run 200 #((("id" . "opaque/a") ("name" . "updated")) (("id" . "unsafe/id"))))
+      (check (json-ref (string->json (path-read-text nested)) "name") => "updated")
+      (check (ids q) => '("other"))
+      (run 200 #())
+      (check (ids p) => '())
+      (check (ids q) => '("other"))
+      (path-write-text nested "invalid")
+      (check (catch #t (lambda () (ids p) #f) (lambda args #t)) => #t)
+      (delete-file (path->string nested))
+      (check (ids p) => '())
+      (restart dir "")
+      ;; Both roots use the real curl transport against one loopback fixture.
+      (with-site dir
+        (lambda (site)
+          (for-each
+            (lambda (provider)
               (%sync! dir
                 (%key-context (lambda () "fixture-access-0") (lambda () #f))
                 '(api-key)
                 (string-append site "/api/v1/oauth2/gfcode_models")
-                string->json
-                (lambda args (error "unexpected commit"))
+                (lambda (body) (json-ref (string->json body) "data"))
+                (lambda (rows current?)
+                  (%write-models! dir
+                    provider
+                    %stable-name
+                    (lambda args #t)
+                    current?
+                    rows
+                    :complete? #t
+                  ) ;%write-models!
+                ) ;lambda
                 #f
               ) ;%sync!
-            ) ;check-catch
-            (check (path-read-text (path-join dir "catalog-count")) => "3")
-            (check (ids p) => '("fixture/id"))
-          ) ;lambda
-        ) ;with-site
-      ) ;let
-    ) ;parameterize
+            ) ;lambda
+            (list p q)
+          ) ;for-each
+          (check (ids p) => '("fixture/id"))
+          (check (ids q) => '("fixture/id"))
+          (path-write-text (path-join dir "scenario") "unauthorized")
+          (check-catch 'catalog-error
+            (%sync! dir
+              (%key-context (lambda () "fixture-access-0") (lambda () #f))
+              '(api-key)
+              (string-append site "/api/v1/oauth2/gfcode_models")
+              string->json
+              (lambda args (error "unexpected commit"))
+              #f
+            ) ;%sync!
+          ) ;check-catch
+          (check (path-read-text (path-join dir "catalog-count")) => "3")
+          (check (ids p) => '("fixture/id"))
+        ) ;lambda
+      ) ;with-site
+    ) ;let
   ) ;lambda
 ) ;with-temp-dir
 

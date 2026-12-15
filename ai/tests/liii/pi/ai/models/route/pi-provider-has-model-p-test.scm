@@ -60,17 +60,15 @@
 ;; 1. 自定义目录命中
 (check-true (pi-provider-has-model? "google" "gemini-3.8-flash" custom-catalog))
 (check-true (pi-provider-has-model? "google" "gemini-2.5-pro" custom-catalog))
-(check-true (pi-provider-has-model? "deepseek" "deepseek-v4-pro" BUILTIN-CATALOG)
-) ;check-true
 
-;; 2. 从内置模型列表中命中（即使 models-store 为空）
-(check-true (pi-provider-has-model? "kimi-coding" "k3" BUILTIN-CATALOG))
-(check-true (pi-provider-has-model? "kimi-coding" "kimi-for-coding" BUILTIN-CATALOG)
-) ;check-true
-(check-true (pi-provider-has-model? "deepseek" "deepseek-v4-pro" BUILTIN-CATALOG)
-) ;check-true
-(check-true (pi-provider-has-model? "deepseek" "deepseek-v4-flash" BUILTIN-CATALOG)
-) ;check-true
+;; 2. 同步目录不从内置模型列表命中，其他供应商仍可命中。
+(check-false (pi-provider-has-model? "kimi-coding" "k3" BUILTIN-CATALOG))
+(check-false (pi-provider-has-model? "kimi-coding" "kimi-for-coding" BUILTIN-CATALOG)
+) ;check-false
+(check-false (pi-provider-has-model? "deepseek" "deepseek-v4-pro" BUILTIN-CATALOG)
+) ;check-false
+(check-false (pi-provider-has-model? "deepseek" "deepseek-v4-flash" BUILTIN-CATALOG)
+) ;check-false
 (check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3.1-Flash" BUILTIN-CATALOG)
 ) ;check-true
 (check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3" BUILTIN-CATALOG))

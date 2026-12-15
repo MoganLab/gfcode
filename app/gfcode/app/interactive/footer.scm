@@ -177,7 +177,7 @@
              (cwd (%keyword-value :cwd args (getcwd)))
              (branch (%keyword-value :branch args #f))
              (provider (or (%keyword-value :provider args #f) PI_DEFAULT_PROVIDER))
-             (model (or (%keyword-value :model args #f) (pi-provider-default-model provider))
+             (model (or (%keyword-value :model args #f) (pi-provider-default-model provider) "")
              ) ;model
              (stats-opt (%keyword-value :stats args #f))
              (context-opt (%keyword-value :context-info args #f))

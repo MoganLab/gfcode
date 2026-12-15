@@ -110,4 +110,25 @@
   (check method => '("gfcode-go-cn" "oauth"))
 ) ;let*
 
+;; 逐行移动，覆盖超过首屏的选项，同时验证首行和总数。
+(with-temp-dir
+  (lambda (dir)
+    (let ((sel (make-login-selector values values :config-dir dir :current "gfcode-go-cn")
+          ) ;sel
+         ) ;
+      (define (menu)
+        (string-join (map strip-ansi (component-render sel 90)) "\n")
+      ) ;define
+      (check-true (string-contains? (menu) "(10/10)"))
+      (for-each (lambda (p)
+                  (check (login-selector-selected-provider sel) => p)
+                  (component-handle-input sel 'down)
+                ) ;lambda
+        '("gfcode-go-cn" "google" "anthropic" "kimi-coding" "deepseek"
+          "minimax-cn" "zai-coding-cn" "ollama" "opencode" "qwen-token-plan-cn")
+      ) ;for-each
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
 (check-report)

@@ -1,0 +1,9 @@
+{
+  "id": "deepseek-flash",
+  "api": "openai-completions",
+  "baseUrl": "https://api.deepseek.com",
+  "contextWindow": 1000000,
+  "maxTokens": 384000,
+  "reasoning": true,
+  "thinkingLevelMap": {"low": "low", "high": "high"}
+}

@@ -167,9 +167,9 @@
        (cfg (resolve-pi-config args env))
       ) ;
   (check (pi-cfg-ref cfg 'provider) => "deepseek")
-  (check (pi-cfg-ref cfg 'model-id) => "deepseek-flash")
+  (check (pi-cfg-ref cfg 'model-id) => "")
   (check (pi-cfg-ref cfg 'api-key) => #f)
-  (check (pi-cfg-ref cfg 'thinking-level) => "high")
+  (check-false (pi-cfg-ref cfg 'thinking-level))
 ) ;let*
 
 ;; 6. 污染环境下解析结果不变（防回归：真实进程环境不得影响配置解析）
@@ -226,7 +226,8 @@
      ) ;
   (check (pi-cfg-ref cfg 'provider) => "deepseek")
   (check (pi-cfg-ref cfg 'api-key) => #f)
-  (check (pi-cfg-ref cfg 'thinking-level) => "high")
+  (check (pi-cfg-ref cfg 'model-id) => "")
+  (check-false (pi-cfg-ref cfg 'thinking-level))
 ) ;let
 
 (check-report)

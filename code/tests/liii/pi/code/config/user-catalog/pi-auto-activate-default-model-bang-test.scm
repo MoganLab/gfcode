@@ -45,7 +45,11 @@
 (path-write-text PROVIDERS "[\"kimi-coding\"]\n")
 (path-write-text KIMI "{\"name\":\"Kimi Coding\",\"models\":[\"k3.1-pro\"]}\n")
 
-;; 默认模型 k3 属于内置目录但不在 provider 白名单中：追加并落盘
+;; 未同步的默认模型不自动激活，模型文件存在后才追加到白名单。
+(check-false (pi-auto-activate-default-model! DIR (pi-settings "kimi-coding" "k3"))
+) ;check-false
+(path-mkdir (path-join MODELS "kimi-coding"))
+(path-write-text (path-join MODELS "kimi-coding/k3.json") "{\"id\":\"k3\"}")
 (check (pi-auto-activate-default-model! DIR (pi-settings "kimi-coding" "k3"))
   =>
   #t
@@ -85,11 +89,22 @@
 ;; 新默认模型在两个白名单均未启用时只追加目标项，再次启动不写盘。
 (let ((ds (path->string (path-join MODELS "deepseek.json"))))
   (path-write-text ds "{\"models\":[\"deepseek-v4-pro\"]}")
-  (check (pi-auto-activate-default-model! DIR (pi-settings)) => #t)
+  (path-mkdir (path-join MODELS "deepseek"))
+  (path-write-text (path-join MODELS "deepseek/flash.json")
+    "{\"id\":\"deepseek-flash\"}"
+  ) ;path-write-text
+  (check-false (pi-auto-activate-default-model! DIR (pi-settings)))
+  (check (pi-auto-activate-default-model! DIR (pi-settings "deepseek" "deepseek-flash"))
+    =>
+    #t
+  ) ;check
   (check (pi-load-providers-whitelist DIR) => '("kimi-coding" "deepseek"))
   (check (string-contains (path-read-text ds) "\"deepseek-flash\"") => #t)
   (check (string-contains (path-read-text ds) "\"deepseek-v4-pro\"") => #t)
-  (check (pi-auto-activate-default-model! DIR (pi-settings)) => #f)
+  (check (pi-auto-activate-default-model! DIR (pi-settings "deepseek" "deepseek-flash"))
+    =>
+    #f
+  ) ;check
 ) ;let
 
 (rmtree DIR #t)

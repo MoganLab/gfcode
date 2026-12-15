@@ -21,6 +21,7 @@
     (liii pi ai auth)
     (liii pi code config oauth-hook)
     (liii pi ai models)
+    (liii pi ai models route)
     (liii pi ai thinking)
     (liii pi ai providers registry)
     (liii pi ai config settings)
@@ -63,6 +64,7 @@
     resolve-goldpi-config
     resolve-active-tools
     pi-missing-credential-msg
+    %assert-request-model!
     augment-pi-config
     ;; 1404：切模/reload 后按 provider 重同步 oauth 401 刷新钩子
     pi-sync-oauth-refresh-hook
@@ -267,15 +269,12 @@
              (_
                (unless explicit?
                  (let-values (((p-id m-id) (pi-resolve-default-target settings)))
-                   (if (not (pi-user-model-exists? config-dir-str p-id m-id))
-                     (error 'pi-config-error
-                       (string-append "Model \"" m-id
-                         "\" is not available for provider \"" p-id
-                         "\". Use --list-models to see available models, or add a model file under models/<provider>/ in the agent dir."
-                       ) ;string-append
-                     ) ;error
-                     (pi-auto-activate-default-model! config-dir-str settings)
-                   ) ;if
+                   (when m-id
+                     (if (not (pi-user-model-exists? config-dir-str p-id m-id))
+                       (error 'pi-config-error (%model-unavailable-message p-id m-id))
+                       (pi-auto-activate-default-model! config-dir-str settings)
+                     ) ;if
+                   ) ;when
                  ) ;let-values
                ) ;unless
              ) ;_
@@ -312,12 +311,7 @@
                        ) ;if
                  ) ;auth
                  ;; 尾参 config-dir：oauth 凭据过期时透明刷新的落盘目录
-                 (api-key-raw (if (pair? opt-env)
-                                (pi-resolve-provider-key provider auth (car opt-env) config-dir-str)
-                                (pi-resolve-provider-key provider auth '() config-dir-str)
-                              ) ;if
-                 ) ;api-key-raw
-                 (api-key api-key-raw)
+                 (api-key (pi-resolve-provider-key provider auth (or env '()) config-dir-str))
                  (raw-meta (if (pair? opt-env)
                              (pi-resolve-model-metadata provider model-id models-store (car opt-env))
                              (pi-resolve-model-metadata provider model-id models-store)
@@ -413,6 +407,21 @@
       (let* ((reg (or (current-extension-registry) (default-extension-registry))))
         (fold (lambda (aug c) (aug c parsed)) cfg (extension-registry-augmenters reg))
       ) ;let*
+    ) ;define
+
+    ;; 空选择只用于启动界面和本地操作；请求使用最新已激活的目录快照。
+    (define (%assert-request-model! cfg)
+      (let ((provider (pi-cfg-ref cfg 'provider))
+            (id (or (pi-cfg-ref cfg 'model-id) ""))
+            (store (pi-cfg-ref cfg 'models-store '()))
+           ) ;
+        (when
+          (and (pi-provider-catalog? provider)
+            (or (string-null? id) (not (pi-provider-has-model? provider id store)))
+          ) ;and
+          (error 'pi-config-error (%model-unavailable-message provider id))
+        ) ;when
+      ) ;let
     ) ;define
 
     ;; 凭证缺失时返回用户可读提示消息，否则返回 #f（CLI 报错与 TUI 卡片共用）

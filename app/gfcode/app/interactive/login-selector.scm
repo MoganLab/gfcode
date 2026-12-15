@@ -9,7 +9,8 @@
 ;; 选中后进入二级选择「API Key / Kimi Code 订阅（OAuth）」。
 (define-library (gfcode app interactive login-selector)
   (export make-login-selector login-selector? login-selector-cursor-position
-    login-selector-method-mode? %login-selector-ready!
+    login-selector-method-mode? login-selector-selected-provider
+    %login-selector-ready!
   ) ;export
   (import (scheme base)
     (rename (only (gfcode app interactive views theme)
@@ -88,6 +89,15 @@
       (let ((search (login-selector-search comp)))
         (list 6 (+ 2 (editor-display-col search)))
       ) ;let
+    ) ;define
+
+    (define (login-selector-selected-provider comp)
+      (let* ((state (%state comp))
+             (lst (login-selector-state-list state))
+             (selected (and lst (select-list-selected-item lst)))
+            ) ;
+        (and selected (cdr (assoc 'value selected)))
+      ) ;let*
     ) ;define
 
     (define (login-selector-method-mode? comp)

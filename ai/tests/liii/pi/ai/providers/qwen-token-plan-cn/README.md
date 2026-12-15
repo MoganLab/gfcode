@@ -1,6 +1,6 @@
 # (liii pi ai providers qwen-token-plan-cn) 模块函数索引
 
-`(liii pi ai providers qwen-token-plan-cn)` 提供阿里云百炼 QwenCloud Token Plan 团队订阅（中国区）服务商的内置配置定义、模型元数据及额度耗尽错误识别。
+`(liii pi ai providers qwen-token-plan-cn)` 提供阿里云百炼 QwenCloud Token Plan 团队订阅（中国区）服务商的协议配置及额度耗尽错误识别，模型来自同步目录。
 
 使用时导入：
 
@@ -19,8 +19,9 @@ gf doc PI_QWEN_TOKEN_PLAN_CN_QUOTA_ERROR
 ## 函数分类索引
 
 ### 服务商配置与模型定义
+
 - `PI_QWEN_TOKEN_PLAN_CN_PROVIDER` - Qwen Token Plan 团队订阅中国区服务商基础配置
-- `PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS` - 内置模型定义列表
 
 ### 额度错误识别
+
 - `PI_QWEN_TOKEN_PLAN_CN_QUOTA_ERROR` - 识别额度耗尽错误（初版占位，返回 #f）

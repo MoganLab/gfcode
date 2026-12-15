@@ -39,6 +39,7 @@
         ) ;cons
       ) ;list
     ) ;cons
+    '("kimi-coding" ("models" (("id" . "k3"))))
     (cons "deepseek"
       (list
         (cons "models"
@@ -277,11 +278,10 @@
   "minimax-cn/MiniMax-M3.1-Flash"
 ) ;check-route
 
-;; 9. 守卫断言：遍历所有已知 provider，验证每个 provider 的默认模型均真实存在于其目录中
-;; 9.1 验证所有 PI_SUPPORTED_PROVIDERS 的默认模型均在其内置目录中（自洽闭环）
+;; 9.1 仅静态目录有固定默认模型，同步供应商没有内置目录。
 (for-each
   (lambda (prov)
-    (if (equal? prov "gfcode-go-cn")
+    (if (not (pi-provider-default-model prov))
       (check (pi-provider-builtin-models prov) => '())
       (check-true (pi-provider-has-model? prov (pi-provider-default-model prov) default-catalog)
       ) ;check-true
@@ -316,9 +316,12 @@
 ) ;check-route
 
 (let-values (((p m) (pi-route-provider-and-model #f #f '() default-catalog NO-ENV)))
-  (check (list p m) => '("deepseek" "deepseek-flash"))
+  (check (list p m) => '("deepseek" "deepseek-v4-pro"))
   (check (pi-provider-has-model? p m default-catalog) => #t)
 ) ;let-values
-(check-route "deepseek" "deepseek-flash" "deepseek" #f default-catalog NO-ENV)
+(check-route "deepseek" "deepseek-v4-pro" "deepseek" #f default-catalog NO-ENV)
+(check-catch 'pi-config-error
+  (pi-route-provider-and-model "deepseek" #f '() '() NO-ENV)
+) ;check-catch
 
 (check-report)

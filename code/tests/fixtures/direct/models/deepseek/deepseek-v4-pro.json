@@ -1,0 +1,9 @@
+{
+  "id": "deepseek-v4-pro",
+  "name": "DeepSeek V4 Pro",
+  "baseUrl": "https://api.deepseek.com/anthropic",
+  "contextWindow": 1000000,
+  "maxTokens": 384000,
+  "reasoning": true,
+  "input": ["text"]
+}

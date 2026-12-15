@@ -113,8 +113,12 @@
         (infer "qwen3.8-max" "chat/completions")
         (infer "team/new" "responses")
         (fetch! "{\"object\":\"list\",\"data\":[]}")
-        (check-true (string-contains? (run '("--list-models" "qwen3.8-flash")) "qwen3.8-flash")
-        ) ;check-true
+        (check-false (string-contains? (run '("--provider"
+                                              "qwen-token-plan-cn"
+                                              "--list-models"))
+                       "qwen3.8-flash"
+                     ) ;string-contains?
+        ) ;check-false
         (check-false (path-exists? (path-join dir "models/qwen-token-plan-cn/qwen3.8-flash.json"))
         ) ;check-false
         (check-false (file-exists? (string-append log ".gets")))

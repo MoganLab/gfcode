@@ -19,7 +19,7 @@
     (liii string)
     (liii sort)
     (liii pi ai models defaults)
-    (liii pi ai models builtin)
+    (only (liii pi ai auth whitelist) pi-auth-builtin-provider-ids)
     (liii pi ai providers registry)
     (liii pi ai config settings)
     (liii pi code all-in-one provider)
@@ -100,14 +100,7 @@
     ;; provider id 列表：普通 provider 由白名单控制；all-in-one 不依赖白名单，
     ;; 配置有效时默认追加（兼容旧白名单中已显式包含 all-in-one 的配置）。
     (define (%provider-ids config-dir)
-      (let ((ids
-              (or (pi-load-providers-whitelist config-dir)
-                (list-sort string<?
-                  (filter (lambda (p) (not (equal? p "all-in-one")))
-                    (map car PI_PROVIDER_BUILTIN_MODELS)
-                  ) ;filter
-                ) ;list-sort
-              ) ;or
+      (let ((ids (or (pi-load-providers-whitelist config-dir) (pi-auth-builtin-provider-ids))
             ) ;ids
            ) ;
         (if (and (all-in-one-provider-available? config-dir)
@@ -142,7 +135,7 @@
     (define (%disabled-provider-ids config-dir whitelist)
       (let* ((candidates
                (filter (lambda (p) (not (member p whitelist)))
-                 (map car PI_PROVIDER_BUILTIN_MODELS)
+                 (cons "all-in-one" PI_SUPPORTED_PROVIDERS)
                ) ;filter
              ) ;candidates
             ) ;

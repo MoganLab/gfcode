@@ -19,11 +19,14 @@ gf doc pi-provider-record
 ## 函数分类索引
 
 ### 注册表与常量定义
+
 - `PI_PROVIDERS` - 全部内置服务商配置注册表
 - `PI_SUPPORTED_PROVIDERS` - 支持的服务商名称列表
 - `PI_PROVIDER_BUILTIN_MODELS` - 内置模型目录关联表
+- `pi-provider-catalog?` - 判断供应商是否使用登录同步的模型目录
 
 ### 服务商配置查询
+
 - `pi-provider-record` - 获取服务商完整配置
 - `pi-provider-api` - 获取服务商请求协议标识
 - `pi-provider-base-url` - 获取服务商默认端点地址
@@ -31,5 +34,6 @@ gf doc pi-provider-record
 - `pi-provider-builtin-models` - 获取服务商内置模型列表
 
 ### 额度错误处理
+
 - `pi-provider-quota-error-handler` - 获取服务商额度错误处理函数
 - `pi-provider-quota-error` - 调用服务商额度错误识别

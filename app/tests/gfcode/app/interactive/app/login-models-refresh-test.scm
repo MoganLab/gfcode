@@ -75,6 +75,10 @@
   (path-write-text (path-join (path tmp) "models" "providers.json")
     "[\"google\"]\n"
   ) ;path-write-text
+  (path-mkdir (path-join (path tmp) "models" "deepseek") :parents #t :exist-ok #t)
+  (path-write-text (path-join (path tmp) "models" "deepseek" "synced.json")
+    "{\"id\":\"synced-model\"}\n"
+  ) ;path-write-text
 
   ;; 1.2 初始 models 为空
   (check (length (pi-app-models app)) => 0)
@@ -117,10 +121,22 @@
   (pi-app-poll-events! app)
   (let ((models (pi-app-models app)))
     (check-true (pair? models))
-    ;; 白名单含 google + deepseek，models 应包含两者的模型
+    ;; 白名单含 google + deepseek；DeepSeek 模型来自同步文件而非内置表。
     (check-true (has-provider-model? models "google"))
     (check-true (has-provider-model? models "deepseek"))
   ) ;let
+
+  (check (pi-app-model app) => "synced-model")
+  (check (list-ref (%pi-app-job-payload app "hello") 3) => "synced-model")
+  ;; 服务端下架当前模型后，即使还有其他候选也不静默切换。
+  (path-write-text (path-join (path tmp) "models" "deepseek" "synced.json")
+    "{\"id\":\"another\"}"
+  ) ;path-write-text
+  (chan-send! event-ch (list 'models_updated tmp "deepseek"))
+  (pi-app-poll-events! app)
+  (check (pi-app-model app) => "")
+  (check (list-ref (%pi-app-job-payload app "hello") 3) => "")
+  (check (cadr (chan-try-recv! (pi-app-request-selection-chan app) #f)) => "")
 
   ;; 清理临时目录
   (let ((auth-file (path-join (path tmp) "auth.json")))
@@ -133,6 +149,12 @@
       (path-unlink wl-file)
     ) ;when
   ) ;let
+  (let ((model-file (path-join (path tmp) "models" "deepseek" "synced.json")))
+    (when (path-exists? model-file)
+      (path-unlink model-file)
+    ) ;when
+  ) ;let
+  (path-rmdir (path-join (path tmp) "models" "deepseek"))
   (path-rmdir (path-join (path tmp) "models"))
   (path-rmdir (path tmp))
 ) ;let*

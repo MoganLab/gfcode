@@ -24,8 +24,9 @@
   (export PI_PROVIDERS PI_SUPPORTED_PROVIDERS PI_PROVIDER_BUILTIN_MODELS
     PI_ALL_IN_ONE_PROVIDER PI_ALL_IN_ONE_BUILTIN_MODELS pi-provider-record
     pi-provider-api pi-provider-base-url pi-provider-env-keys
-    pi-provider-builtin-models pi-provider-quota-error-handler
-    pi-provider-quota-error pi-provider-oauth pi-provider-auth-methods
+    pi-provider-builtin-models pi-provider-catalog?
+    pi-provider-quota-error-handler pi-provider-quota-error pi-provider-oauth
+    pi-provider-auth-methods
   ) ;export
   (begin
 
@@ -55,18 +56,24 @@
         "zai-coding-cn" "ollama" "opencode" "qwen-token-plan-cn" "gfcode-go-cn")
     ) ;define
 
-    ;; 各 provider 的内置模型目录（id -> models），与 PI_PROVIDERS 同源
+    ;; 与 code 层的同步策略对应，不依赖当前是否已有凭据或模型文件。
+    (define (pi-provider-catalog? provider)
+      (and (member (%p-str provider)
+             '("gfcode-go-cn" "kimi-coding" "deepseek" "qwen-token-plan-cn")
+           ) ;member
+        #t
+      ) ;and
+    ) ;define
+
+    ;; 只有不从登录流程同步模型的供应商才能提供内置清单。
     (define PI_PROVIDER_BUILTIN_MODELS
       (list (cons "all-in-one" PI_ALL_IN_ONE_BUILTIN_MODELS)
         (cons "anthropic" PI_ANTHROPIC_BUILTIN_MODELS)
-        (cons "deepseek" PI_DEEPSEEK_BUILTIN_MODELS)
         (cons "google" PI_GOOGLE_BUILTIN_MODELS)
-        (cons "kimi-coding" PI_KIMI_CODING_BUILTIN_MODELS)
         (cons "minimax-cn" PI_MINIMAX_CN_BUILTIN_MODELS)
         (cons "zai-coding-cn" PI_ZAI_CODING_CN_BUILTIN_MODELS)
         (cons "ollama" PI_OLLAMA_BUILTIN_MODELS)
         (cons "opencode" PI_OPENCODE_BUILTIN_MODELS)
-        (cons "qwen-token-plan-cn" PI_QWEN_TOKEN_PLAN_CN_BUILTIN_MODELS)
       ) ;list
     ) ;define
 

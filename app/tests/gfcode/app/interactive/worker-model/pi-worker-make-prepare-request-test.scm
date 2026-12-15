@@ -108,6 +108,20 @@
   ) ;let*
 ) ;let*-values
 
+;; 空模型可以启动 TUI，但不得进入请求；刷新后迟到的下架模型快照也必须拒绝。
+(let*-values (((cfg parsed) (make-base-cfg)))
+  (let* ((eff-box (pi-make-effective-cfg-box cfg))
+         (chan (make-chan 4))
+         (prepare (pi-worker-make-prepare-request eff-box chan parsed))
+        ) ;
+    (check-catch 'pi-config-error (prepare cfg))
+    (chan-send! chan (list "deepseek" "retired" #f #f) 1000)
+    (check-catch 'pi-config-error (prepare cfg))
+    (chan-send! chan (list "google" "gemini-2.5-pro" #f #f) 1000)
+    (check (pi-cfg-ref (prepare cfg) 'model-id) => "gemini-2.5-pro")
+  ) ;let*
+) ;let*-values
+
 (rmtree TMP-AGENT-DIR)
 
 (check-report)

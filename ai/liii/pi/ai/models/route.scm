@@ -18,7 +18,7 @@
   ) ;import
   (export pi-provider-default-model pi-provider-has-model?
     pi-find-model-provider pi-route-provider-and-model pi-ensure-catalog-meta
-    pi-provider-model-entry
+    pi-provider-model-entry %model-unavailable-message
   ) ;export
   (begin
 
@@ -87,12 +87,7 @@
       (let* ((p-str (if (symbol? provider) (symbol->string provider) provider))
              (store-models (%get-provider-models models-store p-str))
             ) ;
-        (if (pair? store-models)
-          (%dict-ref (car store-models) "id" #f)
-          (let ((builtin (%dict-ref PI_PROVIDER_BUILTIN_MODELS p-str '())))
-            (if (pair? builtin) (%dict-ref (car builtin) "id" #f) #f)
-          ) ;let
-        ) ;if
+        (and (pair? store-models) (%dict-ref (car store-models) "id" #f))
       ) ;let*
     ) ;define
 
@@ -208,13 +203,34 @@
       ) ;error
     ) ;define
 
-    (define (%raise-model-provider-mismatch provider model-id)
-      (error 'pi-config-error
+    (define (%catalog-login-method provider)
+      (cond ((equal? provider "gfcode-go-cn") "OAuth")
+            ((equal? provider "kimi-coding") "Kimi Code (OAuth)")
+            (else "API Key")
+      ) ;cond
+    ) ;define
+
+    (define (%model-unavailable-message provider model-id)
+      (if (pi-provider-catalog? provider)
+        (string-append (if (equal? model-id "")
+                         "No model selected"
+                         (string-append "Model \"" model-id "\" is not available")
+                       ) ;if
+          " for provider \""
+          provider
+          "\". Use /login to configure "
+          (%catalog-login-method provider)
+          " and select \"同步模型列表\", or choose an available model with /model."
+        ) ;string-append
         (string-append "Model \"" model-id "\" is not available for provider \""
           provider
           "\". Use --list-models to see available models, or add a model file under models/<provider>/ in the agent dir."
         ) ;string-append
-      ) ;error
+      ) ;if
+    ) ;define
+
+    (define (%raise-model-provider-mismatch provider model-id)
+      (error 'pi-config-error (%model-unavailable-message provider model-id))
     ) ;define
 
     (define (pi-route-provider-and-model cli-p-raw cli-m settings models-store opt-env)
@@ -306,18 +322,29 @@
           (let ((is-default-m? (and (not explicit-m) (not (%provider-env-model provider opt-env)))
                 ) ;is-default-m?
                ) ;
-            (cond ((pi-provider-has-model? provider model-id models-store)
-                   (values provider model-id)
-                  ) ;
-                  (is-default-m?
-                    (let ((fallback (%provider-first-model-id provider models-store)))
-                      (if (and fallback (pi-provider-has-model? provider fallback models-store))
-                        (values provider fallback)
-                        (%raise-model-provider-mismatch provider model-id)
-                      ) ;if
-                    ) ;let
-                  ) ;is-default-m?
-                  (else (%raise-model-provider-mismatch provider model-id))
+            (cond
+             ((not model-id)
+              (let ((first (%provider-first-model-id provider models-store)))
+                (cond (first (values provider first))
+                      (has-effective-p? (%raise-model-provider-mismatch provider ""))
+                      ;; 未配置时仍需启动交互界面，允许用户通过 /login 同步。
+                      (else (values provider ""))
+                ) ;cond
+              ) ;let
+             ) ;
+             ((pi-provider-has-model? provider model-id models-store)
+              (values provider model-id)
+             ) ;
+             ;; 同步目录只有未设置模型时才能选首项，不能替换失效的用户选择。
+             ((and is-default-m? (not (pi-provider-catalog? provider)))
+              (let ((fallback (%provider-first-model-id provider models-store)))
+                (if (and fallback (pi-provider-has-model? provider fallback models-store))
+                  (values provider fallback)
+                  (%raise-model-provider-mismatch provider model-id)
+                ) ;if
+              ) ;let
+             ) ;
+             (else (%raise-model-provider-mismatch provider model-id))
             ) ;cond
           ) ;let
         ) ;let-values
