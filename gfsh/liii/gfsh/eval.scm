@@ -193,7 +193,14 @@
                     (sh-stem-eval-with-opts (caddr args) opts)
                   ) ;if
                  ) ;
-                 ((sh-set) (sh-var-set! (car args) (cadr args)) 0)
+                 ;; 赋值值先展开（issue #242：FOO=$BAR 存 sh-ref 节点，
+                 ;; FOO=\$x 存字面字符串，统一经 sh-expand-arg 展开）。
+                 ((sh-set)
+                  (sh-var-set! (car args)
+                    (sh-expand-arg (cadr args) (lambda (c) (eval-cmd-for-output c sh-stem-eval)))
+                  ) ;sh-var-set!
+                  0
+                 ) ;
                  ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
                  ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
                  ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。

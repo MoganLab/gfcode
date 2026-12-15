@@ -15,7 +15,12 @@
 ;;
 
 (define-library (liii gfsh parser)
-  (import (scheme base) (scheme char) (liii string) (liii gfsh lexer))
+  (import (scheme base)
+    (scheme char)
+    (liii string)
+    (liii gfsh lexer)
+    (liii gfsh escape)
+  ) ;import
   (export bash->sh-stem)
   (begin
 
@@ -84,8 +89,29 @@
     (define (find-lit-end str start len)
       (let loop
         ((p start))
-        (if (or (>= p len) (char=? (string-ref str p) #\$)) p (loop (+ p 1)))
+        (if (or (>= p len)
+              (char=? (string-ref str p) #\$)
+              ;; 哨兵字符需单独走还原分支，不能被字面段吞掉
+              (sentinel-char? (string-ref str p))
+            ) ;or
+          p
+          (loop (+ p 1))
+        ) ;if
       ) ;let
+    ) ;define
+
+    ;; 哨兵后跟 ( 或 { 时，整个 $(...) / ${...} 文本都是字面量
+    ;; （\$(cmd) 不执行子 shell，issue #242），复用跳读函数定位结束。
+    (define (escaped-expansion-end str pos len)
+      (cond ((>= (+ pos 1) len) (+ pos 1))
+            ((char=? (string-ref str (+ pos 1)) #\()
+             (+ (find-subshell-paren str (+ pos 2) len) 1)
+            ) ;
+            ((char=? (string-ref str (+ pos 1)) #\{)
+             (+ (find-braced-expansion-end str (+ pos 2) len) 1)
+            ) ;
+            (else (+ pos 1))
+      ) ;cond
     ) ;define
 
     ;; bash 波浪号展开：仅在词首（pos=0）的 ~ 触发。
@@ -107,6 +133,12 @@
         (let loop
           ((pos 0) (acc '()))
           (cond ((>= pos len) (reverse acc))
+                ((sentinel-char? (string-ref str pos))
+                 ;; 转义产生的 $ / ~：还原为字面片段，不触发展开
+                 (let ((end-p (escaped-expansion-end str pos len)))
+                   (loop end-p (cons (restore-literal (substring str pos end-p)) acc))
+                 ) ;let
+                ) ;
                 ((tilde-prefix? str pos tilde?)
                  ;; ~ 展开成节点；~/rest 中的 /rest 仍走后续 lit 段拼接，
                  ;; 多段时由 parse-word-or-string 自然包成 sh-concat。
@@ -164,6 +196,30 @@
       (if (null? tok) #f (cadr tok))
     ) ;define
 
+    ;; 相邻字面串合并：转义哨兵还原出的 "$" 与后续 "TMP" 必须合为
+    ;; "$TMP"，否则展开层只展开节点、字面串原样保留，$ 会丢失。
+    (define (merge-lit-elems elems)
+      (let loop
+        ((rem elems) (acc '()))
+        (cond ((null? rem) (reverse acc))
+              ((and (string? (car rem)) (pair? acc) (string? (car acc)))
+               (loop (cdr rem) (cons (string-append (car acc) (car rem)) (cdr acc)))
+              ) ;
+              (else (loop (cdr rem) (cons (car rem) acc)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 元素列表→单参数节点：空→空串，单元素原样，多元素包 sh-concat。
+    (define (elems->arg elems)
+      (let ((merged (merge-lit-elems elems)))
+        (cond ((null? merged) "")
+              ((null? (cdr merged)) (car merged))
+              (else (cons 'sh-concat merged))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (parse-word-or-string tok)
       (let ((type (token-type tok)) (val (token-val tok)))
         (case type
@@ -173,22 +229,11 @@
          ((PROCSUB_IN) (list 'sh-proc-in (bash->sh-stem val)))
          ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
          ((WORD WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
-          (let ((elems (parse-word-elements val #t)))
-            (cond ((null? elems) "")
-                  ((null? (cdr elems)) (car elems))
-                  (else (cons 'sh-concat elems))
-            ) ;cond
-          ) ;let
+          (elems->arg (parse-word-elements val #t))
          ) ;
-         ((STRING)
-          (let ((elems (parse-word-elements val #f)))
-            (cond ((null? elems) "")
-                  ((null? (cdr elems)) (car elems))
-                  (else (cons 'sh-concat elems))
-            ) ;cond
-          ) ;let
-         ) ;
-         ((SQUOTE) val)
+         ((STRING) (elems->arg (parse-word-elements val #f)))
+         ;; 单引号内哨兵是原生控制字符，还原为字面量（issue #242）
+         ((SQUOTE) (restore-literal val))
          ;; 参数位的 BANG：`[ ! -z x ]`、`test ! -f y` 等中 `!` 是
          ;; test 的否定运算符而非命令否定，按字面量 "!" 处理。
          ((BANG) "!")
@@ -807,10 +852,38 @@
       ) ;if
     ) ;define
 
-    ;; 把 WORD 前缀赋值 token 与其后紧邻的 STRING/SQUOTE 合并为值：
-    ;; bash 中 MSG="hello world" 是一个词，lexer 却拆成 WORD("MSG=") +
-    ;; STRING("hello world")，不合并会把无 = 的值送进 build-assign 崩溃。
-    ;; 返回合并后的赋值字符串列表与剩余 tokens。
+    ;; 赋值前缀：bash 中 MSG="hello world" 是一个词，lexer 却拆成
+    ;; WORD("MSG=") + STRING("hello world")，按紧邻引号串合并为值。
+    ;; 值部分经 parse-word-elements 展开（issue #242：FOO=\$x 存字面
+    ;; "$x"，FOO=$BAR 仍展开），sh-set 的值允许是字符串或展开节点。
+    (define (assignment-value-elems head rest)
+      (let* ((quoted
+               (and (not (null? rest)) (memq (token-type (car rest)) '(STRING SQUOTE)))
+             ) ;quoted
+             (val-str
+               (if quoted
+                 (string-append (substring head 0 (- (string-length head) 1))
+                   (token-val (car rest))
+                 ) ;string-append
+                 (substring head (+ (string-index head #\=) 1) (string-length head))
+               ) ;if
+             ) ;val-str
+             (rest2 (if quoted (cdr rest) rest))
+            ) ;
+        ;; 双引号值抑制波浪号展开（与 parse-word-or-string 的 STRING 一致）
+        (values
+          (parse-word-elements val-str
+            (not
+              (and quoted (eq? (token-type (car rest)) 'STRING))
+            ) ;not
+          ) ;parse-word-elements
+          rest2
+        ) ;values
+      ) ;let*
+    ) ;define
+
+    ;; 把 WORD 前缀赋值 token 解析为 (var . value-arg)，value-arg 是
+    ;; 字符串或展开节点；返回赋值列表与剩余 tokens。
     (define (collect-assignments tokens)
       (let loop
         ((cur tokens) (acc '()))
@@ -819,33 +892,18 @@
             (eq? (token-type (car cur)) 'WORD)
             (assignment-str? (token-val (car cur)))
           ) ;and
-          (let* ((head (token-val (car cur)))
-                 (rest (cdr cur))
-                 (quoted
-                   (and (not (null? rest)) (memq (token-type (car rest)) '(STRING SQUOTE)))
-                 ) ;quoted
-                ) ;
-            (if quoted
-              (loop (cdr rest) (cons (string-append head (token-val (car rest))) acc))
-              (loop rest (cons head acc))
-            ) ;if
+          (let* ((head (token-val (car cur))) (var (substring head 0 (string-index head #\=))))
+            (let-values (((elems rest) (assignment-value-elems head (cdr cur))))
+              (loop rest (cons (cons var (elems->arg elems)) acc))
+            ) ;let-values
           ) ;let*
           (values (reverse acc) cur)
         ) ;if
       ) ;let
     ) ;define
 
-    (define (build-assign str)
-      (let ((eq-idx (string-index str #\=)))
-        (unless eq-idx
-          (error 'value-error "gfsh: 赋值缺少 '='" str)
-        ) ;unless
-        (let ((var (substring str 0 eq-idx))
-              (val (substring str (+ eq-idx 1) (string-length str)))
-             ) ;
-          (list 'sh-set var val)
-        ) ;let
-      ) ;let
+    (define (build-assign pair)
+      (list 'sh-set (car pair) (cdr pair))
     ) ;define
 
     (define (assigns->stem assigns)
@@ -855,11 +913,21 @@
       ) ;if
     ) ;define
 
+    ;; 前缀赋值的值可能是展开节点，env 节点同样携带节点（执行层
+    ;; 统一经 sh-expand-arg 展开后再拆 KEY=VAL）。
+    (define (assign->env-arg pair)
+      (let ((var (car pair)) (val (cdr pair)))
+        (if (string? val) (string-append var "=" val) (list 'sh-concat var "=" val))
+      ) ;let
+    ) ;define
+
     (define (build-assigns-or-env words)
       (let-values (((assigns rest) (collect-assignments words)))
         (if (null? rest)
           (assigns->stem assigns)
-          (cons 'env (append assigns (map parse-word-or-string rest)))
+          (cons 'env
+            (append (map assign->env-arg assigns) (map parse-word-or-string rest))
+          ) ;cons
         ) ;if
       ) ;let-values
     ) ;define

@@ -15,7 +15,7 @@
 ;;
 
 (define-library (liii gfsh lexer)
-  (import (scheme base) (scheme char))
+  (import (scheme base) (scheme char) (liii gfsh escape) (liii gfsh heredoc))
   (export tokenize-bash)
   (begin
 
@@ -28,75 +28,32 @@
       ) ;or
     ) ;define
 
-    (define (heredoc-find-eol text cur len)
+    ;; 配对括号跳读：从 pos 处的 '('/'<' 后起算，跳过嵌套括号，
+    ;; 返回匹配 ')' 之后的下标。词内 $() 未闭合时容错跳读到词尾；
+    ;; 进程替换 <(...) 未闭合则抛 value-error，避免静默吞掉后续命令。
+    (define (skip-parens text pos len unclosed)
       (let loop
-        ((end cur))
-        (if (or (= end len) (char=? (string-ref text end) #\newline))
-          end
-          (loop (+ end 1))
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (heredoc-read-body text p len marker)
-      (let loop
-        ((cur p) (acc '()))
-        (if (>= cur len)
-          (cons (apply string-append (reverse acc)) cur)
-          (let* ((end (heredoc-find-eol text cur len))
-                 (line (substring text cur end))
-                 (next-p (if (= end len) end (+ end 1)))
-                ) ;
-            (if (string=? line marker)
-              (cons (apply string-append (reverse acc)) next-p)
-              (loop next-p (cons (if (= end len) line (string-append line "\n")) acc))
-            ) ;if
-          ) ;let*
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (read-heredoc-content text pos marker)
-      (let ((len (string-length text)))
-        (let loop
-          ((p pos))
-          (cond ((>= p len) (cons "" p))
-                ((char=? (string-ref text p) #\newline)
-                 (heredoc-read-body text (+ p 1) len marker)
-                ) ;
-                (else (loop (+ p 1)))
-          ) ;cond
-        ) ;let
+        ((p (+ pos 2)) (depth 1))
+        (cond ((>= p len) (unclosed p))
+              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
+              ((char=? (string-ref text p) #\))
+               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
+              ) ;
+              (else (loop (+ p 1) depth))
+        ) ;cond
       ) ;let
     ) ;define
 
     (define (skip-subshell-in-word text pos len)
-      (let loop
-        ((p (+ pos 2)) (depth 1))
-        (cond ((>= p len) p)
-              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
-              ((char=? (string-ref text p) #\))
-               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
-              ) ;
-              (else (loop (+ p 1) depth))
-        ) ;cond
-      ) ;let
+      (skip-parens text pos len (lambda (p) p))
     ) ;define
 
-    ;; 进程替换 <(...) 的右括号定位：从 '<' 后的 '(' 起算，
-    ;; 跳过配对括号（含嵌套 <(<(...)>)），返回匹配 ')' 之后的下标。
-    ;; 未闭合则抛 value-error，避免静默吞掉后续命令。
     (define (skip-procsub-paren text pos len)
-      (let loop
-        ((p (+ pos 2)) (depth 1))
-        (cond ((>= p len) (error 'value-error "gfsh: 未闭合的进程替换 '<('"))
-              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
-              ((char=? (string-ref text p) #\))
-               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
-              ) ;
-              (else (loop (+ p 1) depth))
-        ) ;cond
-      ) ;let
+      (skip-parens text
+        pos
+        len
+        (lambda (p) (error 'value-error "gfsh: 未闭合的进程替换 '<('"))
+      ) ;skip-parens
     ) ;define
 
     (define (skip-braced-expansion-in-word text pos len)
@@ -109,27 +66,24 @@
       ) ;let
     ) ;define
 
+    (define keywords
+      '(("if" . IF)
+        ("then" . THEN)
+        ("elif" . ELIF)
+        ("else" . ELSE)
+        ("fi" . FI)
+        ("for" . FOR)
+        ("while" . WHILE)
+        ("in" . IN)
+        ("do" . DO)
+        ("done" . DONE)
+        ("case" . CASE)
+        ("esac" . ESAC)
+        ("export" . EXPORT))
+    ) ;define
+
     (define (classify-word w escaped?)
-      (let ((kw
-              (and (not escaped?)
-                (assoc w
-                  '(("if" . IF)
-                    ("then" . THEN)
-                    ("elif" . ELIF)
-                    ("else" . ELSE)
-                    ("fi" . FI)
-                    ("for" . FOR)
-                    ("while" . WHILE)
-                    ("in" . IN)
-                    ("do" . DO)
-                    ("done" . DONE)
-                    ("case" . CASE)
-                    ("esac" . ESAC)
-                    ("export" . EXPORT))
-                ) ;assoc
-              ) ;and
-            ) ;kw
-           ) ;
+      (let ((kw (and (not escaped?) (assoc w keywords))))
         (if kw (list (cdr kw) w) (list 'WORD w))
       ) ;let
     ) ;define
@@ -141,6 +95,21 @@
       (memv c '(#\$ #\` #\" #\\ #\newline))
     ) ;define
 
+    ;; \$(cmd) / \${x}：哨兵 + 展开原文整体合入词（issue #242），
+    ;; 不在 ( / { 处断词；未闭合时跳读到词尾，与裸 $() 容错一致。
+    (define (escape-dollar-piece text p len)
+      (let* ((next (and (< (+ p 2) len) (string-ref text (+ p 2))))
+             (skip (cond ((eqv? next #\() skip-subshell-in-word)
+                         ((eqv? next #\{) skip-braced-expansion-in-word)
+                         (else #f)
+                   ) ;cond
+             ) ;skip
+             (end-p (if skip (skip text (+ p 1) len) (+ p 2)))
+            ) ;
+        (cons (string-append escaped-dollar (substring text (+ p 2) end-p)) end-p)
+      ) ;let*
+    ) ;define
+
     (define (read-double-quote text pos len)
       (let loop
         ((p (+ pos 1)) (acc '()))
@@ -149,14 +118,13 @@
                  (< (+ p 1) len)
                  (double-quote-escapable? (string-ref text (+ p 1)))
                ) ;and
-               (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc))
+               ;; 双引号内 \$ 同样以哨兵保留转义信息（issue #242）
+               (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc))
               ) ;
               ((char=? (string-ref text p) #\")
                (values (list 'STRING (apply string-append (reverse acc))) (+ p 1))
               ) ;
-              (else
-                (loop (+ p 1) (cons (string (string-ref text p)) acc))
-              ) ;else
+              (else (loop (+ p 1) (cons (raw-control-piece text p) acc)))
         ) ;cond
       ) ;let
     ) ;define
@@ -183,8 +151,12 @@
 
     ;; 词中的 { / } 是普通字面字符（bash 不对非 $ 引导的花括号做配对，
     ;; 如 git 的 @{u}、HEAD@{1}）；词首 { 的分组判定由 scan-token 负责。
+    ;; 例外：紧跟 $ 后的 { 属于 ${...} 展开文本，留在词内交跳读分支。
     (define (brace-in-word? text p pos)
-      (and (> p pos) (memv (string-ref text p) '(#\{ #\})))
+      (and (> p pos)
+        (memv (string-ref text p) '(#\{ #\}))
+        (not (char=? (string-ref text (- p 1)) #\$))
+      ) ;and
     ) ;define
 
     (define (line-continuation-end text p len)
@@ -222,26 +194,33 @@
                      ((char=? (string-ref text (+ p 1)) #\newline)
                       (loop (line-continuation-end text p len) acc escaped?)
                      ) ;
+                     ;; \$ 需哨兵保护；\$(cmd)、\${x} 的展开文本整体
+                     ;; 留在词内（issue #242）。
+                     ((char=? (string-ref text (+ p 1)) #\$)
+                      (let ((piece (escape-dollar-piece text p len)))
+                        (loop (cdr piece) (cons (car piece) acc) #t)
+                      ) ;let
+                     ) ;
                      (else
-                       (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc) #t)
+                       (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc) #t)
                      ) ;else
                ) ;cond
               ) ;
+              ;; 词内 $() / ${} 整体跳读，不在 ( / { 处断词
               ((and (char=? (string-ref text p) #\$)
                  (< (+ p 1) len)
-                 (char=? (string-ref text (+ p 1)) #\()
+                 (memv (string-ref text (+ p 1)) '(#\( #\{))
                ) ;and
-               (let ((end-p (skip-subshell-in-word text p len)))
+               (let* ((skip
+                        (if (char=? (string-ref text (+ p 1)) #\()
+                          skip-subshell-in-word
+                          skip-braced-expansion-in-word
+                        ) ;if
+                      ) ;skip
+                      (end-p (skip text p len))
+                     ) ;
                  (loop end-p (cons (substring text p end-p) acc) escaped?)
-               ) ;let
-              ) ;
-              ((and (char=? (string-ref text p) #\$)
-                 (< (+ p 1) len)
-                 (char=? (string-ref text (+ p 1)) #\{)
-               ) ;and
-               (let ((end-p (skip-braced-expansion-in-word text p len)))
-                 (loop end-p (cons (substring text p end-p) acc) escaped?)
-               ) ;let
+               ) ;let*
               ) ;
               ((or (brace-in-word? text p pos)
                  ;; 词首 { 已由 scan-token 判定为非分组，按字面字符合入词中
@@ -250,9 +229,7 @@
                (loop (+ p 1) (cons (string (string-ref text p)) acc) escaped?)
               ) ;
               ((special-char? (string-ref text p)) (word-result acc escaped? p))
-              (else
-                (loop (+ p 1) (cons (string (string-ref text p)) acc) escaped?)
-              ) ;else
+              (else (loop (+ p 1) (cons (raw-control-piece text p) acc) escaped?))
         ) ;cond
       ) ;let
     ) ;define
@@ -286,33 +263,6 @@
           (values (list 'HEREDOC (string-append (cadr tok) "\n")) next-p)
         ) ;let-values
       ) ;let
-    ) ;define
-
-    (define (read-heredoc text pos len)
-      (let* ((p (+ pos 2))
-             (p2
-               (let skip-sp
-                 ((cur p))
-                 (if (and (< cur len) (char=? (string-ref text cur) #\space))
-                   (skip-sp (+ cur 1))
-                   cur
-                 ) ;if
-               ) ;let
-             ) ;p2
-             (p-end
-               (let find-marker
-                 ((cur p2))
-                 (if (or (>= cur len) (char-whitespace? (string-ref text cur)))
-                   cur
-                   (find-marker (+ cur 1))
-                 ) ;if
-               ) ;let
-             ) ;p-end
-             (marker (substring text p2 p-end))
-             (res (read-heredoc-content text p-end marker))
-            ) ;
-        (values (list 'HEREDOC (car res)) (cdr res))
-      ) ;let*
     ) ;define
 
     (define (skip-comment text pos len)
@@ -437,7 +387,7 @@
           (if (>= pos len)
             (reverse tokens)
             (let-values (((tok next-p) (scan-token text pos len)))
-              (if tok (loop next-p (cons tok tokens)) (loop next-p tokens))
+              (loop next-p (if tok (cons tok tokens) tokens))
             ) ;let-values
           ) ;if
         ) ;let

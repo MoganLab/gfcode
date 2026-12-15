@@ -52,6 +52,32 @@
       ) ;cond
     ) ;define
 
+    ;; 拼接片段里的字面串必须逐字符转义元字符（不能用双引号包裹：
+    ;; 引号边界会丢失，往返时 \$A-$B 的片段边界不可恢复，issue #242）。
+    ;; 非元字符原样保留，不抑制 glob（* ? 等）语义。
+    (define (escape-concat-literal str)
+      (let loop
+        ((i 0) (acc '()))
+        (if (= i (string-length str))
+          (apply string-append (reverse acc))
+          (let ((c (string-ref str i)))
+            (loop (+ i 1)
+              (cons
+                (if (or (char-whitespace? c)
+                      (memv c '(#\" #\' #\$ #\` #\\ #\; #\& #\| #\> #\< #\( #\)
+                                #\# #\~))
+                    ) ;or
+                  (string-append "\\" (string c))
+                  (string c)
+                ) ;if
+                acc
+              ) ;cons
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (format-arg-node node)
       (let ((op (car node)) (args (cdr node)))
         (case op
@@ -66,7 +92,7 @@
     ) ;define
 
     (define (format-concat-item item)
-      (cond ((string? item) item)
+      (cond ((string? item) (escape-concat-literal item))
             ((pair? item) (format-arg-node item))
             (else (error "unknown concat item" item))
       ) ;cond
@@ -89,17 +115,44 @@
 
     ;; 赋值值的安全引号：KEY=VAL 中 VAL 含元字符时只引值部分
     ;; （"KEY=a b" 整串加引号在 bash 中不是赋值）。
+    (define (quote-assignment-value val)
+      (if (needs-quote? val) (quote-bash-string val) val)
+    ) ;define
+
+    ;; 节点值已经 format-arg-string 安全引号化（sh-ref 等展开节点
+    ;; 保持裸形式），不得再套一层引号。
+    (define (format-assignment-val-node val)
+      (if (string? val) (quote-assignment-value val) (format-arg-string val))
+    ) ;define
+
     (define (format-assignment str)
       (let ((idx (string-index str #\=)))
         (if idx
-          (let ((val (substring str (+ idx 1) (string-length str))))
-            (string-append (substring str 0 (+ idx 1))
-              (if (needs-quote? val) (quote-bash-string val) val)
-            ) ;string-append
-          ) ;let
+          (string-append (substring str 0 (+ idx 1))
+            (quote-assignment-value (substring str (+ idx 1) (string-length str)))
+          ) ;string-append
           (format-arg-string str)
         ) ;if
       ) ;let
+    ) ;define
+
+    ;; env 前缀赋值的值可能是展开节点（(sh-concat "FOO=" (sh-ref ...))），
+    ;; 值部分按参数节点格式化后再按赋值规则引号（issue #242）。
+    (define (format-env-assign-node node)
+      (string-append (cadr node) "=" (format-assignment-val-node (caddr node)))
+    ) ;define
+
+    (define (env-assign-node? x)
+      (and (pair? x)
+        (eq? (car x) 'sh-concat)
+        (= (length x) 3)
+        (string? (cadr x))
+        (let ((s (cadr x)))
+          (and (> (string-length s) 1)
+            (char=? (string-ref s (- (string-length s) 1)) #\=)
+          ) ;and
+        ) ;let
+      ) ;and
     ) ;define
 
     ;; env 前缀赋值按赋值规则引号，命令及参数按普通参数格式化。
@@ -109,10 +162,13 @@
         (if (null? rem)
           (string-join (reverse acc) " ")
           (let ((x (car rem)))
-            (if (and (string? x) (string-index x #\=))
+            (cond
+             ((and (string? x) (string-index x #\=))
               (loop (cdr rem) (cons (format-assignment x) acc))
-              (string-join (append (reverse acc) (map format-arg-string rem)) " ")
-            ) ;if
+             ) ;
+             ((env-assign-node? x) (loop (cdr rem) (cons (format-env-assign-node x) acc)))
+             (else (string-join (append (reverse acc) (map format-arg-string rem)) " "))
+            ) ;cond
           ) ;let
         ) ;if
       ) ;let
@@ -274,8 +330,12 @@
           ) ;let
          ) ;
          ((sh-set)
+          ;; 值允许是字符串或展开节点（issue #242：FOO=$BAR 存 sh-ref，
+          ;; FOO=\$x 存字面 "$x"），统一经 format-arg-string 安全格式化。
           (string-append "export "
-            (format-assignment (string-append (car args) "=" (cadr args)))
+            (car args)
+            "="
+            (format-assignment-val-node (cadr args))
           ) ;string-append
          ) ;
          ((sh-for)
