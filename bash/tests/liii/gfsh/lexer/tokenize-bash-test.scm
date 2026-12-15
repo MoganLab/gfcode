@@ -44,6 +44,45 @@
 (check (tokenize-bash "echo \"a\\\\b\"") => '((WORD "echo") (STRING "a\\b")))
 (check (tokenize-bash "echo \"a\\\"b\"") => '((WORD "echo") (STRING "a\"b")))
 
+;; 无引号反斜杠转义：吃掉 \ 保留下一字符为字面量。
+;; find -exec 的 \; 终结符成普通 WORD ";"，不再是命令分隔符，
+;; 后续参数（如 -print）不会被拆成新命令
+(check (tokenize-bash "find . -name x -exec rm {} \\;")
+  =>
+  '((WORD "find")
+    (WORD ".")
+    (WORD "-name")
+    (WORD "x")
+    (WORD "-exec")
+    (WORD "rm")
+    (WORD "{}")
+    (WORD ";"))
+) ;check
+(check (tokenize-bash "find . -exec echo {} \\; -print")
+  =>
+  '((WORD "find")
+    (WORD ".")
+    (WORD "-exec")
+    (WORD "echo")
+    (WORD "{}")
+    (WORD ";")
+    (WORD "-print"))
+) ;check
+;; \{\} 剥离反斜杠后是普通词 "{}"（find 占位符）
+(check (tokenize-bash "echo \\{\\}") => '((WORD "echo") (WORD "{}")))
+;; 转义元字符并入词中：a\;b → 词 "a;b"，\$ 抑制变量展开，
+;; \ 空格是转义空白（词 "x y"）
+(check (tokenize-bash "echo a\\;b") => '((WORD "echo") (WORD "a;b")))
+(check (tokenize-bash "echo \\$HOME") => '((WORD "echo") (WORD "$HOME")))
+(check (tokenize-bash "echo x\\ y") => '((WORD "echo") (WORD "x y")))
+(check (tokenize-bash "echo a\\|b") => '((WORD "echo") (WORD "a|b")))
+;; 反斜杠+换行是续行符：拼接下一行（不引入分词）
+(check (tokenize-bash "echo a\\\nb") => '((WORD "echo") (WORD "ab")))
+;; 词尾悬空反斜杠：吃掉后正常结束，不产出空词
+(check (tokenize-bash "echo a\\") => '((WORD "echo") (WORD "a")))
+;; 含转义的词不做保留字分类：\if 是普通命令名而非 IF 关键字
+(check (tokenize-bash "\\if x") => '((WORD "if") (WORD "x")))
+
 ;; 运算符与重定向
 (check (tokenize-bash "A && B || C | D")
   =>

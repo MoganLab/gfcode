@@ -22,7 +22,6 @@
 (check-set-mode! 'report-failed)
 
 ;; find -exec 的 {} 占位符：作为普通参数原样保留，不报解析错误
-;; 终止符用单引号 ';' 包住（gfsh 词法不处理未加引号的 \; 转义）
 (check (bash->sh-stem "find . -name '*.tmp' -exec rm {} ';'")
   =>
   '(find "." "-name" "*.tmp" "-exec" "rm" "{}" ";")
@@ -40,5 +39,21 @@
 (check (bash->sh-stem "echo {a,b}") => '(echo "{a,b}"))
 ;; {} 在命令名位置同样是字面词，不构成分组
 (check (bash->sh-stem "{} arg") => '({} "arg"))
+
+;; 未加引号的 \; 终结符：词法剥离反斜杠后是字面参数 ";"，
+;; 不再是命令分隔符，-print 等后续参数不会被拆成新命令
+(check (bash->sh-stem "find . -name '*.tmp' -exec rm {} \\;")
+  =>
+  '(find "." "-name" "*.tmp" "-exec" "rm" "{}" ";")
+) ;check
+(check (bash->sh-stem "find . -exec echo {} \\; -print")
+  =>
+  '(find "." "-exec" "echo" "{}" ";" "-print")
+) ;check
+;; \{\} 转义剥离后同样是 find 占位符 "{}"
+(check (bash->sh-stem "find . -exec echo \\{\\} \\;")
+  =>
+  '(find "." "-exec" "echo" "{}" ";")
+) ;check
 
 (check-report)

@@ -109,8 +109,10 @@
       ) ;let
     ) ;define
 
-    (define (classify-word w)
-      (let ((kw (assoc w
+    (define (classify-word w escaped?)
+      (let ((kw
+              (and (not escaped?)
+                (assoc w
                   '(("if" . IF)
                     ("then" . THEN)
                     ("elif" . ELIF)
@@ -125,6 +127,7 @@
                     ("esac" . ESAC)
                     ("export" . EXPORT))
                 ) ;assoc
+              ) ;and
             ) ;kw
            ) ;
         (if kw (list (cdr kw) w) (list 'WORD w))
@@ -178,13 +181,20 @@
       (read-delimited text pos len #\` 'BACKTICK "unterminated backtick")
     ) ;define
 
-    ;; 词中的 { / } 是普通字面字符，与 bash 一致：bash 中非 $ 引导的
-    ;; { } 不做配对、不构成命令分组（如 git 的 @{u}、HEAD@{1}、a}b}c 均原样
-    ;; 保留）。只有词首的 { 才由 scan-token 识别为命令分组 LBRACE，词首
-    ;; 的 } 识别为分组结束 RBRACE；命令分组的 { 总出现在词首且后跟空白，
-    ;; 故此处对词中花括号原样纳入 word 不影响分组识别。
+    ;; 词中的 { / } 是普通字面字符（bash 不对非 $ 引导的花括号做配对，
+    ;; 如 git 的 @{u}、HEAD@{1}）；词首 { 的分组判定由 scan-token 负责。
     (define (brace-in-word? text p pos)
       (and (> p pos) (memv (string-ref text p) '(#\{ #\})))
+    ) ;define
+
+    (define (line-continuation-end text p len)
+      (let loop
+        ((cur (+ p 1)))
+        (if (and (< cur len) (char-whitespace? (string-ref text cur)))
+          (loop (+ cur 1))
+          cur
+        ) ;if
+      ) ;let
     ) ;define
 
     ;; bash 的 { 是保留字而非元字符：仅在词首且后跟空白/分隔符
@@ -199,34 +209,50 @@
       ) ;or
     ) ;define
 
+    (define (word-result acc escaped? p)
+      (values (classify-word (apply string-append (reverse acc)) escaped?) p)
+    ) ;define
+
     (define (read-word text pos len)
       (let loop
-        ((p pos))
-        (cond
-         ((>= p len) (values (classify-word (substring text pos p)) p))
-         ((and (char=? (string-ref text p) #\$)
-            (< (+ p 1) len)
-            (char=? (string-ref text (+ p 1)) #\()
-          ) ;and
-          (loop (skip-subshell-in-word text p len))
-         ) ;
-         ((and (char=? (string-ref text p) #\$)
-            (< (+ p 1) len)
-            (char=? (string-ref text (+ p 1)) #\{)
-          ) ;and
-          (loop (skip-braced-expansion-in-word text p len))
-         ) ;
-         ((or (brace-in-word? text p pos)
-            ;; 词首 { 已由 scan-token 判定为非分组，此处作为字面字符合入词中，
-            ;; 否则会在 p = pos 处因 special-char? 产出空词并陷入死循环。
-            (and (= p pos) (char=? (string-ref text p) #\{))
-          ) ;or
-          (loop (+ p 1))
-         ) ;
-         ((special-char? (string-ref text p))
-          (values (classify-word (substring text pos p)) p)
-         ) ;
-         (else (loop (+ p 1)))
+        ((p pos) (acc '()) (escaped? #f))
+        (cond ((>= p len) (word-result acc escaped? p))
+              ((char=? (string-ref text p) #\\)
+               (cond ((>= (+ p 1) len) (word-result acc escaped? len))
+                     ((char=? (string-ref text (+ p 1)) #\newline)
+                      (loop (line-continuation-end text p len) acc escaped?)
+                     ) ;
+                     (else
+                       (loop (+ p 2) (cons (string (string-ref text (+ p 1))) acc) #t)
+                     ) ;else
+               ) ;cond
+              ) ;
+              ((and (char=? (string-ref text p) #\$)
+                 (< (+ p 1) len)
+                 (char=? (string-ref text (+ p 1)) #\()
+               ) ;and
+               (let ((end-p (skip-subshell-in-word text p len)))
+                 (loop end-p (cons (substring text p end-p) acc) escaped?)
+               ) ;let
+              ) ;
+              ((and (char=? (string-ref text p) #\$)
+                 (< (+ p 1) len)
+                 (char=? (string-ref text (+ p 1)) #\{)
+               ) ;and
+               (let ((end-p (skip-braced-expansion-in-word text p len)))
+                 (loop end-p (cons (substring text p end-p) acc) escaped?)
+               ) ;let
+              ) ;
+              ((or (brace-in-word? text p pos)
+                 ;; 词首 { 已由 scan-token 判定为非分组，按字面字符合入词中
+                 (and (= p pos) (char=? (string-ref text p) #\{))
+               ) ;or
+               (loop (+ p 1) (cons (string (string-ref text p)) acc) escaped?)
+              ) ;
+              ((special-char? (string-ref text p)) (word-result acc escaped? p))
+              (else
+                (loop (+ p 1) (cons (string (string-ref text p)) acc) escaped?)
+              ) ;else
         ) ;cond
       ) ;let
     ) ;define
