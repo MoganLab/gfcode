@@ -367,9 +367,24 @@
       ) ;if
     ) ;define
 
+    ;; 分支体必须是非空命令列表（issue #237，与 bash 一致）：
+    ;; then/else 后直接跟 ; 或块终止符是语法错误，不得静默当空操作。
+    ;; then/else 后紧跟换行合法（多行写法），仅 ; 与块边界非法。
+    (define (branch-body-start? type)
+      (or (eq? type 'SEMI) (block-terminator? type))
+    ) ;define
+
+    (define (check-branch-start toks keyword)
+      (when
+        (or (null? toks) (branch-body-start? (token-type (car toks))))
+        (error (string-append "expected command list after '" keyword "'"))
+      ) ;when
+    ) ;define
+
     (define (parse-if-else cond-ast then-ast toks)
       (cond
        ((and (not (null? toks)) (eq? (token-type (car toks)) 'ELSE))
+        (check-branch-start (cdr toks) "else")
         (let-values (((else-ast t5) (parse-seq (cdr toks))))
           (let ((t6 (skip-semi t5)))
             (unless
@@ -401,6 +416,7 @@
             (and (not (null? t2)) (eq? (token-type (car t2)) 'THEN))
             (error "expected 'then' after if condition" t2)
           ) ;unless
+          (check-branch-start (cdr t2) "then")
           (let-values (((then-ast t3) (parse-seq (cdr t2))))
             (parse-if-else cond-ast then-ast (skip-semi t3))
           ) ;let-values

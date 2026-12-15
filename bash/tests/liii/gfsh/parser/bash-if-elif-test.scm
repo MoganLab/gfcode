@@ -57,4 +57,40 @@
 (check (bash->sh-stem "[ \"a\" != \"b\" ]") => '([ "a" "!=" "b" "]"))
 (check (bash->sh-stem "test \"$x\" != 'y'") => '(test (sh-ref "x") "!=" "y"))
 
+;; 空分支体是语法错误（issue #237，与 bash 一致）：then/else 后
+;; 直接跟 ; 或块终止符必须报错，不得静默解析为空操作。
+(define (parse-error-message text)
+  (guard
+    (e (#t (if (error-object? e) (error-object-message e) e)))
+    (bash->sh-stem text)
+    #f
+  ) ;guard
+) ;define
+
+(check (parse-error-message "if true; then echo ok; else; fi")
+  => "expected command list after 'else'"
+) ;check
+(check (parse-error-message "if false; then echo a; else ; fi")
+  => "expected command list after 'else'"
+) ;check
+(check (parse-error-message "if true; then; fi")
+  => "expected command list after 'then'"
+) ;check
+(check (parse-error-message "if false; then echo a; elif true; then echo b; else; fi")
+  => "expected command list after 'else'"
+) ;check
+(check (parse-error-message "if false; then echo a; elif true; then; fi")
+  => "expected command list after 'then'"
+) ;check
+(check (parse-error-message "if true; then fi")
+  => "expected command list after 'then'"
+) ;check
+(check (parse-error-message "if true; then echo ok; else fi")
+  => "expected command list after 'else'"
+) ;check
+;; then/else 后紧跟换行的多行写法仍合法（bash 同样接受）
+(check (bash->sh-stem "if true; then\necho ok\nelse\necho no\nfi")
+  => '(sh-if (true) (echo "ok") (echo "no"))
+) ;check
+
 (check-report)
