@@ -16,7 +16,7 @@
 ;; ----
 ;; any?，匹配项的 cdr 值；若未匹配则返回 default-val。
 
-(import (scheme base) (liii check) (liii pi agent tools))
+(import (scheme base) (liii check) (liii pi agent tools-shared))
 
 (check-set-mode! 'report-failed)
 

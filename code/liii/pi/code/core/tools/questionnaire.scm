@@ -162,6 +162,8 @@
         execute
         "Ask the user"
         '()
+        ;; 交互式工具：所在批次整批串行，避免与其他工具并发抓占 UI
+        'sequential
       ) ;pi-tool-definition
     ) ;define
   ) ;begin

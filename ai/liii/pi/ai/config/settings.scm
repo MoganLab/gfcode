@@ -19,7 +19,8 @@
     pi-settings-http-proxy pi-settings-retry pi-settings-default-tools
     pi-settings-session-dir pi-settings-hide-thinking-block
     pi-settings-model-thinking-levels pi-settings-enable-skill-commands
-    pi-settings-model-thinking-level pi-settings->json json->pi-settings
+    pi-settings-tool-execution pi-settings-model-thinking-level
+    pi-settings->json json->pi-settings
   ) ;export
   (begin
 
@@ -34,6 +35,8 @@
         (hide-thinking-block #f)
         (model-thinking-levels '())
         (enable-skill-commands #t)
+        ;; 工具批次执行模式：parallel（默认）或 sequential
+        (tool-execution 'parallel)
       ) ;pi-settings
       pi-settings?
       (default-provider pi-settings-default-provider)
@@ -46,7 +49,18 @@
       (hide-thinking-block pi-settings-hide-thinking-block)
       (model-thinking-levels pi-settings-model-thinking-levels)
       (enable-skill-commands pi-settings-enable-skill-commands)
+      (tool-execution pi-settings-tool-execution)
     ) ;define*-record-type
+
+    ;; 工具批次执行模式：仅接受 'parallel / 'sequential（或对应字符串），
+    ;; 其他取值回退默认 'parallel，避免配置笔误静默改变执行语义
+    (define (pi-parse-tool-execution val)
+      (cond ((memq val '(parallel sequential)) val)
+            ((equal? val "sequential") 'sequential)
+            ((equal? val "parallel") 'parallel)
+            (else 'parallel)
+      ) ;cond
+    ) ;define
 
     (define (pi-settings->json s)
       (unless (pi-settings? s)
@@ -75,6 +89,10 @@
                   (if (pi-settings-enable-skill-commands s) 'true 'false)
                 ) ;cons
           ) ;list
+          (if (eq? (pi-settings-tool-execution s) 'sequential)
+            (list (cons "toolExecution" "sequential"))
+            '()
+          ) ;if
         ) ;append
       ) ;let
     ) ;define
@@ -127,6 +145,7 @@
                 (json-ref-boolean obj "hideThinkingBlock" #f)
                 (%parse-model-thinking-levels (json-ref obj "modelThinkingLevels"))
                 (json-ref-boolean obj "enableSkillCommands" #t)
+                (pi-parse-tool-execution (json-ref obj "toolExecution"))
               ) ;pi-settings
             ) ;let*
           ) ;if

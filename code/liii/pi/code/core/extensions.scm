@@ -61,6 +61,7 @@
     extension-tool-def-snippet
     extension-tool-def-guidelines
     extension-tool-def-default-active?
+    extension-tool-def-execution-mode
 
     ;; ExtensionFlagDef
     make-extension-flag-def

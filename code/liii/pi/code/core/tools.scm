@@ -34,10 +34,11 @@
     PI_DEFAULT_MAX_BYTES PI_GREP_MAX_LINE_LENGTH pi-tool-definition
     pi-tool-definition? pi-tool-definition-name pi-tool-definition-description
     pi-tool-definition-parameters pi-tool-definition-execute
-    pi-tool-definition-snippet pi-tool-definition-guidelines pi-tool-result
-    pi-tool-result? pi-tool-result-content pi-tool-result-is-error
-    pi-tool-result-isError pi-trunc-result pi-trunc-result?
-    pi-trunc-result-content pi-trunc-result-truncated pi-trunc-result-truncated?
+    pi-tool-definition-snippet pi-tool-definition-guidelines
+    pi-tool-definition-execution-mode pi-tool-result pi-tool-result?
+    pi-tool-result-content pi-tool-result-is-error pi-tool-result-isError
+    pi-trunc-result pi-trunc-result? pi-trunc-result-content
+    pi-trunc-result-truncated pi-trunc-result-truncated?
     pi-trunc-result-truncated-by pi-trunc-result-total-lines
     pi-trunc-result-total-bytes pi-trunc-result-output-lines
     pi-trunc-result-output-bytes pi-trunc-result-first-line-exceeds-limit?
@@ -191,6 +192,7 @@
                (extension-tool-def-execute ext-tool)
                (extension-tool-def-snippet ext-tool)
                (extension-tool-def-guidelines ext-tool)
+               (extension-tool-def-execution-mode ext-tool)
              ) ;pi-tool-definition
             ) ;
             (else #f)

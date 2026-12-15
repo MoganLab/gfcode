@@ -25,6 +25,8 @@
         (cli-proxy #f)
         (proxy-url #f)
         (tools '())
+        ;; 工具批次执行模式：parallel（默认）或 sequential
+        (tool-execution 'parallel)
         (tool-resolver #f)
         (execute-tool-call #f)
         (emit-extension-event #f)
@@ -53,6 +55,7 @@
       (cli-proxy %pi-config-cli-proxy %set-pi-config-cli-proxy!)
       (proxy-url %pi-config-proxy-url %set-pi-config-proxy-url!)
       (tools %pi-config-tools %set-pi-config-tools!)
+      (tool-execution %pi-config-tool-execution %set-pi-config-tool-execution!)
       (tool-resolver %pi-config-tool-resolver %set-pi-config-tool-resolver!)
       (execute-tool-call %pi-config-execute-tool-call
         %set-pi-config-execute-tool-call!
@@ -80,6 +83,7 @@
         (%pi-config-cli-proxy cfg)
         (%pi-config-proxy-url cfg)
         (%pi-config-tools cfg)
+        (%pi-config-tool-execution cfg)
         (%pi-config-tool-resolver cfg)
         (%pi-config-execute-tool-call cfg)
         (%pi-config-emit-extension-event cfg)
@@ -105,6 +109,7 @@
        ((cli-proxy) (%pi-config-cli-proxy cfg))
        ((proxy-url) (%pi-config-proxy-url cfg))
        ((tools) (%pi-config-tools cfg))
+       ((tool-execution) (%pi-config-tool-execution cfg))
        ((tool-resolver) (%pi-config-tool-resolver cfg))
        ((execute-tool-call) (%pi-config-execute-tool-call cfg))
        ((emit-extension-event) (%pi-config-emit-extension-event cfg))
@@ -135,6 +140,7 @@
          ((cli-proxy) (%set-pi-config-cli-proxy! copy val))
          ((proxy-url) (%set-pi-config-proxy-url! copy val))
          ((tools) (%set-pi-config-tools! copy val))
+         ((tool-execution) (%set-pi-config-tool-execution! copy val))
          ((tool-resolver) (%set-pi-config-tool-resolver! copy val))
          ((execute-tool-call) (%set-pi-config-execute-tool-call! copy val))
          ((emit-extension-event) (%set-pi-config-emit-extension-event! copy val))

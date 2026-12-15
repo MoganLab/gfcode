@@ -1,0 +1,113 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+;; 工具调用批次分发共享的小工具：字段提取与结果文本/块抽取，
+;; 供 (liii pi agent tools) 与 (liii pi agent tools-exec) 共用。
+(define-library (liii pi agent tools-shared)
+  (import (scheme base)
+    (liii json)
+    (liii string)
+    (liii list)
+    (liii pi ai message)
+    (liii pi ai tools result)
+    (liii pi agent tools-compat)
+  ) ;import
+  (export pi-agent-assoc-val pi-first-block-from-content
+    pi-extract-tool-result-text pi-make-tool-result-msg %tool-call-fields
+    %extract-tool-result-content-blocks extract-assistant-text
+  ) ;export
+  (begin
+
+    (define (pi-agent-assoc-val key alt-key obj default-val)
+      (let ((pair (or (assoc key obj) (assoc alt-key obj))))
+        (if (pair? pair) (cdr pair) default-val)
+      ) ;let
+    ) ;define
+
+    (define (pi-first-block-from-content c)
+      (cond
+       ((and (vector? c) (> (vector-length c) 0)) (vector-ref c 0))
+       ((and (pair? c) (or (pair? (car c)) (pi-block? (car c)))) (car c))
+       (else '())
+      ) ;cond
+    ) ;define
+
+    (define (pi-extract-tool-result-text res)
+      (let* ((c (cond ((pi-tool-result? res) (pi-tool-result-content res))
+                      ((pi-tool-result-message? res) (pi-tool-result-message-content res))
+                      ((pair? res) (pi-agent-assoc-val 'content "content" res #()))
+                      (else #())
+                ) ;cond
+             ) ;c
+             (first-blk (pi-first-block-from-content c))
+             (blk (%maybe-json-block first-blk))
+            ) ;
+        (if (pi-text-block? blk)
+          (pi-text-block-text blk)
+          (pi-agent-assoc-val 'text "text" first-blk "")
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (%extract-tool-result-content-blocks res)
+      (%to-block-list (cond ((pi-tool-result? res) (pi-tool-result-content res))
+                            ((pair? res) (pi-agent-assoc-val 'content "content" res #()))
+                            (else res)
+                      ) ;cond
+      ) ;%to-block-list
+    ) ;define
+
+    (define* (pi-make-tool-result-msg id name content is-err (details #f))
+      (pi-tool-result-message id
+        name
+        (if
+          (and (pair? content)
+            (not (pi-block? (car content)))
+            (not (pair? (car content)))
+          ) ;and
+          (list (%maybe-json-block content))
+          (%to-block-list content)
+        ) ;if
+        is-err
+        :details details
+      ) ;pi-tool-result-message
+    ) ;define*
+
+    (define (%collect-text-blocks blks)
+      (map pi-text-block-text (filter pi-text-block? (%to-block-list blks)))
+    ) ;define
+
+    (define (extract-assistant-text msg)
+      (let ((m (%maybe-json-msg msg)))
+        (string-join
+          (%collect-text-blocks (cond ((pi-assistant-message? m) (pi-assistant-message-content m))
+                                      ((pi-user-message? m) (pi-user-message-content m))
+                                      ((pi-tool-result-message? m) (pi-tool-result-message-content m))
+                                      (else (pi-agent-assoc-val 'content "content" m '()))
+                                ) ;cond
+          ) ;%collect-text-blocks
+          "\n"
+        ) ;string-join
+      ) ;let
+    ) ;define
+
+    (define (%tool-call-fields call)
+      (let ((c (%maybe-json-block call)))
+        (if (pi-tool-call-block? c)
+          (values (pi-tool-call-block-id c)
+            (pi-tool-call-block-name c)
+            (pi-tool-call-block-arguments c)
+          ) ;values
+          (values (pi-agent-assoc-val 'id "id" call "")
+            (pi-agent-assoc-val 'name "name" call "")
+            (pi-agent-assoc-val 'arguments "arguments" call '())
+          ) ;values
+        ) ;if
+      ) ;let
+    ) ;define
+
+  ) ;begin
+) ;define-library

@@ -13,7 +13,7 @@
 ;; ----
 ;; string?，提取出的结果文本，若无内容或格式不匹配则返回 ""。
 
-(import (scheme base) (liii check) (liii pi agent tools))
+(import (scheme base) (liii check) (liii pi agent tools-shared))
 
 (check-set-mode! 'report-failed)
 
