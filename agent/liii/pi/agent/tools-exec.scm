@@ -12,6 +12,7 @@
     (scheme time)
     (liii pi ai abort)
     (liii pi ai config runtime)
+    (liii pi ai message)
     (liii pi ai tools result)
     (liii pi agent tools-shared)
   ) ;import
@@ -137,17 +138,21 @@
     (define (%settle-executed entry outcome emit reg-emit id name)
       (let* ((raw-res (car outcome))
              (args (%entry-ref entry 'args))
-             (is-err? (if (pi-tool-result? raw-res)
-                        (pi-tool-result-is-error raw-res)
-                        (pi-agent-assoc-val 'isError "isError" raw-res #f)
-                      ) ;if
+             (is-err? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
+                            ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))
+                            (else (pi-agent-assoc-val 'isError "isError" raw-res #f))
+                      ) ;cond
              ) ;is-err?
-             (tool-msg (pi-make-tool-result-msg id
-                         name
-                         (%extract-tool-result-content-blocks raw-res)
-                         is-err?
-                         (and (pair? raw-res) (pi-agent-assoc-val 'details "details" raw-res #f))
-                       ) ;pi-make-tool-result-msg
+             (tool-msg
+               (pi-make-tool-result-msg id
+                 name
+                 (%extract-tool-result-content-blocks raw-res)
+                 is-err?
+                 (cond ((pi-tool-result-message? raw-res) (pi-tool-result-message-details raw-res))
+                       ((pair? raw-res) (pi-agent-assoc-val 'details "details" raw-res #f))
+                       (else #f)
+                 ) ;cond
+               ) ;pi-make-tool-result-msg
              ) ;tool-msg
             ) ;
         (when reg-emit

@@ -54,6 +54,7 @@
 
     (define (%extract-tool-result-content-blocks res)
       (%to-block-list (cond ((pi-tool-result? res) (pi-tool-result-content res))
+                            ((pi-tool-result-message? res) (pi-tool-result-message-content res))
                             ((pair? res) (pi-agent-assoc-val 'content "content" res #()))
                             (else res)
                       ) ;cond
