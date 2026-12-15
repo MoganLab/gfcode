@@ -68,6 +68,10 @@
 ;;    cmd-sym 为符号 [，末尾 ] 作为普通参数）
 (check (run-stem (bash->sh-stem "[ 1 = 1 ]")) => (cons 0 ""))
 (check (run-stem (bash->sh-stem "[ 1 = 2 ]")) => (cons 1 ""))
+;; issue #236：带引号的 != 右操作数不得与运算符粘连成 "!=b"
+(check (run-stem (bash->sh-stem "[ \"a\" != \"b\" ]")) => (cons 0 ""))
+(check (run-stem (bash->sh-stem "[ \"a\" != \"a\" ]")) => (cons 1 ""))
+(check (run-stem (bash->sh-stem "test \"a\" != \"b\"")) => (cons 0 ""))
 
 ;; 4. 缺尾 "]"：对齐 bash，stderr 报 `[: missing `]'`，退出码 2
 (let ((res (run-stem-stderr '([ "1" "=" "1"))))

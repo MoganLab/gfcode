@@ -52,5 +52,9 @@
   '([ (sh-ref "animal") "=" "cat" "]")
 ) ;check
 (check (bash->sh-stem "test \"$x\" = 'a'") => '(test (sh-ref "x") "=" "a"))
+;; test 的裸 "!=" 运算符同样不得与紧邻引号串合并（issue #236：
+;; 误合并成 "!=b" 会使 test 报 extra argument 并以退出码 2 失败）
+(check (bash->sh-stem "[ \"a\" != \"b\" ]") => '([ "a" "!=" "b" "]"))
+(check (bash->sh-stem "test \"$x\" != 'y'") => '(test (sh-ref "x") "!=" "y"))
 
 (check-report)
