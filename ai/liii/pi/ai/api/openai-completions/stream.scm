@@ -263,6 +263,7 @@
                    (resp (%post-stream url req-json-str headers proxy-alist cb progress timeout eff-idle)
                    ) ;resp
                    (status (or (%resp-field resp 'status-code) 0))
+                   (body (%stream-error-body resp err-acc))
                   ) ;
               ;; 异常请求（非 200 / 空闲超时）连同原始响应落盘，便于事后排障
               (when
@@ -271,15 +272,13 @@
                   (or idle-timed-out? (not (= status 200)))
                 ) ;and
                 (pi-log-http-error! status
-                  (%stream-error-body resp err-acc)
+                  body
                   (list (cons 'provider provider)
                     (cons 'model (pi-cfg-ref config 'model-id))
                     (cons 'url (string-append "POST " url))
                     (cons 'attempt attempt)
                     (cons 'max-attempts provider-r)
-                    (cons 'retryable
-                      (openai-is-retriable-error? status (%stream-error-body resp err-acc) provider)
-                    ) ;cons
+                    (cons 'retryable (openai-is-retriable-error? status body provider))
                   ) ;list
                 ) ;pi-log-http-error!
               ) ;when
@@ -289,8 +288,7 @@
                      (%finalize-aborted-stream stream-state provider model-id)
                     ) ;
                     (idle-timed-out? (%make-idle-timeout-error eff-idle provider model-id))
-                    ((and (memv status '(401 403))
-                       (equal? provider "gfcode-go-cn")
+                    ((and (%member-status? provider status)
                        (or emitted?
                          (pair? (openai-stream-state-blocks stream-state))
                          (pair? (openai-stream-state-tools stream-state))
@@ -298,20 +296,13 @@
                      ) ;and
                      (%finalize-stream stream-state provider model-id)
                     ) ;
-                    ((%member-error config
-                       api-key
-                       status
-                       (%stream-error-body resp err-acc)
-                       model-id
-                       "openai-completions"
-                       openai-map-usage
+                    ((%member-error config api-key status body model-id
+                       "openai-completions" openai-map-usage
                      ) ;%member-error
                     ) ;
                     ;; 额度耗尽（5 小时/周额度）属于账户级限额，换 key 也无济于事，
                     ;; 直接给出可读提示，不再重试。
-                    ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)
-                       (not key-rotation?)
-                     ) ;and
+                    ((and (pi-usage-limit-error? status body provider) (not key-rotation?))
                      (%make-stream-error status resp err-acc provider model-id)
                     ) ;
                     ((and key-rotation? (not emitted?) (or (= status 429) (= status 403)))
@@ -322,7 +313,7 @@
                        ) ;if
                      ) ;let
                     ) ;
-                    ((openai-is-retriable-error? status (%stream-error-body resp err-acc) provider)
+                    ((openai-is-retriable-error? status body provider)
                      (if (<= attempt provider-r)
                        (let* ((ra-raw (pi-extract-retry-after resp))
                               (ra-sec (pi-parse-retry-after ra-raw))

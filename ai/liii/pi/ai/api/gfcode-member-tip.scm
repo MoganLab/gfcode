@@ -1,20 +1,23 @@
 (define-library (liii pi ai api gfcode-member-tip)
-  (export pi-gfcode-member-error-message %member-error)
+  (export pi-gfcode-member-error-message %member-error %member-status?)
   (import (scheme base)
-    (liii json)
-    (liii string)
+    (only (liii json) json-object? json-ref string->json)
+    (only (liii string) string-trim string-null?)
     (only (liii string-cursor) string-filter)
     (only (liii tui text-width core) strip-ansi)
-    (liii pi ai abort)
-    (liii pi ai auth oauth gfcode-go-cn)
-    (liii pi ai auth oauth store)
-    (liii pi ai config credential)
-    (liii pi ai config runtime)
-    (liii pi ai message)
-    (liii pi ai models remote http)
+    (only (liii pi ai abort) pi-aborted?)
+    (only (liii pi ai auth oauth gfcode-go-cn) %go-usable?)
+    (only (liii pi ai auth oauth store) pi-oauth-store-ref)
+    (only (liii pi ai config credential) pi-credential-access pi-credential-region)
+    (only (liii pi ai config runtime) pi-cfg-ref)
+    (only (liii pi ai message) pi-assistant-message)
+    (only (liii pi ai models remote http) %catalog-get)
   ) ;import
   (begin
     (define provider "gfcode-go-cn")
+    (define (%member-status? name status)
+      (and (memv status '(401 403)) (equal? name provider))
+    ) ;define
     (define fallback "该功能需开通会员后使用")
     (define (plain-char? c)
       (let ((n (char->integer c)))
@@ -103,8 +106,7 @@
     ) ;define
 
     (define* (pi-gfcode-member-error-message cfg access status body (get tip-get))
-      (and (memv status '(401 403))
-        (equal? (pi-cfg-ref cfg 'provider) provider)
+      (and (%member-status? (pi-cfg-ref cfg 'provider) status)
         (let ((result (classify body)))
           (cond ((string? result) result)
                 ((eq? result 'member) (or (fetch-text cfg access get) fallback))
@@ -117,8 +119,7 @@
 
     ;; 补取期间的取消也优先于原始请求的刷新或换 key。
     (define (%member-error cfg access status body model api map-usage)
-      (and (memv status '(401 403))
-        (equal? (pi-cfg-ref cfg 'provider) provider)
+      (and (%member-status? (pi-cfg-ref cfg 'provider) status)
         (let* ((text (and (not (pi-aborted?))
                        (pi-gfcode-member-error-message cfg access status body)
                      ) ;and

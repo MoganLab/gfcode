@@ -317,7 +317,7 @@
                        (%finalize-stream stream-state provider model-id)
                      ) ;if
                     ) ;
-                    ((and output? (memv status '(401 403)) (equal? provider "gfcode-go-cn"))
+                    ((and output? (%member-status? provider status))
                      (finish-responses-stream stream-state #f)
                      (%finalize-stream stream-state provider model-id)
                     ) ;
