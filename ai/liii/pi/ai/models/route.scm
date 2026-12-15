@@ -212,13 +212,15 @@
 
     (define (%model-unavailable-message provider model-id)
       (if (pi-provider-catalog? provider)
-        (string-append "Model \""
-          model-id
-          "\" is not available for provider \""
+        (string-append (if (equal? model-id "")
+                         "No model selected"
+                         (string-append "Model \"" model-id "\" is not available")
+                       ) ;if
+          " for provider \""
           provider
           "\". Use /login to configure "
           (%catalog-login-method provider)
-          " and select \"同步模型列表\"."
+          " and select \"同步模型列表\", or choose an available model with /model."
         ) ;string-append
         (string-append "Model \"" model-id "\" is not available for provider \""
           provider
@@ -333,14 +335,15 @@
              ((pi-provider-has-model? provider model-id models-store)
               (values provider model-id)
              ) ;
-             (is-default-m?
-               (let ((fallback (%provider-first-model-id provider models-store)))
-                 (if (and fallback (pi-provider-has-model? provider fallback models-store))
-                   (values provider fallback)
-                   (%raise-model-provider-mismatch provider model-id)
-                 ) ;if
-               ) ;let
-             ) ;is-default-m?
+             ;; 同步目录只有未设置模型时才能选首项，不能替换失效的用户选择。
+             ((and is-default-m? (not (pi-provider-catalog? provider)))
+              (let ((fallback (%provider-first-model-id provider models-store)))
+                (if (and fallback (pi-provider-has-model? provider fallback models-store))
+                  (values provider fallback)
+                  (%raise-model-provider-mismatch provider model-id)
+                ) ;if
+              ) ;let
+             ) ;
              (else (%raise-model-provider-mismatch provider model-id))
             ) ;cond
           ) ;let

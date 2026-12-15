@@ -65,6 +65,17 @@
       ) ;path-write-text
       (check (pi-cfg-ref (resolve dir '()) 'model-id) => id)
       (path-unlink file)
+      ;; 只给 provider 时也必须尊重用户配置，不能改投其他模型。
+      (path-write-text file "{\"id\":\"another\"}")
+      (path-write-text (path-join dir "models" (string-append p ".json"))
+        "{\"models\":[\"another\"]}"
+      ) ;path-write-text
+      (let ((msg (failure dir (list "--provider" p))))
+        (check-true (string-contains? msg id))
+        (check-true (string-contains? msg p))
+        (check-true (string-contains? msg "/login"))
+      ) ;let
+      (path-unlink file)
       (check (models) => '())
       (check (pi-user-provider-model-list dir p) => '())
       (check-false (pi-user-model-exists? dir p id))

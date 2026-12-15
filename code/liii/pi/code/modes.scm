@@ -50,6 +50,7 @@
         (if matched-local
          ((extension-flow-def-handler matched-local) parsed cfg mode initial-msg)
          (let ((cred-msg (pi-missing-credential-msg cfg)))
+           (%assert-request-model! cfg)
            (when cred-msg
              (error 'credential-error cred-msg)
            ) ;when

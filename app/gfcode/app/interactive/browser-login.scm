@@ -26,7 +26,7 @@
                     ) ;lambda
                     (lambda () (chan-closed? cancel))
                     :on-catalog
-                    (lambda (msg) (chan-send! events (list 'catalog_done dir msg)))
+                    (lambda (msg) (chan-send! events (list 'catalog_done dir msg "gfcode-go-cn")))
                   ) ;pi-browser-oauth-login
                 ) ;lambda
                 pi-browser-oauth-error-message

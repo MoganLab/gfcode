@@ -126,6 +126,18 @@
     (check-true (has-provider-model? models "deepseek"))
   ) ;let
 
+  (check (pi-app-model app) => "synced-model")
+  (check (list-ref (%pi-app-job-payload app "hello") 3) => "synced-model")
+  ;; 服务端下架当前模型后，即使还有其他候选也不静默切换。
+  (path-write-text (path-join (path tmp) "models" "deepseek" "synced.json")
+    "{\"id\":\"another\"}"
+  ) ;path-write-text
+  (chan-send! event-ch (list 'models_updated tmp "deepseek"))
+  (pi-app-poll-events! app)
+  (check (pi-app-model app) => "")
+  (check (list-ref (%pi-app-job-payload app "hello") 3) => "")
+  (check (cadr (chan-try-recv! (pi-app-request-selection-chan app) #f)) => "")
+
   ;; 清理临时目录
   (let ((auth-file (path-join (path tmp) "auth.json")))
     (when (path-exists? auth-file)

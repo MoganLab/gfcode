@@ -36,9 +36,15 @@
 
 (check-set-mode! 'report-failed)
 
+(define synced-model
+  '((provider . "deepseek")
+    (model-id . "fixture")
+    (models-store ("deepseek" ("models" (("id" . "fixture"))))))
+) ;define
+
 ;; 1. 缺失凭证时投递包含 /login 的 error 事件并结束当前轮次
 (let ((ev-ch (make-chan 4)))
-  (pi-tui-run-worker '() '((provider . "deepseek") (api-key . #f)) "test" ev-ch)
+  (pi-tui-run-worker '() (cons '(api-key . #f) synced-model) "test" ev-ch)
   (let ((ev1 (chan-try-recv! ev-ch #f)) (ev2 (chan-try-recv! ev-ch #f)))
     (check-true (pair? ev1))
     (check (car ev1) => 'error)
@@ -83,14 +89,32 @@
   ) ;pi-on!
   (dynamic-wind (lambda () #t)
     (lambda ()
-      (pi-tui-run-worker '((no-skills . #t) (no-auto-compact . #t))
+      ;; 空选择不调用请求函数，不影响下一轮有效选择。
+      (pi-tui-run-worker '()
         (list '(provider . "deepseek")
           '(api-key . "test")
-          '(tools)
-          (cons 'config-dir (path-temp-dir))
-          (cons 'registry reg)
+          '(model-id . "")
           (cons 'request-fn request)
         ) ;list
+        "empty"
+        events
+        file
+      ) ;pi-tui-run-worker
+      (check calls => 0)
+      (let ((ev (chan-try-recv! events #f)))
+        (check (car ev) => 'error)
+        (check-true (string-contains? (cadr ev) "/login"))
+      ) ;let
+      (check (settlements) => '((agent_settled #f)))
+      (pi-tui-run-worker '((no-skills . #t) (no-auto-compact . #t))
+        (append synced-model
+          (list '(api-key . "test")
+            '(tools)
+            (cons 'config-dir (path-temp-dir))
+            (cons 'registry reg)
+            (cons 'request-fn request)
+          ) ;list
+        ) ;append
         "start"
         events
         file

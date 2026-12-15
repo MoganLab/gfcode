@@ -303,7 +303,34 @@
             (check-true (not (string-contains? out "First prompt received")))
           ) ;let*
 
-          ;; 显式选择同步模型时发出 OpenAI 请求；空目录则要求登录同步。
+          ;; 已有凭据但目录为空，省略模型时在本地给出同步提示。
+          (let ((env (append test-env
+                       (list (cons "GF_PI_MODEL" "")
+                         (cons "PI_CODING_AGENT_DIR" %tmp-empty-dir)
+                         (cons "DEEPSEEK_API_KEY" "stub-empty")
+                         (cons "DEEPSEEK_BASE_URL" base-url)
+                       ) ;list
+                     ) ;append
+                ) ;env
+               ) ;
+            (for-each
+              (lambda (args)
+                (let* ((cmd (append (list GF_BIN "pi") args '("--no-session"
+                                                              "-p"
+                                                              "Hello")))
+                       (res (safe-exec cmd env 10000))
+                      ) ;
+                  (check (car res) => 1)
+                  (check-true (string-contains? (caddr res) "deepseek"))
+                  (check-true (string-contains? (caddr res) "/login"))
+                  (check-true (string-contains? (caddr res) "同步模型列表"))
+                ) ;let*
+              ) ;lambda
+              '(() ("--provider" "deepseek"))
+            ) ;for-each
+          ) ;let
+
+          ;; 显式选择同步模型时发出 OpenAI 请求。
           (let ((env (append test-env
                        (list (cons "GF_PI_MODEL" "")
                          (cons "PI_CODING_AGENT_DIR" %tmp-agent-dir)

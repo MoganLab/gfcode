@@ -20,6 +20,7 @@
     (liii tui)
     (liii pi agent queue)
     (liii pi ai models)
+    (only (liii pi ai providers registry) pi-provider-catalog?)
     (liii pi ai thinking)
     (liii pi code config)
     (liii pi code config settings)
@@ -232,7 +233,7 @@
     ) ;define
 
     ;; 重建思考能力后发布请求快照；提取为独立入口避免事件分发器超行数限制。
-    (define (pi-app-refresh-thinking! app models)
+    (define* (pi-app-refresh-thinking! app models (synced-provider #f))
       (let* ((provider (pi-app-provider app))
              (id (pi-app-model app))
              (current
@@ -243,13 +244,33 @@
                  models
                ) ;find
              ) ;current
+             (target (or synced-provider provider))
+             (initial
+               (and (equal? id "")
+                 (pi-provider-catalog? target)
+                 (find (lambda (m) (equal? target (%model-ref m 'provider))) models)
+               ) ;and
+             ) ;initial
+             (removed? (and (not current) (pi-provider-catalog? provider) (not (equal? id "")))
+             ) ;removed?
             ) ;
+        (when removed?
+          (container-add! (%pi-app-chat app)
+            (make-assistant-card (string-append provider "/" id
+                                   " is no longer available. Use /model to select a model or /login to sync."
+                                 ) ;string-append
+            ) ;make-assistant-card
+          ) ;container-add!
+        ) ;when
         (pi-app-apply-model-ui! app
-          (or current (list (cons 'provider provider) (cons 'id id)))
+          (or current
+            initial
+            (list (cons 'provider provider) (cons 'id (if removed? "" id)))
+          ) ;or
         ) ;pi-app-apply-model-ui!
         (pi-app-publish-request-selection! app)
       ) ;let*
-    ) ;define
+    ) ;define*
 
     ;; /model：无参数开选择器；精确引用直接切换；否则回退选择器并预填搜索词
     (define (pi-app-submit-model! app text)
