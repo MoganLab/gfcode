@@ -185,6 +185,27 @@
       ) ;let
     ) ;define
 
+    ;; (sh-case word ((sh-list pat ...) body) ...)：逐分支检查模式中的
+    ;; 动态词（如 $(...) 命令替换）与分支体命令；执行层不支持 case
+    ;; 是 gfsh 的职责，guard 仍需静态分析其中的命令。
+    (define (walk-case nodes)
+      (when (null? nodes)
+        (analysis-error "invalid sh-case node")
+      ) ;when
+      (append (walk-word (car nodes)) (append-map walk-case-clause (cdr nodes)))
+    ) ;define
+
+    (define (walk-case-clause clause)
+      (unless (and (pair? clause)
+                (= (length clause) 2)
+                (pair? (car clause))
+                (eq? (caar clause) 'sh-list)
+              ) ;and
+        (analysis-error "invalid sh-case clause")
+      ) ;unless
+      (append (walk-words (cdar clause)) (walk-node (cadr clause)))
+    ) ;define
+
     (define (walk-set nodes)
       (unless (and (= (length nodes) 2) (string? (car nodes)))
         (analysis-error "invalid sh-set node")
@@ -210,6 +231,7 @@
              ) ;unless
              (walk-body-nodes (cdr ast))
             ) ;
+            ((sh-case) (walk-case (cdr ast)))
             ((sh-out sh-append sh-err sh-in) (walk-redirect (cdr ast)))
             ((sh-for) (walk-for (cdr ast)))
             ((sh-set) (walk-set (cdr ast)))

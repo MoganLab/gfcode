@@ -172,7 +172,7 @@
          ;; 递归解析为 sh-proc-in 节点，执行层还原为 <( ... )。
          ((PROCSUB_IN) (list 'sh-proc-in (bash->sh-stem val)))
          ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
-         ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT)
+         ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
           (let ((elems (parse-word-elements val #t)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
@@ -198,7 +198,8 @@
     ) ;define
 
     (define (block-terminator? type)
-      (memq type '(THEN ELSE FI DO DONE RPAREN RBRACE))
+      (memq type '(THEN ELSE FI DO DONE ESAC DSEMI SEMIAMP DSEMIAMP RPAREN
+                    RBRACE))
     ) ;define
 
     (define (parse-tokens tokens)
@@ -338,6 +339,10 @@
                    "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
                  ) ;error
                 ) ;
+                ;; case 是保留字：仅在命令位置（parse-primary）识别为
+                ;; case 语法；参数位的 case/esac 仍是普通词（parse-word-
+                ;; or-string 已接纳 CASE/ESAC），与 bash 语义一致。
+                ((eq? (token-type tok) 'CASE) (parse-case tokens))
                 (else (case (token-type tok)
                             ((IF) (parse-if tokens))
                             ((FOR) (parse-for tokens))
@@ -465,6 +470,138 @@
       ) ;let*-values
     ) ;define
 
+    ;; case 分支的模式词：'*' '?' '[' ']' 在 read-word 中是字面字符，
+    ;; 故模式整体成单个 WORD（含引号拼接），无需额外合并。
+    (define (case-pattern-word? type)
+      (memq type
+        '(WORD STRING SQUOTE CASE ESAC WHILE IF THEN ELSE FI FOR IN DO DONE
+           EXPORT BANG)
+      ) ;memq
+    ) ;define
+
+    ;; 收集单个分支的模式列表：pat1 | pat2 | ... 直到 ')'。
+    ;; 可选的前导 '('（bash 允许 (pat) 写法）由调用方先行跳过。
+    (define (collect-case-patterns toks)
+      (let loop
+        ((cur toks) (pats '()))
+        (cond ((null? cur) (error "expected ')' after case pattern"))
+              ((case-pattern-word? (token-type (car cur)))
+               (let ((pat (parse-word-or-string (car cur))) (rest (cdr cur)))
+                 (cond ((null? rest) (error "expected ')' after case pattern"))
+                       ((eq? (token-type (car rest)) 'PIPE) (loop (cdr rest) (cons pat pats)))
+                       ((eq? (token-type (car rest)) 'RPAREN)
+                        (values (reverse (cons pat pats)) (cdr rest))
+                       ) ;
+                       (else (error "expected '|' or ')' after case pattern" rest))
+                 ) ;cond
+               ) ;let
+              ) ;
+              (else (error "expected case pattern" cur))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 分支体后的终止符：;; 正常结束；;& 与 ;;& 是 bash 4+ 的
+    ;; fall-through 形式，明确报不支持而非静默当作 ;;。
+    ;; 返回剩余 tokens（esac 前可无终止符，bash 允许末分支省略 ;;）。
+    (define (case-clause-end toks)
+      (let ((cur (skip-semi toks)))
+        (cond ((null? cur) (error "expected 'esac' in case expression"))
+              ((eq? (token-type (car cur)) 'DSEMI) (skip-semi (cdr cur)))
+              ((memq (token-type (car cur)) '(SEMIAMP DSEMIAMP))
+               (error 'value-error "gfsh: ';&' and ';;&' case terminators are not supported")
+              ) ;
+              (else cur)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 分支体扫描模式：parse-simple-or-env 仅在扫描 case 分支体时把
+    ;; ESAC 当作无条件终止符（esac 前允许省略 ;;，不能作为参数被
+    ;; 吞掉）；普通上下文（echo esac）中 ESAC 仍是普通参数词。
+    (define case-body-mode (make-parameter #f))
+
+    ;; 分支体不用 parse-seq：其基线分流会把 esac 当作下一条命令的
+    ;; 首词吞掉（与 then/fi 不同，esac 前允许省略 ;;）。这里逐条
+    ;; parse-and-or 并用 & 包 sh-bg，遇 ESAC/DSEMI/;&/;;& 即停，
+    ;; 分支体内的 if/for 等复合命令仍由 parse-primary 完整消费。
+    (define (parse-case-body toks)
+      (parameterize ((case-body-mode #t))
+        (parse-case-body-inner toks)
+      ) ;parameterize
+    ) ;define
+
+    (define (parse-case-body-inner toks)
+      (let loop
+        ((cur (skip-semi toks)) (cmds '()))
+        (cond
+         ((or (null? cur) (memq (token-type (car cur)) '(ESAC DSEMI SEMIAMP
+                                                          DSEMIAMP)))
+          (values
+            (cond ((null? cmds) '(noop))
+                  ((null? (cdr cmds)) (car cmds))
+                  (else (cons 'sh-seq (reverse cmds)))
+            ) ;cond
+            cur
+          ) ;values
+         ) ;
+         (else
+           (let-values (((cmd rem) (parse-and-or cur)))
+             (cond ((null? rem) (loop rem (cons cmd cmds)))
+                   ((eq? (token-type (car rem)) 'AMP)
+                    (loop (skip-semi (cdr rem)) (cons (list 'sh-bg cmd) cmds))
+                   ) ;
+                   (else (loop (skip-semi rem) (cons cmd cmds)))
+             ) ;cond
+           ) ;let-values
+         ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 逐个解析分支直到 esac。空分支体（pat) ;;）解析为 (noop)。
+    (define (collect-case-clauses toks)
+      (let loop
+        ((cur (skip-semi toks)) (clauses '()))
+        (cond ((null? cur) (error "expected 'esac' in case expression"))
+              ((eq? (token-type (car cur)) 'ESAC) (values (reverse clauses) (cdr cur)))
+              (else
+                (let* ((cur2 (if (eq? (token-type (car cur)) 'LPAREN) (cdr cur) cur)))
+                  (let-values (((pats t1) (collect-case-patterns cur2)))
+                    (let-values (((body t2) (parse-case-body t1)))
+                      (loop (case-clause-end t2) (cons (list (cons 'sh-list pats) body) clauses))
+                    ) ;let-values
+                  ) ;let-values
+                ) ;let*
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; case 解析为 (sh-case word clause ...)，clause 为 ((sh-list pat ...) body)。
+    ;; 与 sh-while 同策略：解析阶段必须成功产出节点（否则 guard 会对
+    ;; 含 case 的命令整条拦截，无法分析分支内命令）；gfsh 执行层不支持
+    ;; case，在 sh-stem-eval 时明确报错。
+    (define (parse-case tokens)
+      (when (null? (cdr tokens))
+        (error 'value-error "gfsh: case 后缺少待匹配的词")
+      ) ;when
+      (let ((word-tok (cadr tokens)))
+        (unless (case-pattern-word? (token-type word-tok))
+          (error 'value-error "gfsh: case 后必须是待匹配的词" word-tok)
+        ) ;unless
+        (let ((t1 (skip-semi (cddr tokens))))
+          (unless
+            (and (not (null? t1)) (eq? (token-type (car t1)) 'IN))
+            (error "expected 'in' after case word" t1)
+          ) ;unless
+          (let-values (((clauses rem) (collect-case-clauses (cdr t1))))
+            (values (cons 'sh-case (cons (parse-word-or-string word-tok) clauses)) rem)
+          ) ;let-values
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define (parse-subshell tokens)
       (let loop
         ((cur (cdr tokens)) (cmds '()))
@@ -582,8 +719,11 @@
         ((cur tokens) (words '()) (redirs '()))
         (if
           (or (null? cur)
-            (memq (token-type (car cur)) '(SEMI NEWLINE AND OR PIPE AMP RPAREN
-                                            RBRACE))
+            (memq (token-type (car cur))
+              '(SEMI NEWLINE AND OR PIPE AMP RPAREN RBRACE DSEMI SEMIAMP
+                 DSEMIAMP)
+            ) ;memq
+            (and (case-body-mode) (eq? (token-type (car cur)) 'ESAC))
             (and (null? words) (memq (token-type (car cur)) '(THEN ELSE FI DO
                                                                DONE)))
           ) ;or
