@@ -74,14 +74,18 @@
 
 ;; 3. 工具执行器返回标准 toolResult record（如 ESC 后 "Command aborted"）：
 ;;    不应对 record 调用 assoc，且保留错误状态、文本和 details
-(let* ((raw-result
-         (pi-make-tool-result-msg "raw_call" "bash" "Command aborted" #t
-           :details '((exitCode . 1))
-         ) ;pi-make-tool-result-msg
+(let* ((raw-result (pi-make-tool-result-msg "raw_call"
+                     "bash"
+                     "Command aborted"
+                     #t
+                     :details '((exitCode . 1))
+                   ) ;pi-make-tool-result-msg
        ) ;raw-result
        (mock-exec (lambda (name args . opts) raw-result))
        (cfg (list (cons 'execute-tool-call mock-exec)))
-       (calls (list (pi-tool-call-block "call_abort" "bash" '((command . "sleep 100")))))
+       (calls
+         (list (pi-tool-call-block "call_abort" "bash" '((command . "sleep 100"))))
+       ) ;calls
       ) ;
   (let-values (((msgs term?) (pi-execute-tool-calls-with-status calls #f 10 cfg)))
     (check (length msgs) => 1)
