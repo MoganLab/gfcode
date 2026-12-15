@@ -15,7 +15,13 @@
 ;; string?
 ;; 生成的 bash 命令文本。
 
-(import (scheme base) (scheme read) (scheme file) (liii check) (liii gfsh stem))
+(import (scheme base)
+  (scheme read)
+  (scheme file)
+  (liii check)
+  (liii gfsh stem)
+  (liii gfsh parser)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -248,6 +254,49 @@
   (sh-stem->bash '(ls (sh-concat (sh-tilde) "/a/b")))
   =>
   "ls ~/a/b"
+) ;check
+
+;; 4.9.2 case 逆向生成：模式保留 glob 元字符（不加引号，否则
+;; 退化为字面匹配）；空分支体还原为 :。
+(check
+  (sh-stem->bash '(sh-case (sh-ref "x") ((sh-list "a") (echo "A"))))
+  =>
+  "case $x in a) echo A ;; esac"
+) ;check
+(check
+  (sh-stem->bash '(sh-case (sh-ref "f")
+                    ((sh-list "*.scm") (echo "scheme"))
+                    ((sh-list "*") (echo "other")))
+  ) ;sh-stem->bash
+  =>
+  "case $f in *.scm) echo scheme ;; *) echo other ;; esac"
+) ;check
+(check
+  (sh-stem->bash '(sh-case (sh-ref "x")
+                    ((sh-list "a" "b") (echo "AB"))
+                    ((sh-list "skip") (noop)))
+  ) ;sh-stem->bash
+  =>
+  "case $x in a | b) echo AB ;; skip) : ;; esac"
+) ;check
+;; 模式含空白时仅转义空白，不抑制 glob
+(check
+  (sh-stem->bash '(sh-case (sh-ref "x") ((sh-list "a b") (echo "AB"))))
+  =>
+  "case $x in a\\ b) echo AB ;; esac"
+) ;check
+;; 往返一致：bash -> stem -> bash -> stem 结构不变
+(check
+  (bash->sh-stem
+    (sh-stem->bash '(sh-case (sh-ref "x")
+                      ((sh-list "[Yy]") (echo "yes"))
+                      ((sh-list "*") (echo "other")))
+    ) ;sh-stem->bash
+  ) ;bash->sh-stem
+  =>
+  '(sh-case (sh-ref "x")
+     ((sh-list "[Yy]") (echo "yes"))
+     ((sh-list "*") (echo "other")))
 ) ;check
 
 (check-report)

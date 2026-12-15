@@ -159,4 +159,38 @@
 ) ;check
 (check (tokenize-bash "a!=b") => '((WORD "a!=b")))
 
+;; case/esac 保留字与 ;; 分支终止符
+(check (tokenize-bash "case $x in a) echo A ;; esac")
+  =>
+  '((CASE "case")
+    (WORD "$x")
+    (IN "in")
+    (WORD "a")
+    (RPAREN ")")
+    (WORD "echo")
+    (WORD "A")
+    (DSEMI ";;")
+    (ESAC "esac"))
+) ;check
+;; glob 元字符留在词内，模式整体成单个 WORD
+(check (tokenize-bash "case $f in *.scm|a?) echo x ;; esac")
+  =>
+  '((CASE "case")
+    (WORD "$f")
+    (IN "in")
+    (WORD "*.scm")
+    (PIPE "|")
+    (WORD "a?")
+    (RPAREN ")")
+    (WORD "echo")
+    (WORD "x")
+    (DSEMI ";;")
+    (ESAC "esac"))
+) ;check
+;; ;& 与 ;;& 是 bash 4+ fall-through 终止符，独立成 token
+(check (tokenize-bash "a ;& b") => '((WORD "a") (SEMIAMP ";&") (WORD "b")))
+(check (tokenize-bash "a ;;& b") => '((WORD "a") (DSEMIAMP ";;&") (WORD "b")))
+;; 单个 ; 仍是 SEMI，不受影响
+(check (tokenize-bash "a ; b") => '((WORD "a") (SEMI ";") (WORD "b")))
+
 (check-report)

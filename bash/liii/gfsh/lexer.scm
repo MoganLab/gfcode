@@ -21,6 +21,9 @@
 
     (define (special-char? c)
       (or (char-whitespace? c)
+        ;; '[' ']' 仅在 case 模式上下文（由 read-pattern 处理）断词，
+        ;; 普通词中的 [ ] 仍是字面字符（如 test 的 [、git 的 HEAD@[1]），
+        ;; 避免破坏既有分词。'*' '?' 同样留在词内。
         (memv c '(#\& #\| #\; #\> #\< #\( #\) #\{ #\} #\" #\' #\`))
       ) ;or
     ) ;define
@@ -117,6 +120,8 @@
                     ("in" . IN)
                     ("do" . DO)
                     ("done" . DONE)
+                    ("case" . CASE)
+                    ("esac" . ESAC)
                     ("export" . EXPORT))
                 ) ;assoc
             ) ;kw
@@ -293,7 +298,25 @@
              (values (list 'PIPE "|") (+ pos 1))
            ) ;if
           ) ;
-          ((#\;) (values (list 'SEMI ";") (+ pos 1)))
+          ((#\;)
+           ;; case 分支终止符 ;; / ;& / ;;&：;& 与 ;;& 是 bash 4+ 的
+           ;; fall-through 形式，一并识别供 parser 明确报不支持。
+           (cond
+            ((and (< (+ pos 2) len)
+               (char=? (string-ref text (+ pos 1)) #\;)
+               (char=? (string-ref text (+ pos 2)) #\&)
+             ) ;and
+             (values (list 'DSEMIAMP ";;&") (+ pos 3))
+            ) ;
+            ((and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\;))
+             (values (list 'DSEMI ";;") (+ pos 2))
+            ) ;
+            ((and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\&))
+             (values (list 'SEMIAMP ";&") (+ pos 2))
+            ) ;
+            (else (values (list 'SEMI ";") (+ pos 1)))
+           ) ;cond
+          ) ;
           ((#\() (values (list 'LPAREN "(") (+ pos 1)))
           ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
           ((#\{) (values (list 'LBRACE "{") (+ pos 1)))

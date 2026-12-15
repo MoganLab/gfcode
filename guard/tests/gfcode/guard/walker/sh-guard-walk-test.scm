@@ -134,4 +134,29 @@
   (sh-guard-walk '(diff (sh-proc-in (echo) extra)))
 ) ;check-catch
 
+;; case 语法：guard 需遍历各分支体中的命令（不因执行层不支持而漏检）
+(check (length (sh-guard-walk (bash->sh-stem "case $x in a) echo A ;; *) echo other ;; esac"))
+       ) ;length
+  =>
+  2
+) ;check
+;; case 分支内的危险命令仍能被 guard 分析
+(check
+  (field (car (sh-guard-walk (bash->sh-stem "case $x in a) rm -rf / ;; esac")))
+    'command
+  ) ;field
+  =>
+  "rm"
+) ;check
+;; 模式中的命令替换也被递归分析（模式词 + 分支体 echo = 2 条）
+(check (length (sh-guard-walk (bash->sh-stem "case $(date) in a) echo A ;; esac")))
+  =>
+  2
+) ;check
+;; 非法 sh-case 节点报错
+(check-catch 'sh-guard-analysis-error (sh-guard-walk '(sh-case)))
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk '(sh-case "x" ("a" (echo "A"))))
+) ;check-catch
+
 (check-report)

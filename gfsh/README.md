@@ -201,6 +201,16 @@ bash 里整条管道共享同一个已打开的目标 fd，而内存管道逐级
 - 依次将各项绑定至宿主变量表的 `var` 中，逐次求值 `body`；
 - 循环结束后，变量值保留为最后一次迭代的值。
 
+### 3\.7 不支持的控制流：while 与 case
+
+`while` 与 `case` 在解析阶段分别产出 `sh-while` / `sh-case` 节点（避免
+guard 对含它们的命令整条拦截，无法分析内部命令），但执行层不支持：
+
+- `sh-stem-eval` 遇到 `sh-while` 报
+  `gfsh: 'while' loop is not supported, please use 'for' loop syntax`；
+- `sh-stem-eval` 遇到 `sh-case` 报
+  `gfsh: 'case' syntax is not supported, please use 'if' syntax`。
+
 ---
 
 ## 4\. `gf sh` 执行形态与子shell 语义

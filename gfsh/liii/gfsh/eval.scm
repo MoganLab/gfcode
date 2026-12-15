@@ -202,6 +202,13 @@
                     "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
                   ) ;error
                  ) ;
+                 ;; case 解析阶段已产出 sh-case 节点（避免 guard 整条拦截），
+                 ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
+                 ((sh-case)
+                  (error 'value-error
+                    "gfsh: 'case' syntax is not supported, please use 'if' syntax"
+                  ) ;error
+                 ) ;
                  ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
                  ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
                  ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；

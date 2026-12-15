@@ -154,6 +154,43 @@
       ) ;if
     ) ;define
 
+    ;; 模式文本：动态部分（sh-ref/sh-cmd 等）按普通参数展开；
+    ;; 字面部分保留 glob 元字符，仅引号空白与引号/反斜杠，
+    ;; 避免分词破坏模式又不抑制 glob 语义。
+    (define (quote-pattern-literal str)
+      (let ((escaped
+              (string-replace (string-replace (string-replace (string-replace str "\\" "\\\\") "\"" "\\\"")
+                                "'"
+                                "\\'"
+                              ) ;string-replace
+                " "
+                "\\ "
+              ) ;string-replace
+            ) ;escaped
+           ) ;
+        (string-replace escaped "\t" "\\\t")
+      ) ;let
+    ) ;define
+
+    (define (format-case-pattern pat)
+      (cond ((string? pat) (quote-pattern-literal pat))
+            ((pair? pat) (format-arg-node pat))
+            (else (error 'value-error "gfsh: 未知 case 模式" pat))
+      ) ;cond
+    ) ;define
+
+    ;; case 分支还原：多模式用 | 连接；空分支体还原为 :（bash 要求
+    ;; 分支至少有一条命令，noop 直接省略会生成非法语法）。
+    (define (format-case-clause clause)
+      (let ((pats (car clause)) (body (cadr clause)))
+        (string-append (string-join (map format-case-pattern (cdr pats)) " | ")
+          ") "
+          (if (and (pair? body) (eq? (car body) 'noop)) ":" (sh-stem->bash body))
+          " ;;"
+        ) ;string-append
+      ) ;let
+    ) ;define
+
     (define (sh-stem->bash node)
       (unless (pair? node)
         (error "invalid stem node" node)
@@ -262,6 +299,17 @@
               "; done"
             ) ;string-append
           ) ;let
+         ) ;
+         ((sh-case)
+          ;; (sh-case word ((sh-list pat ...) body) ...)：模式不经安全
+          ;; 引号（否则 *、[Yy] 等 glob 元字符被引号抑制后退化为字面
+          ;; 匹配，改变 bash 语义），交 format-case-pattern 处理。
+          (string-append "case "
+            (format-arg-string (car args))
+            " in "
+            (string-join (map format-case-clause (cdr args)) " ")
+            " esac"
+          ) ;string-append
          ) ;
          ((sh-list) (string-join (map format-arg-string args) " "))
          ((gfsh) (string-append "( " (string-join (map sh-stem->bash args) "; ") " )"))

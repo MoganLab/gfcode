@@ -77,9 +77,9 @@ bash/
 | Bash                       | stem             | 语义说明                                |
 | -------------------------- | ---------------- | --------------------------------------- |
 | `A && B`                   | `(sh-and A B)`   | 短路与，前项成功才执行后项              |
-| `A \\|\\| B`               | `(sh-or A B)`    | 短路或，前项失败才执行后项              |
+| \`A \\                     | \\               | B\`                                     |
 | `A ; B`                    | `(sh-seq A B)`   | 顺序执行全部命令，取末条结果            |
-| `A \\| B`                  | `(sh-pipe A B)`  | 管道连接                                |
+| \`A \\                     | B\`              | `(sh-pipe A B)`                         |
 | `{ A; B; }`                | `(sh-group A B)` | 当前 shell 命令分组，保留 cd 与变量变更 |
 | `if A; then B; else C; fi` | `(sh-if A B C)`  | 条件分支                                |
 | `! A`                      | `(sh-not A)`     | 逻辑非，反转命令退出码                  |
@@ -89,9 +89,9 @@ bash/
 | Bash                                    | stem                                               |
 | --------------------------------------- | -------------------------------------------------- |
 | `git add . && git commit -m "x"`        | `(sh-and (git "add" ".") (git "commit" "-m" "x"))` |
-| `false \\|\\| echo ok`                  | `(sh-or (false) (echo "ok"))`                      |
+| \`false \\                              | \\                                                 |
 | `cd /tmp ; ls`                          | `(sh-seq (cd "/tmp") (ls))`                        |
-| `ls \\| grep foo`                       | `(sh-pipe (ls) (grep "foo"))`                      |
+| \`ls \\                                 | grep foo\`                                         |
 | `if true; then echo a; else echo b; fi` | `(sh-if (true) (echo "a") (echo "b"))`             |
 | `if true; then echo a; fi`              | `(sh-if (true) (echo "a") (noop))`                 |
 | `! grep x f`                            | `(sh-not (grep "x" "f"))`                          |
@@ -278,20 +278,47 @@ Bash 的子shell `( A; B )` 映射为 `(gf "sh" ...)`。
 
 ---
 
+### 2\.8.2 case 分支
+
+`case` 解析为 `(sh-case word clause ...)`，每个分支为
+`((sh-list pat ...) body)`。与 `sh-while` 同策略：解析阶段必须成功产出
+`sh-case` 节点（否则 guard 会对任何含 `case` 的命令整条拦截，无法分析
+分支内命令）。执行层（gfsh）不支持 `case`，会在 `sh-stem-eval` 时明确
+报错告知用户改用 `if`。
+
+| Bash                                                     | stem                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `case $x in a) echo A ;; esac`                           | `(sh-case (sh-ref "x") ((sh-list "a") (echo "A")))`                                         |
+| `case $f in *.scm) echo scheme ;; *) echo other ;; esac` | `(sh-case (sh-ref "f") ((sh-list "*.scm") (echo "scheme")) ((sh-list "*") (echo "other")))` |
+| `case $x in a\\|b) echo AB ;; (c) echo C ;; esac`        | `(sh-case (sh-ref "x") ((sh-list "a" "b") (echo "AB")) ((sh-list "c") (echo "C")))`         |
+
+约定：
+
+- 待匹配词与模式走普通词展开路径（`sh-ref`/`sh-cmd` 等）；模式中的
+  `*` `?` `[...]` 保留为字面文本，逆向生成时不加引号（保持 glob 语义）；
+- 支持多模式 `pat1 | pat2` 与前导 `(pat)` 写法；末分支可省略 `;;`；
+- 空分支体（`pat) ;;`）解析为 `(noop)`，逆向生成还原为 `:`；
+- bash 4+ 的 `;&` 与 `;;&` fall-through 终止符不支持，解析时直接报
+  `value-error`；
+- `case`/`esac` 仅在命令位置是保留字，参数位（`echo case`）仍是普通词。
+
+---
+
 ### 2\.9 语法原语清单
 
 下表列出 sh-stem 语法树中所有被保留的**特殊语法形式（原语）**。外部命令与内建命令（如 `git`、`ls`、`cd`、`echo`）不是原语，它们统一表现为普通命令节点。
 
-| 类别       | 原语                                                                  | 语法作用                                       |
-| ---------- | --------------------------------------------------------------------- | ---------------------------------------------- |
-| 命令组合   | `sh-and`、`sh-or`、`sh-seq`、`sh-pipe`、`sh-if`、`sh-not`、`sh-group` | 命令之间的逻辑、管道连接与当前 shell 分组      |
-| 重定向     | `sh-out`、`sh-append`、`sh-err`、`sh-in`、`sh-heredoc`                | 输入输出重定向与多行内容                       |
-| 后台运行   | `sh-bg`                                                               | 后台异步执行标记                               |
-| 变量与替换 | `sh-set`、`sh-ref`、`sh-concat`、`sh-cmd`                             | 变量写入、引用、拼接与命令替换                 |
-| 循环控制   | `sh-for`、`sh-list`、`sh-while`                                       | 列表遍历与列表容器、while 循环（仅解析不执行） |
-| 占位符     | `noop`                                                                | 空操作占位（如 `sh-if` 缺少 else 分支时）      |
-| 子进程宿主 | `gf`                                                                  | 宿主命令入口（用于子shell 与脚本执行）         |
-| 引用标记   | `quote`                                                               | 引用 symbol（用于 `(quote stdout)`）           |
+| 类别       | 原语                                                                  | 语法作用                                          |
+| ---------- | --------------------------------------------------------------------- | ------------------------------------------------- |
+| 命令组合   | `sh-and`、`sh-or`、`sh-seq`、`sh-pipe`、`sh-if`、`sh-not`、`sh-group` | 命令之间的逻辑、管道连接与当前 shell 分组         |
+| 重定向     | `sh-out`、`sh-append`、`sh-err`、`sh-in`、`sh-heredoc`                | 输入输出重定向与多行内容                          |
+| 后台运行   | `sh-bg`                                                               | 后台异步执行标记                                  |
+| 变量与替换 | `sh-set`、`sh-ref`、`sh-concat`、`sh-cmd`                             | 变量写入、引用、拼接与命令替换                    |
+| 循环控制   | `sh-for`、`sh-list`、`sh-while`                                       | 列表遍历与列表容器、while 循环（仅解析不执行）    |
+| 分支选择   | `sh-case`                                                             | case 分支（仅解析不执行，分支模式复用 `sh-list`） |
+| 占位符     | `noop`                                                                | 空操作占位（如 `sh-if` 缺少 else 分支时）         |
+| 子进程宿主 | `gf`                                                                  | 宿主命令入口（用于子shell 与脚本执行）            |
+| 引用标记   | `quote`                                                               | 引用 symbol（用于 `(quote stdout)`）              |
 
 ---
 
