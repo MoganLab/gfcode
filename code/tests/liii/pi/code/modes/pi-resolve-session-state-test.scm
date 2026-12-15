@@ -71,6 +71,17 @@
   "{\"defaultProvider\":\"google\",\"defaultModel\":\"gemini-3.8-flash\"}"
 ) ;path-write-text
 
+;; minimax-cn 为登录同步目录：状态里的模型需存在于本地同步目录
+;; （models/minimax-cn/*.json）才能被应用；规格字段由本地维护
+(path-mkdir (path->string (path-join (path TMP-AGENT-DIR) "models" "minimax-cn"))
+  :parents  #t
+  :exist-ok #t
+) ;path-mkdir
+(path-write-text (path->string (path-join (path TMP-AGENT-DIR) "models" "minimax-cn" "MiniMax-M3.1-Flash.json")
+                 ) ;path->string
+  "{\"id\":\"MiniMax-M3.1-Flash\",\"reasoning\":true,\"thinkingLevelMap\":{\"off\":\"off\",\"low\":\"low\",\"medium\":\"medium\",\"high\":\"high\"}}"
+) ;path-write-text
+
 (define ENV (list (cons "PI_CODING_AGENT_DIR" TMP-AGENT-DIR)))
 
 (define (base-cfg)

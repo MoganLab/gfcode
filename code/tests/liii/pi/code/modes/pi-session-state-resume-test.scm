@@ -59,6 +59,15 @@
 (path-write-text (path->string (path-join (path TMP-DIR) (path "auth.json")))
   "{\"minimax-cn\":{\"type\":\"api_key\",\"key\":\"fixture-minimax-key\"}}"
 ) ;path-write-text
+;; minimax-cn 为登录同步目录：模型需存在于本地同步目录才能被应用
+(path-mkdir (path->string (path-join (path TMP-DIR) "models" "minimax-cn"))
+  :parents #t
+  :exist-ok #t
+) ;path-mkdir
+(path-write-text
+  (path->string (path-join (path TMP-DIR) "models" "minimax-cn" "MiniMax-M3.1-Flash.json"))
+  "{\"id\":\"MiniMax-M3.1-Flash\",\"reasoning\":true,\"thinkingLevelMap\":{\"off\":\"off\",\"low\":\"low\",\"medium\":\"medium\",\"high\":\"high\"}}"
+) ;path-write-text
 (save-session-header! SESSION-FILE "sess-resume" "2026-10-30T08:00:00.000Z"
   TMP-DIR
 ) ;save-session-header!
