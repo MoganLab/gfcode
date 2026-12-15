@@ -24,7 +24,7 @@
 
 ;; 官方响应样例（platform.minimaxi.com Anthropic List Models）
 (let* ((rows (%minimax-decode "{\"data\":[{\"id\":\"MiniMax-M3.1-Flash\",\"created_at\":\"2026-09-16T10:55:18Z\",\"display_name\":\"MiniMax-M3.1-Flash\",\"type\":\"model\"},{\"id\":\"MiniMax-M3\",\"display_name\":\"MiniMax M3\",\"type\":\"model\"}],\"first_id\":\"MiniMax-M3.1-Flash\",\"has_more\":false,\"last_id\":\"MiniMax-M3\"}"
-               ) ;%minimax-decode
+             ) ;%minimax-decode
        ) ;rows
        (m (vector-ref rows 0))
        (m3 (vector-ref rows 1))
@@ -57,11 +57,11 @@
 ;; 空目录合法
 (check (%minimax-decode "{\"data\":[],\"has_more\":false}") => #())
 
-;; 非法行与未完成分页
-(check-true (invalid? "{\"data\":{}}")) ; data 必须为数组
-(check-true (invalid? "{\"object\":\"list\"}")) ; 缺 data
-(check-true (invalid? "{\"data\":[{\"id\":\"x\"}]}")) ; 缺 type
-(check-true (invalid? "{\"data\":[{\"type\":\"model\"}]}")) ; 缺 id
+;; 非法行与未完成分页：data 必须为数组且存在；行内 type 必须为 model、id 非空
+(check-true (invalid? "{\"data\":{}}"))
+(check-true (invalid? "{\"object\":\"list\"}"))
+(check-true (invalid? "{\"data\":[{\"id\":\"x\"}]}"))
+(check-true (invalid? "{\"data\":[{\"type\":\"model\"}]}"))
 (check-true (invalid? "{\"data\":[{\"id\":\"  \",\"type\":\"model\"}]}"))
 (check-true (invalid? "{\"data\":[{\"id\":\"x\",\"type\":\"other\"}]}"))
 (check-true (invalid? "{\"data\":[{\"id\":\"x\",\"type\":\"model\",\"display_name\":42}]}")
