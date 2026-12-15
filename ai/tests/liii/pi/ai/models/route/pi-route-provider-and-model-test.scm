@@ -40,6 +40,8 @@
       ) ;list
     ) ;cons
     '("kimi-coding" ("models" (("id" . "k3"))))
+    '("minimax-cn"
+      ("models" (("id" . "MiniMax-M3.1-Flash")) (("id" . "MiniMax-M2.7"))))
     (cons "deepseek"
       (list
         (cons "models"
@@ -301,8 +303,12 @@
   PI_PROVIDER_BUILTIN_MODELS
 ) ;for-each
 
-;; 9.3 验证 minimax-cn 在未指定 model 时正确路由到默认模型 MiniMax-M3.1-Flash（无外部 models.json 纯内置环境）
+;; 9.3 minimax-cn 为同步目录供应商：无固定默认模型，未指定 model 时取
+;; 目录首项；目录为空时报 pi-config-error，提示 /login 同步
 (check-route "minimax-cn" "MiniMax-M3.1-Flash" "minimax-cn" #f)
+(check-catch 'pi-config-error
+  (pi-route-provider-and-model "minimax-cn" #f default-settings '() NO-ENV)
+) ;check-catch
 
 ;; 9.4 验证 ollama 路由支持（含带斜杠的本地动态加载模型）
 (check-route "ollama" "qwen2.5-coder:latest" "ollama" #f)

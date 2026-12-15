@@ -115,7 +115,36 @@
   (path-rmdir tmp)
 ) ;let*
 
-;; 4. 缺失参数时报错并返回 1
+;; 4. minimax-cn（Coding Plan）登录后用刚保存的 Key 同步一次
+(let* ((tmp (make-temp-dir "gf-auth-cli-minimax-" ""))
+       (requests '())
+       (status
+         (parameterize
+           ((%minimax-http
+              (lambda (url key)
+                (set! requests (cons (list url key) requests))
+                (cons 200 "{\"data\":[],\"has_more\":false}")
+              ) ;lambda
+            ) ;%minimax-http
+           ) ;
+           (run-pi-auth '("login" "minimax-cn" "sk-cp-minimax-cli") tmp)
+         ) ;parameterize
+       ) ;status
+      ) ;
+  (check status => 0)
+  (check requests
+    =>
+    '(("https://api.minimaxi.com/anthropic/v1/models" "sk-cp-minimax-cli"))
+  ) ;check
+  (check (pi-resolve-provider-key "minimax-cn" (pi-load-auth tmp) '())
+    =>
+    "sk-cp-minimax-cli"
+  ) ;check
+  (path-unlink (path (path-join tmp "auth.json")))
+  (path-rmdir tmp)
+) ;let*
+
+;; 5. 缺失参数时报错并返回 1
 (let* ((tmp (make-temp-dir "gf-auth-cli-" ""))
        (status (run-pi-auth '("login" "--provider" "deepseek") tmp))
       ) ;

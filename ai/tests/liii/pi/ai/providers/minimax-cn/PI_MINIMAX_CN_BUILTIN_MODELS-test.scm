@@ -1,5 +1,7 @@
 ;; PI_MINIMAX_CN_BUILTIN_MODELS
-;; MiniMax 国内版内置模型元数据定义列表。
+;; MiniMax 国内版本地维护的模型元数据参考清单。
+;; minimax-cn 已接入登录同步模型目录，不再登记进 PI_PROVIDER_BUILTIN_MODELS；
+;; 本常量保留作为模型文件（models/minimax-cn/*.json）规格字段的参考基准。
 ;;
 ;; 语法
 ;; ----
@@ -18,8 +20,13 @@
 
 (check-set-mode! 'report-failed)
 
+(import (only (liii pi ai providers registry) pi-provider-builtin-models))
+
 (check-true (pair? PI_MINIMAX_CN_BUILTIN_MODELS))
 (check (length PI_MINIMAX_CN_BUILTIN_MODELS) => 5)
+
+;; 同步目录供应商：注册表不再提供内置目录
+(check (pi-provider-builtin-models "minimax-cn") => '())
 
 (let ((m4 (car PI_MINIMAX_CN_BUILTIN_MODELS)))
   (check (cdr (assoc "id" m4)) => "MiniMax-M4")

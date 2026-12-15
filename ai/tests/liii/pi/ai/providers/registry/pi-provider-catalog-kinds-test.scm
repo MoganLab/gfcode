@@ -21,7 +21,8 @@
   '(("gfcode-go-cn" oauth)
     ("kimi-coding" oauth api-key)
     ("deepseek" api-key)
-    ("qwen-token-plan-cn" api-key))
+    ("qwen-token-plan-cn" api-key)
+    ("minimax-cn" api-key))
 ) ;define
 (for-each
   (lambda (provider)
@@ -38,7 +39,14 @@
                 (lambda (key) (lambda () #t))
                 #f
                 "https://example.invalid"
-                (lambda args (cons 200 "{\"object\":\"list\",\"data\":[]}"))
+                (lambda args
+                  (cons 200
+                    (if (equal? provider "minimax-cn")
+                      "{\"data\":[],\"has_more\":false}"
+                      "{\"object\":\"list\",\"data\":[]}"
+                    ) ;if
+                  ) ;cons
+                ) ;lambda
               ) ;pi-fetch-remote-models
             ) ;lambda
             (lambda (rows valid?) (check rows => #()) (check-true (valid?)))

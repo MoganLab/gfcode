@@ -13,13 +13,12 @@
 (check-set-mode! 'report-failed)
 (check (map car PI_PROVIDER_BUILTIN_MODELS)
   =>
-  '("all-in-one" "anthropic" "google" "minimax-cn" "zai-coding-cn" "ollama"
-    "opencode")
+  '("all-in-one" "anthropic" "google" "zai-coding-cn" "ollama" "opencode")
 ) ;check
 (check
   (map (lambda (entry) (length (cdr entry))) PI_PROVIDER_BUILTIN_MODELS)
   =>
-  '(2 4 24 5 10 3 27)
+  '(2 4 24 10 3 27)
 ) ;check
 
 (define (check-models p ids)
@@ -36,7 +35,6 @@
 (check-models "all-in-one" '("fast" "best"))
 (check-models "anthropic" '("claude-opus-5-5"))
 (check-models "google" '("gemini-3.8-flash" "gemini-4-hydrogen"))
-(check-models "minimax-cn" '("MiniMax-M4" "MiniMax-M3.1-Flash" "MiniMax-M3"))
 (check-models "ollama" '("qwen2.5-coder:latest"))
 (check-models "zai-coding-cn" '("glm-5.3"))
 (check-models "opencode" '("deepseek-v4.1-flash"))

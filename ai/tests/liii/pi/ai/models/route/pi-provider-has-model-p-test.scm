@@ -69,25 +69,29 @@
 ) ;check-false
 (check-false (pi-provider-has-model? "deepseek" "deepseek-v4-flash" BUILTIN-CATALOG)
 ) ;check-false
-(check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3.1-Flash" BUILTIN-CATALOG)
-) ;check-true
-(check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3" BUILTIN-CATALOG))
-(check-true (pi-provider-has-model? "minimax-cn"
-              (pi-provider-default-model "minimax-cn")
-              BUILTIN-CATALOG
-            ) ;pi-provider-has-model?
-) ;check-true
-(check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3.1-Flash" BUILTIN-CATALOG)
-) ;check-true
-(check-true (pi-provider-has-model? "minimax-cn"
-              (pi-provider-default-model "minimax-cn")
-              BUILTIN-CATALOG
-            ) ;pi-provider-has-model?
-) ;check-true
-(check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M2.7" BUILTIN-CATALOG)
-) ;check-true
-(check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M2.7-highspeed" BUILTIN-CATALOG)
-) ;check-true
+;; minimax-cn 也是同步目录：未同步时内置目录不命中
+(check-false (pi-provider-has-model? "minimax-cn" "MiniMax-M3.1-Flash" BUILTIN-CATALOG)
+) ;check-false
+(check-false (pi-provider-has-model? "minimax-cn" "MiniMax-M3" BUILTIN-CATALOG))
+(check-false (pi-provider-has-model? "minimax-cn" "MiniMax-M2.7" BUILTIN-CATALOG)
+) ;check-false
+;; 同步后的目录（含本地维护的规格字段）可命中
+(let ((synced-catalog (cons '("minimax-cn"
+                              ("models"
+                               . #((("id" . "MiniMax-M3.1-Flash"))
+                                   (("id" . "MiniMax-M3"))
+                                 ) ;#
+                              ))
+                        BUILTIN-CATALOG
+                      ) ;cons
+      ) ;synced-catalog
+     ) ;
+  (check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3.1-Flash" synced-catalog)
+  ) ;check-true
+  (check-true (pi-provider-has-model? "minimax-cn" "MiniMax-M3" synced-catalog))
+  (check-false (pi-provider-has-model? "minimax-cn" "MiniMax-M2.7" synced-catalog)
+  ) ;check-false
+) ;let
 (check-true (pi-provider-has-model? "zai-coding-cn" "glm-5.3" BUILTIN-CATALOG))
 
 ;; 3. 不存在于该 provider 的模型返回 #f

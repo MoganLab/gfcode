@@ -9,6 +9,7 @@
     (liii pi ai models remote deepseek)
     (liii pi ai models remote qwen-token-plan-cn)
     (liii pi ai models remote kimi-coding)
+    (liii pi ai models remote minimax-cn)
     (liii pi ai models remote gfcode-go-cn)
   ) ;import
   (begin
@@ -88,6 +89,7 @@
         (cond ((equal? provider "deepseek") (request %deepseek-url %deepseek-decode))
               ((equal? provider "qwen-token-plan-cn") (request %qwen-url %qwen-decode))
               ((equal? provider "kimi-coding") (request %kimi-url %kimi-decode))
+              ((equal? provider "minimax-cn") (request %minimax-url %minimax-decode))
               ((equal? provider "gfcode-go-cn")
                (require! (nonempty? site))
                (request (%go-url site) %go-decode)

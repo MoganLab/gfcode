@@ -36,6 +36,7 @@
   (list
     '("kimi-coding" ("models" (("id" . "k3")) (("id" . "kimi-for-coding"))))
     '("deepseek" ("models" (("id" . "deepseek-v4-pro"))))
+    '("minimax-cn" ("models" (("id" . "MiniMax-M3.1-Flash"))))
     (cons "google"
       (list
         (cons "models"

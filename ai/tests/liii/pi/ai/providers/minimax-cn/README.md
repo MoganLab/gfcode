@@ -19,8 +19,10 @@ gf doc PI_MINIMAX_CN_QUOTA_ERROR
 ## 函数分类索引
 
 ### 服务商配置与模型定义
+
 - `PI_MINIMAX_CN_PROVIDER` - MiniMax 国内版服务商基础配置
-- `PI_MINIMAX_CN_BUILTIN_MODELS` - MiniMax 国内版内置模型定义列表
+- `PI_MINIMAX_CN_BUILTIN_MODELS` - MiniMax 国内版模型元数据参考清单（已改为登录同步目录，不再登记为内置目录；同步解码见 `(liii pi ai models remote minimax-cn)`）
 
 ### 额度错误识别
+
 - `PI_MINIMAX_CN_QUOTA_ERROR` - 识别 MiniMax 国内版额度耗尽错误
