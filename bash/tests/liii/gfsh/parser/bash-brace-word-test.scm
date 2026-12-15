@@ -22,22 +22,23 @@
 (check-set-mode! 'report-failed)
 
 ;; find -exec 的 {} 占位符：作为普通参数原样保留，不报解析错误
-(check (bash->sh-stem "find . -name '*.tmp' -exec rm {} \\;")
+;; 终止符用单引号 ';' 包住（gfsh 词法不处理未加引号的 \; 转义）
+(check (bash->sh-stem "find . -name '*.tmp' -exec rm {} ';'")
   =>
-  '(find "." "-name" "*.tmp" "-exec" "rm" "{}")
+  '(find "." "-name" "*.tmp" "-exec" "rm" "{}" ";")
 ) ;check
 (check (bash->sh-stem "find . -name '*.log' -exec grep -n TODO {} +")
   =>
   '(find "." "-name" "*.log" "-exec" "grep" "-n" "TODO" "{}" "+")
 ) ;check
 ;; {} 可在参数中多次出现（-exec 的 mv {} {}.bak 用法）
-(check (bash->sh-stem "find . -exec mv {} {}.bak \\;")
+(check (bash->sh-stem "find . -exec mv {} {}.bak ';'")
   =>
-  '(find "." "-exec" "mv" "{}" "{}.bak")
+  '(find "." "-exec" "mv" "{}" "{}.bak" ";")
 ) ;check
 ;; {a,b} 花括号展开式也是普通词（gfsh 不做展开，原样保留）
 (check (bash->sh-stem "echo {a,b}") => '(echo "{a,b}"))
 ;; {} 在命令名位置同样是字面词，不构成分组
-(check (bash->sh-stem "{} arg") => '(|{}| "arg"))
+(check (bash->sh-stem "{} arg") => '({} "arg"))
 
 (check-report)

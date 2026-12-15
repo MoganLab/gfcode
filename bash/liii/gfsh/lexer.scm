@@ -216,7 +216,13 @@
           ) ;and
           (loop (skip-braced-expansion-in-word text p len))
          ) ;
-         ((brace-in-word? text p pos) (loop (+ p 1)))
+         ((or (brace-in-word? text p pos)
+            ;; 词首 { 已由 scan-token 判定为非分组，此处作为字面字符合入词中，
+            ;; 否则会在 p = pos 处因 special-char? 产出空词并陷入死循环。
+            (and (= p pos) (char=? (string-ref text p) #\{))
+          ) ;or
+          (loop (+ p 1))
+         ) ;
          ((special-char? (string-ref text p))
           (values (classify-word (substring text pos p)) p)
          ) ;
