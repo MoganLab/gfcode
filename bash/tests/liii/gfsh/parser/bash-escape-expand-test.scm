@@ -37,10 +37,7 @@
 (check (bash->sh-stem "echo \\${TMP}") => '(echo "${TMP}"))
 (check (bash->sh-stem "echo \"\\${TMP}\"") => '(echo "${TMP}"))
 ;; 嵌套括号的 \$(...) 同样整体字面量化
-(check (bash->sh-stem "echo \\$(echo $(date))")
-  =>
-  '(echo "$(echo $(date))")
-) ;check
+(check (bash->sh-stem "echo \\$(echo $(date))") => '(echo "$(echo $(date))"))
 
 ;; \~ 不触发波浪号展开
 (check (bash->sh-stem "echo \\~") => '(echo "~"))
@@ -57,10 +54,7 @@
 (check (bash->sh-stem "echo $TMP") => '(echo (sh-ref "TMP")))
 (check (bash->sh-stem "echo $(date)") => '(echo (sh-cmd (date))))
 ;; 转义与展开混排：\$A 字面、$B 展开
-(check (bash->sh-stem "echo \\$A-$B")
-  =>
-  '(echo (sh-concat "$A-" (sh-ref "B")))
-) ;check
+(check (bash->sh-stem "echo \\$A-$B") => '(echo (sh-concat "$A-" (sh-ref "B"))))
 
 ;; 赋值：FOO=\$x 存字面 "$x"；FOO=$BAR 存展开节点（值先展开再赋值）
 (check (bash->sh-stem "FOO=\\$x") => '(sh-set "FOO" "$x"))
@@ -74,6 +68,6 @@
 (check (bash->sh-stem "FOO=\\$x cmd") => '(env "FOO=$x" "cmd"))
 
 ;; 单引号内的原生控制字符（哨兵同形）还原为字面量，不触发展开
-(check (bash->sh-stem "echo '\x0001;TMP'") => '(echo "$TMP"))
+(check (bash->sh-stem "echo '\x01;TMP'") => '(echo "$TMP"))
 
 (check-report)

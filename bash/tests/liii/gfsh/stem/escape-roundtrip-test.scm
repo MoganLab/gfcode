@@ -28,19 +28,9 @@
       (check (bash->sh-stem (sh-stem->bash ast)) => ast)
     ) ;let
   ) ;lambda
-  '("echo \\$TMP"
-    "echo a\\$b"
-    "echo \"x\\$y\""
-    "echo \\$(echo hi)"
-    "echo \\${TMP}"
-    "echo \"\\${TMP}\""
-    "echo \\~"
-    "echo \\\\$TMP"
-    "echo \\$A-$B"
-    "FOO=\\$x"
-    "export A=\\$TMP"
-    "FOO=$BAR"
-    "FOO=\"$BAR/x\""
+  '("echo \\$TMP" "echo a\\$b" "echo \"x\\$y\"" "echo \\$(echo hi)"
+    "echo \\${TMP}" "echo \"\\${TMP}\"" "echo \\~" "echo \\\\$TMP"
+    "echo \\$A-$B" "FOO=\\$x" "export A=\\$TMP" "FOO=$BAR" "FOO=\"$BAR/x\""
     "FOO=\\$x cmd")
 ) ;for-each
 
@@ -51,12 +41,14 @@
 (check (sh-stem->bash '(sh-set "FOO" "$x")) => "export FOO=\"\\$x\"")
 ;; 展开节点值保持裸形式（仍要展开），不被误引号抑制
 (check (sh-stem->bash '(sh-set "FOO" (sh-ref "BAR"))) => "export FOO=$BAR")
-(check (sh-stem->bash '(sh-set "FOO" (sh-concat (sh-ref "BAR") "/x")))
+(check
+  (sh-stem->bash '(sh-set "FOO" (sh-concat (sh-ref "BAR") "/x")))
   =>
   "export FOO=$BAR/x"
 ) ;check
 ;; env 前缀赋值的节点值同样只引值部分
-(check (sh-stem->bash '(env (sh-concat "FOO" "=" (sh-ref "BAR")) "cmd"))
+(check
+  (sh-stem->bash '(env (sh-concat "FOO" "=" (sh-ref "BAR")) "cmd"))
   =>
   "FOO=$BAR cmd"
 ) ;check

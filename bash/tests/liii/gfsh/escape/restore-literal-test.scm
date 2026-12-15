@@ -23,7 +23,10 @@
 (check (restore-literal "") => "")
 (check (restore-literal (string-append "a" escaped-dollar "b")) => "a$b")
 (check (restore-literal escaped-tilde) => "~")
-(check (restore-literal (string-append escaped-dollar "(echo hi)")) => "$(echo hi)")
+(check (restore-literal (string-append escaped-dollar "(echo hi)"))
+  =>
+  "$(echo hi)"
+) ;check
 (check (restore-literal (string-append escaped-dollar "{TMP}")) => "${TMP}")
 
 (check-report)
