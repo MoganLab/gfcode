@@ -28,14 +28,15 @@
       (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_))
     ) ;define
 
+    ;; 定位 $( 的匹配 ')'：start 指向 '(' 后首字符。引号内、转义
+    ;; 的括号不参与配对（skip-subshell-span，bash 语义），否则
+    ;; grep "define (foo" 这类模式里的 ( 会误增配对深度。
     (define (find-subshell-paren str start len)
-      (let loop
-        ((p start) (depth 1))
-        (cond ((>= p len) (error "unclosed $(" str))
-              ((char=? (string-ref str p) #\() (loop (+ p 1) (+ depth 1)))
-              ((char=? (string-ref str p) #\)) (if (= depth 1) p (loop (+ p 1) (- depth 1))))
-              (else (loop (+ p 1) depth))
-        ) ;cond
+      (let ((end-p (skip-subshell-span str (- start 1) len)))
+        (if end-p
+          (- end-p 1)
+          (error 'value-error (string-append "gfsh: unclosed $( in " str))
+        ) ;if
       ) ;let
     ) ;define
 
