@@ -53,7 +53,7 @@
 (let ((s (json->pi-settings (string->json "{\"httpProxy\":\"   \"}"))))
   (check-true (pi-settings? s))
   (check (pi-settings-default-provider s) => "deepseek")
-  (check (pi-settings-default-model s) => "deepseek-flash")
+  (check-false (pi-settings-default-model s))
   (check (pi-settings-default-thinking-level s) => #f)
   (check (pi-settings-http-proxy s) => #f)
   (check-true (pi-retry-config? (pi-settings-retry s)))

@@ -138,7 +138,7 @@
 ) ;let*
 
 ;; 5.1 无任何凭据时 api-key 为 #f
-(let* ((args (parse-pi-args '("--provider" "deepseek")))
+(let* ((args (parse-pi-args '()))
        (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)
               ("HOME" . "/non-existent")))
        (cfg (resolve-pi-config args env))
@@ -214,9 +214,11 @@
   (check-catch 'pi-config-error (resolve-pi-config args env))
 ) ;let
 
-;; 10. CLI --provider "deepseek" 默认模型、端点与凭据解析
+;; 10. CLI --provider "deepseek" 选择目录中的首个模型，保留用户协议。
+
+(define SYNC_DIR (string-append CONFIG_EMPTY_DIR "/../synced"))
 (let* ((args (parse-pi-args '("--provider" "deepseek")))
-       (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)
+       (env `(("PI_CODING_AGENT_DIR" . ,SYNC_DIR)
               ("DEEPSEEK_API_KEY" . "ds-key-xyz-789")
               ("HOME" . "/non-existent"))
        ) ;env
@@ -234,7 +236,7 @@
 ) ;let*
 
 (let* ((args (parse-pi-args '("--provider" "deepseek")))
-       (env `(("PI_CODING_AGENT_DIR" . ,FIXTURE_DIR)
+       (env `(("PI_CODING_AGENT_DIR" . ,SYNC_DIR)
               ("DEEPSEEK_MODEL" . "deepseek-v4-flash")
               ("DEEPSEEK_API_KEY" . "ds-key-xyz-789")
               ("HOME" . "/non-existent"))
@@ -254,15 +256,12 @@
        (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)
               ("HOME" . "/non-existent")))
       ) ;
-  (let ((cfg (resolve-pi-config args env)))
-    (check (pi-cfg-ref cfg 'provider) => "deepseek")
-    (check (pi-cfg-ref cfg 'api-key) => #f)
-  ) ;let
+  (check-catch 'pi-config-error (resolve-pi-config args env))
 ) ;let*
 
 ;; 12. --model 跨 provider 自动路由测试
 (let* ((args (parse-pi-args '("--model" "k3")))
-       (env `(("PI_CODING_AGENT_DIR" . ,FIXTURE_DIR)))
+       (env `(("PI_CODING_AGENT_DIR" . ,SYNC_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
   (check (pi-cfg-ref cfg 'provider) => "kimi-coding")
@@ -283,7 +282,7 @@
 ) ;let*
 
 (let* ((args (parse-pi-args '("--model" "deepseek-v4-flash")))
-       (env `(("PI_CODING_AGENT_DIR" . ,FIXTURE_DIR)))
+       (env `(("PI_CODING_AGENT_DIR" . ,SYNC_DIR)))
        (cfg (resolve-pi-config args env))
       ) ;
   (check (pi-cfg-ref cfg 'provider) => "deepseek")
@@ -326,9 +325,9 @@
   (check (pi-cfg-ref cfg 'thinking-level) => "low")
 ) ;let*
 
-;; 无 settings、无 CLI 时使用 DeepSeek Flash；medium 收敛为该模型支持的 high。
+;; 无 settings、无 CLI 时使用同步目录首项；medium 收敛为该模型支持的 high。
 (let* ((args (parse-pi-args '()))
-       (env `(("PI_CODING_AGENT_DIR" . ,CONFIG_EMPTY_DIR)
+       (env `(("PI_CODING_AGENT_DIR" . ,SYNC_DIR)
               ("ANTHROPIC_AUTH_TOKEN" . "test-key"))
        ) ;env
        (cfg (resolve-pi-config args env))

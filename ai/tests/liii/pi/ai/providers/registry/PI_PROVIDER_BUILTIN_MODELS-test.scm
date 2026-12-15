@@ -1,88 +1,44 @@
 ;; PI_PROVIDER_BUILTIN_MODELS
-;; 各 provider 的默认内置模型定义列表。
-;;
+;; 各 provider 的内置模型定义列表。
 ;; 语法
 ;; ----
 ;; PI_PROVIDER_BUILTIN_MODELS
-;;
 ;; 参数
 ;; ----
 ;; 无
-;;
 ;; 返回值
 ;; ----
-;; list?
-;; 包含各 provider 名称及其模型定义的关联列表。
-
+;; 仅包含静态目录的供应商名称及模型定义的关联列表。
 (import (liii check) (liii pi ai providers registry))
-
 (check-set-mode! 'report-failed)
+(check (map car PI_PROVIDER_BUILTIN_MODELS)
+  =>
+  '("all-in-one" "anthropic" "google" "minimax-cn" "zai-coding-cn" "ollama"
+    "opencode")
+) ;check
+(check
+  (map (lambda (entry) (length (cdr entry))) PI_PROVIDER_BUILTIN_MODELS)
+  =>
+  '(2 4 24 5 10 3 27)
+) ;check
 
-(check-true (pair? PI_PROVIDER_BUILTIN_MODELS))
-(check (length PI_PROVIDER_BUILTIN_MODELS) => 10)
-
-(define (find-provider-models name)
-  (let ((p (assoc name PI_PROVIDER_BUILTIN_MODELS)))
-    (if p (cdr p) '())
+(define (check-models p ids)
+  (let ((actual
+          (map (lambda (m) (cdr (assoc "id" m))) (pi-provider-builtin-models p))
+        ) ;actual
+       ) ;
+    (for-each
+      (lambda (id) (check-true (pair? (member id actual))))
+      ids
+    ) ;for-each
   ) ;let
 ) ;define
-
-(define (has-model? models mid)
-  (let loop
-    ((rest models))
-    (cond ((null? rest) #f)
-          ((equal? (cdr (assoc "id" (car rest))) mid) #t)
-          (else (loop (cdr rest)))
-    ) ;cond
-  ) ;let
-) ;define
-
-;; 验证各 provider 及其模型数量
-(check (length (find-provider-models "anthropic")) => 4)
-(check (length (find-provider-models "deepseek")) => 4)
-(check (length (find-provider-models "google")) => 24)
-(check (length (find-provider-models "kimi-coding")) => 5)
-(check (length (find-provider-models "minimax-cn")) => 5)
-(check (length (find-provider-models "ollama")) => 3)
-(check (length (find-provider-models "zai-coding-cn")) => 10)
-(check (length (find-provider-models "opencode")) => 27)
-(check (length (find-provider-models "qwen-token-plan-cn")) => 9)
-(check (length (find-provider-models "all-in-one")) => 2)
-
-;; 验证关键模型存在
-(check-true (has-model? (find-provider-models "all-in-one") "fast"))
-(check-true (has-model? (find-provider-models "all-in-one") "best"))
-(check-true (has-model? (find-provider-models "anthropic") "claude-opus-5-5"))
-(check-true (has-model? (find-provider-models "deepseek") "deepseek-flash"))
-(check-true (has-model? (find-provider-models "deepseek") "deepseek-v4-pro"))
-(check-true (has-model? (find-provider-models "google") "gemini-3.8-flash"))
-(check-true (has-model? (find-provider-models "google") "gemini-4-hydrogen"))
-(check-true (has-model? (find-provider-models "kimi-coding") "kimi-for-coding"))
-(check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M4"))
-(check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M3.1-Flash")
-) ;check-true
-(check-true (has-model? (find-provider-models "minimax-cn") "MiniMax-M3"))
-(check-true (has-model? (find-provider-models "ollama") "qwen2.5-coder:latest"))
-(check-true (has-model? (find-provider-models "zai-coding-cn") "glm-5.3"))
-(check-true (has-model? (find-provider-models "opencode") "deepseek-v4.1-flash")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "qwen3.8-max")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "deepseek-v4-pro")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "qwen4-max")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "deepseek-v4.1-flash")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn")
-              "deepseek-v4.1-flash-1017"
-            ) ;has-model?
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "glm-5.3-prime")
-) ;check-true
-(check-true (has-model? (find-provider-models "qwen-token-plan-cn") "glm-5.3"))
-;; kimi 系列不在该订阅的 /v1/models 列表内
-(check-false (has-model? (find-provider-models "qwen-token-plan-cn") "kimi-k3.1-pro-prime")
-) ;check-false
+(check-models "all-in-one" '("fast" "best"))
+(check-models "anthropic" '("claude-opus-5-5"))
+(check-models "google" '("gemini-3.8-flash" "gemini-4-hydrogen"))
+(check-models "minimax-cn" '("MiniMax-M4" "MiniMax-M3.1-Flash" "MiniMax-M3"))
+(check-models "ollama" '("qwen2.5-coder:latest"))
+(check-models "zai-coding-cn" '("glm-5.3"))
+(check-models "opencode" '("deepseek-v4.1-flash"))
 
 (check-report)

@@ -81,7 +81,7 @@
   (check (> (length models) 10) => #t)
 ) ;let*
 
-;; 6. kimi-coding：models 白名单只留 k3.1-pro；元数据来自模型文件 + 内置补缺
+;; 6. kimi-coding：models 白名单只留 k3.1-pro；元数据来自模型文件
 (let* ((entry (assoc "kimi-coding" catalog-full))
        (models (cdr (assoc "models" (cdr entry))))
       ) ;
@@ -110,54 +110,31 @@
   ) ;let
 ) ;let*
 
-;; 8. 无 providers.json：全部内置 provider（字典序），模型全量内置
-(let ((catalog (pi-build-user-catalog (string-append FIXTURE "/no-providers"))))
-  (check (map car catalog)
-    =>
-    '("anthropic" "deepseek" "google" "kimi-coding" "minimax-cn" "ollama"
-      "opencode" "qwen-token-plan-cn" "zai-coding-cn")
-  ) ;check
-) ;let
+;; 8. 空白名单与缺失白名单均按已注册供应商枚举，不依赖内置模型表。
 
-;; 8b. 空数组 providers.json：回退全部内置 provider（字典序）
-(let ((catalog (pi-build-user-catalog (string-append FIXTURE "/empty-providers"))))
-  (check (map car catalog)
-    =>
-    '("anthropic" "deepseek" "google" "kimi-coding" "minimax-cn" "ollama"
-      "opencode" "qwen-token-plan-cn" "zai-coding-cn")
-  ) ;check
-) ;let
-
-;; 8c. pi-build-config-catalog：空数组与文件缺失时内置常规 provider 为 enabled，all-in-one 默认未激活为 disabled
-(let ((config-catalog (pi-build-config-catalog (string-append FIXTURE "/empty-providers"))
-      ) ;config-catalog
-     ) ;
-  (check (map car config-catalog)
-    =>
-    '("anthropic" "deepseek" "google" "kimi-coding" "minimax-cn" "ollama"
-      "opencode" "qwen-token-plan-cn" "zai-coding-cn" "all-in-one")
-  ) ;check
-  (check
-    (map
-      (lambda (entry) (cdr (assoc "enabled" (cdr entry))))
-      config-catalog
-    ) ;map
-    =>
-    '(#t #t #t #t #t #t #t #t #t #f)
-  ) ;check
-) ;let
-(let ((config-catalog (pi-build-config-catalog (string-append FIXTURE "/no-providers"))
-      ) ;config-catalog
-     ) ;
-  (check
-    (map
-      (lambda (entry) (cdr (assoc "enabled" (cdr entry))))
-      config-catalog
-    ) ;map
-    =>
-    '(#t #t #t #t #t #t #t #t #t #f)
-  ) ;check
-) ;let
+(define regular-providers
+  '("anthropic" "deepseek" "gfcode-go-cn" "google" "kimi-coding" "minimax-cn"
+    "ollama" "opencode" "qwen-token-plan-cn" "zai-coding-cn")
+) ;define
+(for-each
+  (lambda (name)
+    (let* ((dir (string-append FIXTURE name))
+           (config-catalog (pi-build-config-catalog dir))
+          ) ;
+      (check (map car (pi-build-user-catalog dir)) => regular-providers)
+      (check (map car config-catalog) => (append regular-providers '("all-in-one")))
+      (check
+        (map
+          (lambda (entry) (cdr (assoc "enabled" (cdr entry))))
+          config-catalog
+        ) ;map
+        =>
+        '(#t #t #t #t #t #t #t #t #t #t #f)
+      ) ;check
+    ) ;let*
+  ) ;lambda
+  '("/empty-providers" "/no-providers")
+) ;for-each
 
 ;; 9. 白名单路径：models/providers.json 优先，旧位置 providers.json 仍可用
 (let* ((st (pi-load-providers-whitelist (string-append FIXTURE "/full"))))

@@ -131,7 +131,7 @@
              ) ;def-url
              (m
                (or (%find-model-in-list (%get-provider-models models-store p-str) model-id)
-                 (and (or is-ant? is-mm? is-zai? is-opencode? is-qwen? is-aio?)
+                 (and (or is-ant? is-mm? is-zai? is-opencode? is-aio?)
                    (%find-model-in-list (%dict-ref PI_PROVIDER_BUILTIN_MODELS p-str '()) model-id)
                  ) ;and
                ) ;or

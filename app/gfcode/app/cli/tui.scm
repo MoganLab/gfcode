@@ -36,7 +36,8 @@
     ;; 供 make-pi-app 使用（models 为已激活模型列表，供 /model 选择器）
     (define (%pi-tui-footer-fields cfg)
       (let* ((provider (pi-cfg-ref cfg 'provider PI_DEFAULT_PROVIDER))
-             (model-id (pi-cfg-ref cfg 'model-id (pi-provider-default-model provider)))
+             (model-id (pi-cfg-ref cfg 'model-id (or (pi-provider-default-model provider) ""))
+             ) ;model-id
              (tl (pi-cfg-ref cfg 'thinking-level "off"))
              (supports (pi-cfg-ref cfg 'supports-thinking #t))
              (settings (pi-cfg-ref cfg 'settings))
@@ -48,6 +49,7 @@
              (models (pi-usable-models models-store))
              (default-model
                (and settings
+                 (pi-settings-default-model settings)
                  (list (cons 'provider (pi-settings-default-provider settings))
                    (cons 'id (pi-settings-default-model settings))
                  ) ;list
@@ -96,7 +98,7 @@
               ;; DEFAULT_THINKING_LEVEL），而不是 off；default-tl 留 #f 表示未配置
               (let ((provider (or (pi-args-ref parsed 'provider) PI_DEFAULT_PROVIDER)))
                 (list provider
-                  (or (pi-args-ref parsed 'model) (pi-provider-default-model provider))
+                  (or (pi-args-ref parsed 'model) (pi-provider-default-model provider) "")
                   (or (pi-args-ref parsed 'thinking-level) "medium")
                   #t
                   #f

@@ -6,16 +6,9 @@
 
 (define-library (liii pi ai providers kimi-coding)
   (import (scheme base) (liii pi ai providers quota))
-  (export PI_KIMI_CODING_PROVIDER
-    PI_KIMI_CODING_BUILTIN_MODELS
-    PI_KIMI_CODING_QUOTA_ERROR
-  ) ;export
+  (export PI_KIMI_CODING_PROVIDER PI_KIMI_CODING_QUOTA_ERROR)
   (begin
-
-    ;; Provider 配置：api 为协议实现标识（对应 api/ 目录），baseUrl 为默认端点，
-    ;; envKeys 为依次尝试的 API key 环境变量（对应上游 pi providers/<id>.ts 的角色）；
-    ;; oauth 登记订阅 OAuth 登录方式（RFC 8628 设备码，见
-    ;; (liii pi ai auth oauth kimi-coding-oauth)），供 /login 选择器识别
+    ;; oauth 登记订阅 OAuth 登录方式（RFC 8628 设备码），供 /login 选择器识别。
     (define PI_KIMI_CODING_PROVIDER
       '((api . "openai-completions")
         (baseUrl . "https://api.kimi.com/coding/v1")
@@ -23,68 +16,12 @@
         (oauth . "kimi-code"))
     ) ;define
 
-    ;; 「额度耗尽」识别：Kimi Coding Plan
-    ;;
-    ;;   HTTP 403/429 且 error.type = exceeded_current_quota_error（该服务商用
-    ;;   type 而不是 code 区分额度耗尽，普通限流是 rate_limit_error）：
-    ;;   {"error":{"type":"exceeded_current_quota_error",
-    ;;    "message":"You've reached your weekly (7-day) usage limit. ..."}}
-    ;;
-    ;; 返回值：((kind . quota) (code . exceeded_current_quota_error) (message . ...)) 或 #f
+    ;; HTTP 403/429 按 error.type 识别订阅额度耗尽，普通限流不命中。
     (define (PI_KIMI_CODING_QUOTA_ERROR status-code body-str)
       (pi-quota-error-result status-code
         body-str
         '(("exceeded_current_quota_error" . "quota"))
       ) ;pi-quota-error-result
     ) ;define
-
-    ;; Kimi K3.1 Pro：该供应商的内置模型共用同一档位表。
-    (define %thinking-map
-      '("thinkingLevelMap" ("low" . "low") ("high" . "high") ("max" . "max"))
-    ) ;define
-
-    (define PI_KIMI_CODING_BUILTIN_MODELS
-      `((("id" . "k3")
-         ("name" . "Kimi K3")
-         ,%thinking-map
-         ("baseUrl" . "https://api.kimi.com/coding")
-         ("contextWindow" . 1048576)
-         ("maxTokens" . 131072)
-         ("reasoning" . #t)
-         ("input" "text" "image"))
-        (("id" . "k3.1-pro")
-         ("name" . "Kimi K3.1 Pro")
-         ,%thinking-map
-         ("baseUrl" . "https://api.kimi.com/coding")
-         ("contextWindow" . 1048576)
-         ("maxTokens" . 131072)
-         ("reasoning" . #t)
-         ("input" "text" "image"))
-        (("id" . "k3-256k")
-         ("name" . "Kimi K3-256K")
-         ,%thinking-map
-         ("baseUrl" . "https://api.kimi.com/coding")
-         ("contextWindow" . 262144)
-         ("maxTokens" . 131072)
-         ("reasoning" . #t)
-         ("input" "text" "image"))
-        (("id" . "kimi-for-coding")
-         ("name" . "Kimi K2.7 Code")
-         ,%thinking-map
-         ("baseUrl" . "https://api.kimi.com/coding")
-         ("contextWindow" . 262144)
-         ("maxTokens" . 32768)
-         ("reasoning" . #t)
-         ("input" "text" "image"))
-        (("id" . "kimi-for-coding-highspeed")
-         ("name" . "Kimi For Coding HighSpeed")
-         ,%thinking-map
-         ("baseUrl" . "https://api.kimi.com/coding")
-         ("contextWindow" . 262144)
-         ("maxTokens" . 32768)
-         ("reasoning" . #t)
-         ("input" "text" "image")))
-    ) ;define
-
   ) ;begin
 ) ;define-library

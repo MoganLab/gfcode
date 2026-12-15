@@ -1,6 +1,6 @@
 # (liii pi ai providers deepseek) 模块函数索引
 
-`(liii pi ai providers deepseek)` 提供 DeepSeek 服务商的内置配置定义与模型元数据。
+`(liii pi ai providers deepseek)` 提供 DeepSeek 服务商的协议与端点配置，模型来自同步目录。
 
 使用时导入：
 
@@ -19,5 +19,5 @@ gf doc PI_DEEPSEEK_PROVIDER
 ## 函数分类索引
 
 ### 服务商配置与模型定义
+
 - `PI_DEEPSEEK_PROVIDER` - DeepSeek 服务商基础配置
-- `PI_DEEPSEEK_BUILTIN_MODELS` - DeepSeek 内置模型定义列表

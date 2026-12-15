@@ -179,7 +179,6 @@
 
 (with-temp-dir
   (lambda (dir)
-    (define builtin (ids dir))
     (define root (path-join dir "models/qwen-token-plan-cn"))
     (define legacy (path-join root "qwen3.8-max.json"))
     (define nested (path-join root "team/local/override.json"))
@@ -197,8 +196,7 @@
       ) ;parameterize
     ) ;define
     (save! dir "stored")
-    (check-true (pair? builtin))
-    (check-false (member "kimi-k3.1-pro-prime" builtin))
+    (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t)
     (path-write-text legacy "{\"id\":\"qwen3.8-max\"}")
     (path-write-text keep "notes")
@@ -214,7 +212,7 @@
     (run (row "qwen3.8-max"))
     (check (json-ref (string->json (path-read-text legacy)) "id") => "qwen3.8-max")
     (path-unlink legacy)
-    (check (ids dir) => builtin)
+    (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t :exist-ok #t)
     (path-write-text nested
       "{\"id\":\"team/x\",\"api\":\"custom\",\"baseUrl\":\"local\",\"compat\":{\"local\":true}}"
@@ -278,7 +276,7 @@
     (run)
     (check (path-read-text wl) => "{\"models\":[{\"id\":\"absent\"}]}")
     (path-unlink wl)
-    (check (ids dir) => builtin)
+    (check (ids dir) => '())
     (check-false (path-exists? (path-join root "team")))
     (check (path-read-text keep) => "notes")
     (check (path-read-text (path-join root "qwen3.8-max")) => "not a model")
@@ -332,7 +330,7 @@
           providers
         ) ;for-each
         (check (path-read-text auth) => credentials)
-        (check-true (pair? (pi-user-provider-models dir target #f)))
+        (check (pi-user-provider-models dir target #f) => '())
         (seed! target)
       ) ;lambda
       (list "kimi-coding" "deepseek" qp)

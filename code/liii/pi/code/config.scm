@@ -21,6 +21,7 @@
     (liii pi ai auth)
     (liii pi code config oauth-hook)
     (liii pi ai models)
+    (liii pi ai models route)
     (liii pi ai thinking)
     (liii pi ai providers registry)
     (liii pi ai config settings)
@@ -267,15 +268,12 @@
              (_
                (unless explicit?
                  (let-values (((p-id m-id) (pi-resolve-default-target settings)))
-                   (if (not (pi-user-model-exists? config-dir-str p-id m-id))
-                     (error 'pi-config-error
-                       (string-append "Model \"" m-id
-                         "\" is not available for provider \"" p-id
-                         "\". Use --list-models to see available models, or add a model file under models/<provider>/ in the agent dir."
-                       ) ;string-append
-                     ) ;error
-                     (pi-auto-activate-default-model! config-dir-str settings)
-                   ) ;if
+                   (when m-id
+                     (if (not (pi-user-model-exists? config-dir-str p-id m-id))
+                       (error 'pi-config-error (%model-unavailable-message p-id m-id))
+                       (pi-auto-activate-default-model! config-dir-str settings)
+                     ) ;if
+                   ) ;when
                  ) ;let-values
                ) ;unless
              ) ;_

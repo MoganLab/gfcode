@@ -182,7 +182,6 @@
 
 (with-temp-dir
   (lambda (dir)
-    (define builtin (ids dir))
     (define root (path-join dir "models/deepseek"))
     (define legacy (path-join root "deepseek-v4-pro.json"))
     (define nested (path-join root "team/local/override.json"))
@@ -200,7 +199,7 @@
       ) ;parameterize
     ) ;define
     (save! dir "stored")
-    (check-true (pair? builtin))
+    (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t)
     (path-write-text legacy
       (path-read-text (path-join test-root
@@ -224,7 +223,7 @@
       "deepseek-v4-pro"
     ) ;check
     (path-unlink legacy)
-    (check (ids dir) => builtin)
+    (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t :exist-ok #t)
     (path-write-text nested
       "{\"id\":\"team/x\",\"api\":\"custom\",\"baseUrl\":\"local\",\"compat\":{\"local\":true}}"
@@ -250,9 +249,10 @@
     (check-true (pi-user-model-exists? dir ds "team/x"))
     (check-false (pi-user-model-exists? dir ds "deepseek-v4-pro"))
     (let ((m (car (models dir))) (local (string->json (path-read-text nested))))
-      (check (json-ref m "api") => "openai-completions")
-      (check (json-ref m "baseUrl") => "https://api.deepseek.com")
-      (check (json-ref m "compat" "thinkingFormat") => "deepseek")
+      ;; 不接受远端路由参数，也不再按 ID 从内置表补入协议。
+      (check-false (assoc "api" m))
+      (check-false (assoc "baseUrl" m))
+      (check-false (assoc "compat" m))
       (check (json-ref m "name") => "Flash")
       (check (json-ref m "contextWindow") => 8192)
       (check (json-ref m "maxTokens") => 2048)
@@ -289,7 +289,7 @@
     (run)
     (check (path-read-text wl) => "{\"models\":[{\"id\":\"absent\"}]}")
     (path-unlink wl)
-    (check (ids dir) => builtin)
+    (check (ids dir) => '())
     (check-false (path-exists? (path-join root "team")))
     (check (path-read-text keep) => "notes")
     (check (path-read-text (path-join root "deepseek-v4-pro")) => "not a model")
@@ -338,7 +338,7 @@
           providers
         ) ;for-each
         (check (path-read-text auth) => credentials)
-        (check-true (pair? (pi-user-provider-models dir target #f)))
+        (check (pi-user-provider-models dir target #f) => '())
         (seed! target)
       ) ;lambda
       '("kimi-coding" "deepseek")

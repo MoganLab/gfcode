@@ -75,6 +75,10 @@
   (path-write-text (path-join (path tmp) "models" "providers.json")
     "[\"google\"]\n"
   ) ;path-write-text
+  (path-mkdir (path-join (path tmp) "models" "deepseek") :parents #t :exist-ok #t)
+  (path-write-text (path-join (path tmp) "models" "deepseek" "synced.json")
+    "{\"id\":\"synced-model\"}\n"
+  ) ;path-write-text
 
   ;; 1.2 初始 models 为空
   (check (length (pi-app-models app)) => 0)
@@ -117,7 +121,7 @@
   (pi-app-poll-events! app)
   (let ((models (pi-app-models app)))
     (check-true (pair? models))
-    ;; 白名单含 google + deepseek，models 应包含两者的模型
+    ;; 白名单含 google + deepseek；DeepSeek 模型来自同步文件而非内置表。
     (check-true (has-provider-model? models "google"))
     (check-true (has-provider-model? models "deepseek"))
   ) ;let
@@ -133,6 +137,12 @@
       (path-unlink wl-file)
     ) ;when
   ) ;let
+  (let ((model-file (path-join (path tmp) "models" "deepseek" "synced.json")))
+    (when (path-exists? model-file)
+      (path-unlink model-file)
+    ) ;when
+  ) ;let
+  (path-rmdir (path-join (path tmp) "models" "deepseek"))
   (path-rmdir (path-join (path tmp) "models"))
   (path-rmdir (path tmp))
 ) ;let*

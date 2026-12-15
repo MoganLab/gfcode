@@ -64,7 +64,7 @@
 ) ;let*
 
 ;; 2. 白名单外的模型不可路由（kimi-coding 的 models 白名单只含 k3.1-pro，
-;;    内置目录中的 k3 不可用）
+;;    不在目录中的 k3 不可用）
 (check-catch 'pi-config-error
   (resolve-pi-config (parse-pi-args '("--provider" "kimi-coding" "--model" "k3"))
     `(("PI_CODING_AGENT_DIR" . ,FULL-DIR))
@@ -79,7 +79,7 @@
   (check (pi-cfg-ref cfg 'provider) => "google")
 ) ;let*
 
-;; 3. 白名单外的 provider 不可路由（deepseek 有内置定义，但不在 providers.json）
+;; 3. 白名单外的 provider 不可路由（deepseek 已注册，但不在 providers.json）
 (check-catch 'pi-config-error
   (resolve-pi-config (parse-pi-args '("--provider" "deepseek"))
     `(("PI_CODING_AGENT_DIR" . ,FULL-DIR))

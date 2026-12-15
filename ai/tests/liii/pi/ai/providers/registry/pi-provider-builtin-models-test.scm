@@ -33,14 +33,12 @@
   ) ;if
 ) ;define
 
-(check-true (has-model? (pi-provider-builtin-models "kimi-coding") "kimi-for-coding")
-) ;check-true
+(check (pi-provider-builtin-models "kimi-coding") => '())
 (check-true (has-model? (pi-provider-builtin-models "zai-coding-cn") "glm-4.7"))
-(check-true (has-model? (pi-provider-builtin-models "deepseek") "deepseek-v4-pro")
-) ;check-true
+(check (pi-provider-builtin-models "deepseek") => '())
 
 ;; PI_PROVIDER_BUILTIN_MODELS 两处导出一致（均为 id -> models 的 alist）
-(check-true (pair? (assoc "kimi-coding" PI_PROVIDER_BUILTIN_MODELS)))
+(check-true (pair? (assoc "google" PI_PROVIDER_BUILTIN_MODELS)))
 
 ;; "zai" 与 "opencode-go" 别名条目不在内置模型目录中（目录按正式 id 组织）
 (check (pi-provider-builtin-models "zai") => '())
@@ -57,7 +55,7 @@
     "ollama" "opencode" "qwen-token-plan-cn" "gfcode-go-cn")
 ) ;check
 
-(check-true (has-model? (pi-provider-builtin-models "qwen-token-plan-cn") "qwen3.8-max")
-) ;check-true
+(check (pi-provider-builtin-models "qwen-token-plan-cn") => '())
+(check (pi-provider-builtin-models "gfcode-go-cn") => '())
 
 (check-report)

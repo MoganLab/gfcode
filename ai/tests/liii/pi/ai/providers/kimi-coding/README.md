@@ -1,6 +1,6 @@
 # (liii pi ai providers kimi-coding) 模块函数索引
 
-`(liii pi ai providers kimi-coding)` 提供 Kimi Coding 服务商的内置配置定义、模型元数据及额度耗尽错误识别。
+`(liii pi ai providers kimi-coding)` 提供 Kimi Coding 服务商的协议配置及额度耗尽错误识别，模型来自同步目录。
 
 使用时导入：
 
@@ -19,8 +19,9 @@ gf doc PI_KIMI_CODING_QUOTA_ERROR
 ## 函数分类索引
 
 ### 服务商配置与模型定义
+
 - `PI_KIMI_CODING_PROVIDER` - Kimi Coding 服务商基础配置
-- `PI_KIMI_CODING_BUILTIN_MODELS` - Kimi Coding 内置模型定义列表
 
 ### 额度错误识别
+
 - `PI_KIMI_CODING_QUOTA_ERROR` - 识别 Kimi Coding 额度耗尽错误

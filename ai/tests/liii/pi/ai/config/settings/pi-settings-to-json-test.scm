@@ -79,7 +79,7 @@
   (check (assoc "sessionDir" j) => #f)
   (check (assoc "modelThinkingLevels" j) => #f)
   (check (pi-settings-default-provider rt) => "deepseek")
-  (check (pi-settings-default-model rt) => "deepseek-flash")
+  (check-false (pi-settings-default-model rt))
   (check (pi-settings-enable-skill-commands rt) => #t)
 ) ;let*
 

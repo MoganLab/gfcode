@@ -213,7 +213,7 @@
             ) ;check-true
           ) ;let*
 
-          ;; 10. CLI --provider deepseek 凭据缺失时明确报错退出码 1
+          ;; 10. 空同步目录不再回退内置模型，提示通过 /login 同步。
           (let* ((no-key-env (append test-env
                                (list (cons "PI_CODING_AGENT_DIR" %tmp-empty-dir)
                                  (cons "HOME" "/non-existent")
@@ -234,11 +234,11 @@
                  (err (caddr res))
                 ) ;
             (check code => 1)
-            (check-true (string-contains? err "No credentials found for provider \"deepseek\"")
-            ) ;check-true
+            (check-true (string-contains? err "Use /login"))
+            (check-true (string-contains? err "同步模型列表"))
           ) ;let*
 
-          ;; 11. CLI --provider deepseek print 模式端到端测试（通过 stub server）
+          ;; 11. CLI --provider deepseek print 模式端到端测试（通过同步模型文件和 stub server）
           ;; GF_PI_MODEL 显式指定模型，避免与 provider 不匹配（任务 034 严格校验）
           (let* ((ds-env (append test-env
                            (list (cons "DEEPSEEK_API_KEY" "ds-test-key-e2e")
@@ -303,10 +303,10 @@
             (check-true (not (string-contains? out "First prompt received")))
           ) ;let*
 
-          ;; 仅指定 DeepSeek 或完全不指定模型时，空配置应发出 OpenAI 请求。
+          ;; 显式选择同步模型时发出 OpenAI 请求；空目录则要求登录同步。
           (let ((env (append test-env
                        (list (cons "GF_PI_MODEL" "")
-                         (cons "PI_CODING_AGENT_DIR" %tmp-empty-dir)
+                         (cons "PI_CODING_AGENT_DIR" %tmp-agent-dir)
                          (cons "DEEPSEEK_API_KEY" "stub-flash")
                          (cons "DEEPSEEK_BASE_URL" base-url)
                        ) ;list
@@ -327,7 +327,7 @@
                   (check-true (string-contains? (cadr res) "PlainOK:stub-flash"))
                 ) ;let
               ) ;lambda
-              '(() ("--provider" "deepseek"))
+              '(("--provider" "deepseek" "--model" "deepseek-flash"))
             ) ;for-each
           ) ;let
 

@@ -42,7 +42,7 @@
        (app (make-pi-app :terminal vt :handler (lambda (a msg) #t)))
       ) ;
   (check (pi-app-provider app) => "deepseek")
-  (check (pi-app-model app) => "deepseek-flash")
+  (check (pi-app-model app) => "")
   (check (pi-app-chat app) => '())
 ) ;let*
 

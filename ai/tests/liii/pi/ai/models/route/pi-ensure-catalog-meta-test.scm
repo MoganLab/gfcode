@@ -1,5 +1,5 @@
 ;; pi-ensure-catalog-meta
-;; 当模型属于内置目录时，把元数据的 matched? 字段补正为 #t。
+;; 当模型属于传入目录时，把元数据的 matched? 字段补正为 #t。
 ;;
 ;; 语法
 ;; ----
@@ -29,13 +29,12 @@
 
 (define BUILTIN-CATALOG (pi-builtin-augment-all '()))
 
-;; pi-ensure-catalog-meta
-;; 确保已被识别为内置模型的元数据 matched? 字段标记为 #t
-
-;; 1. 当 meta 未匹配，但属于内置模型时，提升 matched? 为 #t
-(let* ((raw-meta (pi-resolve-model-metadata "kimi-coding" "k3" BUILTIN-CATALOG))
-       (ensured-meta (pi-ensure-catalog-meta raw-meta "kimi-coding" "k3" BUILTIN-CATALOG)
-       ) ;ensured-meta
+;; 1. 当 meta 未匹配，但同步目录包含此 ID 时，提升 matched? 为 #t
+(let* ((store
+         '(("kimi-coding" ("models" (("id" . "k3")))))
+       ) ;store
+       (raw-meta (pi-resolve-model-metadata "kimi-coding" "k3" BUILTIN-CATALOG))
+       (ensured-meta (pi-ensure-catalog-meta raw-meta "kimi-coding" "k3" store))
       ) ;
   (check (pi-model-metadata-id ensured-meta) => "k3")
   (check (pi-model-metadata-provider ensured-meta) => "kimi-coding")
