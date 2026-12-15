@@ -220,7 +220,7 @@
           provider
           "\". Use /login to configure "
           (%catalog-login-method provider)
-          " and select \"同步模型列表\", or choose an available model with /model."
+          " or select \"同步模型列表\" if already configured. Use /model to switch models."
         ) ;string-append
         (string-append "Model \"" model-id "\" is not available for provider \""
           provider

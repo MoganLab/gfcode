@@ -247,6 +247,20 @@
       ) ;let*
     ) ;define
 
+    ;; 返回待恢复的默认选择。仅交互启动允许同步目录缺失默认模型，不能替用户改选。
+    (define (%prepare-default! dir settings tui?)
+      (let-values (((p id) (pi-resolve-default-target settings)))
+        (cond ((not id) #f)
+              ((pi-user-model-exists? dir p id)
+               (pi-auto-activate-default-model! dir settings)
+               #f
+              ) ;
+              ((and tui? (pi-provider-catalog? p)) (cons p id))
+              (else (error 'pi-config-error (%model-unavailable-message p id)))
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
     (define* (resolve-pi-config parsed-args (env #f) (tui? #f))
       (let* ((opt-env (if env (list env) '()))
              (env-agent-dir (lookup-env-var "PI_CODING_AGENT_DIR" env))
@@ -260,24 +274,12 @@
              (cli-m (pi-args-ref parsed-args 'model))
              (env-gf-m (lookup-env-var "GF_PI_MODEL" env))
              (explicit?
-               (or
-                 (and (string? cli-p) (not (string-null? (string-trim-both cli-p))))
-                 (and (string? cli-m) (not (string-null? (string-trim-both cli-m))))
-                 (and (string? env-gf-m) (not (string-null? (string-trim-both env-gf-m))))
-               ) ;or
+               (any
+                 (lambda (s) (and (string? s) (not (string-null? (string-trim-both s)))))
+                 (list cli-p cli-m env-gf-m)
+               ) ;any
              ) ;explicit?
-             (_
-               (unless explicit?
-                 (let-values (((p-id m-id) (pi-resolve-default-target settings)))
-                   (when m-id
-                     (if (not (pi-user-model-exists? config-dir-str p-id m-id))
-                       (error 'pi-config-error (%model-unavailable-message p-id m-id))
-                       (pi-auto-activate-default-model! config-dir-str settings)
-                     ) ;if
-                   ) ;when
-                 ) ;let-values
-               ) ;unless
-             ) ;_
+             (missing (and (not explicit?) (%prepare-default! config-dir-str settings tui?)))
              ;; 模型目录来自用户配置：models/providers.json 白名单 + models/ 下的
              ;; provider 与模型文件，白名单外的 provider/模型不可用
              (models-store (pi-build-user-catalog config-dir-str))
@@ -285,12 +287,10 @@
              (tools (resolve-active-tools parsed-args settings #f tui?))
             ) ;
         (let-values (((provider model-id)
-                      (pi-route-provider-and-model (pi-args-ref parsed-args 'provider)
-                        (pi-args-ref parsed-args 'model)
-                        settings
-                        models-store
-                        opt-env
-                      ) ;pi-route-provider-and-model
+                      (if missing
+                        (values (car missing) "")
+                        (pi-route-provider-and-model cli-p cli-m settings models-store opt-env)
+                      ) ;if
                      ) ;
                     ) ;
           ;; provider 级代理：--proxy > models/<provider>.json httpProxy
@@ -392,7 +392,9 @@
               ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key
               ;; 钩子，供请求层收到 401 后强制刷新重试一次。无 oauth 凭据不注入
               ;; （非 oauth provider 的 401 按现状失败）。钩子返回新 access / 'unauthorized / #f。
-              (pi-sync-oauth-refresh-hook base-cfg (if (pair? opt-env) (car opt-env) '()))
+              (pi-sync-oauth-refresh-hook (if missing (pi-cfg-set base-cfg 'missing-default-model (cdr missing)) base-cfg)
+                (or env '())
+              ) ;pi-sync-oauth-refresh-hook
             ) ;let
           ) ;let*
         ) ;let-values

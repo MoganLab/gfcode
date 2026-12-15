@@ -498,6 +498,16 @@
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))
             ) ;
+        ;; 用可换行的消息卡片提示恢复方式，不结算任务，继续接收同步和切换操作。
+        (let ((missing (pi-cfg-ref cfg 'missing-default-model)))
+          (when missing
+            (pi-tui-send-event! event-chan
+              (list 'assistant_text
+                (%model-unavailable-message (pi-cfg-ref cfg 'provider) missing)
+              ) ;list
+            ) ;pi-tui-send-event!
+          ) ;when
+        ) ;let
         (set-pi-retry-logger! (lambda (msg) (pi-tui-send-event! event-chan (list 'retry msg)))
         ) ;set-pi-retry-logger!
         ;; arm 扩展通知：worker 会话内生效（go 起独立 s7 会话），扩展经 ctx.ui.notify
