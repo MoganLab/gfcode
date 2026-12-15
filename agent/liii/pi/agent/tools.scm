@@ -6,7 +6,6 @@
 
 (define-library (liii pi agent tools)
   (import (scheme base)
-    (scheme time)
     (liii json)
     (liii string)
     (liii list)
@@ -16,118 +15,124 @@
     (liii pi ai tools definition)
     (liii pi ai tools result)
     (liii pi agent tools-compat)
+    (liii pi agent tools-shared)
+    (liii pi agent tools-exec)
   ) ;import
   (export pi-agent-assoc-val pi-first-block-from-content
     pi-extract-tool-result-text pi-make-tool-result-msg pi-execute-one-tool-call
     pi-execute-one-tool-call-with-status pi-execute-tool-calls
     pi-execute-tool-calls-with-status pi-fail-tool-calls-length
     pi-filter-tool-calls pi-extract-tool-result-blocks extract-assistant-text
+    pi-batch-sequential?
   ) ;export
   (begin
 
-    (define (pi-agent-assoc-val key alt-key obj default-val)
-      (let ((pair (or (assoc key obj) (assoc alt-key obj))))
-        (if (pair? pair) (cdr pair) default-val)
+    ;; ---- 单个调用的生命周期拆为四段：preflight（串行）→ 执行 →
+    ;; 落定（end 事件，按完成顺序）→ 提交（toolResult 消息，按源顺序）。
+    ;; 串行与并行分发共用同一套段函数（执行/落定/提交见 tools-exec），
+    ;; 保证事件协议一致
+
+    ;; preflight 结果记录：state 为 ready / blocked / skipped；
+    ;; settled 为已落定的 (tool-msg . term?)（blocked/skipped 在 preflight
+    ;; 阶段立即落定）；ready 携带扩展改写后的 effective-args
+    (define (%preflight-entry call state args settled)
+      (list (cons 'call call)
+        (cons 'state state)
+        (cons 'args args)
+        (cons 'settled settled)
+      ) ;list
+    ) ;define
+
+    (define (%call-name call)
+      (let-values (((_id name _args) (%tool-call-fields call)))
+        name
+      ) ;let-values
+    ) ;define
+
+    ;; preflight：按源顺序发 tool_execution_start、跑扩展 tool_call 钩子与
+    ;; active-tools 检查；拦截/中止立即落定结果，通过者进入执行阶段
+    (define (%preflight-one-call call emit opt-config batch-term?)
+      (let-values (((id name args) (%tool-call-fields call)))
+        (cond (batch-term? (%settle-skipped call
+                             emit
+                             "Tool call skipped: previous tool call terminated the run"
+                           ) ;%settle-skipped
+              ) ;batch-term?
+              ((pi-aborted?) (%settle-skipped call emit "Tool call aborted by user"))
+              (else
+                (let* ((reg-emit (%reg-emit-of opt-config))
+                       (emit-res (%preflight-hook id name args reg-emit))
+                       (action (cdr (or (assq 'action emit-res) '(#f . continue))))
+                       (active (pi-cfg-ref opt-config 'get-active-tools))
+                      ) ;
+                  (when (procedure? emit)
+                    (emit 'tool_execution_start id name args)
+                  ) ;when
+                  (when (and (not (procedure? emit)) (equal? name "web_search"))
+                    (%print-web-search-notice args)
+                  ) ;when
+                  (if
+                    (or (eq? action 'block) (and active (not (member name (active)))))
+                    (%settle-blocked call emit reg-emit id name args emit-res action)
+                    (%preflight-ready call args emit-res)
+                  ) ;if
+                ) ;let*
+              ) ;else
+        ) ;cond
+      ) ;let-values
+    ) ;define
+
+    (define (%reg-emit-of opt-config)
+      (let ((r (pi-cfg-ref opt-config 'emit-extension-event)))
+        (and (procedure? r) r)
       ) ;let
     ) ;define
 
-    (define (pi-first-block-from-content c)
-      (cond
-       ((and (vector? c) (> (vector-length c) 0)) (vector-ref c 0))
-       ((and (pair? c) (or (pair? (car c)) (pi-block? (car c)))) (car c))
-       (else '())
-      ) ;cond
+    (define (%preflight-hook id name args reg-emit)
+      (if reg-emit
+        (reg-emit 'tool_call
+          (list (cons 'id id) (cons 'name name) (cons 'tool name) (cons 'input args))
+        ) ;reg-emit
+        '((action . continue))
+      ) ;if
     ) ;define
 
-    (define (pi-extract-tool-result-text res)
-      (let* ((c (cond ((pi-tool-result? res) (pi-tool-result-content res))
-                      ((pi-tool-result-message? res) (pi-tool-result-message-content res))
-                      ((pair? res) (pi-agent-assoc-val 'content "content" res #()))
-                      (else #())
-                ) ;cond
-             ) ;c
-             (first-blk (pi-first-block-from-content c))
-             (blk (%maybe-json-block first-blk))
+    (define (%print-web-search-notice args)
+      (let ((q (pi-agent-assoc-val 'query "query" args ""))
+            (p (if (defined? '*stderr*) *stderr* (current-error-port)))
+           ) ;
+        (when
+          (and (string? q) (not (string-null? (string-trim-both q))))
+          (display (string-append "Searching web: " q "...") p)
+          (newline p)
+        ) ;when
+      ) ;let
+    ) ;define
+
+    (define (%settle-skipped call emit text)
+      (let* ((id (%call-id call))
+             (name (%call-name call))
+             (tool-msg (pi-make-tool-result-msg id name text #t))
             ) ;
-        (if (pi-text-block? blk)
-          (pi-text-block-text blk)
-          (pi-agent-assoc-val 'text "text" first-blk "")
-        ) ;if
+        (when (procedure? emit)
+          (emit 'tool_execution_start id name '())
+          (emit 'tool_execution_end id name (pi-tool-result text #t) #t)
+        ) ;when
+        (%preflight-entry call 'skipped '() (cons tool-msg #f))
       ) ;let*
     ) ;define
 
-    (define (%extract-tool-result-content-blocks res)
-      (%to-block-list (cond ((pi-tool-result? res) (pi-tool-result-content res))
-                            ((pair? res) (pi-agent-assoc-val 'content "content" res #()))
-                            (else res)
-                      ) ;cond
-      ) ;%to-block-list
-    ) ;define
-
-    (define* (pi-make-tool-result-msg id name content is-err (details #f))
-      (pi-tool-result-message id
-        name
-        (if
-          (and (pair? content)
-            (not (pi-block? (car content)))
-            (not (pair? (car content)))
-          ) ;and
-          (list (%maybe-json-block content))
-          (%to-block-list content)
-        ) ;if
-        is-err
-        :details details
-      ) ;pi-tool-result-message
-    ) ;define*
-
-    ;; 从 config 取工具执行器（由上层注入；缺失时返回占位错误结果）
-    (define (%tool-executor opt-config)
-      (let ((val (pi-cfg-ref opt-config 'execute-tool-call)))
-        (or (and (procedure? val) val)
-          (lambda (name . args) (pi-tool-result "execute-tool-call not configured" #t))
-        ) ;or
-      ) ;let
-    ) ;define
-
-    (define (%collect-text-blocks blks)
-      (map pi-text-block-text (filter pi-text-block? (%to-block-list blks)))
-    ) ;define
-
-    (define (extract-assistant-text msg)
-      (let ((m (%maybe-json-msg msg)))
-        (string-join
-          (%collect-text-blocks (cond ((pi-assistant-message? m) (pi-assistant-message-content m))
-                                      ((pi-user-message? m) (pi-user-message-content m))
-                                      ((pi-tool-result-message? m) (pi-tool-result-message-content m))
-                                      (else (pi-agent-assoc-val 'content "content" m '()))
-                                ) ;cond
-          ) ;%collect-text-blocks
-          "\n"
-        ) ;string-join
-      ) ;let
-    ) ;define
-
-    (define (%tool-call-fields call)
-      (let ((c (%maybe-json-block call)))
-        (if (pi-tool-call-block? c)
-          (values (pi-tool-call-block-id c)
-            (pi-tool-call-block-name c)
-            (pi-tool-call-block-arguments c)
-          ) ;values
-          (values (pi-agent-assoc-val 'id "id" call "")
-            (pi-agent-assoc-val 'name "name" call "")
-            (pi-agent-assoc-val 'arguments "arguments" call '())
-          ) ;values
-        ) ;if
-      ) ;let
-    ) ;define
-
-    (define (%handle-blocked-tool-call id name args emit-res reg-emit emit)
-      (let* ((reason (cdr (or (assq 'reason emit-res) '(#f
-                                                        . "Tool execution blocked by extension")))
+    (define (%settle-blocked call emit reg-emit id name args emit-res action)
+      (let* ((block? (eq? action 'block))
+             (reason
+               (if block?
+                 (cdr (or (assq 'reason emit-res) '(#f
+                                                    . "Tool execution blocked by extension")))
+                 "Tool is not active"
+               ) ;if
              ) ;reason
              (term?
-               (if (cdr (or (assq 'terminate emit-res) '(#f . #f))) #t #f)
+               (and block? (if (cdr (or (assq 'terminate emit-res) '(#f . #f))) #t #f))
              ) ;term?
              (tool-msg (pi-make-tool-result-msg id name reason #t))
             ) ;
@@ -143,162 +148,49 @@
           ) ;reg-emit
         ) ;when
         (when (procedure? emit)
-          (emit 'tool_execution_end
-            id
-            name
-            (if term?
-              (list
-                (cons 'content (vector (list (cons 'type "text") (cons 'text reason))))
-                (cons 'isError #t)
-                (cons 'terminate #t)
-              ) ;list
-              (pi-tool-result reason #t)
-            ) ;if
-            #t
-          ) ;emit
-          (emit 'message_start tool-msg)
-          (emit 'message_end tool-msg)
+          (emit 'tool_execution_end id name (%blocked-end-result reason term?) #t)
         ) ;when
-        (values tool-msg term?)
+        (%preflight-entry call 'blocked args (cons tool-msg term?))
       ) ;let*
     ) ;define
 
-    (define (%run-tool-call id name args emit-res reg-emit exec timeout opt-config emit)
+    (define (%blocked-end-result reason term?)
+      (if term?
+        (list
+          (cons 'content (vector (list (cons 'type "text") (cons 'text reason))))
+          (cons 'isError #t)
+          (cons 'terminate #t)
+        ) ;list
+        (pi-tool-result reason #t)
+      ) ;if
+    ) ;define
+
+    (define (%preflight-ready call args emit-res)
       (let* ((eff-payload
                (cdr (or (assq 'payload emit-res) (list (cons 'input args))))
              ) ;eff-payload
              (effective-args (cdr (or (assq 'input eff-payload) (cons 'input args))))
-             (on-update
-               (lambda (text)
-                 (when (procedure? emit)
-                   (emit 'tool_execution_update id name effective-args (pi-tool-result text #f))
-                 ) ;when
-               ) ;lambda
-             ) ;on-update
-             (gfsh? (and opt-config (pi-cfg-ref opt-config 'gfsh #f)))
-             (exec-opts
-               (append (list :timeout timeout)
-                 (if (equal? name "bash")
-                   (append (list :on-update on-update :check-abort pi-aborted?)
-                     (if gfsh? (list :gfsh? #t) '())
-                   ) ;append
-                   '()
-                 ) ;if
-                 (if (or (pair? opt-config) (pi-config? opt-config))
-                   (list :config opt-config)
-                   '()
-                 ) ;if
-               ) ;append
-             ) ;exec-opts
-             (started-at (current-jiffy))
-             (raw-res (apply exec name effective-args exec-opts))
-             (duration-ms
-               (inexact->exact
-                 (round
-                   (* 1000.0 (/ (- (current-jiffy) started-at) (jiffies-per-second)))
-                 ) ;round
-               ) ;inexact->exact
-             ) ;duration-ms
-             (is-err? (if (pi-tool-result? raw-res)
-                        (pi-tool-result-is-error raw-res)
-                        (pi-agent-assoc-val 'isError "isError" raw-res #f)
-                      ) ;if
-             ) ;is-err?
-             (tool-msg (pi-make-tool-result-msg id
-                         name
-                         (%extract-tool-result-content-blocks raw-res)
-                         is-err?
-                         (and (pair? raw-res) (pi-agent-assoc-val 'details "details" raw-res #f))
-                       ) ;pi-make-tool-result-msg
-             ) ;tool-msg
             ) ;
-        (when reg-emit
-          (reg-emit 'tool_result
-            (list (cons 'id id)
-              (cons 'name name)
-              (cons 'tool name)
-              (cons 'input effective-args)
-              (cons 'result (pi-extract-tool-result-text raw-res))
-              (cons 'isError is-err?)
-            ) ;list
-          ) ;reg-emit
-          ;; 执行结束事件：供 code-review 等扩展追踪成功的 write/edit；
-          ;; 与 tool_result（执行前可拦截）不同，这里携带最终成功/失败状态
-          (reg-emit 'tool_execution_end
-            (list (cons 'id id)
-              (cons 'name name)
-              (cons 'input effective-args)
-              (cons 'result (pi-extract-tool-result-text raw-res))
-              (cons 'isError is-err?)
-            ) ;list
-          ) ;reg-emit
-        ) ;when
-        (when (procedure? emit)
-          (emit 'tool_execution_end id name raw-res is-err? duration-ms)
-          (emit 'message_start tool-msg)
-          (emit 'message_end tool-msg)
-        ) ;when
-        (values tool-msg #f)
+        (%preflight-entry call 'ready effective-args #f)
+      ) ;let*
+    ) ;define
+
+    (define (%run-ready-entry entry emit timeout opt-config)
+      (let* ((outcome (and (eq? (%entry-ref entry 'state) 'ready)
+                        (%execute-ready-entry entry emit timeout opt-config)
+                      ) ;and
+             ) ;outcome
+            ) ;
+        (%settle-entry entry outcome emit opt-config)
       ) ;let*
     ) ;define
 
     (define* (pi-execute-one-tool-call-with-status call emit timeout (opt-config #f))
-      (let-values (((id name args) (%tool-call-fields call)))
-        (let* ((reg-emit
-                 (let ((r (pi-cfg-ref opt-config 'emit-extension-event)))
-                   (and (procedure? r) r)
-                 ) ;let
-               ) ;reg-emit
-               (emit-res
-                 (if reg-emit
-                   (reg-emit 'tool_call
-                     (list (cons 'id id) (cons 'name name) (cons 'tool name) (cons 'input args))
-                   ) ;reg-emit
-                   '((action . continue))
-                 ) ;if
-               ) ;emit-res
-               (action (cdr (or (assq 'action emit-res) '(#f . continue))))
-              ) ;
-          (when (procedure? emit)
-            (emit 'tool_execution_start id name args)
-          ) ;when
-          (when (and (not (procedure? emit)) (equal? name "web_search"))
-            (let ((q (pi-agent-assoc-val 'query "query" args ""))
-                  (p (if (defined? '*stderr*) *stderr* (current-error-port)))
-                 ) ;
-              (when
-                (and (string? q) (not (string-null? (string-trim-both q))))
-                (display (string-append "Searching web: " q "...") p)
-                (newline p)
-              ) ;when
-            ) ;let
-          ) ;when
-          (if
-            (or (eq? action 'block)
-              (let ((active (pi-cfg-ref opt-config 'get-active-tools)))
-                (and active (not (member name (active))))
-              ) ;let
-            ) ;or
-            (%handle-blocked-tool-call id
-              name
-              args
-              (if (eq? action 'block) emit-res '((reason . "Tool is not active")))
-              reg-emit
-              emit
-            ) ;%handle-blocked-tool-call
-            (%run-tool-call id
-              name
-              args
-              emit-res
-              reg-emit
-              (%tool-executor opt-config)
-              timeout
-              opt-config
-              emit
-            ) ;%run-tool-call
-          ) ;if
-        ) ;let*
-      ) ;let-values
+      (let* ((entry (%preflight-one-call call emit opt-config #f))
+             (settled (%run-ready-entry entry emit timeout opt-config))
+            ) ;
+        (values (%commit-tool-msg (car settled) emit) (if (cdr settled) #t #f))
+      ) ;let*
     ) ;define*
 
     (define* (pi-execute-one-tool-call call emit timeout (opt-config #f))
@@ -307,51 +199,100 @@
       ) ;let-values
     ) ;define*
 
-    (define (%emit-skipped-call call emit text)
-      (let-values (((id name _args) (%tool-call-fields call)))
-        (let ((tool-msg (pi-make-tool-result-msg id name text #t)))
-          (when (procedure? emit)
-            (emit 'tool_execution_start id name '())
-            (emit 'tool_execution_end id name (pi-tool-result text #t) #t)
-            (emit 'message_start tool-msg)
-            (emit 'message_end tool-msg)
-          ) ;when
-          tool-msg
+    ;; 批次是否整批串行：全局 tool-execution 为 sequential，或批次内
+    ;; 任一工具定义声明 execution-mode 'sequential（如 questionnaire）
+    (define (pi-batch-sequential? tool-calls opt-config)
+      (or (eq? (pi-cfg-ref opt-config 'tool-execution 'parallel) 'sequential)
+        (let ((resolver (pi-cfg-ref opt-config 'tool-resolver)))
+          (and (procedure? resolver)
+            (any (lambda (call) (%tool-sequential? resolver (%call-name call))) tool-calls)
+            #t
+          ) ;and
         ) ;let
-      ) ;let-values
+      ) ;or
+    ) ;define
+
+    (define (%tool-sequential? resolver name)
+      (let ((def (resolver name)))
+        (and (pi-tool-definition? def)
+          (eq? (pi-tool-definition-execution-mode def) 'sequential)
+        ) ;and
+      ) ;let
+    ) ;define
+
+    ;; 串行分发：preflight → 执行 → 落定 → 提交逐个交替，
+    ;; 与引入并行前的单 let loop 语义一致
+    (define (%run-batch-sequential tool-calls emit timeout opt-config)
+      (let loop
+        ((rest tool-calls) (acc '()) (batch-term? #f))
+        (if (null? rest)
+          (values (reverse acc) batch-term?)
+          (let* ((entry (%preflight-one-call (car rest) emit opt-config batch-term?))
+                 (settled (%run-ready-entry entry emit timeout opt-config))
+                 (msg (%commit-tool-msg (car settled) emit))
+                ) ;
+            (loop (cdr rest) (cons msg acc) (or batch-term? (and (cdr settled) #t)))
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 并行分发（第一阶段：执行器暂为父进程内顺序执行，验证协议）：
+    ;; preflight 按源顺序串行；执行中触发 abort 时未启动的调用落定为跳过；
+    ;; end 事件按完成顺序即时发出，toolResult 消息整批落定后按源顺序提交
+    (define (%run-batch-parallel tool-calls emit timeout opt-config)
+      (let* ((entries (%preflight-batch tool-calls emit opt-config))
+             (settled (%settle-batch entries emit timeout opt-config))
+             (batch-term?
+               (and (any (lambda (s) (cdr s)) settled) #t)
+             ) ;batch-term?
+            ) ;
+        (values
+          (map (lambda (s) (%commit-tool-msg (car s) emit)) settled)
+          batch-term?
+        ) ;values
+      ) ;let*
+    ) ;define
+
+    (define (%preflight-batch tool-calls emit opt-config)
+      (let loop
+        ((rest tool-calls) (acc '()) (batch-term? #f))
+        (if (null? rest)
+          (reverse acc)
+          (let ((entry (%preflight-one-call (car rest) emit opt-config batch-term?)))
+            (loop (cdr rest)
+              (cons entry acc)
+              (or batch-term?
+                (and (eq? (%entry-ref entry 'state) 'blocked)
+                  (cdr (%entry-ref entry 'settled))
+                  #t
+                ) ;and
+              ) ;or
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 执行 + 落定：ready 条目逐个执行并即时发 end 事件；
+    ;; 执行前检测到 abort 时不启动工具，落定为中止错误结果
+    (define (%settle-batch entries emit timeout opt-config)
+      (map
+        (lambda (entry)
+          (if (and (eq? (%entry-ref entry 'state) 'ready) (pi-aborted?))
+            (%settle-entry entry (%aborted-outcome entry) emit opt-config)
+            (%run-ready-entry entry emit timeout opt-config)
+          ) ;if
+        ) ;lambda
+        entries
+      ) ;map
     ) ;define
 
     (define* (pi-execute-tool-calls-with-status tool-calls emit timeout (opt-config #f))
-      (let loop
-        ((rest tool-calls) (acc '()) (batch-term? #f))
-        (cond ((null? rest) (values (reverse acc) batch-term?))
-              (batch-term?
-                (loop (cdr rest)
-                  (cons (%emit-skipped-call (car rest)
-                          emit
-                          "Tool call skipped: previous tool call terminated the run"
-                        ) ;%emit-skipped-call
-                    acc
-                  ) ;cons
-                  #t
-                ) ;loop
-              ) ;batch-term?
-              ((pi-aborted?)
-               (loop (cdr rest)
-                 (cons (%emit-skipped-call (car rest) emit "Tool call aborted by user") acc)
-                 #f
-               ) ;loop
-              ) ;
-              (else
-                (let-values (((msg term?)
-                              (pi-execute-one-tool-call-with-status (car rest) emit timeout opt-config)
-                             ) ;
-                            ) ;
-                  (loop (cdr rest) (cons msg acc) term?)
-                ) ;let-values
-              ) ;else
-        ) ;cond
-      ) ;let
+      (if (pi-batch-sequential? tool-calls opt-config)
+        (%run-batch-sequential tool-calls emit timeout opt-config)
+        (%run-batch-parallel tool-calls emit timeout opt-config)
+      ) ;if
     ) ;define*
 
     (define* (pi-execute-tool-calls tool-calls emit timeout (opt-config #f))

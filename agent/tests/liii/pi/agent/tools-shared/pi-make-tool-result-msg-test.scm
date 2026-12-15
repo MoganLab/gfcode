@@ -16,7 +16,11 @@
 ;; ----
 ;; pi-tool-result-message?，构造出的 toolResult 消息 record 对象。
 
-(import (scheme base) (liii check) (liii pi ai message) (liii pi agent tools))
+(import (scheme base)
+  (liii check)
+  (liii pi ai message)
+  (liii pi agent tools-shared)
+) ;import
 
 (check-set-mode! 'report-failed)
 

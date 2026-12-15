@@ -28,6 +28,7 @@
                :snippet         (pi-tool-definition-snippet def)
                :guidelines      (pi-tool-definition-guidelines def)
                :default-active? #f
+               :execution-mode  (pi-tool-definition-execution-mode def)
              ) ;make-extension-tool-def
             ) ;
             ((pair? def)
@@ -38,6 +39,7 @@
                    (snip (cond ((assq 'snippet def) => cdr) (else "")))
                    (guides (cond ((assq 'guidelines def) => cdr) (else '())))
                    (dflt (cond ((assq 'default-active? def) => cdr) (else #f)))
+                   (mode (cond ((assq 'execution-mode def) => cdr) (else #f)))
                   ) ;
                (make-extension-tool-def name
                  desc
@@ -46,6 +48,7 @@
                  :snippet         snip
                  :guidelines      guides
                  :default-active? dflt
+                 :execution-mode  mode
                ) ;make-extension-tool-def
              ) ;let
             ) ;

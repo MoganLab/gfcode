@@ -10,6 +10,7 @@
     extension-tool-def-description extension-tool-def-parameters
     extension-tool-def-execute extension-tool-def-snippet
     extension-tool-def-guidelines extension-tool-def-default-active?
+    extension-tool-def-execution-mode
   ) ;export
   (begin
 
@@ -21,6 +22,8 @@
         (snippet "")
         (guidelines '())
         (default-active? #f)
+        ;; 工具级执行模式覆盖：'sequential 使所在批次整批串行；#f 跟随全局配置
+        (execution-mode #f)
       ) ;make-extension-tool-def
       extension-tool-def?
       (name extension-tool-def-name)
@@ -30,6 +33,7 @@
       (snippet extension-tool-def-snippet)
       (guidelines extension-tool-def-guidelines)
       (default-active? extension-tool-def-default-active?)
+      (execution-mode extension-tool-def-execution-mode)
     ) ;define*-record-type
 
     (let ((raw make-extension-tool-def))
@@ -40,6 +44,7 @@
                    (snippet "")
                    (guidelines '())
                    (default-active? #f)
+                   (execution-mode #f)
                  ) ;name
           (unless (and (string? name) (> (string-length name) 0))
             (type-error "make-extension-tool-def: name must be a non-empty string")
@@ -57,6 +62,7 @@
             snippet
             guidelines
             (and default-active? #t)
+            execution-mode
           ) ;raw
         ) ;lambda*
       ) ;set!

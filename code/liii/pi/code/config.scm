@@ -27,6 +27,7 @@
     (liii pi ai config settings)
     (liii pi code config settings)
     (liii pi code config query)
+    (liii pi code config base)
     (liii pi code config user-catalog)
     (liii pi code config thinking)
     (liii pi code config headers)
@@ -350,43 +351,29 @@
                  ) ;headers
                 ) ;
             (let ((base-cfg
-                    (pi-cfg-set (pi-cfg-set (make-pi-config
-                                              :agent-dir  agent-dir
-                                              :config-dir config-dir
-                                              :provider   provider
-                                              :provider-api
-                                              ;; 模型文件里可声明 api（如 deepseek 走 openai-completions）；
-                                              ;; 未声明时回退 provider 级配置。provider 文件的 baseUrl 与
-                                              ;; models/<provider>/<model>.json 的 baseUrl 由 user-models.scm 的
-                                              ;; %compose-model 按字段合并，模型文件优先。
-                                              (%resolve-provider-api models-store provider model-id)
-                                              :api-key        api-key
-                                              :model-id       model-id
-                                              :model-meta     meta
-                                              :models-store   models-store
-                                              :thinking-level thinking-level
-                                              :thinking-level-explicit?
-                                              cli-thinking-explicit?
-                                              :thinking-level-source
-                                              (if cli-thinking-explicit? 'cli 'default)
-                                              :supports-thinking
-                                              supports-thinking
-                                              :cli-proxy     cli-proxy
-                                              :proxy-url     proxy-url
-                                              :tools         tools
-                                              :tool-resolver get-tool-definition
-                                              :execute-tool-call
-                                              execute-tool-call
-                                              :emit-extension-event
-                                              (%make-extension-emitter)
-                                              :settings settings
-                                            ) ;make-pi-config
-                                  'headers
-                                  headers
-                                ) ;pi-cfg-set
-                      'gfsh
+                    ;; 模型文件里可声明 api（如 deepseek 走 openai-completions）；
+                    ;; 未声明时回退 provider 级配置。provider 文件的 baseUrl 与
+                    ;; models/<provider>/<model>.json 的 baseUrl 由 user-models.scm 的
+                    ;; %compose-model 按字段合并，模型文件优先。
+                    (pi-make-base-config agent-dir
+                      config-dir
+                      provider
+                      (%resolve-provider-api models-store provider model-id)
+                      api-key
+                      model-id
+                      meta
+                      models-store
+                      thinking-level
+                      cli-thinking-explicit?
+                      supports-thinking
+                      cli-proxy
+                      proxy-url
+                      tools
+                      settings
+                      headers
                       (if (pi-args-ref parsed-args 'gfsh #t) #t #f)
-                    ) ;pi-cfg-set
+                      (%make-extension-emitter)
+                    ) ;pi-make-base-config
                   ) ;base-cfg
                  ) ;
               ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key

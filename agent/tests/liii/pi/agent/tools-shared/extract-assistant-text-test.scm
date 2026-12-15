@@ -13,7 +13,7 @@
 ;; ----
 ;; string?，由换行符连接的所有文本块内容；若无文本块则返回 ""。
 
-(import (scheme base) (liii check) (liii pi agent tools))
+(import (scheme base) (liii check) (liii pi agent tools-shared))
 
 (check-set-mode! 'report-failed)
 

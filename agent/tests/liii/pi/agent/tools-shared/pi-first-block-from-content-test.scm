@@ -13,7 +13,11 @@
 ;; ----
 ;; any?，第一个数据块对象（如 alist 或 pi-block 实例）；若为空或格式不匹配则返回 '()。
 
-(import (scheme base) (liii check) (liii pi ai message) (liii pi agent tools))
+(import (scheme base)
+  (liii check)
+  (liii pi ai message)
+  (liii pi agent tools-shared)
+) ;import
 
 (check-set-mode! 'report-failed)
 
