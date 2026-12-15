@@ -17,6 +17,7 @@
     (liii pi agent tools-compat)
     (liii pi agent tools-shared)
     (liii pi agent tools-exec)
+    (liii pi agent tools-parallel)
   ) ;import
   (export pi-agent-assoc-val pi-first-block-from-content
     pi-extract-tool-result-text pi-make-tool-result-msg pi-execute-one-tool-call
@@ -237,12 +238,13 @@
       ) ;let
     ) ;define
 
-    ;; 并行分发（第一阶段：执行器暂为父进程内顺序执行，验证协议）：
+    ;; 并行执行段由 tools-parallel 编排；未注入 runner 时保留第一阶段的
+    ;; 父进程内顺序回退，供不依赖 code 域的 agent 单元测试使用。
     ;; preflight 按源顺序串行；执行中触发 abort 时未启动的调用落定为跳过；
     ;; end 事件按完成顺序即时发出，toolResult 消息整批落定后按源顺序提交
     (define (%run-batch-parallel tool-calls emit timeout opt-config)
       (let* ((entries (%preflight-batch tool-calls emit opt-config))
-             (settled (%settle-batch entries emit timeout opt-config))
+             (settled (%run-entries-parallel entries emit timeout opt-config))
              (batch-term?
                (and (any (lambda (s) (cdr s)) settled) #t)
              ) ;batch-term?
@@ -272,20 +274,6 @@
           ) ;let
         ) ;if
       ) ;let
-    ) ;define
-
-    ;; 执行 + 落定：ready 条目逐个执行并即时发 end 事件；
-    ;; 执行前检测到 abort 时不启动工具，落定为中止错误结果
-    (define (%settle-batch entries emit timeout opt-config)
-      (map
-        (lambda (entry)
-          (if (and (eq? (%entry-ref entry 'state) 'ready) (pi-aborted?))
-            (%settle-entry entry (%aborted-outcome entry) emit opt-config)
-            (%run-ready-entry entry emit timeout opt-config)
-          ) ;if
-        ) ;lambda
-        entries
-      ) ;map
     ) ;define
 
     (define* (pi-execute-tool-calls-with-status tool-calls emit timeout (opt-config #f))
