@@ -64,6 +64,7 @@
   =>
   '(sh-if (true) (echo "a") (noop))
 ) ;check
+;; elif 链与 test 裸 "=" 运算符的解析测试见 bash-if-elif-test.scm（本文件行数受限）
 (check (bash->sh-stem "! grep x f") => '(sh-not (grep "x" "f")))
 (check (bash->sh-stem "! true") => '(sh-not (true)))
 

@@ -50,6 +50,18 @@
   =>
   "if true; then echo a; fi"
 ) ;check
+;; elif 解析为嵌套 sh-if，还原为嵌套 if（与 elif 语义等价）后往返一致
+(check
+  (sh-stem->bash '(sh-if (false) (echo "a") (sh-if (true) (echo "b") (noop))))
+  =>
+  "if false; then echo a; else if true; then echo b; fi; fi"
+) ;check
+(check (bash->sh-stem (sh-stem->bash (bash->sh-stem "if false; then echo a; elif true; then echo b; else echo c; fi")
+                      ) ;sh-stem->bash
+       ) ;bash->sh-stem
+  =>
+  '(sh-if (false) (echo "a") (sh-if (true) (echo "b") (echo "c")))
+) ;check
 (check (sh-stem->bash '(sh-not (grep "x" "f"))) => "! grep x f")
 (check (sh-stem->bash '(sh-not (true))) => "! true")
 

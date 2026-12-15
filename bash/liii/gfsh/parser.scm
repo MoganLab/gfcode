@@ -172,7 +172,7 @@
          ;; 递归解析为 sh-proc-in 节点，执行层还原为 <( ... )。
          ((PROCSUB_IN) (list 'sh-proc-in (bash->sh-stem val)))
          ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
-         ((WORD WHILE IF THEN ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
+         ((WORD WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
           (let ((elems (parse-word-elements val #t)))
             (cond ((null? elems) "")
                   ((null? (cdr elems)) (car elems))
@@ -198,8 +198,9 @@
     ) ;define
 
     (define (block-terminator? type)
-      (memq type '(THEN ELSE FI DO DONE ESAC DSEMI SEMIAMP DSEMIAMP RPAREN
-                    RBRACE))
+      (memq type
+        '(THEN ELIF ELSE FI DO DONE ESAC DSEMI SEMIAMP DSEMIAMP RPAREN RBRACE)
+      ) ;memq
     ) ;define
 
     (define (parse-tokens tokens)
@@ -379,10 +380,17 @@
           ) ;let
         ) ;let-values
        ) ;
+       ;; elif 展开为嵌套 sh-if 作为 else 分支：与 bash 语义等价，
+       ;; guard/执行层无需新增节点类型。
+       ((and (not (null? toks)) (eq? (token-type (car toks)) 'ELIF))
+        (let-values (((elif-ast rest) (parse-if toks)))
+          (values (list 'sh-if cond-ast then-ast elif-ast) rest)
+        ) ;let-values
+       ) ;
        ((and (not (null? toks)) (eq? (token-type (car toks)) 'FI))
         (values (list 'sh-if cond-ast then-ast '(noop)) (cdr toks))
        ) ;
-       (else (error "expected 'else' or 'fi' in if expression" toks))
+       (else (error "expected 'elif', 'else' or 'fi' in if expression" toks))
       ) ;cond
     ) ;define
 
@@ -474,7 +482,7 @@
     ;; 故模式整体成单个 WORD（含引号拼接），无需额外合并。
     (define (case-pattern-word? type)
       (memq type
-        '(WORD STRING SQUOTE CASE ESAC WHILE IF THEN ELSE FI FOR IN DO DONE
+        '(WORD STRING SQUOTE CASE ESAC WHILE IF THEN ELIF ELSE FI FOR IN DO DONE
            EXPORT BANG)
       ) ;memq
     ) ;define
@@ -724,8 +732,8 @@
                  DSEMIAMP)
             ) ;memq
             (and (case-body-mode) (eq? (token-type (car cur)) 'ESAC))
-            (and (null? words) (memq (token-type (car cur)) '(THEN ELSE FI DO
-                                                               DONE)))
+            (and (null? words) (memq (token-type (car cur)) '(THEN ELIF ELSE FI
+                                                               DO DONE)))
           ) ;or
           (let ((base-ast (build-command-ast (reverse words))))
             (values (apply-redirs (reverse redirs) base-ast) cur)
@@ -848,6 +856,8 @@
     ;; 连续多个引号串（--a="x""y"）与引号后跟字面（--a=""y）无法
     ;; 与有空格的写法区分（lexer 不保留空白信息），仅合并首个紧邻引号串，
     ;; 覆盖 --opt="value" 这一常见用法。
+    ;; 裸 "="（test 的等号运算符，如 [ "$x" = "a" ]）不合并：
+    ;; 它不含前缀，合并会把三个参数吞成 "=a" 破坏 test 语义。
     (define (merge-eq-quoted-words words)
       (let loop
         ((cur words) (acc '()))
@@ -857,7 +867,7 @@
             (if
               (and (eq? (token-type tok) 'WORD)
                 (let ((val (token-val tok)))
-                  (and (> (string-length val) 0)
+                  (and (> (string-length val) 1)
                     (char=? (string-ref val (- (string-length val) 1)) #\=)
                   ) ;and
                 ) ;let
