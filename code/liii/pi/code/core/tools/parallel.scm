@@ -190,6 +190,25 @@
       ) ;cond
     ) ;define
 
+    (define (%drive-slots slots exec emit settle timeout opt-config)
+      (let loop
+        ((pending slots))
+        (when (pair? pending)
+          (let ((next
+                  (filter (lambda (slot) (not (%step! slot exec emit settle timeout opt-config)))
+                    pending
+                  ) ;filter
+                ) ;next
+               ) ;
+            (when (pair? next)
+              (pi-abort-wait 0.01)
+            ) ;when
+            (loop next)
+          ) ;let
+        ) ;when
+      ) ;let
+    ) ;define
+
     (define (pi-make-parallel-runner opt-config)
       (lambda (entries exec-opts emit settle timeout)
         (let ((cwd (getcwd)) (slots '()))
@@ -197,29 +216,12 @@
             (lambda ()
               (for-each
                 (lambda (entry)
-                  (let ((slot (%prepare-slot entry timeout opt-config cwd)))
-                    (set! slots (append slots (list slot)))
-                  ) ;let
+                  (set! slots (append slots (list (%prepare-slot entry timeout opt-config cwd))))
                 ) ;lambda
                 entries
               ) ;for-each
               (let ((exec (lambda (entry) (%execute-ready-entry entry #f timeout opt-config))))
-                (let loop
-                  ((pending slots))
-                  (when (pair? pending)
-                    (let ((next
-                            (filter (lambda (slot) (not (%step! slot exec emit settle timeout opt-config)))
-                              pending
-                            ) ;filter
-                          ) ;next
-                         ) ;
-                      (when (pair? next)
-                        (pi-abort-wait 0.01)
-                      ) ;when
-                      (loop next)
-                    ) ;let
-                  ) ;when
-                ) ;let
+                (%drive-slots slots exec emit settle timeout opt-config)
               ) ;let
               (map parallel-slot-result slots)
             ) ;lambda

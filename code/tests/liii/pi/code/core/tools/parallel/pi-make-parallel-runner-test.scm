@@ -46,9 +46,7 @@
 (let* ((calls (list (bash-call "p1" "sleep 1; echo one") (bash-call "p2" "sleep 1; echo two"))
        ) ;calls
        (started (current-jiffy))
-       (_ (begin (display "parallel: start") (newline)))
        (messages (pi-execute-tool-calls calls #f 20 (make-cfg)))
-       (_ (begin (display "parallel: done") (newline)))
        (elapsed (/ (- (current-jiffy) started) (jiffies-per-second)))
       ) ;
   (check (map pi-tool-result-message-tool-call-id messages) => '("p1" "p2"))
@@ -82,8 +80,6 @@
     (check (path-read-text path) => "XXX YYY")
   ) ;let
   (delete-file path)
-  (display "edit: done")
-  (newline)
 ) ;let*
 
 (let ((hooked
@@ -110,9 +106,8 @@
       "blocked"
     ) ;check
   ) ;let
-  (display "blocked: done")
-  (newline)
 ) ;let
 
 (pi-file-mutation-reset!)
+
 (check-report)
