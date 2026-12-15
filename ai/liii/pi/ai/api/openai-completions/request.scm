@@ -19,6 +19,7 @@
     (liii pi ai config runtime)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
+    (liii pi ai api gfcode-member-tip)
     (liii pi ai api openai-extra-headers)
     (liii pi ai api request-headers)
     (liii pi ai api openai-completions core)
@@ -318,74 +319,79 @@
                 ) ;pi-log-http-error!
               ) ;when
               (cond
-               ((and key-rotation? (or (= status 429) (= status 403)))
-                (let ((next (pi-rotate-api-key! config api-key status)))
-                  (if (eq? next 'exhausted)
-                    (%make-retry-error status
-                      1
-                      body-str
-                      provider
-                      model-id
-                      (%resp-field resp 'reason)
-                    ) ;%make-retry-error
-                    (loop 1 next refreshed-once?)
-                  ) ;if
-                ) ;let
-               ) ;
-               ((openai-is-retriable-error? status body-str provider)
-                (if (<= attempt provider-max-retries)
-                  (let* ((ra-raw (pi-extract-retry-after resp))
-                         (ra-sec (pi-parse-retry-after ra-raw))
-                         (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
-                         (retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
-                         ) ;retry-status
-                        ) ;
-                    (pi-log-retry retry-status attempt provider-max-retries delay-sec ra-sec)
-                    (sleep delay-sec)
-                    (loop (+ attempt 1) api-key refreshed-once?)
-                  ) ;let*
-                  (%make-retry-error status
-                    attempt
-                    body-str
-                    provider
-                    model-id
-                    (%resp-field resp 'reason)
-                  ) ;%make-retry-error
-                ) ;if
-               ) ;
-               ;; 1404：oauth 凭据收到 401 后强制刷新重试一次（仅一次）。
-               ;; 服务端可能在本地 expires 之前判 access token 失效返回 401，
-               ;; 此时请求层回退强制 refresh 换取新 token 重试；refresh 失败
-               ;; （401/403/invalid_grant）凭据已清除，走 401 报错提示重 /login。
-               ((and (= status 401) (pi-oauth-refresh-enabled? config) (not refreshed-once?))
-                (let ((next (pi-refresh-oauth-key! config api-key)))
-                  (%log-oauth-401 provider attempt api-key next)
-                  (if (string? next)
-                    (loop 1 next #t)
-                    (%parse-401-response body-str status provider model-id)
-                  ) ;if
-                ) ;let
-               ) ;
-               (else
-                 (let* ((parsed-json (catch #t (lambda () (string->json body-str)) (lambda args #f)))
-                        (limit (pi-usage-limit-error? status body-str provider))
-                       ) ;
-                   (if limit
-                     (pi-assistant-message (list (pi-text-block ""))
-                       :stop-reason "error"
-                       :usage       (openai-map-usage '())
-                       :error-message
-                       (pi-usage-limit-error-message limit provider)
-                       :provider provider
-                       :model    model-id
-                       :api      "openai-completions"
-                     ) ;pi-assistant-message
-                     (openai-parse-response parsed-json status provider model-id
-                       "openai-completions"
-                     ) ;openai-parse-response
+                ;; 会员限制必须在换 key、重试和刷新之前结算。
+                ((%member-error config api-key status body-str model-id
+                   "openai-completions" openai-map-usage
+                 ) ;%member-error
+                ) ;
+                ((and key-rotation? (or (= status 429) (= status 403)))
+                 (let ((next (pi-rotate-api-key! config api-key status)))
+                   (if (eq? next 'exhausted)
+                     (%make-retry-error status
+                       1
+                       body-str
+                       provider
+                       model-id
+                       (%resp-field resp 'reason)
+                     ) ;%make-retry-error
+                     (loop 1 next refreshed-once?)
                    ) ;if
-                 ) ;let*
-               ) ;else
+                 ) ;let
+                ) ;
+                ((openai-is-retriable-error? status body-str provider)
+                 (if (<= attempt provider-max-retries)
+                   (let* ((ra-raw (pi-extract-retry-after resp))
+                          (ra-sec (pi-parse-retry-after ra-raw))
+                          (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
+                          (retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
+                          ) ;retry-status
+                         ) ;
+                     (pi-log-retry retry-status attempt provider-max-retries delay-sec ra-sec)
+                     (sleep delay-sec)
+                     (loop (+ attempt 1) api-key refreshed-once?)
+                   ) ;let*
+                   (%make-retry-error status
+                     attempt
+                     body-str
+                     provider
+                     model-id
+                     (%resp-field resp 'reason)
+                   ) ;%make-retry-error
+                 ) ;if
+                ) ;
+                ;; 1404：oauth 凭据收到 401 后强制刷新重试一次（仅一次）。
+                ;; 服务端可能在本地 expires 之前判 access token 失效返回 401，
+                ;; 此时请求层回退强制 refresh 换取新 token 重试；refresh 失败
+                ;; （401/403/invalid_grant）凭据已清除，走 401 报错提示重 /login。
+                ((and (= status 401) (pi-oauth-refresh-enabled? config) (not refreshed-once?))
+                 (let ((next (pi-refresh-oauth-key! config api-key)))
+                   (%log-oauth-401 provider attempt api-key next)
+                   (if (string? next)
+                     (loop 1 next #t)
+                     (%parse-401-response body-str status provider model-id)
+                   ) ;if
+                 ) ;let
+                ) ;
+                (else
+                  (let* ((parsed-json (catch #t (lambda () (string->json body-str)) (lambda args #f)))
+                         (limit (pi-usage-limit-error? status body-str provider))
+                        ) ;
+                    (if limit
+                      (pi-assistant-message (list (pi-text-block ""))
+                        :stop-reason "error"
+                        :usage       (openai-map-usage '())
+                        :error-message
+                        (pi-usage-limit-error-message limit provider)
+                        :provider provider
+                        :model    model-id
+                        :api      "openai-completions"
+                      ) ;pi-assistant-message
+                      (openai-parse-response parsed-json status provider
+                        model-id "openai-completions"
+                      ) ;openai-parse-response
+                    ) ;if
+                  ) ;let*
+                ) ;else
               ) ;cond
             ) ;let*
           ) ;let

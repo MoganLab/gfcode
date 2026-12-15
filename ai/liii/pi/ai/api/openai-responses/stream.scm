@@ -26,6 +26,7 @@
     (liii pi ai keyring)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
+    (liii pi ai api gfcode-member-tip)
     (liii pi ai api openai-responses core)
     (liii pi ai api openai-responses msg)
     (liii pi ai api openai-responses thinking)
@@ -263,12 +264,7 @@
                          (set! failure (%failure-summary provider model-id event code kind id))
                          (set! failure-code code)
                          ;; 没有事件回调时也不能重放已有内容或工具的请求。
-                         (set! emitted?
-                           (or emitted?
-                             pending-tools?
-                             (pair? (responses-stream-state-blocks stream-state))
-                           ) ;or
-                         ) ;set!
+                         (set! emitted? (or emitted? pending-tools?))
                        ) ;lambda
                        eff-idle
                        (lambda () (set! idle-timed-out? #t))
@@ -282,6 +278,12 @@
                    (resp (%post-stream url req-json-str headers proxy-alist cb progress timeout eff-idle)
                    ) ;resp
                    (status (or (%resp-field resp 'status-code) 0))
+                   (body (%stream-error-body resp err-acc))
+                   (output? (or emitted?
+                              (pair? (responses-stream-state-blocks stream-state))
+                              (pair? (responses-stream-state-tools stream-state))
+                            ) ;or
+                   ) ;output?
                   ) ;
               (when
                 (and (not aborted?)
@@ -289,18 +291,13 @@
                   (or idle-timed-out? (not (= status 200)))
                 ) ;and
                 (pi-log-http-error! status
-                  (%stream-error-body resp err-acc)
+                  body
                   (list (cons 'provider provider)
                     (cons 'model (pi-cfg-ref config 'model-id))
                     (cons 'url (string-append "POST " url))
                     (cons 'attempt attempt)
                     (cons 'max-attempts provider-r)
-                    (cons 'retryable
-                      (responses-is-retriable-error? status
-                        (%stream-error-body resp err-acc)
-                        provider
-                      ) ;responses-is-retriable-error?
-                    ) ;cons
+                    (cons 'retryable (responses-is-retriable-error? status body provider))
                   ) ;list
                 ) ;pi-log-http-error!
               ) ;when
@@ -309,14 +306,7 @@
                     ) ;
                     (idle-timed-out? (%make-idle-timeout-error eff-idle provider model-id))
                     ((and (= status 200) failure)
-                     (if (%retry-failure? failure
-                           failure-code
-                           emitted?
-                           attempt
-                           provider-r
-                           (%stream-error-body resp err-acc)
-                           provider
-                         ) ;%retry-failure?
+                     (if (%retry-failure? failure failure-code output? attempt provider-r body provider)
                        (begin
                          (%wait-retry resp failure-code attempt provider-r base-delay max-delay)
                          (if (pi-aborted?)
@@ -327,9 +317,15 @@
                        (%finalize-stream stream-state provider model-id)
                      ) ;if
                     ) ;
-                    ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)
-                       (not key-rotation?)
-                     ) ;and
+                    ((and output? (memv status '(401 403)) (equal? provider "gfcode-go-cn"))
+                     (finish-responses-stream stream-state #f)
+                     (%finalize-stream stream-state provider model-id)
+                    ) ;
+                    ((%member-error config api-key status body model-id
+                       "openai-responses" responses-map-usage
+                     ) ;%member-error
+                    ) ;
+                    ((and (pi-usage-limit-error? status body provider) (not key-rotation?))
                      (%make-stream-error status resp err-acc provider model-id)
                     ) ;
                     ((and key-rotation? (not emitted?) (or (= status 429) (= status 403)))
@@ -340,10 +336,7 @@
                        ) ;if
                      ) ;let
                     ) ;
-                    ((responses-is-retriable-error? status
-                       (%stream-error-body resp err-acc)
-                       provider
-                     ) ;responses-is-retriable-error?
+                    ((responses-is-retriable-error? status body provider)
                      (if (<= attempt provider-r)
                        (let ((retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
                              ) ;retry-status

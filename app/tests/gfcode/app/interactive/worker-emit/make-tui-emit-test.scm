@@ -34,6 +34,8 @@
   (liii go)
   (liii tui)
   (liii pi ai message)
+  (liii pi ai api gfcode-member-tip)
+  (liii pi ai api openai-completions core)
   (liii pi agent loop)
   (gfcode app interactive)
   (gfcode app interactive worker-emit)
@@ -145,6 +147,36 @@
        ) ;
     (check-true (string-contains? text "HTTP 400"))
   ) ;let
+) ;let*
+
+;; 同一会话连续命中两次，每次仅追加一张卡片。
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal 100 40)
+              :handler  (lambda (a m) #t)
+            ) ;make-pi-app
+       ) ;app
+       (emit (make-tui-emit (pi-app-event-chan app)))
+       (cfg '((provider . "gfcode-go-cn") (tools) (settings)))
+      ) ;
+  (define (show text count)
+    (define body
+      (string-append "{\"error\":{\"type\":4051,\"message\":\"" text "\"}}")
+    ) ;define
+    (define (request . args)
+      (%member-error cfg #f 403 body "fixture" "openai-completions" openai-map-usage)
+    ) ;define
+    (run-agent-loop cfg '() "sys" emit 10 5 600 #f request #f)
+    (pi-app-poll-events! app)
+    (check (length (pi-app-chat app)) => count)
+    (check-true
+      (string-contains?
+        (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+        text
+      ) ;string-contains?
+    ) ;check-true
+  ) ;define
+  (show "开通会员 A" 1)
+  (show "开通会员 B" 2)
 ) ;let*
 
 ;; 7. 正常 assistant 消息带 usage：投递 message_usage 与 assistant_text

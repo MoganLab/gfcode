@@ -23,6 +23,7 @@
     (liii pi ai keyring)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
+    (liii pi ai api gfcode-member-tip)
     (liii pi ai api openai-completions core)
     (liii pi ai api openai-completions msg)
     (liii pi ai api openai-completions thinking)
@@ -288,6 +289,24 @@
                      (%finalize-aborted-stream stream-state provider model-id)
                     ) ;
                     (idle-timed-out? (%make-idle-timeout-error eff-idle provider model-id))
+                    ((and (memv status '(401 403))
+                       (equal? provider "gfcode-go-cn")
+                       (or emitted?
+                         (pair? (openai-stream-state-blocks stream-state))
+                         (pair? (openai-stream-state-tools stream-state))
+                       ) ;or
+                     ) ;and
+                     (%finalize-stream stream-state provider model-id)
+                    ) ;
+                    ((%member-error config
+                       api-key
+                       status
+                       (%stream-error-body resp err-acc)
+                       model-id
+                       "openai-completions"
+                       openai-map-usage
+                     ) ;%member-error
+                    ) ;
                     ;; 额度耗尽（5 小时/周额度）属于账户级限额，换 key 也无济于事，
                     ;; 直接给出可读提示，不再重试。
                     ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)

@@ -15,7 +15,7 @@
       (and (string? s) (> (string-length s) 0))
     ) ;define
     ;; curl reads the secret header from stdin, never argv. Disable curlrc and URL globbing.
-    (define (%catalog-get url key)
+    (define* (%catalog-get url key (timeout 30) (limit %catalog-limit))
       (require!
         (and (nonempty? key)
           (every (lambda (c) (< 32 (char->integer c) 127)) (string->list key))
@@ -30,9 +30,9 @@
                     "--max-redirs"
                     "0"
                     "--max-time"
-                    "30"
+                    (number->string timeout)
                     "--max-filesize"
-                    (number->string %catalog-limit)
+                    (number->string limit)
                     "--header"
                     "@-"
                     "--header"
@@ -64,9 +64,7 @@
                     (cons (string->number (substring all end)) (substring all 0 end))
                   ) ;let*
                  ) ;
-                 ((> (+ size (string-length chunk)) (+ %catalog-limit 3))
-                  (reject "Catalog too large")
-                 ) ;
+                 ((> (+ size (string-length chunk)) (+ limit 3)) (reject "Catalog too large"))
                  (else (loop (+ size (string-length chunk)) (cons chunk parts)))
                 ) ;cond
               ) ;let
@@ -80,6 +78,6 @@
           ) ;lambda
         ) ;dynamic-wind
       ) ;let*
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

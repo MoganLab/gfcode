@@ -26,6 +26,7 @@
     (liii pi ai api request-headers)
     (liii pi ai message)
     (liii pi ai api endpoint-query)
+    (liii pi ai api gfcode-member-tip)
     (liii pi ai api openai-responses core)
     (liii pi ai api openai-responses msg)
     (liii pi ai api openai-responses thinking)
@@ -301,61 +302,66 @@
                 ) ;pi-log-http-error!
               ) ;when
               (cond
-               ((and key-rotation? (or (= status 429) (= status 403)))
-                (let ((next (pi-rotate-api-key! config api-key status)))
-                  (if (eq? next 'exhausted)
-                    (%make-retry-error status
-                      1
-                      body-str
-                      provider
-                      model-id
-                      (%resp-field resp 'reason)
-                    ) ;%make-retry-error
-                    (loop 1 next)
-                  ) ;if
-                ) ;let
-               ) ;
-               ((responses-is-retriable-error? status body-str provider)
-                (if (<= attempt provider-max-retries)
-                  (let* ((ra-raw (pi-extract-retry-after resp))
-                         (ra-sec (pi-parse-retry-after ra-raw))
-                         (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
-                         (retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
-                         ) ;retry-status
-                        ) ;
-                    (pi-log-retry retry-status attempt provider-max-retries delay-sec ra-sec)
-                    (sleep delay-sec)
-                    (loop (+ attempt 1) api-key)
-                  ) ;let*
-                  (%make-retry-error status
-                    attempt
-                    body-str
-                    provider
-                    model-id
-                    (%resp-field resp 'reason)
-                  ) ;%make-retry-error
-                ) ;if
-               ) ;
-               (else
-                 (let* ((parsed-json (catch #t (lambda () (string->json body-str)) (lambda args #f)))
-                        (limit (pi-usage-limit-error? status body-str provider))
-                       ) ;
-                   (if limit
-                     (pi-assistant-message (list (pi-text-block ""))
-                       :stop-reason "error"
-                       :usage       (responses-map-usage '())
-                       :error-message
-                       (pi-usage-limit-error-message limit provider)
-                       :provider provider
-                       :model    model-id
-                       :api      "openai-responses"
-                     ) ;pi-assistant-message
-                     (responses-parse-response parsed-json status provider
-                       model-id "openai-responses" body-str
-                     ) ;responses-parse-response
+                ;; 会员限制必须在换 key 和重试之前结算。
+                ((%member-error config api-key status body-str model-id
+                   "openai-responses" responses-map-usage
+                 ) ;%member-error
+                ) ;
+                ((and key-rotation? (or (= status 429) (= status 403)))
+                 (let ((next (pi-rotate-api-key! config api-key status)))
+                   (if (eq? next 'exhausted)
+                     (%make-retry-error status
+                       1
+                       body-str
+                       provider
+                       model-id
+                       (%resp-field resp 'reason)
+                     ) ;%make-retry-error
+                     (loop 1 next)
                    ) ;if
-                 ) ;let*
-               ) ;else
+                 ) ;let
+                ) ;
+                ((responses-is-retriable-error? status body-str provider)
+                 (if (<= attempt provider-max-retries)
+                   (let* ((ra-raw (pi-extract-retry-after resp))
+                          (ra-sec (pi-parse-retry-after ra-raw))
+                          (delay-sec (pi-calc-retry-delay attempt base-delay max-delay ra-sec))
+                          (retry-status (if (%resp-field resp 'timeout) (%resp-field resp 'reason) status)
+                          ) ;retry-status
+                         ) ;
+                     (pi-log-retry retry-status attempt provider-max-retries delay-sec ra-sec)
+                     (sleep delay-sec)
+                     (loop (+ attempt 1) api-key)
+                   ) ;let*
+                   (%make-retry-error status
+                     attempt
+                     body-str
+                     provider
+                     model-id
+                     (%resp-field resp 'reason)
+                   ) ;%make-retry-error
+                 ) ;if
+                ) ;
+                (else
+                  (let* ((parsed-json (catch #t (lambda () (string->json body-str)) (lambda args #f)))
+                         (limit (pi-usage-limit-error? status body-str provider))
+                        ) ;
+                    (if limit
+                      (pi-assistant-message (list (pi-text-block ""))
+                        :stop-reason "error"
+                        :usage       (responses-map-usage '())
+                        :error-message
+                        (pi-usage-limit-error-message limit provider)
+                        :provider provider
+                        :model    model-id
+                        :api      "openai-responses"
+                      ) ;pi-assistant-message
+                      (responses-parse-response parsed-json status provider
+                        model-id "openai-responses" body-str
+                      ) ;responses-parse-response
+                    ) ;if
+                  ) ;let*
+                ) ;else
               ) ;cond
             ) ;let*
           ) ;let
