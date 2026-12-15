@@ -21,9 +21,7 @@
   (liii pi ai thinking)
   (liii pi code config user-models)
   (liii pi code config model-catalog-sync)
-  (liii pi code config models-http-list deepseek)
-  (liii pi code config models-http-list kimi-coding)
-  (liii pi code config models-http-list models-public writer)
+  (liii pi code config catalog writer)
 ) ;import
 (load (if (file-exists? "tests/e2e/oauth-site-support.scm")
         "tests/e2e/oauth-site-support.scm"

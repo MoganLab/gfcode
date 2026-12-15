@@ -74,6 +74,10 @@
        (cfg-kimi (pi-worker-merge-model cfg "kimi-coding" "k3.1-pro"))
        (cfg-google (pi-worker-merge-model cfg-kimi "google" "gemini-3.8-flash"))
       ) ;
+  (check-true (eq? (pi-cfg-ref cfg-kimi 'oauth-store) (pi-cfg-ref cfg-google 'oauth-store))
+  ) ;check-true
+  (check-true (eq? (pi-cfg-ref cfg 'oauth-store) (pi-cfg-ref cfg-kimi 'oauth-store))
+  ) ;check-true
   (check (pi-cfg-ref cfg-google 'provider) => "google")
   (check (pi-cfg-ref cfg-google 'api-key) => "fixture-google-key")
   (check-false (pi-oauth-refresh-enabled? cfg-google))
@@ -106,6 +110,8 @@
       ) ;string-append
     ) ;path-write-text
     (let ((cfg-after (pi-worker-merge-model cfg-kimi "kimi-coding" "k3.1-pro")))
+      (check-false (eq? (pi-cfg-ref cfg-after 'oauth-store) (pi-cfg-ref cfg-kimi 'oauth-store))
+      ) ;check-false
       (check-true (pi-oauth-refresh-enabled? cfg-after))
     ) ;let
   ) ;let*

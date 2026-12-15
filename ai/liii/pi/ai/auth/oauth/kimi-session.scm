@@ -1,4 +1,4 @@
-(define-library (liii pi code config oauth kimi-coding)
+(define-library (liii pi ai auth oauth kimi-session)
   (export %kimi-disk %kimi-refresh %kimi-stamp %kimi-oauth-stamp %kimi-key-stamp)
   (import (scheme base)
     (liii hashlib)
@@ -9,7 +9,7 @@
     (liii pi ai config credential)
     (liii pi ai auth oauth resolve)
     (liii pi ai auth oauth store)
-    (liii pi code config oauth oauth-public refresh)
+    (liii pi ai auth oauth refresh)
   ) ;import
   (begin
     (define (%kimi-disk dir)

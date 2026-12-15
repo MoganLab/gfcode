@@ -24,7 +24,7 @@
   (export PI_PROVIDERS PI_SUPPORTED_PROVIDERS PI_PROVIDER_BUILTIN_MODELS
     PI_ALL_IN_ONE_PROVIDER PI_ALL_IN_ONE_BUILTIN_MODELS pi-provider-record
     pi-provider-api pi-provider-base-url pi-provider-env-keys
-    pi-provider-builtin-models pi-provider-catalog?
+    pi-provider-builtin-models pi-provider-catalog? pi-provider-catalog-kinds
     pi-provider-quota-error-handler pi-provider-quota-error pi-provider-oauth
     pi-provider-auth-methods
   ) ;export
@@ -35,17 +35,22 @@
     (define PI_PROVIDERS
       (list (cons "all-in-one" PI_ALL_IN_ONE_PROVIDER)
         (cons "anthropic" PI_ANTHROPIC_PROVIDER)
-        (cons "deepseek" PI_DEEPSEEK_PROVIDER)
-        (cons "gfcode-go-cn" '((auth-methods browser-oauth)))
+        (cons "deepseek" (cons '(catalog-kinds api-key) PI_DEEPSEEK_PROVIDER))
+        (cons "gfcode-go-cn" '((auth-methods browser-oauth)
+                               (catalog-kinds oauth)))
         (cons "google" PI_GOOGLE_PROVIDER)
-        (cons "kimi-coding" PI_KIMI_CODING_PROVIDER)
+        (cons "kimi-coding"
+          (cons '(catalog-kinds oauth api-key) PI_KIMI_CODING_PROVIDER)
+        ) ;cons
         (cons "minimax-cn" PI_MINIMAX_CN_PROVIDER)
         (cons "zai-coding-cn" PI_ZAI_CODING_CN_PROVIDER)
         (cons "zai" PI_ZAI_CODING_CN_PROVIDER)
         (cons "ollama" PI_OLLAMA_PROVIDER)
         (cons "opencode" PI_OPENCODE_PROVIDER)
         (cons "opencode-go" PI_OPENCODE_PROVIDER)
-        (cons "qwen-token-plan-cn" PI_QWEN_TOKEN_PLAN_CN_PROVIDER)
+        (cons "qwen-token-plan-cn"
+          (cons '(catalog-kinds api-key) PI_QWEN_TOKEN_PLAN_CN_PROVIDER)
+        ) ;cons
       ) ;list
     ) ;define
 
@@ -57,12 +62,11 @@
     ) ;define
 
     ;; 与 code 层的同步策略对应，不依赖当前是否已有凭据或模型文件。
+    (define (pi-provider-catalog-kinds provider)
+      (alist-ref/default (or (pi-provider-record provider) '()) 'catalog-kinds '())
+    ) ;define
     (define (pi-provider-catalog? provider)
-      (and (member (%p-str provider)
-             '("gfcode-go-cn" "kimi-coding" "deepseek" "qwen-token-plan-cn")
-           ) ;member
-        #t
-      ) ;and
+      (pair? (pi-provider-catalog-kinds provider))
     ) ;define
 
     ;; 只有不从登录流程同步模型的供应商才能提供内置清单。

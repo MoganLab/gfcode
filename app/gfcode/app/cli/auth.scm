@@ -21,7 +21,6 @@
     (liii pi ai auth oauth kimi-coding-oauth)
     (liii pi code config)
     (liii pi code config model-catalog-sync)
-    (liii pi code config oauth kimi-coding)
     (liii pi code modes output)
   ) ;import
   (export parse-pi-auth-args pi-auth-print-api-key pi-auth-login run-pi-auth
@@ -371,10 +370,10 @@
                 (sync-saved! config-dir
                   provider
                   'oauth
-                  (%kimi-oauth-stamp (pi-credential-access cred)
+                  (%catalog-login-stamp (pi-credential-access cred)
                     (pi-credential-refresh cred)
                     (pi-credential-region cred)
-                  ) ;%kimi-oauth-stamp
+                  ) ;%catalog-login-stamp
                 ) ;sync-saved!
                 (display (string-append "Saved OAuth credential for provider '"
                            provider "' to " saved "\n"

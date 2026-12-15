@@ -23,6 +23,7 @@ gf doc pi-provider-record
 - `PI_PROVIDERS` - 全部内置服务商配置注册表
 - `PI_SUPPORTED_PROVIDERS` - 支持的服务商名称列表
 - `PI_PROVIDER_BUILTIN_MODELS` - 内置模型目录关联表
+- `pi-provider-catalog-kinds` - 返回目录请求允许的凭据类型，未登记时返回空表
 - `pi-provider-catalog?` - 判断供应商是否使用登录同步的模型目录
 
 ### 服务商配置查询

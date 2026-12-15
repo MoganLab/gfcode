@@ -13,7 +13,7 @@
 ;; 模型是否可用由 models/<provider>.json 的 models 数组决定，缺该键 = 内置目录全量可用。
 (define-library (gfcode app config files)
   (import (scheme base)
-    (liii pi code config models-http-list models-public source)
+    (liii pi code config catalog source)
     (scheme file)
     (liii base)
     (liii list)

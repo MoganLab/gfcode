@@ -1,5 +1,5 @@
-(define-library (liii pi code config oauth oauth-public refresh)
-  (export %refresh! %refresh-for-request)
+(define-library (liii pi ai auth oauth refresh)
+  (export %refresh! %refresh-for-request %save-oauth!)
   (import (scheme base)
     (liii path)
     (liii os)
@@ -9,9 +9,31 @@
     (liii pi ai auth)
     (liii pi ai auth oauth resolve)
     (liii pi ai auth oauth store)
-    (liii pi code config oauth oauth-public credential)
   ) ;import
   (begin
+    (define (%save-oauth! dir provider cred access region)
+      (pi-save-auth-oauth! provider
+        access
+        (pi-credential-refresh cred)
+        (pi-credential-expires cred)
+        region
+        dir
+      ) ;pi-save-auth-oauth!
+    ) ;define
+    (define (%persist-refresh! captured-dir new-cred persist-access?)
+      (let* ((dir captured-dir)
+             (provider (pi-credential-provider new-cred))
+             (disk-cred (pi-find-oauth-credential provider (pi-load-auth dir)))
+             (disk-access (if persist-access?
+                            (pi-credential-access new-cred)
+                            (if disk-cred (pi-credential-access disk-cred) (pi-credential-access new-cred))
+                          ) ;if
+             ) ;disk-access
+            ) ;
+        (%save-oauth! dir provider new-cred disk-access (pi-credential-region new-cred))
+      ) ;let*
+    ) ;define
+
     (define* (%refresh! store
                cred
                captured-env
@@ -89,6 +111,5 @@
         ) ;let
       ) ;let
     ) ;define
-
   ) ;begin
 ) ;define-library

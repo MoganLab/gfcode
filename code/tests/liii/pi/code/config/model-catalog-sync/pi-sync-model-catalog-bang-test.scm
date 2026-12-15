@@ -53,6 +53,7 @@
       (pi-sync-model-catalog! dir
         '()
         (lambda (url access)
+          (check-false (path-exists? (path-join dir ".model-catalog-commit")))
           (check url => "http://127.0.0.1:1/site/api/v1/oauth2/gfcode_models")
           (check access => (if (= gets 0) "first" "second"))
           (set! gets (+ gets 1))
@@ -67,6 +68,7 @@
         (lambda () "first")
         (lambda (key) (set! refreshes (+ refreshes 1)) refreshed)
         (lambda (d models)
+          (check-true (path-exists? (path-join dir ".model-catalog-commit")))
           (set! writes (+ writes 1))
           (pi-write-model-files! d models :complete? #t)
         ) ;lambda
@@ -197,7 +199,33 @@
     ) ;for-each
     (check-true (path-exists? file))
     (set! gets 0)
+    (set! gets 0)
+    (set! writes 0)
+    (check-catch 'catalog-error
+      (pi-sync-model-catalog! dir
+        '()
+        (lambda args
+          (path-write-text (path-join dir "models/gfcode-go-cn.json")
+            "{\"baseUrl\":\"http://127.0.0.1:1/other\"}"
+          ) ;path-write-text
+          (cons 200 (batch ""))
+        ) ;lambda
+        (lambda () "first")
+        #f
+        (lambda args (set! writes (+ 1 writes)))
+        (lambda () 'same)
+      ) ;pi-sync-model-catalog!
+    ) ;check-catch
+    (check writes => 0)
+    (check-true (path-exists? file))
+    (path-write-text (path-join dir "models/gfcode-go-cn.json")
+      "{\"baseUrl\":\"http://127.0.0.1:1/site\"}"
+    ) ;path-write-text
+    (set! identity 'first)
+    (set! writes 0)
     (sync '(200) (batch "") #f #f)
+    (check (list gets writes) => '(1 1))
+    (check (pi-user-provider-models dir "gfcode-go-cn") => '())
     (check-false (path-exists? file))
     (check-true (path-exists? (path-join dir "models/gfcode-go-cn")))
   ) ;lambda

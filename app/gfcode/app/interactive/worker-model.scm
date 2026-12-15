@@ -14,6 +14,9 @@
     (liii go)
     (liii list)
     (liii string)
+    (liii pi ai auth oauth resolve)
+    (liii pi ai auth oauth store)
+    (liii pi ai config credential)
     (liii pi ai config model-metadata)
     (liii pi ai models meta)
     (liii pi ai models route)
@@ -90,6 +93,24 @@
       ) ;let*
     ) ;define
 
+    ;; 普通切模共享 store，登录变化时重新装配请求钩子。
+    (define (matching-store cfg provider auth)
+      (let* ((store (pi-cfg-ref cfg 'oauth-store #f))
+             (old (and store (pi-oauth-store-ref store provider)))
+             (disk (pi-find-oauth-credential provider auth))
+            ) ;
+        (cond ((and (not old) (not disk)) store)
+              ((or (not old) (not disk)) #f)
+              ((and (equal? (pi-credential-refresh old) (pi-credential-refresh disk))
+                 (equal? (pi-credential-region old) (pi-credential-region disk))
+               ) ;and
+               store
+              ) ;
+              (else #f)
+        ) ;cond
+      ) ;let*
+    ) ;define
+
     ;; 覆盖 cfg 的模型相关项（会话内 /model 切换后立即生效，对齐上游 setModel）
     (define (pi-worker-merge-model cfg provider model-id)
       (let* ((config-dir (pi-cfg-config-dir cfg))
@@ -106,7 +127,7 @@
         ;; 401 无法强制刷新重试。
         (pi-sync-oauth-refresh-hook
           (pi-cfg-merge cfg
-            (list (cons 'oauth-store #f)
+            (list (cons 'oauth-store (matching-store cfg provider auth))
               (cons 'provider provider)
               (cons 'provider-api (pi-cfg-provider-api cfg provider model-id))
               (cons 'headers

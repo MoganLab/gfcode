@@ -138,6 +138,12 @@
     (lambda (dir)
       (with-site dir
         (lambda (site)
+          (define notices 0)
+          (define (updated d msg)
+            (check d => dir)
+            (check-false (path-exists? (path-join dir ".oauth-refresh-lock")))
+            (set! notices (+ notices 1))
+          ) ;define
           (define (count-file name)
             (let ((p (path-join dir name)))
               (if (path-exists? p) (path-read-text p) "0")
@@ -150,36 +156,51 @@
           (pi-save-auth-oauth! "gfcode-go-cn" "expired" "fixture-refresh" 1 site dir)
           (let* ((cfg
                    (pi-sync-oauth-refresh-hook `((provider . "gfcode-go-cn")
-                                                 (config-dir . ,dir)))
+                                                 (config-dir . ,dir)
+                                                 (catalog-updated . ,updated))
+                   ) ;pi-sync-oauth-refresh-hook
                  ) ;cfg
                  (key (pi-cfg-ref cfg 'request-oauth-key))
                 ) ;
-            (cond ((equal? scenario "waiters")
-                   (concurrent-requests dir)
-                   (check (count-file "count") => "1")
-                   (check (count-file "catalog-count") => "1")
-                  ) ;
-                  ((equal? scenario "catalog")
-                   (pi-sync-model-catalog! dir cfg)
-                   (check (count-file "catalog-count") => "1")
-                   (check-catalog-format (path-join dir "models/gfcode-go-cn/fixture/id.json")
-                     (lambda () (pi-sync-model-catalog! dir cfg))
-                     "off"
-                   ) ;check-catalog-format
-                  ) ;
-                  ((equal? scenario "unauthorized")
-                   (path-write-text (path-join dir "scenario") scenario)
-                   (check (key cfg) => "fixture-access-2")
-                   (check (key cfg) => "fixture-access-2")
-                   (check (count-file "count") => "2")
-                   (check (count-file "catalog-count") => "2")
-                  ) ;
-                  (else (path-write-text (path-join dir scenario) "1")
-                    (check-false (catch #t (lambda () (key cfg)) (lambda args #f)))
-                    (check (count-file "count") => (if (equal? scenario "block-save") "1" "0"))
-                    (check (count-file "catalog-count") => "0")
-                  ) ;else
+            (check-true (%catalog-ready? dir "gfcode-go-cn" 'oauth))
+            (check (count-file "count") => "0")
+            (cond
+             ((equal? scenario "force")
+              (check ((pi-cfg-ref cfg 'refresh-oauth-key) cfg "expired")
+                =>
+                "fixture-access-1"
+              ) ;check
+              (check (count-file "count") => "1")
+              (check (count-file "catalog-count") => "1")
+             ) ;
+             ((equal? scenario "waiters")
+              (concurrent-requests dir)
+              (check (key cfg) => "fixture-access-1")
+              (check (count-file "count") => "1")
+              (check (count-file "catalog-count") => "1")
+             ) ;
+             ((equal? scenario "catalog")
+              (pi-sync-model-catalog! dir cfg)
+              (check (count-file "catalog-count") => "1")
+              (check-catalog-format (path-join dir "models/gfcode-go-cn/fixture/id.json")
+                (lambda () (pi-sync-model-catalog! dir cfg))
+                "off"
+              ) ;check-catalog-format
+             ) ;
+             ((equal? scenario "unauthorized")
+              (path-write-text (path-join dir "scenario") scenario)
+              (check (key cfg) => "fixture-access-2")
+              (check (key cfg) => "fixture-access-2")
+              (check (count-file "count") => "2")
+              (check (count-file "catalog-count") => "2")
+             ) ;
+             (else (path-write-text (path-join dir scenario) "1")
+               (check-false (catch #t (lambda () (key cfg)) (lambda args #f)))
+               (check (count-file "count") => (if (equal? scenario "block-save") "1" "0"))
+               (check (count-file "catalog-count") => "0")
+             ) ;else
             ) ;cond
+            (check notices => (if (member scenario '("unauthorized" "force")) 1 0))
           ) ;let*
         ) ;lambda
       ) ;with-site
@@ -187,7 +208,7 @@
   ) ;with-temp-dir
 ) ;define
 (for-each refresh-scenario
-  '("waiters" "catalog" "unauthorized" "reject-refresh" "block-save")
+  '("force" "waiters" "catalog" "unauthorized" "reject-refresh" "block-save")
 ) ;for-each
 
 (check-report)

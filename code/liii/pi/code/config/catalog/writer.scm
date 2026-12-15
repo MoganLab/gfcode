@@ -1,4 +1,4 @@
-(define-library (liii pi code config models-http-list models-public writer)
+(define-library (liii pi code config catalog writer)
   (export %write-models! %replace-text! %part? %existing-dir %entries
     %stable-name %display-name %rename! %strict-entries
   ) ;export
@@ -6,7 +6,7 @@
     (scheme char)
     (liii hashlib)
     (liii hash-table)
-    (liii pi code config models-http-list models-public merge)
+    (liii pi code config catalog merge)
     (scheme file)
     (liii list)
     (liii string)

@@ -23,9 +23,7 @@
 ;; 退出码：成功写入返回 0，失败返回 1。
 
 (import (liii check)
-  (liii pi code config models-http-list kimi-coding)
-  (liii pi code config models-http-list deepseek)
-  (liii pi code config models-http-list qwen-token-plan-cn)
+  (liii pi code config model-catalog-sync)
   (liii path)
   (liii string)
   (liii tempfile)

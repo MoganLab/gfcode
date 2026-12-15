@@ -1,11 +1,11 @@
-(define-library (liii pi code config models-http-list models-public source)
+(define-library (liii pi code config catalog source)
   (export %source-models %source-relative-name)
   (import (scheme base)
     (liii json)
     (liii list)
     (liii path)
     (only (liii pi ai providers registry) pi-provider-catalog?)
-    (liii pi code config models-http-list models-public writer)
+    (liii pi code config catalog writer)
   ) ;import
   (begin
     (define (source-root dir provider)

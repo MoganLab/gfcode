@@ -19,7 +19,6 @@
   (liii json)
   (liii pi ai thinking)
   (liii pi code config user-models)
-  (liii pi code config models-http-list kimi-coding)
   (liii pi code config model-catalog-sync)
 ) ;import
 (load (if (file-exists? "tests/e2e/oauth-site-support.scm")
