@@ -29,18 +29,13 @@
     ) ;define
 
     ;; 配对括号跳读：从 pos 处的 '('/'<' 后起算，跳过嵌套括号，
-    ;; 返回匹配 ')' 之后的下标。词内 $() 未闭合时容错跳读到词尾；
-    ;; 进程替换 <(...) 未闭合则抛 value-error，避免静默吞掉后续命令。
+    ;; 返回匹配 ')' 之后的下标。引号内、转义的括号不参与配对
+    ;; （skip-subshell-span，bash 语义）。词内 $() 未闭合时容错跳读
+    ;; 到词尾；进程替换 <(...) 未闭合则抛 value-error，避免静默吞掉
+    ;; 后续命令。
     (define (skip-parens text pos len unclosed)
-      (let loop
-        ((p (+ pos 2)) (depth 1))
-        (cond ((>= p len) (unclosed p))
-              ((char=? (string-ref text p) #\() (loop (+ p 1) (+ depth 1)))
-              ((char=? (string-ref text p) #\))
-               (if (= depth 1) (+ p 1) (loop (+ p 1) (- depth 1)))
-              ) ;
-              (else (loop (+ p 1) depth))
-        ) ;cond
+      (let ((end-p (skip-subshell-span text (+ pos 1) len)))
+        (if end-p end-p (unclosed len))
       ) ;let
     ) ;define
 
@@ -123,6 +118,16 @@
               ) ;
               ((char=? (string-ref text p) #\")
                (values (list 'STRING (apply string-append (reverse acc))) (+ p 1))
+              ) ;
+              ;; 双引号内 $(...) 整体跳读（bash 按完整 shell 语法配对，
+              ;; 内层引号里的 " 不终止外层字符串），交展开层递归解析
+              ((and (char=? (string-ref text p) #\$)
+                 (< (+ p 1) len)
+                 (char=? (string-ref text (+ p 1)) #\()
+               ) ;and
+               (let ((end-p (skip-subshell-in-word text p len)))
+                 (loop end-p (cons (substring text p end-p) acc))
+               ) ;let
               ) ;
               (else (loop (+ p 1) (cons (raw-control-piece text p) acc)))
         ) ;cond

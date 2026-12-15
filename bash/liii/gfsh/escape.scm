@@ -19,9 +19,9 @@
 ;; lexer 用 U+0001/U+0002 哨兵标记「此字符来自转义」，parser 据此
 ;; 还原为字面片段。哨兵是词文本的内部表示，不得泄漏到 AST/输出。
 (define-library (liii gfsh escape)
-  (import (scheme base))
+  (import (scheme base) (scheme char))
   (export escaped-dollar escaped-tilde sentinel-char? escape-literal
-    restore-literal raw-control-piece
+    restore-literal raw-control-piece skip-subshell-span
   ) ;export
   (begin
 
@@ -56,6 +56,79 @@
             ) ;loop
           ) ;let
         ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 引号段整体跳读：从开引号 p 起返回闭引号之后的下标（未闭合返回
+    ;; len）。双引号内 \ 仅在 $ ` " \ 换行 前吃掉转义（与 lexer 一致）；
+    ;; 双引号内 $(...) 递归按完整 shell 语法配对（bash 语义），引号内的
+    ;; 裸括号不影响外层 $() 配对。lexer 跳读与 parser 定位 $() 共用。
+    (define (skip-quoted-span text p len)
+      (let ((q (string-ref text p)))
+        (let loop
+          ((i (+ p 1)))
+          (cond ((>= i len) len)
+                ((char=? (string-ref text i) q) (+ i 1))
+                ((char=? (string-ref text i) #\\)
+                 (loop
+                   (if
+                     (or (char=? q #\')
+                       (>= (+ i 1) len)
+                       (not (memv (string-ref text (+ i 1)) '(#\$ #\` #\" #\\
+                                                              #\newline)))
+                     ) ;or
+                     (+ i 1)
+                     (+ i 2)
+                   ) ;if
+                 ) ;loop
+                ) ;
+                ((and (char=? q #\")
+                   (char=? (string-ref text i) #\$)
+                   (< (+ i 1) len)
+                   (char=? (string-ref text (+ i 1)) #\()
+                 ) ;and
+                 (loop (or (skip-subshell-span text (+ i 1) len) len))
+                ) ;
+                (else (loop (+ i 1)))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+    ;; $() 配对跳读：p 指向 '('，返回匹配 ')' 之后的下标；未闭合
+    ;; 返回 #f（闭合 ')' 在末尾时返回值恰为 len，不能用 len 判未闭合）。
+    ;; 引号内、\x 转义的括号不参与配对，词位 # 注释跳到行尾。
+    (define (skip-subshell-span text p len)
+      (let loop
+        ((i (+ p 1)) (depth 1) (word-start? #t))
+        (cond ((>= i len) #f)
+              ((char=? (string-ref text i) #\\) (loop (min (+ i 2) len) depth #f))
+              ((memv (string-ref text i) '(#\" #\'))
+               (loop (skip-quoted-span text i len) depth #f)
+              ) ;
+              ((and word-start? (char=? (string-ref text i) #\#))
+               (loop (skip-comment-span text i len) depth #t)
+              ) ;
+              ((char=? (string-ref text i) #\() (loop (+ i 1) (+ depth 1) #t))
+              ((char=? (string-ref text i) #\))
+               (if (= depth 1) (+ i 1) (loop (+ i 1) (- depth 1) #f))
+              ) ;
+              ;; 空白/分隔符后重新回到词首（影响 # 注释判定），
+              ;; 必须放在 ( ) 分支之后，否则 ( 不走配对计深。
+              ((let ((c (string-ref text i)))
+                 (or (char-whitespace? c) (memv c '(#\; #\& #\|)))
+               ) ;let
+               (loop (+ i 1) depth #t)
+              ) ;
+              (else (loop (+ i 1) depth #f))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (skip-comment-span text p len)
+      (let loop
+        ((i p))
+        (if (or (>= i len) (char=? (string-ref text i) #\newline)) i (loop (+ i 1)))
       ) ;let
     ) ;define
 
