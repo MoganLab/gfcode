@@ -42,7 +42,7 @@
         (cons "kimi-coding"
           (cons '(catalog-kinds oauth api-key) PI_KIMI_CODING_PROVIDER)
         ) ;cons
-        (cons "minimax-cn" PI_MINIMAX_CN_PROVIDER)
+        (cons "minimax-cn" (cons '(catalog-kinds api-key) PI_MINIMAX_CN_PROVIDER))
         (cons "zai-coding-cn" PI_ZAI_CODING_CN_PROVIDER)
         (cons "zai" PI_ZAI_CODING_CN_PROVIDER)
         (cons "ollama" PI_OLLAMA_PROVIDER)
@@ -74,7 +74,6 @@
       (list (cons "all-in-one" PI_ALL_IN_ONE_BUILTIN_MODELS)
         (cons "anthropic" PI_ANTHROPIC_BUILTIN_MODELS)
         (cons "google" PI_GOOGLE_BUILTIN_MODELS)
-        (cons "minimax-cn" PI_MINIMAX_CN_BUILTIN_MODELS)
         (cons "zai-coding-cn" PI_ZAI_CODING_CN_BUILTIN_MODELS)
         (cons "ollama" PI_OLLAMA_BUILTIN_MODELS)
         (cons "opencode" PI_OPENCODE_BUILTIN_MODELS)

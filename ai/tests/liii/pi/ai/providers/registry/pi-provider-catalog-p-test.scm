@@ -18,7 +18,7 @@
     (check-true (pair? (pi-provider-record p)))
     (check-false (assoc p PI_PROVIDER_BUILTIN_MODELS))
   ) ;lambda
-  '("gfcode-go-cn" "kimi-coding" "deepseek" "qwen-token-plan-cn")
+  '("gfcode-go-cn" "kimi-coding" "deepseek" "qwen-token-plan-cn" "minimax-cn")
 ) ;for-each
 (check-false (pi-provider-catalog? "google"))
 (check-false (pi-provider-catalog? "custom"))

@@ -56,6 +56,7 @@
 ) ;check
 
 (check (pi-provider-builtin-models "qwen-token-plan-cn") => '())
+(check (pi-provider-builtin-models "minimax-cn") => '())
 (check (pi-provider-builtin-models "gfcode-go-cn") => '())
 
 (check-report)

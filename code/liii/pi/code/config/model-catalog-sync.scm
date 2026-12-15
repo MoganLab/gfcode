@@ -1,7 +1,7 @@
 (define-library (liii pi code config model-catalog-sync)
   (export pi-sync-model-catalog! %catalog-kind %catalog-ready? %sync-provider!
     %catalog-stamp %catalog-key-stamp %catalog-login-stamp %sync! %kimi-http
-    %deepseek-http %qwen-http %deepseek-replace! %qwen-replace!
+    %deepseek-http %qwen-http %minimax-http %deepseek-replace! %qwen-replace!
   ) ;export
   (import (scheme base)
     (liii path)
@@ -18,6 +18,7 @@
     (define %kimi-http (make-parameter #f))
     (define %deepseek-http (make-parameter #f))
     (define %qwen-http (make-parameter #f))
+    (define %minimax-http (make-parameter #f))
     (define %deepseek-replace! (make-parameter %rename!))
     (define %qwen-replace! (make-parameter %rename!))
     (define (reject msg)
@@ -154,6 +155,7 @@
        ((equal? provider "kimi-coding") (strict (%kimi-http) %rename!))
        ((equal? provider "deepseek") (strict (%deepseek-http) (%deepseek-replace!)))
        ((equal? provider "qwen-token-plan-cn") (strict (%qwen-http) (%qwen-replace!)))
+       ((equal? provider "minimax-cn") (strict (%minimax-http) %rename!))
        (else (reject "Unsupported model catalog"))
       ) ;cond
     ) ;define*

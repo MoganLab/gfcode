@@ -1,0 +1,8 @@
+{
+  "id": "MiniMax-M2.7",
+  "name": "MiniMax-M2.7",
+  "contextWindow": 204800,
+  "maxTokens": 131072,
+  "reasoning": true,
+  "input": ["text"]
+}

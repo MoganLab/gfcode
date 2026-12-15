@@ -46,7 +46,10 @@
       ) ;if
     ) ;define
 
-    ;; MiniMax M4：该供应商的内置模型共用同一档位表。
+    ;; MiniMax M4：该供应商的模型共用同一档位表。
+    ;; 注意：minimax-cn 已接入登录同步模型目录（catalog-kinds api-key，
+    ;; GET /anthropic/v1/models），本清单不再登记进 PI_PROVIDER_BUILTIN_MODELS，
+    ;; 仅作为本地模型文件（models/minimax-cn/*.json）规格字段的参考基准。
     (define %thinking-map
       '("thinkingLevelMap"
         ("low" . "low")
