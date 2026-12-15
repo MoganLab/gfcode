@@ -113,6 +113,7 @@
       (let ((kw (assoc w
                   '(("if" . IF)
                     ("then" . THEN)
+                    ("elif" . ELIF)
                     ("else" . ELSE)
                     ("fi" . FI)
                     ("for" . FOR)

@@ -54,6 +54,7 @@
   =>
   0
 ) ;check
+;; elif 链执行测试见 sh-if-elif-eval-test.scm（本文件行数受限）
 
 ;; 变量与循环
 (check (sh-stem-eval '(sh-set "TEST_FOO" "bar")) => 0)
