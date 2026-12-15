@@ -19,24 +19,27 @@
 (check-set-mode! 'report-failed)
 
 ;; 1. 默认 #f
-(check (extension-tool-def-execution-mode
-         (make-extension-tool-def "t" "d" '() (lambda args "ok")))
+(check (extension-tool-def-execution-mode (make-extension-tool-def "t" "d" '() (lambda args "ok"))
+       ) ;extension-tool-def-execution-mode
   =>
   #f
 ) ;check
 
 ;; 2. 位置参数指定
-(check
-  (extension-tool-def-execution-mode
-    (make-extension-tool-def "t" "d" '() (lambda args "ok") "" '() #f 'sequential))
+(check (extension-tool-def-execution-mode (make-extension-tool-def "t" "d" '() (lambda args "ok") "" '() #f 'sequential)
+       ) ;extension-tool-def-execution-mode
   =>
   'sequential
 ) ;check
 
 ;; 3. 关键字参数指定
-(check
-  (extension-tool-def-execution-mode
-    (make-extension-tool-def "t" "d" '() (lambda args "ok") :execution-mode 'sequential))
+(check (extension-tool-def-execution-mode (make-extension-tool-def "t"
+                                            "d"
+                                            '()
+                                            (lambda args "ok")
+                                            :execution-mode 'sequential
+                                          ) ;make-extension-tool-def
+       ) ;extension-tool-def-execution-mode
   =>
   'sequential
 ) ;check

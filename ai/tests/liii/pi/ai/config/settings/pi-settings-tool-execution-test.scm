@@ -15,11 +15,7 @@
 ;; json->pi-settings 解析 "toolExecution" 字符串；非法取值回退 'parallel；
 ;; pi-settings->json 仅在 sequential 时输出 "toolExecution" 键。
 
-(import (scheme base)
-  (liii check)
-  (liii json)
-  (liii pi ai config settings)
-) ;import
+(import (scheme base) (liii check) (liii json) (liii pi ai config settings))
 
 (check-set-mode! 'report-failed)
 
@@ -33,27 +29,25 @@
 ) ;check
 
 ;; 3. JSON 解析：sequential / parallel / 非法值回退
-(check (pi-settings-tool-execution
-         (json->pi-settings (string->json "{\"toolExecution\":\"sequential\"}")))
+(check (pi-settings-tool-execution (json->pi-settings (string->json "{\"toolExecution\":\"sequential\"}"))
+       ) ;pi-settings-tool-execution
   =>
   'sequential
 ) ;check
-(check (pi-settings-tool-execution
-         (json->pi-settings (string->json "{\"toolExecution\":\"parallel\"}")))
+(check (pi-settings-tool-execution (json->pi-settings (string->json "{\"toolExecution\":\"parallel\"}"))
+       ) ;pi-settings-tool-execution
   =>
   'parallel
 ) ;check
-(check (pi-settings-tool-execution
-         (json->pi-settings (string->json "{\"toolExecution\":\"bogus\"}")))
+(check (pi-settings-tool-execution (json->pi-settings (string->json "{\"toolExecution\":\"bogus\"}"))
+       ) ;pi-settings-tool-execution
   =>
   'parallel
 ) ;check
 (check (pi-settings-tool-execution (json->pi-settings '())) => 'parallel)
 
 ;; 4. 序列化：默认省略键；sequential 输出并可往返还原
-(let* ((par (pi-settings))
-       (seq (pi-settings :tool-execution 'sequential))
-      ) ;
+(let* ((par (pi-settings)) (seq (pi-settings :tool-execution 'sequential)))
   (check (assoc "toolExecution" (pi-settings->json par)) => #f)
   (check (cdr (assoc "toolExecution" (pi-settings->json seq))) => "sequential")
   (let ((rt (json->pi-settings (string->json (json->string (pi-settings->json seq))))))

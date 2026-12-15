@@ -18,25 +18,21 @@
 
 (check-set-mode! 'report-failed)
 
-(define base-def
-  (pi-tool-definition "t" "d" '() (lambda args "ok"))
-) ;define
+(define base-def (pi-tool-definition "t" "d" '() (lambda args "ok")))
 
 ;; 1. 默认 #f
 (check (pi-tool-definition-execution-mode base-def) => #f)
 
 ;; 2. 位置参数指定
-(check
-  (pi-tool-definition-execution-mode
-    (pi-tool-definition "t" "d" '() (lambda args "ok") "" '() 'sequential))
+(check (pi-tool-definition-execution-mode (pi-tool-definition "t" "d" '() (lambda args "ok") "" '() 'sequential)
+       ) ;pi-tool-definition-execution-mode
   =>
   'sequential
 ) ;check
 
 ;; 3. 关键字参数指定
-(check
-  (pi-tool-definition-execution-mode
-    (pi-tool-definition "t" "d" '() (lambda args "ok") :execution-mode 'sequential))
+(check (pi-tool-definition-execution-mode (pi-tool-definition "t" "d" '() (lambda args "ok") :execution-mode 'sequential)
+       ) ;pi-tool-definition-execution-mode
   =>
   'sequential
 ) ;check

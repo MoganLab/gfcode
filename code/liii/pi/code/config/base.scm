@@ -17,37 +17,34 @@
 
     (define (pi-make-base-config agent-dir config-dir provider provider-api
               api-key model-id meta models-store thinking-level
-              cli-thinking-explicit? supports-thinking cli-proxy proxy-url
-              tools settings headers gfsh? ext-emit
+              cli-thinking-explicit? supports-thinking cli-proxy proxy-url tools
+              settings headers gfsh? ext-emit
             ) ;pi-make-base-config
       (pi-cfg-set
-        (pi-cfg-set
-          (make-pi-config
-            :agent-dir  agent-dir
-            :config-dir config-dir
-            :provider   provider
-            :provider-api provider-api
-            :api-key        api-key
-            :model-id       model-id
-            :model-meta     meta
-            :models-store   models-store
-            :thinking-level thinking-level
-            :thinking-level-explicit? cli-thinking-explicit?
-            :thinking-level-source (if cli-thinking-explicit? 'cli 'default)
-            :supports-thinking supports-thinking
-            :cli-proxy     cli-proxy
-            :proxy-url     proxy-url
-            :tools         tools
-            :tool-execution
-            (if (pi-settings? settings)
-              (pi-settings-tool-execution settings)
-              'parallel
-            ) ;if
-            :tool-resolver get-tool-definition
-            :execute-tool-call execute-tool-call
-            :emit-extension-event ext-emit
-            :settings settings
-          ) ;make-pi-config
+        (pi-cfg-set (make-pi-config
+                      :agent-dir                agent-dir
+                      :config-dir               config-dir
+                      :provider                 provider
+                      :provider-api             provider-api
+                      :api-key                  api-key
+                      :model-id                 model-id
+                      :model-meta               meta
+                      :models-store             models-store
+                      :thinking-level           thinking-level
+                      :thinking-level-explicit? cli-thinking-explicit?
+                      :thinking-level-source
+                      (if cli-thinking-explicit? 'cli 'default)
+                      :supports-thinking supports-thinking
+                      :cli-proxy         cli-proxy
+                      :proxy-url         proxy-url
+                      :tools             tools
+                      :tool-execution
+                      (if (pi-settings? settings) (pi-settings-tool-execution settings) 'parallel)
+                      :tool-resolver        get-tool-definition
+                      :execute-tool-call    execute-tool-call
+                      :emit-extension-event ext-emit
+                      :settings             settings
+                    ) ;make-pi-config
           'headers
           headers
         ) ;pi-cfg-set

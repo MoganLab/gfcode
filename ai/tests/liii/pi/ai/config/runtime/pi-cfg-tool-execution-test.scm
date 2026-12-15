@@ -31,15 +31,16 @@
 ) ;check
 
 ;; 3. pi-cfg-set 覆盖且不改原配置
-(let* ((cfg (make-pi-config))
-       (cfg2 (pi-cfg-set cfg 'tool-execution 'sequential))
-      ) ;
+(let* ((cfg (make-pi-config)) (cfg2 (pi-cfg-set cfg 'tool-execution 'sequential)))
   (check (pi-cfg-ref cfg 'tool-execution) => 'parallel)
   (check (pi-cfg-ref cfg2 'tool-execution) => 'sequential)
 ) ;let*
 
 ;; 4. alist 配置形态照常经 extras 读写
-(check (pi-cfg-ref '((tool-execution . sequential)) 'tool-execution) => 'sequential)
+(check (pi-cfg-ref '((tool-execution . sequential)) 'tool-execution)
+  =>
+  'sequential
+) ;check
 (check (pi-cfg-ref '() 'tool-execution 'parallel) => 'parallel)
 
 (check-report)

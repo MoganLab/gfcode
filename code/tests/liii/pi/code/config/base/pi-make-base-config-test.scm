@@ -31,10 +31,24 @@
 (check-set-mode! 'report-failed)
 
 (define (make-base settings)
-  (pi-make-base-config "/agent" "/config" "deepseek" #f
-    "key" "m1" '() '() "medium"
-    #f #t #f #f
-    '("read" "bash") settings '(("X-Test" . "1")) #t #f
+  (pi-make-base-config "/agent"
+    "/config"
+    "deepseek"
+    #f
+    "key"
+    "m1"
+    '()
+    '()
+    "medium"
+    #f
+    #t
+    #f
+    #f
+    '("read" "bash")
+    settings
+    '(("X-Test" . "1"))
+    #t
+    #f
   ) ;pi-make-base-config
 ) ;define
 
