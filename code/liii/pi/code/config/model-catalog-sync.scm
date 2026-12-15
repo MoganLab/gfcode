@@ -1,20 +1,89 @@
 (define-library (liii pi code config model-catalog-sync)
   (export pi-sync-model-catalog! %catalog-kind %catalog-ready? %sync-provider!
-    %catalog-strategies %provider-key-context %catalog-stamp %catalog-key-stamp
+    %catalog-stamp %catalog-key-stamp %catalog-login-stamp %sync! %kimi-http
+    %deepseek-http %qwen-http %deepseek-replace! %qwen-replace!
   ) ;export
   (import (scheme base)
-    (liii hashlib)
-    (liii string)
-    (liii pi ai config runtime)
-    (liii pi code config models-http-list models-public sync)
-    (liii pi code config catalog-commit)
-    (liii pi code config models-http-list kimi-coding)
-    (liii pi code config models-http-list deepseek)
-    (liii pi code config models-http-list qwen-token-plan-cn)
-    (liii pi code config oauth kimi-coding)
-    (liii pi code config oauth-hook)
+    (liii path)
+    (liii os)
+    (liii time)
+    (liii pi ai providers registry)
+    (liii pi ai models remote)
+    (liii pi ai auth oauth site)
+    (liii pi code config catalog credentials)
+    (liii pi code config catalog writer)
+    (liii pi code config catalog gfcode-go-cn)
   ) ;import
   (begin
+    (define %kimi-http (make-parameter #f))
+    (define %deepseek-http (make-parameter #f))
+    (define %qwen-http (make-parameter #f))
+    (define %deepseek-replace! (make-parameter %rename!))
+    (define %qwen-replace! (make-parameter %rename!))
+    (define (reject msg)
+      (error 'catalog-error msg)
+    ) ;define
+    (define (locked dir thunk)
+      (let ((p (path-join dir ".model-catalog-commit")))
+        (let loop
+          ((attempts 100))
+          (cond
+           ((catch #t (lambda () (mkdir (path->string p))) (lambda args #f))
+            ;; Catch inside dynamic-wind so cleanup cannot replace the pending error.
+            (let ((result
+                    (dynamic-wind (lambda () #f)
+                      (lambda () (catch #t thunk (lambda args 'commit-error)))
+                      (lambda () (rmdir (path->string p)))
+                    ) ;dynamic-wind
+                  ) ;result
+                 ) ;
+              (if (eq? result 'commit-error)
+                (reject "Catalog preflight failed; retry sync")
+                result
+              ) ;if
+            ) ;let
+           ) ;
+           ((zero? attempts) (reject "Catalog busy; retry later"))
+           (else (sleep 0.02) (loop (- attempts 1)))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+    (define (guard-catalog thunk)
+      (let ((result
+              (catch #t
+                thunk
+                (lambda (tag . args)
+                  (cond ((eq? tag 'catalog-error) (caar args))
+                        ((eq? tag 'model-write-error) "Model file preflight failed")
+                        (else "Catalog preflight failed; retry sync")
+                  ) ;cond
+                ) ;lambda
+              ) ;catch
+            ) ;result
+           ) ;
+        (if (string? result) (reject result) result)
+      ) ;let
+    ) ;define
+    (define (%sync! dir ctx provider site commit! http)
+      (define (fetch)
+        (pi-fetch-remote-models provider
+          (kind-of ctx)
+          (access-of ctx)
+          (capture-of ctx)
+          (refresh-of ctx)
+          site
+          http
+        ) ;pi-fetch-remote-models
+      ) ;define
+      (define (commit rows current?)
+        (locked dir
+          (lambda () (unless (current?) (reject "Login changed")) (commit! rows current?))
+        ) ;locked
+      ) ;define
+      (guard-catalog (lambda () (call-with-values fetch commit)))
+    ) ;define
+
     (define* (pi-sync-model-catalog! dir
                cfg
                (http #f)
@@ -23,89 +92,70 @@
                (write! #f)
                (session #f)
              ) ;pi-sync-model-catalog!
-      (let ((local (pi-cfg-merge cfg '((provider . "gfcode-go-cn")
-                                       (oauth-store . #f)))))
-        (%sync-catalog! dir
-          (or access (lambda () ((pi-make-request-oauth-key-hook '() dir #f) local)))
-          (or refresh (lambda (key) ((pi-make-refresh-oauth-hook '() dir #f) local key)))
+      (let ((site (pi-oauth-site dir)) (d (path->string (path dir))))
+        (%sync! dir
+          (%go-context dir site access refresh session)
+          "gfcode-go-cn"
+          site
+          (lambda (rows current?)
+            (if write! (write! d rows) (%go-write! d rows :complete? #t :current? current?))
+          ) ;lambda
           http
-          write!
-          session
-        ) ;%sync-catalog!
+        ) ;%sync!
       ) ;let
     ) ;define*
-    (define (go-ready? dir)
-      (not
-        (pi-go-oauth-login-message
-          (pi-sync-oauth-refresh-hook `((provider . "gfcode-go-cn")
-                                        (config-dir . ,dir)))
-          dir
-        ) ;pi-go-oauth-login-message
-      ) ;not
-    ) ;define
-    (define %catalog-strategies
-      (make-parameter (list (list "gfcode-go-cn" 'oauth go-ready? pi-sync-model-catalog!)
-                        (list "kimi-coding" '(oauth api-key) %kimi-ready? %kimi-sync!)
-                        (list "deepseek" '(api-key) %deepseek-ready? %deepseek-sync!)
-                        (list "qwen-token-plan-cn" '(api-key) %qwen-ready? %qwen-sync!)
-                      ) ;list
-      ) ;make-parameter
-    ) ;define
-    (define (%catalog-stamp dir provider)
-      (cond ((equal? provider "kimi-coding") (%kimi-stamp (%kimi-disk dir)))
-            ((equal? provider "deepseek") (%deepseek-stamp dir))
-            ((equal? provider "qwen-token-plan-cn") (%qwen-stamp dir))
-            (else #f)
-      ) ;cond
-    ) ;define
-    ;; Bind login jobs to the submitted value, not a later read of auth.json.
-    (define (%catalog-key-stamp provider key)
-      (let ((literal (string-trim-both key)))
-        (cond ((equal? provider "kimi-coding") (%kimi-key-stamp literal))
-              ((equal? provider "deepseek") (sha256 literal))
-              ((equal? provider "qwen-token-plan-cn") (sha256 literal))
-              (else #f)
+    (define* (%catalog-kind provider (dir #f))
+      (let ((kinds (pi-provider-catalog-kinds provider)))
+        (cond ((null? kinds) #f)
+              ((equal? provider "gfcode-go-cn") 'oauth)
+              ((not dir) kinds)
+              (else
+                (let loop
+                  ((rest kinds))
+                  (cond ((null? rest) #f)
+                        ((%catalog-ready? dir provider (car rest)) (car rest))
+                        (else (loop (cdr rest)))
+                  ) ;cond
+                ) ;let
+              ) ;else
         ) ;cond
       ) ;let
-    ) ;define
-    (define* (%catalog-kind provider (dir #f))
-      (let ((s (assoc provider (%catalog-strategies))))
-        (and s
-          (if (and dir (pair? (cadr s)))
-            (let loop
-              ((kinds (cadr s)))
-              (and (pair? kinds)
-                (if (%catalog-ready? dir provider (car kinds)) (car kinds) (loop (cdr kinds)))
-              ) ;and
-            ) ;let
-            (cadr s)
-          ) ;if
-        ) ;and
-      ) ;let
     ) ;define*
-    (define (%catalog-ready? dir provider kind)
-      (let ((s (assoc provider (%catalog-strategies))))
-        (and s
-          (catch #t
-            (lambda ()
-              (if (pair? (cadr s))
-                (and (memq kind (cadr s)) ((caddr s) dir kind))
-                (and (eq? kind (cadr s)) ((caddr s) dir))
-              ) ;if
-            ) ;lambda
-            (lambda args #f)
-          ) ;catch
-        ) ;and
-      ) ;let
-    ) ;define
     (define* (%sync-provider! dir cfg provider kind (expected (%catalog-stamp dir provider)))
-      (let ((s (assoc provider (%catalog-strategies))))
-        (unless
-          (and s (if (pair? (cadr s)) (memq kind (cadr s)) (eq? kind (cadr s))))
-          (error 'catalog-error "Unsupported model catalog")
+      (define (strict http replace!)
+        (%sync! dir
+          (%catalog-context dir provider kind expected)
+          provider
+          #f
+          (lambda (rows valid?)
+            (%write-models! dir
+              provider
+              %display-name
+              (lambda args #t)
+              valid?
+              rows
+              :replace!  replace!
+              :complete? 'strict
+            ) ;%write-models!
+          ) ;lambda
+          http
+        ) ;%sync!
+      ) ;define
+      (unless (memq kind (pi-provider-catalog-kinds provider))
+        (reject "Unsupported model catalog")
+      ) ;unless
+      (cond
+       ((equal? provider "gfcode-go-cn")
+        (unless (and expected (equal? expected (%catalog-stamp dir provider)))
+          (reject "Login changed")
         ) ;unless
-        (if (pair? (cadr s)) ((cadddr s) dir cfg kind expected) ((cadddr s) dir cfg))
-      ) ;let
+        (pi-sync-model-catalog! dir cfg)
+       ) ;
+       ((equal? provider "kimi-coding") (strict (%kimi-http) %rename!))
+       ((equal? provider "deepseek") (strict (%deepseek-http) (%deepseek-replace!)))
+       ((equal? provider "qwen-token-plan-cn") (strict (%qwen-http) (%qwen-replace!)))
+       (else (reject "Unsupported model catalog"))
+      ) ;cond
     ) ;define*
   ) ;begin
 ) ;define-library

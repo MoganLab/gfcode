@@ -15,7 +15,8 @@
 - `code/liii/pi/code/config/user-fs.scm` — 用户配置文件读写
 - `code/liii/pi/code/config/settings.scm` — settings.json 解析
 - `code/liii/pi/code/config/thinking.scm` — 模型思考能力与可用级别查询
-- `code/liii/pi/code/config/oauth-site.scm` — gfcode-go-cn provider OAuth 站点读取与 URL 校验
+- `ai/liii/pi/ai/auth/oauth/site.scm` — gfcode-go-cn provider OAuth 站点读取与 URL 校验
+- `code/liii/pi/code/config/catalog/` — 目录专用凭据、模型读取、合并和提交
 
 ## 运行测试
 

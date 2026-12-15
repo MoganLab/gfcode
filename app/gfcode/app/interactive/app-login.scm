@@ -20,7 +20,6 @@
   ) ;export
   (import (scheme base)
     (liii pi code config model-catalog-sync)
-    (liii pi code config oauth kimi-coding)
     (liii go)
     (liii uuid)
     (liii string)
@@ -338,7 +337,7 @@
                           provider
                           'oauth
                           (uuid4)
-                          (%kimi-oauth-stamp access refresh region)
+                          (%catalog-login-stamp access refresh region)
                         ) ;list
                         1000
                       ) ;chan-send!

@@ -17,7 +17,7 @@
   (liii tempfile)
   (liii tui)
   (liii pi code cli args)
-  (liii pi code config models-http-list deepseek)
+  (liii pi code config model-catalog-sync)
   (gfcode app interactive app)
   (gfcode app interactive app-login)
   (gfcode app interactive state)

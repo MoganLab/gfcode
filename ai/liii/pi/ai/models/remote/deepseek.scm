@@ -1,41 +1,15 @@
-(define-library (liii pi code config models-http-list deepseek)
-  (export %deepseek-sync! %deepseek-ready? %deepseek-stamp %deepseek-http
-    %deepseek-replace!
-  ) ;export
+(define-library (liii pi ai models remote deepseek)
+  (export %deepseek-decode %deepseek-url)
   (import (scheme base)
-    (liii hashlib)
     (liii json)
     (liii list)
-    (liii path)
     (liii string)
-    (liii pi ai auth storage)
     (liii pi ai thinking)
-    (liii pi code config models-http-list models-public sync)
-    (liii pi code config models-http-list models-public writer)
   ) ;import
   (begin
-    (define %deepseek-http (make-parameter #f))
-    (define %deepseek-replace! (make-parameter %rename!))
+    (define %deepseek-url "https://api.deepseek.com/models")
     (define (nonblank? value)
       (and (string? value) (not (string-null? (string-trim-both value))))
-    ) ;define
-    ;; Only literal API keys saved for this provider, never inference fallbacks.
-    (define (%deepseek-stamp dir)
-      (let* ((auth (pi-auth-read-json (path-join dir "auth.json")))
-             (entry (and (json-object? auth) (json-ref auth "deepseek")))
-             (key (and (json-object? entry) (json-ref entry "key")))
-            ) ;
-        (and (nonblank? key)
-          (equal? (json-ref entry "type") "api_key")
-          (not (string-contains? key "$"))
-          (not (string-starts? key "!"))
-          (every (lambda (c) (< 32 (char->integer c) 127)) (string->list key))
-          (sha256 key)
-        ) ;and
-      ) ;let*
-    ) ;define
-    (define (%deepseek-ready? dir kind)
-      (and (eq? kind 'api-key) (%deepseek-stamp dir) #t)
     ) ;define
     (define (require! ok)
       (unless ok
@@ -91,7 +65,7 @@
         ) ;append
       ) ;let
     ) ;define
-    (define (decode text)
+    (define (%deepseek-decode text)
       (let* ((obj (string->json text)) (rows (json-ref obj "data")))
         (require!
           (and (equal? (json-ref obj "object") "list")
@@ -107,32 +81,6 @@
         ) ;require!
         (list->vector (map project (vector->list rows)))
       ) ;let*
-    ) ;define
-    (define (%deepseek-sync! dir cfg kind expected)
-      (define (current?)
-        (and expected (equal? expected (%deepseek-stamp dir)))
-      ) ;define
-      (unless (and (eq? kind 'api-key) (current?))
-        (error 'catalog-error "Saved DeepSeek login changed or unavailable")
-      ) ;unless
-      (%sync! dir
-        (%provider-key-context dir "deepseek" #f current?)
-        '(api-key)
-        "https://api.deepseek.com/models"
-        decode
-        (lambda (rows valid?)
-          (%write-models! dir
-            "deepseek"
-            %display-name
-            (lambda args #t)
-            valid?
-            rows
-            :replace!  (%deepseek-replace!)
-            :complete? 'strict
-          ) ;%write-models!
-        ) ;lambda
-        (%deepseek-http)
-      ) ;%sync!
     ) ;define
   ) ;begin
 ) ;define-library

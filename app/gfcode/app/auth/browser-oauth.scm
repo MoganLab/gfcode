@@ -4,7 +4,7 @@
   (import (scheme base)
     (scheme process-context)
     (liii pi code config model-catalog-sync)
-    (liii pi code config oauth gfcode-go-cn)
+    (liii pi ai auth oauth gfcode-go-cn)
     (liii path)
     (liii subprocess)
     (liii sys)
@@ -14,7 +14,7 @@
     (liii pi ai auth)
     (liii pi ai config credential)
     (liii pi ai auth oauth authorization-code)
-    (liii pi code config oauth-site)
+    (liii pi ai auth oauth site)
   ) ;import
   (begin
     ;; Only render known diagnostics, never exception text: it can contain

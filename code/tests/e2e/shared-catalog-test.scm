@@ -19,8 +19,8 @@
   (liii subprocess)
   (liii pi code config user-models)
   (liii pi code config model-catalog-sync)
-  (liii pi code config models-http-list models-public writer)
-  (liii pi code config models-http-list models-public sync)
+  (liii pi code config catalog writer)
+  (liii pi code config catalog credentials)
 ) ;import
 (load (if (file-exists? "tests/e2e/oauth-site-support.scm")
         "tests/e2e/oauth-site-support.scm"
@@ -48,16 +48,14 @@
     (define nested (path-join dir "models/deepseek/team/local/manual.json"))
     (define neighbor (path-join dir "models/kimi-coding/neighbor.json"))
     (define settings (path-join dir "models/deepseek.json"))
-    (define ctx (%provider-key-context dir p #f))
     (define (ids provider)
       (map (lambda (m) (json-ref m "id")) (pi-user-provider-models dir provider))
     ) ;define
     (define (run status rows)
       (%sync! dir
-        ctx
-        '(api-key)
-        "http://127.0.0.1"
-        string->json
+        (%catalog-context dir p 'api-key (%catalog-stamp dir p))
+        p
+        #f
         (lambda (models current?)
           (%write-models! dir
             p
@@ -70,7 +68,16 @@
         ) ;lambda
         (lambda (url key)
           (check key => "test-secret")
-          (cons status (json->string rows))
+          (cons status
+            (json->string `(("object" . "list")
+                            ("data"
+                             . ,(vector-map (lambda (row)
+                                              (append row
+                                                '(("object" . "model")
+                                                  ("owned_by" . "fixture"))))
+                                  rows)))
+            ) ;json->string
+          ) ;cons
         ) ;lambda
       ) ;%sync!
     ) ;define
@@ -130,10 +137,13 @@
           (for-each
             (lambda (provider)
               (%sync! dir
-                (%key-context (lambda () "fixture-access-0") (lambda () #f))
-                '(api-key)
-                (string-append site "/api/v1/oauth2/gfcode_models")
-                (lambda (body) (json-ref (string->json body) "data"))
+                (%context 'oauth
+                  (lambda () "fixture-access-0")
+                  (lambda (key) (lambda () #t))
+                  #f
+                ) ;%context
+                "gfcode-go-cn"
+                site
                 (lambda (rows current?)
                   (%write-models! dir
                     provider
@@ -154,10 +164,13 @@
           (path-write-text (path-join dir "scenario") "unauthorized")
           (check-catch 'catalog-error
             (%sync! dir
-              (%key-context (lambda () "fixture-access-0") (lambda () #f))
-              '(api-key)
-              (string-append site "/api/v1/oauth2/gfcode_models")
-              string->json
+              (%context 'oauth
+                (lambda () "fixture-access-0")
+                (lambda (key) (lambda () #t))
+                #f
+              ) ;%context
+              "gfcode-go-cn"
+              site
               (lambda args (error "unexpected commit"))
               #f
             ) ;%sync!

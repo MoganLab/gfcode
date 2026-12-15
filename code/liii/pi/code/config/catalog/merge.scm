@@ -1,4 +1,4 @@
-(define-library (liii pi code config models-http-list models-public merge)
+(define-library (liii pi code config catalog merge)
   (export %merge-model %model-text)
   (import (scheme base) (liii json) (liii list) (liii hash-table))
   (begin

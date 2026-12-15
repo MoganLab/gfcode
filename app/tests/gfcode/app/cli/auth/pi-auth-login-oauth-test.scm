@@ -26,7 +26,7 @@
 
 (import (scheme base)
   (liii check)
-  (liii pi code config models-http-list kimi-coding)
+  (liii pi code config model-catalog-sync)
   (liii string)
   (liii path)
   (liii tempfile)

@@ -23,7 +23,7 @@
 ;; 无 oauth 凭据或 invalid_grant 时返回 #f。
 
 (import (scheme base)
-  (liii pi code config models-http-list kimi-coding)
+  (liii pi code config model-catalog-sync)
   (scheme file)
   (liii check)
   (liii path)
@@ -97,9 +97,19 @@
               ) ;pi-sync-oauth-refresh-hook
          ) ;cfg
          (copy (pi-cfg-set cfg 'thinking-level "high"))
-         (next ((pi-cfg-ref cfg 'refresh-oauth-key) cfg "old-acc"))
+         (notifications 0)
+         (tracked
+           (pi-cfg-set cfg
+             'catalog-updated
+             (lambda args (set! notifications (+ notifications 1)))
+           ) ;pi-cfg-set
+         ) ;tracked
+         (next ((pi-cfg-ref tracked 'refresh-oauth-key) tracked "old-acc"))
         ) ;
     (check next => "stub-access-token-2")
+    (check notifications => 0)
+    (check ((pi-cfg-ref tracked 'refresh-oauth-key) tracked "old-acc") => next)
+    (check notifications => 0)
     (check (pi-request-api-key copy) => "stub-access-token-2")
     (check (pi-cfg-ref cfg 'api-key) => "old-acc")
     (check (pi-cfg-ref copy 'api-key) => "old-acc")
@@ -142,10 +152,33 @@
      ) ;lambda
      (pi-cfg-ref cfg 'oauth-store)
     ) ;
-    (parameterize
-      ((%kimi-http (lambda args (cons 200 "{\"data\":[]}"))))
-      (check (pi-request-api-key cfg) => "stub-access-token-2")
-    ) ;parameterize
+    (let* ((requests 0)
+           (notices '())
+           (tracked
+             (pi-cfg-set cfg
+               'catalog-updated
+               (lambda args (set! notices (cons args notices)))
+             ) ;pi-cfg-set
+           ) ;tracked
+          ) ;
+      (parameterize
+        ((%kimi-http
+           (lambda args
+             (set! requests (+ requests 1))
+             (check-false (path-exists? (path-join TMP-DIR ".oauth-refresh-lock")))
+             (cons 200 "{\"data\":[]}")
+           ) ;lambda
+         ) ;%kimi-http
+        ) ;
+        (check (pi-request-api-key tracked) => "stub-access-token-2")
+        (check (pi-request-api-key tracked) => "stub-access-token-2")
+      ) ;parameterize
+      (check requests => 1)
+      (check notices
+        =>
+        (list (list TMP-DIR "Model catalog synchronized" "kimi-coding"))
+      ) ;check
+    ) ;let*
     (check (pi-credential-access (stored-credential)) => "stub-access-token-2")
     ;; 过期刷新同样把轮换后的 refresh token 落盘。
     (check (pi-credential-refresh (stored-credential)) => "stub-refresh-token-2")
@@ -163,9 +196,17 @@
                 '()
               ) ;pi-sync-oauth-refresh-hook
          ) ;cfg
-         (next ((pi-cfg-ref cfg 'refresh-oauth-key) cfg "old-acc"))
+         (notifications 0)
+         (tracked
+           (pi-cfg-set cfg
+             'catalog-updated
+             (lambda args (set! notifications (+ notifications 1)))
+           ) ;pi-cfg-set
+         ) ;tracked
+         (next ((pi-cfg-ref tracked 'refresh-oauth-key) tracked "old-acc"))
         ) ;
     (check next => #f)
+    (check notifications => 0)
     (check (pi-request-api-key cfg) => #f)
     (check (length (pi-load-auth TMP-DIR)) => 0)
   ) ;let*

@@ -18,9 +18,9 @@
     (liii pi code all-in-one provider)
     (liii pi code config user-fs)
     (liii pi code config model-files)
-    (liii pi code config models-http-list models-public source)
+    (liii pi code config catalog source)
     (liii pi code config user-providers)
-    (liii pi code config oauth-site)
+    (liii pi ai auth oauth site)
     (liii pi code config types)
   ) ;import
   (export pi-user-provider-models

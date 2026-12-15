@@ -17,7 +17,6 @@
   (liii subprocess)
   (liii tempfile)
   (liii pi code config model-catalog-sync)
-  (liii pi code config models-http-list kimi-coding)
 ) ;import
 (load (if (file-exists? "tests/e2e/oauth-site-support.scm")
         "tests/e2e/oauth-site-support.scm"

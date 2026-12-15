@@ -2,8 +2,8 @@
   (export pi-write-model-files!)
   (import (scheme base)
     (scheme file)
-    (liii pi code config models-http-list gfcode-go-cn)
-    (liii pi code config models-http-list models-public writer)
+    (liii pi code config catalog gfcode-go-cn)
+    (liii pi code config catalog writer)
   ) ;import
   (begin
     (define* (pi-write-model-files! config-dir

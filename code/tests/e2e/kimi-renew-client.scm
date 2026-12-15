@@ -6,7 +6,7 @@
   (liii time)
   (liii pi ai config runtime)
   (liii pi code config oauth-hook)
-  (liii pi code config models-http-list kimi-coding)
+  (liii pi code config model-catalog-sync)
 ) ;import
 (let* ((args (command-line))
        (dir (caddr args))
