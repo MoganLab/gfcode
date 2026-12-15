@@ -856,8 +856,9 @@
     ;; 连续多个引号串（--a="x""y"）与引号后跟字面（--a=""y）无法
     ;; 与有空格的写法区分（lexer 不保留空白信息），仅合并首个紧邻引号串，
     ;; 覆盖 --opt="value" 这一常见用法。
-    ;; 裸 "="（test 的等号运算符，如 [ "$x" = "a" ]）不合并：
-    ;; 它不含前缀，合并会把三个参数吞成 "=a" 破坏 test 语义。
+    ;; 裸 "="/"!="（test 的比较运算符，如 [ "$x" = "a" ]、
+    ;; [ "$x" != "a" ]）不合并：它们不含前缀，合并会把三个参数
+    ;; 吞成 "=a"/"!=a" 破坏 test 语义。
     (define (merge-eq-quoted-words words)
       (let loop
         ((cur words) (acc '()))
@@ -869,6 +870,7 @@
                 (let ((val (token-val tok)))
                   (and (> (string-length val) 1)
                     (char=? (string-ref val (- (string-length val) 1)) #\=)
+                    (not (string=? val "!="))
                   ) ;and
                 ) ;let
                 (not (null? (cdr cur)))
