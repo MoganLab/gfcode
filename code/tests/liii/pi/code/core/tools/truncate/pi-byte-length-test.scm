@@ -26,7 +26,10 @@
 (check (pi-byte-length "") => 0)
 
 ;; 非法 UTF-8 字节：按字节数统计，不抛 value-error。
-(check (pi-byte-length (byte-vector->string (bytevector 104 105 255 254 33))) => 5)
+(check (pi-byte-length (byte-vector->string (bytevector 104 105 255 254 33)))
+  =>
+  5
+) ;check
 ;; 被截断的多字节序列（“金”的首字节）。
 (check (pi-byte-length (byte-vector->string (bytevector 233))) => 1)
 

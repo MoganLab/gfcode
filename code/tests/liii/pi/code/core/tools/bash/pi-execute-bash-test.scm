@@ -409,9 +409,7 @@
 ;; 显式 :gfsh? #f 覆盖全局开启：不进入 gfsh 模式，命令交给 bash 执行
 (parameterize ((current-pi-bash-gfsh #t))
   (let-values (((out is-err)
-                (pi-execute-bash '(("command" . "echo 'bash override ok'"))
-                  :gfsh? #f
-                ) ;pi-execute-bash
+                (pi-execute-bash '(("command" . "echo 'bash override ok'")) :gfsh? #f)
                ) ;
               ) ;
     (check is-err => #f)

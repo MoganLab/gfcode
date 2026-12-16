@@ -129,10 +129,8 @@
       (if (eq? result 'running)
         (begin
           (sleep 0.01)
-          (if (< i 3000)
-            (loop (+ i 1))
-            (check-true '(job-settled-within-30s . #f))
-          ) ;if
+          (if (< i 3000) (loop (+ i 1)) (check-true '(job-settled-within-30s
+                                                       . #f)))
         ) ;begin
         (begin
           (check (car result) => 'done)
