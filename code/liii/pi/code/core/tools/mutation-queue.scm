@@ -3,10 +3,6 @@
 ;; Licensed under the MIT License
 ;;
 
-;; 同文件修改的批次内排队：调用方按批次创建队列对象，准备阶段按源顺序
-;; 取得 token，执行时仅队首 token 可运行。token 持有队列引用，ready? /
-;; release! 只需 token 本身。路径经 path-resolve 归一化；Windows 另统一
-;; 分隔符和大小写。
 (define-library (liii pi code core tools mutation-queue)
   (import (scheme base)
     (scheme char)
