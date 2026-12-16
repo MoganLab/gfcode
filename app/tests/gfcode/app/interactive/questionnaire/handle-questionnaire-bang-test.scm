@@ -16,8 +16,11 @@
   (liii check)
   (liii go)
   (liii json)
+  (liii list)
   (liii string)
   (liii tui)
+  (liii tui mouse)
+  (liii tui clipboard)
   (gfcode app interactive app)
   (gfcode app interactive questionnaire)
 ) ;import
@@ -34,6 +37,38 @@
       "\n"
     ) ;string-join
   ) ;define
+  (define (copy-rows first last)
+    (let-values (((frame _) (pi-app-frame-lines app)))
+      (define (row text)
+        (list-index (lambda (line) (string-contains? (strip-ansi line) text)) frame)
+      ) ;define
+      (let ((start (row first)) (end (row last)))
+        (check-true (and (integer? start) (integer? end)))
+        (when (and start end)
+          (let* ((lines (take (drop frame start) (+ 1 (- end start))))
+                 (text
+                   (string-join
+                     (map (lambda (line) (string-trim-right (strip-ansi line))) lines)
+                     "\n"
+                   ) ;string-join
+                 ) ;text
+                 (copied (osc52-copy-sequence text))
+                ) ;
+            (for-each (lambda (type col y)
+                        (pi-app-handle-input! app (make-mouse-event type 'left col y))
+                      ) ;lambda
+              '(press drag release)
+              '(0 79 79)
+              (list start end end)
+            ) ;for-each
+            (check-true
+              (and (member copied (virtual-terminal-raw (pi-app-term app))) #t)
+            ) ;check-true
+          ) ;let*
+        ) ;when
+      ) ;let
+    ) ;let-values
+  ) ;define
   (handle-questionnaire! app "a" a qs)
   (let* ((lines (map strip-ansi (component-render (pi-app-active-selector app) 60)))
          (frame (car lines))
@@ -46,16 +81,29 @@
   (check (chan-try-recv! b #f) => '("b" #f))
   (check-true (string-contains? (view) "□ 颜色"))
   (check-true (string-contains? (view) "1. Blue\n     cool"))
+  (copy-rows "□ 颜色" "Esc cancel")
+  (check-true (pi-app-selection-active? app))
+  (pi-app-handle-input! app 'ctrl-c)
+  (check-false (chan-try-recv! a #f))
   (pi-app-handle-input! app 'enter)
+  (check-false (pi-app-selection-active? app))
   (check-true (string-contains? (view) "■ 颜色"))
   (pi-app-handle-input! app 'enter)
   (check-true (string-contains? (view) "Your answer:"))
-  (for-each (lambda (k) (pi-app-handle-input! app k)) '(enter #\x enter))
-  (check-true (string-contains? (view) "颜色: Blue"))
-  (check-true (string-contains? (view) "理由: (wrote) x"))
+  (for-each (lambda (k) (pi-app-handle-input! app k)) '(enter #\x #\y))
+  (copy-rows "Your answer:" "xy")
+  (pi-app-handle-input! app #\z)
   (pi-app-handle-input! app 'enter)
-  (check (chan-try-recv! a #f) => '("a" #(0 "x")))
+  (check-true (string-contains? (view) "颜色: Blue"))
+  (check-true (string-contains? (view) "理由: (wrote) xyz"))
+  (copy-rows "颜色: Blue" "理由: (wrote) xyz")
+  (pi-app-handle-input! app 'enter)
+  (check-false (pi-app-selection-active? app))
+  (check (chan-try-recv! a #f) => '("a" #(0 "xyz")))
   (check (pi-app-active-selector app) => #f)
+  (handle-questionnaire! app "c" a qs)
+  (pi-app-handle-input! app 'ctrl-c)
+  (check (chan-try-recv! a #f) => '("c" #f))
 ) ;let*
 
 (check-report)
