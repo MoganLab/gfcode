@@ -6,7 +6,8 @@
 提交由批次分发层按源顺序统一触发。
 
 内部段函数以 `%` 前缀命名，仅供 `(liii pi agent tools)` 的串行/并行
-分发器组合使用，不作为对外 API。行为验证见
+分发器与 `(liii pi agent tools-parallel)` 的桥接层组合使用，不作为
+对外 API。行为验证见本目录 `%settle-ready-outcome-test.scm` 及
 `agent/tests/liii/pi/agent/tools/` 下的批次分发与单调用测试。
 
 使用时导入：
@@ -18,14 +19,19 @@
 ## 函数分类索引
 
 ### 执行段
+
 - `%execute-ready-entry` - 执行 ready 条目（异常转为该调用的错误结果）
 - `%exec-opts` - 组装执行器 opts（timeout / on-update / gfsh 等）
 - `%aborted-outcome` - 中止时未启动调用的错误结果
 
 ### 落定与提交段
+
 - `%settle-entry` - 执行完成后发 end 事件；blocked/skipped 复用 preflight 落定
-- `%commit-tool-msg` - 按源顺序提交 toolResult 消息（message_start/end）
+- `%settle-ready-outcome` - ready 条目的落定段（%settle-entry 的 ready 分支，
+  供 tools-parallel 的 runner settle 回调复用）
+- `%commit-tool-msg` - 按源顺序提交 toolResult 消息（message\_start/end）
 
 ### 条目访问
+
 - `%entry-ref` - 读取 preflight 条目字段
 - `%call-id` / `%call-name` - 提取工具调用的 id 与名称
