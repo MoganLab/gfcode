@@ -83,10 +83,7 @@
     ) ;define
 
     (define (%format-exec-error tag info)
-      (string-append (object->string tag)
-        ": "
-        (if (and (pair? info) (string? (car info))) (car info) (object->string info))
-      ) ;string-append
+      (string-append (object->string tag) ": " (%format-error-info info))
     ) ;define
 
     (define (%exec-opts call args emit timeout opt-config cwd)
@@ -130,23 +127,124 @@
       ) ;if
     ) ;define
 
+    ;; 落定阶段兜底：畸形 outcome / 结果形状只降级该调用为错误结果，
+    ;; 绝不中断整批（其余已落定结果必须保留）
     (define (%settle-ready-outcome entry outcome emit opt-config)
-      (%settle-executed entry
-        outcome
-        emit
-        (%reg-emit-of opt-config)
-        (%call-id (%entry-ref entry 'call))
-        (%call-name (%entry-ref entry 'call))
-      ) ;%settle-executed
+      (catch #t
+        (lambda ()
+          (%settle-executed entry
+            outcome
+            emit
+            (%reg-emit-of opt-config)
+            (%call-id (%entry-ref entry 'call))
+            (%call-name (%entry-ref entry 'call))
+          ) ;%settle-executed
+        ) ;lambda
+        (lambda (tag . info)
+          (%settle-failed entry
+            (string-append "Tool result settlement failed: "
+              (object->string tag)
+              ": "
+              (%format-error-info info)
+            ) ;string-append
+            emit
+            (%reg-emit-of opt-config)
+          ) ;%settle-failed
+        ) ;lambda
+      ) ;catch
+    ) ;define
+
+    ;; 兜底取字段：entry / call 本身畸形时也不抛异常
+    (define (%safe-entry-ref entry key default-val)
+      (catch #t (lambda () (%entry-ref entry key)) (lambda (tag . info) default-val))
+    ) ;define
+
+    (define (%safe-call-field call getter)
+      (catch #t (lambda () (getter call)) (lambda (tag . info) ""))
+    ) ;define
+
+    (define (%settle-failed entry text emit reg-emit)
+      (let* ((call (%safe-entry-ref entry 'call #f))
+             (args (%safe-entry-ref entry 'args '()))
+             (id (%safe-call-field call %call-id))
+             (name (%safe-call-field call %call-name))
+             (tool-msg (pi-make-tool-result-msg id name text #t))
+            ) ;
+        ;; 事件为尽力而为：二次失败不再影响本批次
+        (catch #t
+          (lambda ()
+            (when reg-emit
+              (reg-emit 'tool_result
+                (list (cons 'id id)
+                  (cons 'name name)
+                  (cons 'tool name)
+                  (cons 'input args)
+                  (cons 'result text)
+                  (cons 'isError #t)
+                ) ;list
+              ) ;reg-emit
+              (reg-emit 'tool_execution_end
+                (list (cons 'id id)
+                  (cons 'name name)
+                  (cons 'input args)
+                  (cons 'result text)
+                  (cons 'isError #t)
+                ) ;list
+              ) ;reg-emit
+            ) ;when
+            (when (procedure? emit)
+              (emit 'tool_execution_end id name (pi-tool-result text #t) #t 0)
+            ) ;when
+          ) ;lambda
+          (lambda (tag . info) #f)
+        ) ;catch
+        (cons tool-msg #f)
+      ) ;let*
+    ) ;define
+
+    ;; s7 的 assoc 要求对象是「元素全为 pair 的真列表」：非 alist 的 pair
+    ;; （(1 2) / ("a" "b") / 点对）在落定阶段会抛 type-error 拖垮整批
+    (define (%alist-shape? x)
+      (and (pair? x) (list? x) (every pair? x))
+    ) ;define
+
+    ;; 归一化执行器返回值（#259）：自定义执行器 / 扩展工具 / 第三方
+    ;; parallel-runner 可能返回裸字符串、#f、vector、非 alist 的 pair 等
+    ;; 非结果对象形状，包成错误结果使该调用优雅降级，而非在落定阶段抛
+    ;; type-error 拖垮整批（已落定结果丢失）
+    (define (%normalize-raw-res raw-res)
+      (cond ((pi-tool-result? raw-res) raw-res)
+            ((pi-tool-result-message? raw-res) raw-res)
+            ((%alist-shape? raw-res) raw-res)
+            (else (pi-tool-result (string-append "Tool executor returned invalid result shape: "
+                                    (object->string raw-res)
+                                  ) ;string-append
+                    #t
+                  ) ;pi-tool-result
+            ) ;else
+      ) ;cond
+    ) ;define
+
+    ;; 扩展 / 第三方执行器可能把 isError 写成字符串 "false" 或符号 'false：
+    ;; 这些值在 Scheme 里是真值，会把成功调用误标为错误。统一收敛为布尔，
+    ;; 只有 #t / "true" / 'true 视为错误
+    (define (%truthy? v)
+      (cond ((eq? v #t) #t)
+            ((string? v) (string=? v "true"))
+            ((symbol? v) (eq? v 'true))
+            (else #f)
+      ) ;cond
     ) ;define
 
     (define (%settle-executed entry outcome emit reg-emit id name)
-      (let* ((raw-res (car outcome))
+      (let* ((raw-res (%normalize-raw-res (car outcome)))
              (args (%entry-ref entry 'args))
-             (is-err? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
-                            ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))
-                            (else (pi-agent-assoc-val 'isError "isError" raw-res #f))
-                      ) ;cond
+             (is-err?
+               (%truthy? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
+                               ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))
+                               (else (pi-agent-assoc-val 'isError "isError" raw-res #f))
+                         ) ;cond
+               ) ;%truthy?
              ) ;is-err?
              (tool-msg
                (pi-make-tool-result-msg id

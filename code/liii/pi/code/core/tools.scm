@@ -24,6 +24,9 @@
     (liii pi code core tools questionnaire)
     (liii pi code core extensions types)
     (liii pi code core extensions registry)
+    ;; 只引错误格式化小工具；不整库引入 (liii pi agent tools)，
+    ;; 避免 agent tools → tools-parallel → code core tools 的循环依赖
+    (only (liii pi agent tools-shared) %format-error-info)
   ) ;import
   (export PI_DEFAULT_TOOL_NAMES PI_ALL_TOOL_NAMES parse-tools-selection
     exclude-tools-from-list get-tool-definition execute-tool-call pi-read-schema
@@ -232,14 +235,6 @@
               ) ;else
         ) ;cond
       ) ;let
-    ) ;define
-
-    (define (%format-error-info info)
-      (cond ((null? info) "An error occurred")
-            ((string? (car info)) (car info))
-            ((pair? (car info)) (%format-error-info (car info)))
-            (else (object->string info))
-      ) ;cond
     ) ;define
 
     (define (%run-tool-exec exec-fn name args opts)
