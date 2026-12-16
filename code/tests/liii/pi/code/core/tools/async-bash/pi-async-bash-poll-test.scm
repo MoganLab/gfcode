@@ -45,12 +45,12 @@
 ) ;let
 
 ;; 持续输出不能让读取循环饿死 deadline 检查。
-(let* ((job
-         (pi-async-bash-start '(("command" . "while true; do printf output; done"))
-           0.1
-           (getcwd)
-           #f
-         ) ;pi-async-bash-start
+(let* ((job (pi-async-bash-start '(("command"
+                                    . "while true; do printf output; done"))
+              0.1
+              (getcwd)
+              #f
+            ) ;pi-async-bash-start
        ) ;job
        (started (current-jiffy))
       ) ;
@@ -58,7 +58,9 @@
   (let ((result (pi-async-bash-poll job #f)))
     (check (car result) => 'done)
     (check-true (string-contains? (cadr result) "Command timed out"))
-    (check-true (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3))
+    (check-true
+      (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3)
+    ) ;check-true
   ) ;let
   (pi-async-bash-close! job)
 ) ;let*
@@ -66,11 +68,7 @@
 ;; 已退出的命令即使在 poll 时 abort 已被 arm，也应报告真实退出码，
 ;; 而非被误判为中止（回归：process-poll 先取退出码再判 abort/deadline）。
 (let* ((ch (make-chan 1))
-       (job (pi-async-bash-start '(("command" . "echo done-then-abort"))
-             10
-             (getcwd)
-             #f
-           ) ;pi-async-bash-start
+       (job (pi-async-bash-start '(("command" . "echo done-then-abort")) 10 (getcwd) #f)
        ) ;job
       ) ;
   ;; 等命令真正退出后再 arm abort 并 poll。
