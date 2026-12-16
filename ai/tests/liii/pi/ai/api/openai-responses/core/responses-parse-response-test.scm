@@ -56,7 +56,7 @@
         ) ;responses-map-usage
       ) ;usage
      ) ;
-  (check (cdr (assoc 'input usage)) => 12)
+  (check (cdr (assoc 'input usage)) => 8)
   (check (cdr (assoc 'output usage)) => 7)
   (check (cdr (assoc 'cacheRead usage)) => 4)
   (check (cdr (assoc 'reasoning usage)) => 3)
@@ -70,25 +70,31 @@
 ) ;let
 
 ;; 非流式文本响应解析
-(let* ((json-data '(("id" . "resp_1")
-                    ("status" . "completed")
-                    ("output"
-                     . #((("type" . "message")
-                          ("role" . "assistant")
-                          ("content"
-                           . #((("type" . "output_text") ("text" . "PONG")))))
-                       ) ;#
-                    )
-                    ("usage"
-                     ("input_tokens" . 10)
-                     ("output_tokens" . 5)
-                     ("total_tokens" . 15)))
+(let* ((json-data
+         '(("id" . "resp_1")
+           ("status" . "completed")
+           ("output"
+            . #((("type" . "message")
+                 ("role" . "assistant")
+                 ("content" . #((("type" . "output_text") ("text" . "PONG")))))
+              ) ;#
+           )
+           ("usage"
+            ("input_tokens" . 7215)
+            ("input_tokens_details" ("cached_tokens" . 7194))
+            ("output_tokens" . 5)
+            ("total_tokens" . 7220)))
        ) ;json-data
        (resp (responses-parse-response json-data 200))
       ) ;
   (check (pi-assistant-message? resp) => #t)
   (check (pi-assistant-message-stop-reason resp) => "stop")
   (check (pi-assistant-message-api resp) => "openai-responses")
+  (let ((usage (pi-assistant-message-usage resp)))
+    (check (cdr (assoc 'input usage)) => 21)
+    (check (cdr (assoc 'cacheRead usage)) => 7194)
+    (check (cdr (assoc 'totalTokens usage)) => 7220)
+  ) ;let
   (let ((content (pi-assistant-message-content resp)))
     (check (length content) => 1)
     (check (pi-text-block-text (car content)) => "PONG")

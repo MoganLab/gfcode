@@ -22,7 +22,11 @@
 
 ;; 完全命中（100%）：input=0, cache-read=1000, cache-write=0
 
-(import (scheme base) (liii check) (liii pi code core session-stats))
+(import (scheme base)
+  (liii check)
+  (liii pi ai api openai-responses core)
+  (liii pi code core session-stats)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -63,5 +67,23 @@
   =>
   95.0
 ) ;check
+
+;; Responses 工具调用前后两次请求，单轮命中率与按输入量加权的会话命中率不同。
+(let* ((tokens (make-pi-session-token-stats 0 0 0 0))
+       (cold (responses-map-usage '((input_tokens . 1000) (output_tokens . 20))))
+       (warm
+         (responses-map-usage '((input_tokens . 3000)
+                                (output_tokens . 30)
+                                (input_tokens_details (cached_tokens . 2700)
+                                  (cache_write_tokens . 100)))
+         ) ;responses-map-usage
+       ) ;warm
+      ) ;
+  (pi-session-token-stats-add-usage! tokens cold)
+  (pi-session-token-stats-add-usage! tokens warm)
+  (check (pi-calculate-cache-hit-rate warm) => 90.0)
+  (check (pi-calculate-cache-hit-rate tokens) => 67.5)
+  (check (pi-session-token-stats-total tokens) => 4050)
+) ;let*
 
 (check-report)
