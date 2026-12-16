@@ -35,7 +35,13 @@
   (check (cdr (assoc "input" m4)) => '("text" "image"))
   (check (cdr (assoc "reasoning" m4)) => #t)
   (check (cdr (assoc "contextWindow" m4)) => 1000000)
-  (check (cdr (assoc "maxTokens" m4)) => 4096)
+  (check (cdr (assoc "maxTokens" m4)) => 262144)
 ) ;let
+
+;; MiniMax 服务端对全系模型的 max_tokens 上限为 262144，参考清单不得超过
+(for-each
+  (lambda (m) (check (<= (cdr (assoc "maxTokens" m)) 262144) => #t))
+  PI_MINIMAX_CN_BUILTIN_MODELS
+) ;for-each
 
 (check-report)

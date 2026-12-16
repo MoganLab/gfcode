@@ -65,7 +65,7 @@
          ,%thinking-map
          ("baseUrl" . "https://api.minimax.cn/anthropic")
          ("contextWindow" . 1000000)
-         ("maxTokens" . 4096)
+         ("maxTokens" . 262144)
          ("reasoning" . #t)
          ("input" "text" "image"))
         (("id" . "MiniMax-M3.1-Flash")
@@ -73,7 +73,7 @@
          ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 1000000)
-         ("maxTokens" . 524288)
+         ("maxTokens" . 262144)
          ("reasoning" . #t)
          ("input" "text"))
         (("id" . "MiniMax-M3")
@@ -81,7 +81,7 @@
          ,%thinking-map
          ("baseUrl" . "https://api.minimaxi.com/anthropic")
          ("contextWindow" . 1048576)
-         ("maxTokens" . 512000)
+         ("maxTokens" . 262144)
          ("reasoning" . #t)
          ("input" "text" "image"))
         (("id" . "MiniMax-M2.7")
