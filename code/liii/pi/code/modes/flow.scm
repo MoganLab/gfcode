@@ -12,6 +12,7 @@
     (liii pi ai time)
     (liii string)
     (liii list)
+    (liii os)
     (liii path)
     (liii pi code cli args)
     (liii pi code config)
@@ -411,6 +412,13 @@
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
                    ) ;
+        ;; 把 session 目录注入环境，供 gfsh sh-bg 将后台任务登记到
+        ;; <session-dir>/jobs.json（每 session 唯一，退出清理不误杀）。
+        ;; 无 session 目录时回退到会话文件所在目录；都没有则不注入，
+        ;; gfsh 侧兜底 ~/.gf/shell/jobs/jobs.json。
+        (let ((job-dir (or sdir (and sfile (path->string (path-parent (path sfile)))))))
+          (when job-dir (putenv "GF_SESSION_DIR" job-dir))
+        ) ;let
         (define run-cfg (pi-cfg-set cfg 'defer-agent-end? #t))
         (for-each display-stderr warnings)
         (let ((prompts (append (if (string-null? initial-msg) '() (list initial-msg)) rest-msgs)

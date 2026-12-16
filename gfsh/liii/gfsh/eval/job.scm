@@ -31,6 +31,7 @@
     (liii gfsh builtin rm)
     (liii gfsh eval expand)
     (liii gfsh eval redirect)
+    (liii gfsh eval bg-log)
   ) ;import
   (export eval-bg)
   (begin
@@ -76,8 +77,34 @@
               ) ;cond
             ) ;full-cmd
            ) ;
-        (set! *bg-processes* (cons (process-spawn full-cmd) *bg-processes*))
-        0
+        ;; 日志落盘 ~/.gf/shell/jobs/<YYYYMMDD>/<pid>.log，与调用管道脱钩。
+        ;; pid 预知：先无重定向 spawn 取 pid，分配日志后 terminate+close，
+        ;; 再以日志重定向重新派生（短暂双启动窗口是 PR-1 的已知限制，
+        ;; 待 process-spawn 支持预知 pid 后消除）。落盘不可用时降级 discard；
+        ;; 登记写 session 目录的 jobs.json，供会话退出清理与手动入口使用。
+        (let* ((probe (process-spawn full-cmd :stdin 'null :stdout 'discard :stderr 'discard))
+               (pid (process-pid probe))
+               (log (bg-alloc-log pid))
+              ) ;
+          (process-terminate probe)
+          (process-close probe)
+          (let ((proc (if log
+                        (process-spawn full-cmd :stdin 'null :stdout log :stderr 'stdout)
+                        (process-spawn full-cmd :stdin 'null :stdout 'discard :stderr 'discard)
+                      ) ;if
+                ) ;proc
+               ) ;
+            (set! *bg-processes* (cons proc *bg-processes*))
+            (when log (bg-register-job! (process-pid proc) full-cmd log))
+            (display (string-append "[bg] pid=" (number->string (process-pid proc))
+                       (if log (string-append " log=" log) "")
+                       "\n"
+                     ) ;string-append
+              *stderr*
+            ) ;display
+            0
+          ) ;let
+        ) ;let*
       ) ;let
     ) ;define
 
