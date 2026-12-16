@@ -32,10 +32,11 @@
       ) ;and
     ) ;define
 
+    ;; 非 alist 的 pair（(1 2)、("a" "b")、点对）不能交给 assoc，直接原样返回
     (define (%maybe-json-block x)
       (if (%json-dict? x)
         (or (json->pi-block x) x)
-        (let ((t (and (pair? x) (%assoc-val 'type "type" x #f))))
+        (let ((t (and (%alist? x) (%assoc-val 'type "type" x #f))))
           (cond ((equal? t "text") (pi-text-block (%assoc-val 'text "text" x "")))
                 ((equal? t "toolCall")
                  (pi-tool-call-block (%assoc-val 'id "id" x "")

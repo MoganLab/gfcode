@@ -90,17 +90,32 @@
       ) ;%to-block-list
     ) ;define
 
+    ;; content 是单个对象（alist：首项的键为原子）时整体转一个块；
+    ;; 列表 / 向量则逐元素归一化，字符串元素转文本块，避免把
+    ;; ("hello") 这类非 alist 的 pair 整体交给 assoc 抛 type-error
+    (define (%single-object-content? content)
+      (and (pair? content) (%alist? content) (not (pair? (car (car content)))))
+    ) ;define
+
+    (define (%content-item->block x)
+      (cond ((pi-block? x) x)
+            ((string? x) (pi-text-block x))
+            (else (%maybe-json-block x))
+      ) ;cond
+    ) ;define
+
+    (define (%content->block-list content)
+      (cond ((%single-object-content? content) (list (%maybe-json-block content)))
+            ((vector? content) (map %content-item->block (vector->list content)))
+            ((pair? content) (map %content-item->block content))
+            (else (%to-block-list content))
+      ) ;cond
+    ) ;define
+
     (define* (pi-make-tool-result-msg id name content is-err (details #f))
       (pi-tool-result-message id
         name
-        (if
-          (and (pair? content)
-            (not (pi-block? (car content)))
-            (not (pair? (car content)))
-          ) ;and
-          (list (%maybe-json-block content))
-          (%to-block-list content)
-        ) ;if
+        (%content->block-list content)
         is-err
         :details details
       ) ;pi-tool-result-message
