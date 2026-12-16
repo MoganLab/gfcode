@@ -23,8 +23,10 @@
 (import (scheme base)
   (liii check)
   (liii list)
+  (liii string)
   (liii pi ai tools result)
   (liii pi agent tools-exec)
+  (liii pi agent tools-shared)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -84,6 +86,22 @@
   (check (pi-tool-result? (car outcome)) => #t)
   (check (pi-tool-result-is-error (car outcome)) => #t)
   (check-true (integer? (cdr outcome)))
+  ;; 错误文本拆包 (error 'boom "...") 的嵌套 info（#259）
+  (check (pi-extract-tool-result-text (car outcome)) => "boom: tool exploded")
+) ;let*
+
+;; 4. s7 原生 type-error：错误文本为插值后的可读消息，非原始格式串
+(let* ((cfg
+         (list (cons 'execute-tool-call (lambda (name args . opts) (assoc 'isError "foo")))
+         ) ;list
+       ) ;cfg
+       (outcome (%execute-ready-entry (make-ready "c4" "write") #f 10 cfg #f))
+       (text (pi-extract-tool-result-text (car outcome)))
+      ) ;
+  (check (pi-tool-result-is-error (car outcome)) => #t)
+  (check-true (string-contains text "type-error: assoc"))
+  (check-true (string-contains text "association list"))
+  (check-false (string-contains text "~A"))
 ) ;let*
 
 (check-report)

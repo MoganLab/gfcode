@@ -29,7 +29,8 @@
 
 - `%settle-entry` - 执行完成后发 end 事件；blocked/skipped 复用 preflight 落定
 - `%settle-ready-outcome` - ready 条目的落定段（%settle-entry 的 ready 分支，
-  供 tools-parallel 的 runner settle 回调复用）
+  供 tools-parallel 的 runner settle 回调复用；非法返回值形状归一化为
+  错误结果，见 #259）
 - `%commit-tool-msg` - 按源顺序提交 toolResult 消息（message\_start/end）
 
 ### 条目访问

@@ -18,13 +18,41 @@
   (export pi-agent-assoc-val pi-first-block-from-content
     pi-extract-tool-result-text pi-make-tool-result-msg %tool-call-fields
     %extract-tool-result-content-blocks extract-assistant-text
+    %format-error-info
   ) ;export
   (begin
 
+    ;; obj 可能是执行器返回的任意形状（字符串 / #f / vector 等）：
+    ;; 非 pair 时直接返回默认值，不让 assoc 抛 type-error 拖垮调用方
     (define (pi-agent-assoc-val key alt-key obj default-val)
-      (let ((pair (or (assoc key obj) (assoc alt-key obj))))
-        (if (pair? pair) (cdr pair) default-val)
-      ) ;let
+      (if (pair? obj)
+        (let ((pair (or (assoc key obj) (assoc alt-key obj))))
+          (if (pair? pair) (cdr pair) default-val)
+        ) ;let
+        default-val
+      ) ;if
+    ) ;define
+
+    ;; 将异常 info 格式化为可读文本：(error 'boom "msg") 的 info 为
+    ;; (("msg"))，需递归拆包取字符串；s7 原生错误（如 type-error）的
+    ;; info 为（格式串 . 参数），用 format 插值；插值失败时退回
+    ;; object->string，保证格式化本身不再抛异常
+    (define (%format-error-info info)
+      (cond ((null? info) "An error occurred")
+            ((string? (car info)) (%interpolate-error-info info))
+            ((pair? (car info)) (%format-error-info (car info)))
+            (else (object->string info))
+      ) ;cond
+    ) ;define
+
+    (define (%interpolate-error-info info)
+      (if (null? (cdr info))
+        (car info)
+        (catch #t
+          (lambda () (apply format #f (car info) (cdr info)))
+          (lambda (tag . rest) (object->string info))
+        ) ;catch
+      ) ;if
     ) ;define
 
     (define (pi-first-block-from-content c)

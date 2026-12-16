@@ -83,10 +83,7 @@
     ) ;define
 
     (define (%format-exec-error tag info)
-      (string-append (object->string tag)
-        ": "
-        (if (and (pair? info) (string? (car info))) (car info) (object->string info))
-      ) ;string-append
+      (string-append (object->string tag) ": " (%format-error-info info))
     ) ;define
 
     (define (%exec-opts call args emit timeout opt-config cwd)
@@ -140,8 +137,25 @@
       ) ;%settle-executed
     ) ;define
 
+    ;; 归一化执行器返回值（#259）：自定义执行器 / 扩展工具 / 第三方
+    ;; parallel-runner 可能返回裸字符串、#f、vector 等非结果对象形状，
+    ;; 包成错误结果使该调用优雅降级，而非在落定阶段抛 type-error
+    ;; 拖垮整批（已落定结果丢失）
+    (define (%normalize-raw-res raw-res)
+      (cond ((pi-tool-result? raw-res) raw-res)
+            ((pi-tool-result-message? raw-res) raw-res)
+            ((pair? raw-res) raw-res)
+            (else (pi-tool-result (string-append "Tool executor returned invalid result shape: "
+                                    (object->string raw-res)
+                                  ) ;string-append
+                    #t
+                  ) ;pi-tool-result
+            ) ;else
+      ) ;cond
+    ) ;define
+
     (define (%settle-executed entry outcome emit reg-emit id name)
-      (let* ((raw-res (car outcome))
+      (let* ((raw-res (%normalize-raw-res (car outcome)))
              (args (%entry-ref entry 'args))
              (is-err? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
                             ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))

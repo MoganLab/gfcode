@@ -9,12 +9,13 @@
 ;; ----
 ;; key : any?，主键名（如符号 'content）。
 ;; alt-key : any?，备选键名（如字符串 "content"）。
-;; obj : list?，待查询的 alist 对象。
+;; obj : any?，待查询的 alist 对象；非 pair（字符串 / #f / vector 等）
+;;       时不抛异常。
 ;; default-val : any?，未找到键时的兜底默认值。
 ;;
 ;; 返回值
 ;; ----
-;; any?，匹配项的 cdr 值；若未匹配则返回 default-val。
+;; any?，匹配项的 cdr 值；若未匹配或 obj 非 pair 则返回 default-val。
 
 (import (scheme base) (liii check) (liii pi agent tools-shared))
 
@@ -37,5 +38,12 @@
 
 ;; 4. 非 pair 或空 alist：返回兜底默认值
 (check (pi-agent-assoc-val 'type "type" '() #f) => #f)
+
+;; 5. 非 list 形状（#259：执行器可能返回任意值）：不抛 type-error，
+;;    直接返回兜底默认值
+(check (pi-agent-assoc-val 'isError "isError" "foo" #f) => #f)
+(check (pi-agent-assoc-val 'isError "isError" #f 'fallback) => 'fallback)
+(check (pi-agent-assoc-val 'isError "isError" #(1 2) #f) => #f)
+(check (pi-agent-assoc-val 'isError "isError" 42 #f) => #f)
 
 (check-report)
