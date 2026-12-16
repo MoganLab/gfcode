@@ -15,9 +15,10 @@
 ;;
 
 (define-library (liii gfsh state)
-  (import (scheme base) (scheme char) (liii os) (liii string))
+  (import (scheme base) (scheme char) (liii os) (liii path) (liii string))
   (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
     sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
+    sh-tilde-head? sh-expand-command-head
   ) ;export
   (begin
 
@@ -111,6 +112,43 @@
           (error 'value-error (string-append "gfsh: ~: " var " 环境变量未设置"))
         ) ;if
       ) ;let*
+    ) ;define
+
+    ;; 波浪号命令头展开为可执行文件路径：Windows 上统一为原生 \ 分隔。
+    ;; 混合分隔符（home 取 USERPROFILE 的 \ + 词面 /rest 的 /）会被
+    ;; subprocess 的命令引号逻辑误判（cmd.exe 报“命令语法不正确”），
+    ;; 经 path 规范化后与直接写绝对路径的派生行为一致。
+    (define (sh-expand-command-head op eval-cmd-proc)
+      (let ((expanded (sh-expand-arg op eval-cmd-proc)))
+        (if (os-windows?) (path->string (path expanded)) expanded)
+      ) ;let
+    ) ;define
+
+    ;; 命令头位置的波浪号展开节点（~/bin/tool、~）：仅含字面串与
+    ;; sh-tilde/sh-concat，不执行命令、不依赖会话变量，可安全经
+    ;; sh-expand-arg 展开为路径。执行层各分派点（简单命令/管道/后台）
+    ;; 共用此判定；$VAR/$(...) 等其余动态头不命中。
+    (define (sh-tilde-head? op)
+      (and (pair? op)
+        (cond ((eq? (car op) 'sh-tilde) #t)
+              ((eq? (car op) 'sh-concat) (tilde-parts? (cdr op)))
+              (else #f)
+        ) ;cond
+      ) ;and
+    ) ;define
+
+    (define (tilde-parts? parts)
+      (cond ((null? parts) #t)
+            ((string? (car parts)) (tilde-parts? (cdr parts)))
+            ((and (pair? (car parts))
+               (or (eq? (caar parts) 'sh-tilde)
+                 (and (eq? (caar parts) 'sh-concat) (tilde-parts? (cdar parts)))
+               ) ;or
+             ) ;and
+             (tilde-parts? (cdr parts))
+            ) ;
+            (else #f)
+      ) ;cond
     ) ;define
 
     (define (sh-expand-arg arg eval-cmd-proc)

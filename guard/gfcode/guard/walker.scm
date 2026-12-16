@@ -14,7 +14,8 @@
     ) ;define
 
     (define (require-node ast)
-      (unless (and (pair? ast) (symbol? (car ast)))
+      (unless
+        (and (pair? ast) (or (symbol? (car ast)) (pair? (car ast))))
         (analysis-error "invalid sh-stem node")
       ) ;unless
     ) ;define
@@ -46,6 +47,39 @@
       ) ;cond
     ) ;define
 
+    ;; 命令头波浪号展开（~/bin/tool、~）：~ 只展开为当前用户 home 目录，
+    ;; 不执行命令、不依赖会话变量。取词面路径（~ 原样保留）作为命令名，
+    ;; 策略按 basename 匹配（sh-guard-canonical-command）仍精确生效，
+    ;; 避免对 ~/... 形式的命令整体 fail-closed。其余动态头（$VAR、$(...)）
+    ;; 无法静态得知命令身份，仍拒绝分析。
+    (define (tilde-head-text word)
+      (cond ((eq? (car word) 'sh-tilde) "~")
+            ((eq? (car word) 'sh-concat)
+             (let ((parts (map tilde-head-part (cdr word))))
+               (and (every string? parts) (apply string-append parts))
+             ) ;let
+            ) ;
+            (else #f)
+      ) ;cond
+    ) ;define
+
+    (define (tilde-head-part word)
+      (cond ((string? word) word)
+            ((symbol? word) (symbol->string word))
+            ((and (pair? word) (memq (car word) '(sh-tilde sh-concat)))
+             (tilde-head-text word)
+            ) ;
+            (else #f)
+      ) ;cond
+    ) ;define
+
+    (define (tilde-command-name head)
+      (and (pair? head)
+        (memq (car head) '(sh-tilde sh-concat))
+        (tilde-head-text head)
+      ) ;and
+    ) ;define
+
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
             ((memq (car word) '(sh-ref sh-tilde sh-cmd sh-proc-in)) #t)
@@ -65,7 +99,7 @@
     ) ;define
 
     (define (make-invocation head args)
-      (let ((command (static-word head)))
+      (let ((command (or (static-word head) (tilde-command-name head))))
         (unless (and command (not (string-prefix? "$" command)))
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
@@ -215,6 +249,13 @@
 
     (define (walk-node ast)
       (require-node ast)
+      ;; 命令头是展开节点（(sh-concat (sh-tilde) ...) 等）：case 的
+      ;; datum 匹配对 list key 会按成员语义误入 sh-tilde 等 word 分支，
+      ;; 先按 pair 分流交给 walk-simple 做命令名分析。
+      (if (pair? (car ast)) (walk-simple ast) (walk-node-symbol ast))
+    ) ;define
+
+    (define (walk-node-symbol ast)
       (case (car ast)
             ((noop) '())
             ((sh-and sh-or sh-seq sh-pipe gfsh sh-group) (walk-body-nodes (cdr ast)))

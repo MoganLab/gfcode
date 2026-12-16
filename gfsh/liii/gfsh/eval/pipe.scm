@@ -139,6 +139,16 @@
             redir-opts
           ) ;cons
          ) ;
+         ;; ~/bin/tool 等波浪号命令头：展开后按外部命令派生（带路径
+         ;; 的词不走内建/PATH 查找，与简单命令分派一致）。
+         ((and (pair? cmd) (sh-tilde-head? (car cmd)))
+          (cons
+            (cons (sh-expand-command-head (car cmd) (lambda (c) (eval-cmd-for-output c ev)))
+              (expand-arg-list (cdr cmd) ev)
+            ) ;cons
+            redir-opts
+          ) ;cons
+         ) ;
          ;; KEY=VAL cmd：解析为普通外部命令，并用 :env 传递前缀赋值。
          ((and (pair? cmd) (eq? (car cmd) 'env))
           (let ((stage (env-pipe-member->stage (cdr cmd) ev)))
