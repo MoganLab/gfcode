@@ -19,6 +19,10 @@
 (import (scheme base)
   (liii check)
   (liii tui)
+  (liii pi ai models remote minimax-cn)
+  (liii pi ai models remote qwen-token-plan-cn)
+  (liii pi ai models list)
+  (gfcode app interactive footer-model)
   (gfcode app interactive app)
   (gfcode app interactive app-model)
 ) ;import
@@ -48,5 +52,38 @@
   (check (pi-app-model app) => "gemini-flash")
   (check-false (pi-app-supports-thinking? app))
 ) ;let*
+
+;; 通过同步解码结果切换模型，验证状态栏不会沿用上一模型的能力。
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :default-thinking-level "medium"
+           ) ;make-pi-app
+      ) ;app
+      (minimax (%minimax-decode "{\"data\":[{\"id\":\"MiniMax-M4\",\"type\":\"model\"}]}")
+      ) ;minimax
+      (qwen (%qwen-decode "{\"object\":\"list\",\"data\":[{\"id\":\"qwen3.8-max\",\"object\":\"model\",\"owned_by\":\"system\"}]}"
+            ) ;%qwen-decode
+      ) ;qwen
+     ) ;
+  (define (select-model provider rows)
+    (pi-app-apply-model-ui! app
+      (car
+        (pi-usable-models (list (list provider (cons "models" rows))))
+      ) ;car
+    ) ;pi-app-apply-model-ui!
+    (pi-footer-model-label (pi-app-model app)
+      (pi-app-thinking-level app)
+      (pi-app-supports-thinking? app)
+    ) ;pi-footer-model-label
+  ) ;define
+  (check (select-model "minimax-cn" minimax) => "MiniMax-M4 • medium")
+  (check (select-model "qwen-token-plan-cn" qwen) => "qwen3.8-max • medium")
+  (check
+    (select-model "other" '((("id" . "MiniMax-M4"))))
+    =>
+    "MiniMax-M4"
+  ) ;check
+  (check (select-model "minimax-cn" minimax) => "MiniMax-M4 • medium")
+) ;let
 
 (check-report)

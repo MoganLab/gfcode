@@ -32,7 +32,9 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(length) or b"{}")
         # 协议层按 Anthropic 规范发 x-api-key（MiniMax 两种头都接受）
         record = [self.path, payload.get('model'), bool(payload.get('stream')),
-                  self.headers.get("x-api-key") == 'fixture-access']
+                  self.headers.get("x-api-key") == 'fixture-access',
+                  payload.get('output_config', {}).get('effort'),
+                  'thinking' in payload, payload.get('max_tokens')]
         with open(LOG, "w", encoding="utf-8") as out:
             out.write(json.dumps(record) + "\n")
         model = payload.get('model')

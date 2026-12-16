@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (anthropic-inject-thinking req-body level)
+;; (anthropic-inject-thinking req-body level [format])
 ;;
 ;; 参数
 ;; ----
@@ -11,19 +11,18 @@
 ;; Anthropic 请求体，可包含 max_tokens 等字段。
 ;; level : string
 ;; off、minimal、low、medium、high、xhigh 或 max。
+;; format : string 或 #f
+;; 来自目录的 compat.thinkingFormat，默认 #f。
 ;;
 ;; 返回值
 ;; ----
 ;; alist
 ;; 注入 thinking 配置后的请求体；level 为 off 时返回原请求体。
 ;;
-;; 说明
-;; ----
-;; 按请求体中的 "model" 选择格式：
+;; - 格式为 output_config.effort 时只发送对应档位，保持 max_tokens。
 ;; - 自适应思考模型（见 anthropic-adaptive-thinking-model?）：注入
 ;;   thinking = {"type": "adaptive", "display": "summarized"} 与
-;;   output_config = {"effort": ...}；max_tokens 不变。Opus / Sonnet 4.6 没有
-;;   xhigh 档，降为 high。
+;;   output_config = {"effort": ...}；max_tokens 不变。
 ;; - 其他模型：注入 thinking = {"type": "enabled", "budget_tokens": N}；
 ;;   max_tokens 小于或等于预算时提升为 budget_tokens + 4096。
 ;; 其他字段及其相对顺序保持不变。
@@ -124,5 +123,36 @@
   (check (cdr (assoc "budget_tokens" th)) => 8192)
   (check-false (assoc "output_config" res))
 ) ;let*
+
+;; 目录声明格式即可使用 effort，模型 ID 任意。
+(let ((body '(("model" . "custom") ("max_tokens" . 4096))))
+  (for-each
+    (lambda (level)
+      (check (anthropic-inject-thinking body level "output_config.effort")
+        =>
+        (cons `("output_config" ("effort" . ,level)) body)
+      ) ;check
+    ) ;lambda
+    '("low" "medium" "high" "xhigh" "max")
+  ) ;for-each
+  (check (anthropic-inject-thinking body "off" "output_config.effort") => body)
+  (check (anthropic-inject-thinking body "minimal" "output_config.effort")
+    =>
+    body
+  ) ;check
+) ;let
+
+;; 仅凭名称不能选择 effort 格式。
+(for-each
+  (lambda (id)
+    (let ((body `(("model" . ,id) ("max_tokens" . 4096))))
+      (check (anthropic-inject-thinking body "low")
+        =>
+        (cons '("thinking" ("type" . "enabled") ("budget_tokens" . 2048)) body)
+      ) ;check
+    ) ;let
+  ) ;lambda
+  '("MiniMax-M3.1-Flash" "MiniMax-M4")
+) ;for-each
 
 (check-report)

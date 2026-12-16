@@ -187,8 +187,8 @@
                        system-instruction tool-decls max-tokens
                      ) ;anthropic-build-request-body
                     ) ;
-                    ((thinking-lvl) (pi-request-thinking-target config))
-                    ((req-body) (anthropic-inject-thinking raw-body thinking-lvl))
+                    ((thinking-lvl thinking-format) (pi-request-thinking-params config))
+                    ((req-body) (anthropic-inject-thinking raw-body thinking-lvl thinking-format))
                     ((req-json-str) (json->string req-body))
                     ((headers) (%build-anthropic-headers api-key))
                     ((proxy-alist) (%build-proxy-alist proxy-url))

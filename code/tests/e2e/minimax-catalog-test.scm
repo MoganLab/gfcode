@@ -18,6 +18,7 @@
   (liii string)
   (liii subprocess)
   (liii tempfile)
+  (liii pi ai thinking)
   (liii pi code config user-models)
   (liii pi code config model-catalog-sync)
   (liii pi code config catalog writer)
@@ -353,6 +354,41 @@
       ) ;lambda
       (list "kimi-coding" "deepseek" mm)
     ) ;for-each
+  ) ;lambda
+) ;with-temp-dir
+
+;; 仅含 ID 的文件不补档位。同步后能力落盘，显式覆盖跨同步保留。
+(with-temp-dir
+  (lambda (dir)
+    (define root (path-join dir "models/minimax-cn"))
+    (define file (path-join root "MiniMax-M4.json"))
+    (define levels '("low" "medium" "high" "xhigh" "max"))
+    (define (reload)
+      (parameterize
+        ((%minimax-http (lambda args (cons 200 (body (row "MiniMax-M4"))))))
+        (sync dir)
+      ) ;parameterize
+      (car (models dir))
+    ) ;define
+    (save! dir "stored")
+    (path-mkdir root :parents #t)
+    (path-write-text file "{\"id\":\"MiniMax-M4\"}")
+    (check (pi-model-thinking-levels (car (models dir))) => '())
+    (check (pi-model-thinking-levels (reload)) => levels)
+    (let ((stored (string->json (path-read-text file))))
+      (check (pi-model-thinking-levels stored) => levels)
+      (check (json-ref stored "compat" "thinkingFormat") => "output_config.effort")
+    ) ;let
+    (check (pi-model-thinking-levels (car (pi-user-provider-model-list dir mm)))
+      =>
+      levels
+    ) ;check
+    (path-write-text file
+      "{\"id\":\"MiniMax-M4\",\"thinkingLevelMap\":{\"high\":\"high\"}}"
+    ) ;path-write-text
+    (check (pi-model-thinking-levels (reload)) => '("high"))
+    (path-write-text file "{\"id\":\"MiniMax-M4\",\"reasoning\":false}")
+    (check-false (pi-model-supports-reasoning? (reload)))
   ) ;lambda
 ) ;with-temp-dir
 
