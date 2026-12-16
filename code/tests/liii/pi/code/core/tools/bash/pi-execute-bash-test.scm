@@ -28,6 +28,10 @@
 
 (check-set-mode! 'report-failed)
 
+;; 同步流式路径的尾部滚动窗口大小（对齐 bash.scm 的 %output-tail-chars）
+
+(define %tail-window-chars (* 100 1024))
+
 ;; pi-execute-bash
 ;; 执行 bash 命令并返回标准输出与是否出错。
 (let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'bash ok'")))))
@@ -269,15 +273,51 @@
 ;; 大输出触发尾部滚动窗口：累计文本不无上限增长（避免 OOM），
 ;; 早期输出被丢弃，但总行数计数器仍记录全量规模，
 ;; 结算截断提示展示真实的总行数范围（对齐 async-bash）
-(let-values (((out is-err) (pi-execute-bash '(("command" . "seq 1 50000")))))
-  (check is-err => #f)
-  ;; 最后的行保留在尾部窗口中
-  (check-true (string-contains? out "50000"))
-  ;; 早期的行已从尾部窗口丢弃，不应出现在结果中
-  (check-false (string-contains? out "\n1\n"))
-  ;; 截断提示采用流式累计的总行数（50000），而非窗口内行数
-  (check-true (string-contains? out "of 50000"))
-) ;let-values
+;;
+;; 必须传入 :on-update（或 :check-abort）才会走 %run-bash-streaming；
+;; 否则 %run-and-format-bash 退化到 run-either 全量捕获路径，尾部窗口
+;; 逻辑完全不会被执行（本用例曾因漏传 :on-update 而长期空转）。
+(let ((snapshots '()))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "seq 1 50000"))
+                  :on-update
+                  (lambda (text) (set! snapshots (cons text snapshots)))
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #f)
+    ;; 流式路径确实被走到（捕获路径不会触发任何回调）
+    (check-true (pair? snapshots))
+    ;; 每个回调快照都不超过尾部窗口：内存占用 O(window) 而非 O(总输出)
+    (check-true (<= (apply max 0 (map string-length snapshots)) %tail-window-chars))
+    ;; 窗口确实被填满（超过串行截断阈值 50KB），说明大输出真的流过窗口
+    (check-true (> (apply max 0 (map string-length snapshots)) 51200))
+    ;; 最后的行保留在尾部窗口中
+    (check-true (string-contains? out "50000"))
+    ;; 早期的行已从尾部窗口丢弃，不应出现在结果中
+    (check-false (string-contains? out "\n1\n"))
+    ;; 截断提示采用流式累计的总行数（50000），而非窗口内行数
+    (check-true (string-contains? out "of 50000"))
+  ) ;let-values
+) ;let
+
+;; 单行超过尾部窗口（全程无换行）：尾窗丢弃该行前部后，结算走
+;; last-line-partial 分支，提示为「Showing last ... of line 1」
+(let ((snapshots '()))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "printf '%0200000d' 0"))
+                  :on-update
+                  (lambda (text) (set! snapshots (cons text snapshots)))
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #f)
+    (check-true (pair? snapshots))
+    (check-true (<= (apply max 0 (map string-length snapshots)) %tail-window-chars))
+    (check-true (> (apply max 0 (map string-length snapshots)) 51200))
+    (check-true (string-contains? out "of line 1"))
+  ) ;let-values
+) ;let
 
 ;; 输出修剪与非零退出输出
 (let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'hello bash'")))))
