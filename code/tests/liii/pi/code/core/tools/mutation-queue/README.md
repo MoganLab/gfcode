@@ -32,21 +32,37 @@ queue ── entries: ((key . tokens) ...)
   批次结束丢弃对象即整体清理，批次间天然隔离。
 - **token**：record，含 `queue` 与 `key` 两个字段，实例天然 `eq?` 唯一。
   token 反向持有队列引用，因此 `ready?` / `release!` 只需 token 单参数。
-- **key**：`pi-file-mutation-key` 生成的归一化路径字符串。基于
+- **key**：`pi-file-mutation-key` 生成的归一化路径字符串，**只含路径，
+  不含工具名**。互斥粒度是文件：同批次的 write foo.txt 与 edit foo.txt
+  必须得到同一个 key 才能排进同一条队列（若掺入工具名会各排各队、
+  同时放行，恰好破坏要防的竞态）。「是否 mutation 工具」（name ∈
+  {write, edit}）的判定在调用方 runner 层完成，不在本库内。key 基于
   `pi-resolve-path` 纯字符串解析（与 write/edit 实际落盘的路径判定同一
   实现），不触碰文件系统，目标文件可以不存在（write 新建场景）；折叠
   `.`/`..`、展开 `~`；Windows 统一 `/` 分隔符并转小写。
 
 ### 协议与性质
 
-1. **准备阶段**按源顺序 `acquire!` 登记，执行阶段轮询 `ready?`：仅同 key
-   队首 token 就绪，其余等待；完成或中止后 `release!`，下一个自动就绪。
-2. **非阻塞**：`ready?` 是纯查询，没有锁/等待原语；「等待」由外部 runner
+1. **生命周期对应**：`acquire!` 入队 = 计划执行（准备阶段按源顺序登记，
+   尚未碰文件）；队首且 `ready?` 为真 = 获准执行（runner 此刻才真正调
+   write/edit，执行期间 token 仍在队中占位）；`release!` 出队 = 归还
+   执行权（正常完成，**或中止/失败后放弃执行**），下一个自动就绪。
+   放弃也必须释放，否则同 key 后续条目永久等待（队列死锁）。
+2. **协作式互斥，不是真锁**：效果等价于文件粒度的「锁」（队首执行期间
+   占住该路径），但本库只是执行权登记簿，不拦截任何 IO：若调用方绕过
+   `ready?` 直接写文件，队列无法阻止。强制力在 runner 的自律协议里：
+   执行前必问 `ready?`，不 ready 绝不碰文件；落定/清理路径必 `release!`
+   （dynamic-wind + catch 保证）。
+3. **非阻塞**：`ready?` 是纯查询，没有锁/等待原语；「等待」由外部 runner
    的轮询循环实现（不 ready 就跳过，下轮再看），与单线程事件循环模型匹配。
-3. **幂等释放**：`release!` 用 `eq?` 精确摘除自己的节点，重复释放、释放
-   已失效 token 均为 no-op——abort/dynamic-wind 清理路径依赖此性质。
-4. **空队列自动收缩**：某 key 的 tokens 清空后，其 entry 从关联表移除。
-5. 规模假设：一个批次同文件 pending 写通常 2\~3 个，alist + list 的 O(n)
+4. **幂等释放**：`release!` 用 `eq?` 精确摘除自己的节点，重复释放、释放
+   已失效 token 均为 no-op——正常落定与 abort 清理可能都调它，重复释放
+   必须安全。
+5. **保护范围**：只覆盖批次内经过 runner 排队的 write/edit。bash 命令的
+   文件副作用（如 `echo x > foo.txt`）不申请 token、不受管辖；read 不
+   排队（读到写一半内容属可接受的弱一致性）。这是设计上接受的限制。
+6. **空队列自动收缩**：某 key 的 tokens 清空后，其 entry 从关联表移除。
+7. 规模假设：一个批次同文件 pending 写通常 2\~3 个，alist + list 的 O(n)
    足够，换取零额外依赖与可一眼审查的实现。
 
 ### 错误行为
