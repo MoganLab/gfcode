@@ -43,18 +43,17 @@
 ;;    bad 为可读错误，good 结果保留
 (for-each
   (lambda (bad-res)
-    (let* ((cfg (list (cons 'execute-tool-call
-                        (lambda (name args . opts)
-                          (if (equal? name "good")
-                            (pi-tool-result "good-result" #f)
-                            bad-res
-                          ) ;if
-                        ) ;lambda
-                      ) ;cons
-                ) ;list
-             ) ;cfg
-             (msgs (pi-execute-tool-calls calls #f 10 cfg))
-            ) ;
+    (let* ((cfg
+             (list
+               (cons 'execute-tool-call
+                 (lambda (name args . opts)
+                   (if (equal? name "good") (pi-tool-result "good-result" #f) bad-res)
+                 ) ;lambda
+               ) ;cons
+             ) ;list
+           ) ;cfg
+           (msgs (pi-execute-tool-calls calls #f 10 cfg))
+          ) ;
       (check (length msgs) => 2)
       (check (pi-tool-result-message-is-error (car msgs)) => #f)
       (check (msg-text (car msgs)) => "good-result")
@@ -67,33 +66,34 @@
 
 ;; 2. 事件完整性：两个 start、两个 end、两对 message_start/end 均发出
 (let* ((events '())
-       (cfg (list (cons 'execute-tool-call (lambda (name args . opts) "raw string"))))
-       (msgs (pi-execute-tool-calls calls
-               (lambda args (set! events (cons (car args) events)))
-               10
-               cfg
-             ) ;pi-execute-tool-calls
+       (cfg
+         (list (cons 'execute-tool-call (lambda (name args . opts) "raw string")))
+       ) ;cfg
+       (msgs
+         (pi-execute-tool-calls calls
+           (lambda args (set! events (cons (car args) events)))
+           10
+           cfg
+         ) ;pi-execute-tool-calls
        ) ;msgs
       ) ;
   (check (length msgs) => 2)
   (check (reverse events)
     =>
-    '(tool_execution_start tool_execution_start
-       tool_execution_end tool_execution_end
-       message_start message_end message_start message_end
-     ) ;quote
+    '(tool_execution_start tool_execution_start tool_execution_end
+       tool_execution_end message_start message_end message_start message_end)
   ) ;check
 ) ;let*
 
 ;; 3. 自定义 parallel-runner 路径：settle 回调收到非法形状同样降级
-(let* ((cfg (list (cons 'parallel-runner
-                    (lambda (ready exec-opts-fn emit settle-fn timeout)
-                      (map (lambda (entry) (settle-fn entry (cons "raw string" 0)))
-                        ready
-                      ) ;map
-                    ) ;lambda
-                  ) ;cons
-            ) ;list
+(let* ((cfg
+         (list
+           (cons 'parallel-runner
+             (lambda (ready exec-opts-fn emit settle-fn timeout)
+               (map (lambda (entry) (settle-fn entry (cons "raw string" 0))) ready)
+             ) ;lambda
+           ) ;cons
+         ) ;list
        ) ;cfg
        (msgs (pi-execute-tool-calls calls #f 10 cfg))
       ) ;

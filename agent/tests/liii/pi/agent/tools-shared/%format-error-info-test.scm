@@ -18,11 +18,7 @@
 ;; 拆包后为带参数的格式串时返回插值结果；无法插值时返回
 ;; object->string 的兜底表示，不向外抛异常。
 
-(import (scheme base)
-  (liii check)
-  (liii string)
-  (liii pi agent tools-shared)
-) ;import
+(import (scheme base) (liii check) (liii string) (liii pi agent tools-shared))
 
 (check-set-mode! 'report-failed)
 
@@ -31,34 +27,37 @@
 
 ;; 2. (error 'boom "msg") 的 info：递归拆包取字符串
 (check (%format-error-info '(("tool exploded"))) => "tool exploded")
-(check (%format-error-info '((("nested msg")))) => "nested msg")
+(check
+  (%format-error-info '((("nested msg"))))
+  =>
+  "nested msg"
+) ;check
 
 ;; 3. 纯字符串且无参数：原样返回
 (check (%format-error-info '("plain message")) => "plain message")
 
 ;; 4. 带参数的格式串：插值（s7 原生 type-error 的 info 形状）
-(check (%format-error-info '("~A ~:D argument, ~S, is ~A but should be ~A"
-                             assoc 2 "foo" "a string" "an association list"))
+(check (%format-error-info '("~A ~:D argument, ~S, is ~A but should be ~A" assoc
+                             2 "foo" "a string" "an association list")
+       ) ;%format-error-info
   =>
   "assoc second argument, \"foo\", is a string but should be an association list"
 ) ;check
 
 ;; 5. 实际 catch 到的 (error 'boom ...)：拆包后拿到原始消息
-(check
-  (catch #t
-    (lambda () (error 'boom "tool exploded"))
-    (lambda (tag . info) (%format-error-info info))
-  ) ;catch
+(check (catch #t
+         (lambda () (error 'boom "tool exploded"))
+         (lambda (tag . info) (%format-error-info info))
+       ) ;catch
   =>
   "tool exploded"
 ) ;check
 
 ;; 6. 实际 catch 到的 s7 type-error：插值出可读消息（非原始格式串）
-(let ((text
-        (catch #t
-          (lambda () (assoc 'isError "foo"))
-          (lambda (tag . info) (%format-error-info info))
-        ) ;catch
+(let ((text (catch #t
+              (lambda () (assoc 'isError "foo"))
+              (lambda (tag . info) (%format-error-info info))
+            ) ;catch
       ) ;text
      ) ;
   (check-true (string-contains text "assoc"))
