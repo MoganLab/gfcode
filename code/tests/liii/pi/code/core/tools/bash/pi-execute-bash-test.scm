@@ -406,6 +406,36 @@
   ) ;let-values
 ) ;parameterize
 
+;; 显式 :gfsh? #f 覆盖全局开启：不进入 gfsh 模式，命令交给 bash 执行
+(parameterize ((current-pi-bash-gfsh #t))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "echo 'bash override ok'"))
+                  :gfsh? #f
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #f)
+    (check-true (string-contains? out "bash override ok"))
+    (check-false (string-contains? out "gfsh"))
+  ) ;let-values
+) ;parameterize
+
+;; 显式 :gfsh? #f 在超时分支同样覆盖全局开启（不带 gfsh 前缀）
+(parameterize ((current-pi-bash-gfsh #t))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "echo test"))
+                  :gfsh?      #f
+                  :timed-out? #t
+                  :timeout    3
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #t)
+    (check-true (string-contains? out "Command timed out after 3 seconds"))
+    (check-false (string-contains? out "gfsh execution error:"))
+  ) ;let-values
+) ;parameterize
+
 ;; 经由 execute-tool-call 调用时带 :gfsh? 选项
 (let ((res (execute-tool-call "bash" '(("command" . "for")) :gfsh? #t)))
   (check-true (pi-tool-result-is-error res))

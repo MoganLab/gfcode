@@ -84,6 +84,9 @@
       ) ;if
     ) ;define
 
+    ;; 哨兵值：用于区分「关键字未提供」与「显式传入 #f」
+    (define %unset-opt (list 'unset))
+
     (define PI_MAX_TIMEOUT_SECONDS 2147483.647)
 
     (define (pi-bash-schema . maybe-default-timeout)
@@ -364,7 +367,8 @@
       (let* ((timed-out? (%keyword-value :timed-out? opts #f))
              (cwd (%keyword-value :cwd opts (getcwd)))
              (raw-def (%keyword-value :timeout opts 600))
-             (gfsh? (or (%keyword-value :gfsh? opts #f) (current-pi-bash-gfsh)))
+             (raw-gfsh (%keyword-value :gfsh? opts %unset-opt))
+             (gfsh? (if (eq? raw-gfsh %unset-opt) (current-pi-bash-gfsh) raw-gfsh))
              (check-abort (%keyword-value :check-abort opts #f))
              (on-update (%keyword-value :on-update opts #f))
             ) ;
