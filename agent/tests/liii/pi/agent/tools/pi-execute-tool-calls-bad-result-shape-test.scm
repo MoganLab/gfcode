@@ -1,7 +1,8 @@
 ;; pi-execute-tool-calls（非法返回值形状回归，#259）
-;; 执行器返回裸字符串 / #f / vector 等非结果对象形状时，仅该调用
-;; 落定为可读错误结果，整批不崩溃：其余调用的结果与事件全部保留。
-;; 覆盖 inline 回退与自定义 parallel-runner 的 settle 回调两条路径。
+;; 执行器返回裸字符串 / #f / vector / 非 alist 的 pair（(1 2)、("a" "b")、
+;; 点对）等非结果对象形状时，仅该调用落定为可读错误结果，整批不崩溃：
+;; 其余调用的结果与事件全部保留。覆盖 inline 回退与自定义 parallel-runner
+;; 的 settle 回调两条路径（含 runner 传入非 pair 的畸形 outcome）。
 ;;
 ;; 语法
 ;; ----
@@ -61,7 +62,7 @@
       (check-true (string-contains (msg-text (cadr msgs)) "invalid result shape"))
     ) ;let*
   ) ;lambda
-  (list "raw string" #f #(1 2) 42)
+  (list "raw string" #f #(1 2) 42 '(1 2) '("a" "b") (cons "a" "b"))
 ) ;for-each
 
 ;; 2. 事件完整性：两个 start、两个 end、两对 message_start/end 均发出
@@ -101,6 +102,48 @@
   (check (pi-tool-result-message-is-error (car msgs)) => #t)
   (check (pi-tool-result-message-is-error (cadr msgs)) => #t)
   (check-true (string-contains (msg-text (car msgs)) "invalid result shape"))
+) ;let*
+
+;; 4. 自定义 parallel-runner 传入非 alist 的 pair outcome：同样降级
+(for-each
+  (lambda (bad-outcome)
+    (let* ((cfg
+             (list
+               (cons 'parallel-runner
+                 (lambda (ready exec-opts-fn emit settle-fn timeout)
+                   (map (lambda (entry) (settle-fn entry bad-outcome)) ready)
+                 ) ;lambda
+               ) ;cons
+             ) ;list
+           ) ;cfg
+           (msgs (pi-execute-tool-calls calls #f 10 cfg))
+          ) ;
+      (check (length msgs) => 2)
+      (check (pi-tool-result-message-is-error (car msgs)) => #t)
+      (check (pi-tool-result-message-is-error (cadr msgs)) => #t)
+      (check-true (string-contains (msg-text (car msgs)) "invalid result shape"))
+    ) ;let*
+  ) ;lambda
+  (list (cons '(1 2) 0) (cons '("a" "b") 0) (cons (cons "a" "b") 0))
+) ;for-each
+
+;; 5. 自定义 parallel-runner 传入非 pair 的畸形 outcome：落定阶段兜底，
+;;    整批仍返回等长结果列表，不丢失其他调用
+(let* ((cfg
+         (list
+           (cons 'parallel-runner
+             (lambda (ready exec-opts-fn emit settle-fn timeout)
+               (map (lambda (entry) (settle-fn entry "raw string")) ready)
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;cfg
+       (msgs (pi-execute-tool-calls calls #f 10 cfg))
+      ) ;
+  (check (length msgs) => 2)
+  (check (pi-tool-result-message-is-error (car msgs)) => #t)
+  (check (pi-tool-result-message-is-error (cadr msgs)) => #t)
+  (check-true (string-contains (msg-text (car msgs)) "settlement failed"))
 ) ;let*
 
 (check-report)
