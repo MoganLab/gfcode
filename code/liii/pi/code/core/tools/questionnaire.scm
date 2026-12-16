@@ -131,7 +131,7 @@
             (set! qs (questions args))
             (if (not port)
               (result qs #() 'true "UI not available" #t)
-              (let ((choices (port qs (pi-keyword-value :timeout opts 600))))
+              (let ((choices (port qs)))
                 (if (not choices)
                   (result qs #() 'true "User cancelled the questionnaire" #f)
                   (begin

@@ -18,30 +18,22 @@
       %ansi-reset
     ) ;only
     (liii tui component)
+    (liii tui mouse)
+    (gfcode app interactive app-mouse)
     (gfcode app interactive state)
   ) ;import
   (begin
     (define (make-questionnaire-port events)
-      (lambda (qs timeout)
-        (let ((id (uuid4))
-              (reply (make-chan 1))
-              (timeout-ms
-                (max 1 (inexact->exact (round (* 1000 timeout))))
-              ) ;timeout-ms
-             ) ;
-          (dynamic-wind (lambda () #f)
-            (lambda ()
-              (and (chan-send! events (list 'questionnaire id reply qs) 2000)
-                (let ((r (chan-recv! reply timeout-ms #f)))
-                  (and (pair? r) (equal? id (car r)) (cadr r))
-                ) ;let
-              ) ;and
-            ) ;lambda
-            (lambda ()
-              (chan-close! reply)
-              (chan-send! events (list 'questionnaire_end id) 2000)
-            ) ;lambda
-          ) ;dynamic-wind
+      (lambda (qs)
+        (let ((id (uuid4)) (reply (make-chan 1)))
+          ;; 无期限接收会挂起协程，dynamic-wind 的退出钩子会在挂起时提前关闭通道。
+          (let ((r (and (chan-send! events (list 'questionnaire id reply qs)) (chan-recv! reply))
+                ) ;r
+               ) ;
+            (chan-close! reply)
+            (chan-send! events (list 'questionnaire_end id))
+            (and (pair? r) (equal? id (car r)) (cadr r))
+          ) ;let
         ) ;let
       ) ;lambda
     ) ;define
@@ -62,6 +54,7 @@
           (catch #t (lambda () (chan-try-send! reply (list id value))) (lambda _ #f))
         ) ;define
         (define (finish value)
+          (pi-app-selection-clear! app)
           (%pi-app-active-selector-set! app #f)
           (send value)
           #t
@@ -240,7 +233,8 @@
            (else (set! ed (make-text-input "" :focused #t)))
           ) ;cond
         ) ;define
-        (define (input comp key)
+        (define (handle-key key)
+          (pi-app-selection-clear! app)
           (cond ((memq key '(escape ctrl-c)) (finish #f))
                 ((eq? key 'enter) (enter))
                 (ed (component-handle-input ed key))
@@ -251,11 +245,20 @@
                 ((eq? key 'up) (set! idx (max 0 (- idx 1))))
                 ((eq? key 'down) (set! idx (min (- (option-count) 1) (+ idx 1))))
           ) ;cond
+        ) ;define
+        (define (input comp key)
+          (cond ((mouse-event? key) (pi-app-handle-selection-mouse! app key))
+                ((and (eq? key 'ctrl-c) (pi-app-selection-active? app))
+                 (pi-app-copy-selection! app)
+                ) ;
+                (else (handle-key key))
+          ) ;cond
           #t
         ) ;define
         (cond ((chan-closed? reply) #f)
               ((pi-app-active-selector app) (send #f))
-              (else (move 0)
+              (else (pi-app-selection-clear! app)
+                (move 0)
                 (let ((comp (make-component :render render :handle-input input)))
                   (component-data-set! comp (list 'questionnaire id finish))
                   (%pi-app-active-selector-set! app comp)
