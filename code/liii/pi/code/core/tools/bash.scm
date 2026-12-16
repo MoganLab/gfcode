@@ -316,8 +316,6 @@
       ) ;cond
     ) ;define
 
-    ;; 串行与异步执行共用的 timeout 归一化：模型显式 timeout 优先（非法值
-    ;; 抛错），否则用正数默认值，无效默认值回退 600 秒。
     (define (%effective-bash-timeout args raw-default)
       (let* ((def-timeout (if (and (number? raw-default) (> raw-default 0)) raw-default 600))
              (has-timeout? (or (assoc "timeout" args) (assoc 'timeout args)))
@@ -326,9 +324,6 @@
       ) ;let*
     ) ;define
 
-    ;; 串行与并行执行共用的参数校验和 argv 构造。
-    ;; 返回 (values argv effective-timeout immediate-error)；gfsh 解析/安全
-    ;; 检查失败时 argv 为 #f，immediate-error 为完整工具错误文本。
     (define (pi-bash-prepare args raw-default gfsh?)
       (let* ((timeout (%effective-bash-timeout args raw-default))
              (command (pi-arg-ref args "command"))

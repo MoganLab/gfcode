@@ -19,7 +19,6 @@ bin/gf doc "函数名"
 - `pi-bash-prepare`
 - `pi-bash-format-result`
 - `pi-find-bash-path`
-- `pi-find-grep-path`
 - `pi-truncate-bash-output`
 - `pi-bash-clean-output`
 - `PI_MAX_TIMEOUT_SECONDS`
