@@ -10,8 +10,7 @@
   (begin
     ;; Anthropic 兼容模型列表端点（GET /anthropic/v1/models），Coding Plan
     ;; 订阅 Key 与按量付费 Key 共用；请求走 Authorization: Bearer（%catalog-get）。
-    ;; 响应仅含身份字段（id/display_name/created_at/type），上下文规格与
-    ;; 思考档位由本地模型文件维护，远端注入的路由与思考字段一律不接受。
+    ;; 响应仅提供身份字段。按已知 ID 声明思考能力，忽略远端路由和思考字段。
     (define %minimax-url "https://api.minimaxi.com/anthropic/v1/models")
     (define (nonblank? value)
       (and (string? value) (not (string-null? (string-trim-both value))))
@@ -21,6 +20,19 @@
         (error 'catalog-error "Invalid or incomplete MiniMax model catalog")
       ) ;unless
     ) ;define
+    (define (thinking id)
+      (if (member id '("MiniMax-M3.1-Flash" "MiniMax-M4"))
+        '(("reasoning" . true)
+          ("compat" ("thinkingFormat" . "output_config.effort"))
+          ("thinkingLevelMap"
+           ("low" . "low")
+           ("medium" . "medium")
+           ("high" . "high")
+           ("xhigh" . "xhigh")
+           ("max" . "max")))
+        '()
+      ) ;if
+    ) ;define
     (define (project obj)
       (let ((id (json-ref obj "id")) (name (json-ref obj "display_name")))
         (require!
@@ -29,7 +41,9 @@
             (or (not (json-contains-key? obj "display_name")) (string? name))
           ) ;and
         ) ;require!
-        `(("id" . ,id) ("name" . ,(if (nonblank? name) name id)))
+        `(("id" . ,id)
+          ("name" . ,(if (nonblank? name) name id))
+          ,@(thinking id))
       ) ;let
     ) ;define
     (define (%minimax-decode text)

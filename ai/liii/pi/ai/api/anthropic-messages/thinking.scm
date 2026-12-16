@@ -105,8 +105,8 @@
 
     ;; Claude 4.6 起（Fable / Mythos 全系，Opus / Sonnet 4.6+，Haiku 5+）改用自适应思考：
     ;; thinking.type = "adaptive" + output_config.effort；这些模型对
-    ;; {"type": "enabled", "budget_tokens": N} 返回 HTTP 400。其余模型（含各家
-    ;; Anthropic 兼容端点）仍走 budget_tokens。
+    ;; {"type": "enabled", "budget_tokens": N} 返回 HTTP 400。未声明其他格式的
+    ;; 非自适应模型仍走 budget_tokens。
     (define (anthropic-adaptive-thinking-model? model-id)
       (let ((v (%claude-version model-id)))
         (and v
@@ -129,46 +129,32 @@
     ;; 自适应思考：display 显式设为 summarized，否则新模型默认 omitted，
     ;; thinking 块只有签名、没有文本，界面上看不到思考过程。
     ;; off 时不发 thinking 字段，由模型按默认行为处理（Opus 5.5 等无法关闭思考）。
-    (define (%inject-adaptive-thinking req-body level)
+    (define (%inject-effort req-body level adaptive?)
       (let ((effort (anthropic-thinking-level->effort level)))
         (if effort
-          (cons (cons "thinking" (list (cons "type" "adaptive") (cons "display" "summarized")))
-            (cons (cons "output_config" (list (cons "effort" effort))) req-body)
-          ) ;cons
+          (let ((body (cons `("output_config" ("effort" . ,effort)) req-body)))
+            (if adaptive?
+              (cons '("thinking"
+                      ("type" . "adaptive")
+                      ("display" . "summarized")) body)
+              body
+            ) ;if
+          ) ;let
           req-body
         ) ;if
       ) ;let
     ) ;define
 
-    (define (anthropic-inject-thinking req-body level)
-      (let ((model-id (%body-model-id req-body)))
-        (cond
-         ((or (not (string? level)) (string=? level "off")) req-body)
-         ((string=? model-id "MiniMax-M4")
-          (let ((effort (anthropic-thinking-level->effort level)))
-            (if effort
-              (cons (cons "output_config" (list (cons "effort" effort))) req-body)
-              req-body
-            ) ;if
-          ) ;let
-         ) ;
-         ((string=? model-id "MiniMax-M3.1-Flash")
-          (let ((effort (anthropic-thinking-level->effort level)))
-            (if effort
-              (cons (cons "output_config" (list (cons "effort" effort)))
-                (%inject-budget-thinking req-body level)
-              ) ;cons
-              req-body
-            ) ;if
-          ) ;let
-         ) ;
-         ((anthropic-adaptive-thinking-model? model-id)
-          (%inject-adaptive-thinking req-body level)
-         ) ;
-         (else (%inject-budget-thinking req-body level))
-        ) ;cond
-      ) ;let
-    ) ;define
+    (define* (anthropic-inject-thinking req-body level (format #f))
+      (cond
+       ((or (not (string? level)) (string=? level "off")) req-body)
+       ((equal? format "output_config.effort") (%inject-effort req-body level #f))
+       ((anthropic-adaptive-thinking-model? (%body-model-id req-body))
+        (%inject-effort req-body level #t)
+       ) ;
+       (else (%inject-budget-thinking req-body level))
+      ) ;cond
+    ) ;define*
 
     (define (%inject-budget-thinking req-body level)
       (let ((budget (anthropic-thinking-level->budget level)))

@@ -19,7 +19,7 @@
   (export pi-thinking-levels pi-default-thinking-level pi-thinking-level?
     pi-json-true? pi-model-supports-reasoning? pi-model-thinking-levels
     pi-model-thinking-target pi-clamp-thinking-level pi-resolve-thinking-level
-    pi-request-thinking-target
+    pi-request-thinking-target pi-request-thinking-params
   ) ;export
   (import (scheme base)
     (liii list)
@@ -124,7 +124,8 @@
       ) ;let
     ) ;define
 
-    (define (pi-request-thinking-target cfg)
+    ;; 从同一条目解析档位目标和请求格式，避免协议层再次查询目录。
+    (define (pi-request-thinking-params cfg)
       (let* ((models (pi-catalog-provider-models (pi-cfg-ref cfg 'models-store '())
                        (pi-cfg-ref cfg 'provider)
                      ) ;pi-catalog-provider-models
@@ -134,11 +135,19 @@
                (find (lambda (m) (equal? (%entry-ref m "id") id)) models)
              ) ;model
             ) ;
-        (and model
-          (pi-model-supports-reasoning? model)
-          (pi-model-thinking-target model (pi-cfg-ref cfg 'thinking-level))
-        ) ;and
+        (values (and model
+                  (pi-model-supports-reasoning? model)
+                  (pi-model-thinking-target model (pi-cfg-ref cfg 'thinking-level))
+                ) ;and
+          (%entry-ref (%entry-ref model "compat") "thinkingFormat")
+        ) ;values
       ) ;let*
+    ) ;define
+
+    (define (pi-request-thinking-target cfg)
+      (let-values (((target format) (pi-request-thinking-params cfg)))
+        target
+      ) ;let-values
     ) ;define
 
     (define (pi-model-thinking-levels model)

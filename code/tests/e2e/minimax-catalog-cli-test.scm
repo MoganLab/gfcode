@@ -69,9 +69,12 @@
         ) ;dynamic-wind
       ) ;let
     ) ;define
-    (define (infer id)
+    (define (infer id effort?)
       (check-true (string-contains? (run (list "--list-models" id)) id))
-      (check-true (string-contains? (run (list "--no-session" "--provider" "minimax-cn" "--model" id "--print" "Ping")
+      (check-true (string-contains? (run (list "--no-session" "--provider"
+                                           "minimax-cn" "--model" id
+                                           "--thinking" "high" "--print" "Ping"
+                                         ) ;list
                                     ) ;run
                     "PONG"
                   ) ;string-contains?
@@ -80,6 +83,11 @@
         (check (json-ref record 0) => "/anthropic/v1/messages")
         (check (json-ref record 1) => id)
         (check (json-ref record 3) => #t)
+        (when effort?
+          (check (json-ref record 4) => "high")
+          (check-false (json-ref record 5))
+          (check (json-ref record 6) => 4096)
+        ) ;when
       ) ;let
     ) ;define
     (define (fetch! body)
@@ -95,7 +103,7 @@
           "{\"minimax-cn\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
         (path-write-text (path-join dir "models/providers.json") "[\"minimax-cn\"]")
-        ;; 本地模型文件维护规格与端点覆盖；同步只更新身份字段
+        ;; 本地模型文件维护规格与端点覆盖。
         (path-write-text (path-join dir "models/minimax-cn/MiniMax-M3.json")
           (json->string `(("baseUrl" . ,host)
                           ("contextWindow" . 1048576)
@@ -104,7 +112,7 @@
         ) ;path-write-text
         (fetch! "{\"data\":[{\"id\":\"MiniMax-M3\",\"display_name\":\"MiniMax M3\",\"type\":\"model\",\"baseUrl\":\"bad\"},{\"id\":\"MiniMax-M4\",\"type\":\"model\"}],\"has_more\":false}"
         ) ;fetch!
-        (infer "MiniMax-M3")
+        (infer "MiniMax-M3" #f)
         ;; 未提供本地规格的新模型走 provider 默认端点，不在本用例推理
         (check-true (string-contains? (run '("--provider"
                                              "minimax-cn"
@@ -112,6 +120,21 @@
                       "MiniMax-M4"
                     ) ;string-contains?
         ) ;check-true
+        ;; 通过真实 CLI 请求核对两个同步模型均只发送 effort。
+        (for-each
+          (lambda (id)
+            (path-write-text (path-join dir "models/minimax-cn" (string-append id ".json"))
+              (json->string `(("id" . ,id)
+                              ("baseUrl" . ,host)
+                              ("maxTokens" . 4096)))
+            ) ;path-write-text
+          ) ;lambda
+          '("MiniMax-M3.1-Flash" "MiniMax-M4")
+        ) ;for-each
+        (fetch! "{\"data\":[{\"id\":\"MiniMax-M3\",\"type\":\"model\"},{\"id\":\"MiniMax-M3.1-Flash\",\"type\":\"model\"},{\"id\":\"MiniMax-M4\",\"type\":\"model\"}]}"
+        ) ;fetch!
+        (infer "MiniMax-M3.1-Flash" #t)
+        (infer "MiniMax-M4" #t)
         (fetch! "{\"data\":[],\"has_more\":false}")
         (check-false (string-contains? (run '("--provider"
                                               "minimax-cn"

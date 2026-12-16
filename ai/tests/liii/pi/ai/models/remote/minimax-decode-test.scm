@@ -1,5 +1,5 @@
 ;; %minimax-decode
-;; 读取 MiniMax 模型标识与显示名，规格字段由本地维护。
+;; 读取 MiniMax 模型标识与显示名，为 M3.1 Flash 和 M4 声明本地思考能力。
 ;;
 ;; 语法
 ;; ----
@@ -14,12 +14,19 @@
 (import (scheme base)
   (liii check)
   (liii json)
+  (liii pi ai thinking)
   (liii pi ai models remote minimax-cn)
 ) ;import
 (check-set-mode! 'report-failed)
 
 (define (invalid? text)
   (catch #t (lambda () (%minimax-decode text) #f) (lambda args #t))
+) ;define
+
+(define (check-effort m)
+  (check (pi-model-thinking-levels m) => '("low" "medium" "high" "xhigh" "max"))
+  (check (json-ref m "compat" "thinkingFormat") => "output_config.effort")
+  (check (pi-model-thinking-target m "high") => "high")
 ) ;define
 
 ;; 官方响应样例（platform.minimaxi.com Anthropic List Models）
@@ -33,7 +40,10 @@
   (check (json-ref m "id") => "MiniMax-M3.1-Flash")
   (check (json-ref m "name") => "MiniMax-M3.1-Flash")
   (check (json-ref m3 "name") => "MiniMax M3")
-  ;; 只保留身份字段：规格与路由字段一律不来自远端
+  (check-effort m)
+  (check (pi-model-thinking-levels m3) => '())
+  (check-false (json-contains-key? m3 "compat"))
+  ;; 规格与路由字段一律不来自远端
   (check-false (json-contains-key? m "created_at"))
   (check-false (json-contains-key? m "contextWindow"))
   (check-false (json-contains-key? m "api"))
@@ -41,7 +51,7 @@
 ) ;let*
 
 ;; display_name 缺省或空白时回退 id；远端注入字段被丢弃
-(let ((m (vector-ref (%minimax-decode "{\"data\":[{\"id\":\"MiniMax-M4\",\"display_name\":\"  \",\"type\":\"model\",\"api\":\"bad\",\"baseUrl\":\"bad\",\"thinkingLevelMap\":{\"high\":\"bad\"}}]}"
+(let ((m (vector-ref (%minimax-decode "{\"data\":[{\"id\":\"MiniMax-M4\",\"display_name\":\"  \",\"type\":\"model\",\"api\":\"bad\",\"baseUrl\":\"bad\",\"compat\":{\"thinkingFormat\":\"bad\"},\"reasoning\":false,\"thinkingLevelMap\":{\"high\":\"bad\"}}]}"
                      ) ;%minimax-decode
            0
          ) ;vector-ref
@@ -51,7 +61,7 @@
   (check (json-ref m "name") => "MiniMax-M4")
   (check-false (json-contains-key? m "api"))
   (check-false (json-contains-key? m "baseUrl"))
-  (check-false (json-contains-key? m "thinkingLevelMap"))
+  (check-effort m)
 ) ;let
 
 ;; 空目录合法

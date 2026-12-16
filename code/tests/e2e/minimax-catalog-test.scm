@@ -357,7 +357,7 @@
   ) ;lambda
 ) ;with-temp-dir
 
-;; 旧的身份文件和新同步的目录共用默认档位，显式覆盖跨同步保留。
+;; 仅含 ID 的文件不补档位。同步后能力落盘，显式覆盖跨同步保留。
 (with-temp-dir
   (lambda (dir)
     (define root (path-join dir "models/minimax-cn"))
@@ -373,8 +373,12 @@
     (save! dir "stored")
     (path-mkdir root :parents #t)
     (path-write-text file "{\"id\":\"MiniMax-M4\"}")
-    (check (pi-model-thinking-levels (car (models dir))) => levels)
+    (check (pi-model-thinking-levels (car (models dir))) => '())
     (check (pi-model-thinking-levels (reload)) => levels)
+    (let ((stored (string->json (path-read-text file))))
+      (check (pi-model-thinking-levels stored) => levels)
+      (check (json-ref stored "compat" "thinkingFormat") => "output_config.effort")
+    ) ;let
     (check (pi-model-thinking-levels (car (pi-user-provider-model-list dir mm)))
       =>
       levels

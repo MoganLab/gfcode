@@ -367,8 +367,11 @@
              (ant-msgs (anthropic-build-messages messages))
              (raw-req-body (%build-req-body model-id ant-msgs system-instruction tool-decls max-tokens)
              ) ;raw-req-body
-             (thinking-lvl (pi-request-thinking-target config))
-             (req-body (anthropic-inject-thinking raw-req-body thinking-lvl))
+             (req-body
+               (let-values (((level format) (pi-request-thinking-params config)))
+                 (anthropic-inject-thinking raw-req-body level format)
+               ) ;let-values
+             ) ;req-body
              (req-json-str (json->string req-body))
              (headers (%build-headers api-key))
              (proxy-alist (%build-proxy proxy-url))

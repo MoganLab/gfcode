@@ -19,15 +19,20 @@ gf doc pi-resolve-thinking-level
 ## 函数分类索引
 
 ### 思考级别定义
+
 - `pi-thinking-levels` - 思考级别全集列表
 - `pi-default-thinking-level` - 默认思考级别
 - `pi-thinking-level?` - 判断是否为合法的思考级别
 
 ### 模型能力判断
+
 - `pi-json-true?` - 判断 JSON 布尔真值
 - `pi-model-supports-reasoning?` - 判断模型是否支持推理
 - `pi-model-thinking-levels` - 获取模型支持的思考级别集合
 
 ### 级别收敛与解析
+
+- `pi-request-thinking-params` - 从请求对应的模型条目读取目标档位与 `compat.thinkingFormat`
+- `pi-request-thinking-target` - 仅返回请求目标档位
 - `pi-clamp-thinking-level` - 收敛思考级别至可用级别集合
 - `pi-resolve-thinking-level` - 按优先级解析最终生效的思考级别

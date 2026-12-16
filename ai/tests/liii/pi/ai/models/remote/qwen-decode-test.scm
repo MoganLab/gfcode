@@ -1,5 +1,5 @@
 ;; %qwen-decode
-;; 读取 Qwen 模型标识，协议与地址由本地定义。
+;; 读取 Qwen 模型标识，协议、地址和已知模型的档位由本地定义。
 ;;
 ;; 语法
 ;; ----
@@ -13,6 +13,7 @@
 (import (scheme base)
   (liii check)
   (liii json)
+  (liii pi ai thinking)
   (liii pi ai models remote qwen-token-plan-cn)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -26,6 +27,7 @@
          ) ;vector-ref
       ) ;m
      ) ;
+  (check (pi-model-thinking-levels m) => '())
   (check (json-ref m "id") => "id")
   (check (json-ref m "compat" "thinkingFormat") => "qwen")
   (check (json-ref m "api") => "openai-completions")
@@ -40,5 +42,28 @@
 (check-true (invalid? "{\"object\":\"list\",\"data\":[{\"object\":\"model\",\"id\":\"id\",\"owned_by\":\"owner\",\"api\":\"ignored\",\"baseUrl\":\"ignored\"}],\"has_more\":true}"
             ) ;invalid?
 ) ;check-true
+
+(define (levels id)
+  (let ((rows
+          (%qwen-decode
+            (json->string `(("object" . "list")
+                            ("data"
+                             . #((("object" . "model")
+                                  ("id" . ,id)
+                                  ("owned_by" . "system")
+                                  ("reasoning" . false)
+                                  ("thinkingLevelMap" ("max" . "bad")))
+                               ) ;#
+                            ))
+            ) ;json->string
+          ) ;%qwen-decode
+        ) ;rows
+       ) ;
+    (pi-model-thinking-levels (vector-ref rows 0))
+  ) ;let
+) ;define
+(check (levels "qwen4-max") => '("off" "low" "high" "xhigh"))
+(check (levels "qwen3.8-max") => '("off" "low" "medium" "xhigh"))
+(check (levels "qwen3.8-flash") => '("off" "low" "medium" "xhigh"))
 
 (check-report)

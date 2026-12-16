@@ -19,10 +19,9 @@
 (import (scheme base)
   (liii check)
   (liii tui)
-  (liii path)
-  (liii tempfile)
+  (liii pi ai models remote minimax-cn)
+  (liii pi ai models remote qwen-token-plan-cn)
   (liii pi ai models list)
-  (liii pi code config user-models)
   (gfcode app interactive footer-model)
   (gfcode app interactive app)
   (gfcode app interactive app-model)
@@ -54,42 +53,37 @@
   (check-false (pi-app-supports-thinking? app))
 ) ;let*
 
-;; 从仅含身份字段的旧目录切换，验证状态栏不会沿用上一模型的能力。
-(with-temp-dir
-  (lambda (dir)
-    (define app
-      (make-pi-app
-        :terminal               (make-virtual-terminal :width 80 :height 24)
-        :default-thinking-level "medium"
-      ) ;make-pi-app
-    ) ;define
-    (define (select-model provider id)
-      (let ((root (path-join dir "models" provider)))
-        (path-mkdir root :parents #t :exist-ok #t)
-        (path-write-text (path-join root "model.json")
-          (string-append "{\"id\":\"" id "\"}")
-        ) ;path-write-text
-        (pi-app-apply-model-ui! app
-          (car
-            (pi-usable-models
-              (list (list provider (cons "models" (pi-user-provider-models dir provider))))
-            ) ;pi-usable-models
-          ) ;car
-        ) ;pi-app-apply-model-ui!
-        (pi-footer-model-label (pi-app-model app)
-          (pi-app-thinking-level app)
-          (pi-app-supports-thinking? app)
-        ) ;pi-footer-model-label
-      ) ;let
-    ) ;define
-    (check (select-model "minimax-cn" "MiniMax-M4") => "MiniMax-M4 • medium")
-    (check (select-model "qwen-token-plan-cn" "qwen3.8-max")
-      =>
-      "qwen3.8-max • medium"
-    ) ;check
-    (check (select-model "qwen-token-plan-cn" "MiniMax-M4") => "MiniMax-M4")
-    (check (select-model "minimax-cn" "MiniMax-M4") => "MiniMax-M4 • medium")
-  ) ;lambda
-) ;with-temp-dir
+;; 通过同步解码结果切换模型，验证状态栏不会沿用上一模型的能力。
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :default-thinking-level "medium"
+           ) ;make-pi-app
+      ) ;app
+      (minimax (%minimax-decode "{\"data\":[{\"id\":\"MiniMax-M4\",\"type\":\"model\"}]}")
+      ) ;minimax
+      (qwen (%qwen-decode "{\"object\":\"list\",\"data\":[{\"id\":\"qwen3.8-max\",\"object\":\"model\",\"owned_by\":\"system\"}]}"
+            ) ;%qwen-decode
+      ) ;qwen
+     ) ;
+  (define (select-model provider rows)
+    (pi-app-apply-model-ui! app
+      (car
+        (pi-usable-models (list (list provider (cons "models" rows))))
+      ) ;car
+    ) ;pi-app-apply-model-ui!
+    (pi-footer-model-label (pi-app-model app)
+      (pi-app-thinking-level app)
+      (pi-app-supports-thinking? app)
+    ) ;pi-footer-model-label
+  ) ;define
+  (check (select-model "minimax-cn" minimax) => "MiniMax-M4 • medium")
+  (check (select-model "qwen-token-plan-cn" qwen) => "qwen3.8-max • medium")
+  (check
+    (select-model "other" '((("id" . "MiniMax-M4"))))
+    =>
+    "MiniMax-M4"
+  ) ;check
+  (check (select-model "minimax-cn" minimax) => "MiniMax-M4 • medium")
+) ;let
 
 (check-report)

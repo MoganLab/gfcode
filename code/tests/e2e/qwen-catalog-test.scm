@@ -207,9 +207,14 @@
       ) ;let
     ) ;unless
     (check (ids dir) => '("qwen3.8-max"))
+    (check (pi-model-thinking-levels (car (models dir))) => '())
     (check-false (pi-user-model-exists? dir qp "qwen-remote"))
     (run (row "qwen3.8-max"))
     (check (json-ref (string->json (path-read-text legacy)) "id") => "qwen3.8-max")
+    (check (pi-model-thinking-levels (string->json (path-read-text legacy)))
+      =>
+      '("off" "low" "medium" "xhigh")
+    ) ;check
     (path-unlink legacy)
     (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t :exist-ok #t)
