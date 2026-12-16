@@ -121,9 +121,14 @@
   (check (field (car calls) 'args) => '("--version"))
   (check (field (car calls) 'dynamic-args?) => #f)
 ) ;let
-(check (field (car (sh-guard-walk (bash->sh-stem "~"))) 'command) => "~")
+(check
+  (field (car (sh-guard-walk (bash->sh-stem "~"))) 'command)
+  =>
+  "~"
+) ;check
 ;; 参数位的 ~/path 仍是动态词（与 $VAR 同类展开语义）
-(check (field (car (sh-guard-walk (bash->sh-stem "echo ~/x"))) 'dynamic-args?)
+(check
+  (field (car (sh-guard-walk (bash->sh-stem "echo ~/x"))) 'dynamic-args?)
   =>
   #t
 ) ;check
