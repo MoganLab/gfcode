@@ -6,7 +6,9 @@
 
 (define-library (liii pi agent tools-compat)
   (import (scheme base) (liii json) (liii list) (liii pi ai message))
-  (export %maybe-json-block %maybe-json-msg %to-block-list %alist?)
+  (export %maybe-json-block %maybe-json-msg %to-block-list %alist?
+    %content-item->block
+  ) ;export
   (begin
 
     ;; s7 的 assoc 要求对象是「元素全为 pair 的真列表」：(1 2)、("a" "b")、
@@ -54,11 +56,20 @@
       (if (%json-dict? x) (or (json->pi-message x) x) x)
     ) ;define
 
+    ;; 逐元素归一化：块原样保留，字符串转文本块，其余尝试 JSON/alist
+    ;; 转块，保证产出全是块对象而非裸字符串
+    (define (%content-item->block x)
+      (cond ((pi-block? x) x)
+            ((string? x) (pi-text-block x))
+            (else (%maybe-json-block x))
+      ) ;cond
+    ) ;define
+
     (define (%to-block-list c)
-      (map %maybe-json-block
+      (map %content-item->block
         (cond ((vector? c) (vector->list c))
               ((pair? c) c)
-              ((string? c) (list (pi-text-block c)))
+              ((string? c) (list c))
               (else '())
         ) ;cond
       ) ;map

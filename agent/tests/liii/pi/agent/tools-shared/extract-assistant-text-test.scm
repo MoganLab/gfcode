@@ -7,13 +7,19 @@
 ;;
 ;; 参数
 ;; ----
-;; msg : list?，包含 content 字段的 Assistant 消息 alist。
+;; msg : any?，Assistant / user / toolResult 消息 record 或含 content
+;;     字段的消息 alist；content 可为块列表或字符串列表（字符串
+;;     元素转文本块，不丢失文本）。
 ;;
 ;; 返回值
 ;; ----
 ;; string?，由换行符连接的所有文本块内容；若无文本块则返回 ""。
 
-(import (scheme base) (liii check) (liii pi agent tools-shared))
+(import (scheme base)
+  (liii check)
+  (liii pi ai message)
+  (liii pi agent tools-shared)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -40,5 +46,24 @@
 ;; 3. 无 content 或 content 为空列表
 (check (extract-assistant-text '((role . "assistant"))) => "")
 (check (extract-assistant-text '((content))) => "")
+
+;; 4. 字符串列表 content 的 user 消息：逐元素转文本块，文本不丢失
+(check (extract-assistant-text (pi-user-message '("hello" "world")))
+  =>
+  "hello\nworld"
+) ;check
+
+;; 5. 字符串列表 content 的 toolResult 消息同样提取全部文本
+(check (extract-assistant-text (pi-make-tool-result-msg "call_1" "bash" '("a"
+                                                                          "b") #f))
+  =>
+  "a\nb"
+) ;check
+
+;; 6. alist 消息的字符串列表 content
+(check (extract-assistant-text '((role . "assistant") (content "x" "y")))
+  =>
+  "x\ny"
+) ;check
 
 (check-report)

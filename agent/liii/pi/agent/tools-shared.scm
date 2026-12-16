@@ -56,12 +56,20 @@
       ) ;if
     ) ;define
 
+    ;; 首元素为字符串时也转文本块，避免字符串列表 content 被当作无块
     (define (pi-first-block-from-content c)
-      (cond
-       ((and (vector? c) (> (vector-length c) 0)) (vector-ref c 0))
-       ((and (pair? c) (or (pair? (car c)) (pi-block? (car c)))) (car c))
-       (else '())
-      ) ;cond
+      (let ((first
+              (cond
+               ((and (vector? c) (> (vector-length c) 0)) (vector-ref c 0))
+               ((and (pair? c) (or (pair? (car c)) (pi-block? (car c)) (string? (car c))))
+                (car c)
+               ) ;
+               (else #f)
+              ) ;cond
+            ) ;first
+           ) ;
+        (if first (%content-item->block first) '())
+      ) ;let
     ) ;define
 
     (define (pi-extract-tool-result-text res)
@@ -97,17 +105,8 @@
       (and (pair? content) (%alist? content) (not (pair? (car (car content)))))
     ) ;define
 
-    (define (%content-item->block x)
-      (cond ((pi-block? x) x)
-            ((string? x) (pi-text-block x))
-            (else (%maybe-json-block x))
-      ) ;cond
-    ) ;define
-
     (define (%content->block-list content)
       (cond ((%single-object-content? content) (list (%maybe-json-block content)))
-            ((vector? content) (map %content-item->block (vector->list content)))
-            ((pair? content) (map %content-item->block content))
             (else (%to-block-list content))
       ) ;cond
     ) ;define
