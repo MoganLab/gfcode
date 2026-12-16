@@ -26,8 +26,8 @@
     (liii pi code core tools bash process)
   ) ;import
   (export pi-bash-schema pi-execute-bash pi-bash-prepare pi-bash-format-result
-    pi-find-bash-path pi-find-grep-path pi-truncate-bash-output
-    pi-bash-clean-output PI_MAX_TIMEOUT_SECONDS
+    pi-find-bash-path pi-truncate-bash-output pi-bash-clean-output
+    PI_MAX_TIMEOUT_SECONDS
   ) ;export
   (begin
     (define (%find-windows-bash)
@@ -81,22 +81,6 @@
         ) ;eq?
         (%find-windows-bash)
         (%find-posix-bash)
-      ) ;if
-    ) ;define
-
-    (define (pi-find-grep-path)
-      (if (not (os-windows?))
-        "grep"
-        (let ((bash (pi-find-bash-path)))
-          (if (not (string-contains? bash "Git"))
-            "grep"
-            (let* ((p (if (string-contains? bash "usr") (path-parent (path bash)) (path bash)))
-                   (grep-p (path-join (path-parent p) "usr" "bin" "grep.exe"))
-                  ) ;
-              (if (path-file? grep-p) (path->string grep-p) "grep")
-            ) ;let*
-          ) ;if
-        ) ;let
       ) ;if
     ) ;define
 
