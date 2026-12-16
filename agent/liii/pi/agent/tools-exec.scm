@@ -54,7 +54,7 @@
 
     ;; 执行阶段：只跑工具本身，不发事件；异常转为该调用的错误结果，
     ;; 不中断整批（对齐 pi #3084）。返回 (raw-res . duration-ms)
-    (define (%execute-ready-entry entry emit timeout opt-config)
+    (define (%execute-ready-entry entry emit timeout opt-config cwd)
       (let* ((call (%entry-ref entry 'call))
              (args (%entry-ref entry 'args))
              (started-at (current-jiffy))
@@ -64,7 +64,7 @@
                    (apply (%tool-executor opt-config)
                      (%call-name call)
                      args
-                     (%exec-opts call args emit timeout opt-config)
+                     (%exec-opts call args emit timeout opt-config cwd)
                    ) ;apply
                  ) ;lambda
                  (lambda (tag . info) (pi-tool-result (%format-exec-error tag info) #t))
@@ -89,7 +89,7 @@
       ) ;string-append
     ) ;define
 
-    (define (%exec-opts call args emit timeout opt-config)
+    (define (%exec-opts call args emit timeout opt-config cwd)
       (let* ((id (%call-id call))
              (name (%call-name call))
              (on-update (%make-on-update id name args emit))
@@ -106,6 +106,7 @@
             (list :config opt-config)
             '()
           ) ;if
+          (if cwd (list :cwd cwd) '())
         ) ;append
       ) ;let*
     ) ;define

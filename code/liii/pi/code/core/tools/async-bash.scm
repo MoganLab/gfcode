@@ -6,9 +6,11 @@
 (define-library (liii pi code core tools async-bash)
   (import (scheme base)
     (scheme time)
+    (liii string)
     (liii subprocess)
     (liii pi ai abort)
     (liii pi code core tools bash)
+    (liii pi code core tools truncate)
   ) ;import
   (export pi-async-bash-start pi-async-bash-poll pi-async-bash-close!
     pi-async-bash-proc async-bash?
@@ -18,9 +20,11 @@
     ;; 每轮最多读取 16 * 64KiB，持续输出也必须返回外层检查退出、abort 和超时。
     (define %OUTPUT-CHUNKS-PER-POLL 16)
 
+    (define %OUTPUT-TAIL-CHARS (* 100 1024))
+
     (define-record-type <async-bash>
       (%make-async-bash proc cwd timeout gfsh? deadline text last-update
-        last-update-ms
+        last-update-ms total-bytes total-lines
       ) ;%make-async-bash
       async-bash?
       (proc pi-async-bash-proc)
@@ -31,6 +35,8 @@
       (text async-bash-text %set-async-bash-text!)
       (last-update async-bash-last-update %set-async-bash-last-update!)
       (last-update-ms async-bash-last-update-ms %set-async-bash-last-update-ms!)
+      (total-bytes async-bash-total-bytes %set-async-bash-total-bytes!)
+      (total-lines async-bash-total-lines %set-async-bash-total-lines!)
     ) ;define-record-type
 
     (define (%now-ms)
@@ -87,6 +93,8 @@
               ""
               ""
               0
+              0
+              0
             ) ;%make-async-bash
           ) ;let
         ) ;if
@@ -104,6 +112,25 @@
       ) ;let
     ) ;define
 
+    (define (%append-output! job chunk)
+      (let* ((merged (string-append (async-bash-text job) chunk))
+             (len (string-length merged))
+            ) ;
+        (%set-async-bash-text! job
+          (if (> len %OUTPUT-TAIL-CHARS)
+            (substring merged (- len %OUTPUT-TAIL-CHARS) len)
+            merged
+          ) ;if
+        ) ;%set-async-bash-text!
+        (%set-async-bash-total-bytes! job
+          (+ (async-bash-total-bytes job) (pi-byte-length chunk))
+        ) ;%set-async-bash-total-bytes!
+        (%set-async-bash-total-lines! job
+          (+ (async-bash-total-lines job) (string-count chunk #\newline))
+        ) ;%set-async-bash-total-lines!
+      ) ;let*
+    ) ;define
+
     (define (%read-output! job on-update)
       (let ((proc (pi-async-bash-proc job)))
         (let loop
@@ -113,7 +140,7 @@
               (when (memq event '(stdout both))
                 (let ((chunk (process-read proc)))
                   (when (string? chunk)
-                    (%set-async-bash-text! job (string-append (async-bash-text job) chunk))
+                    (%append-output! job chunk)
                     (%send-update job on-update)
                   ) ;when
                 ) ;let

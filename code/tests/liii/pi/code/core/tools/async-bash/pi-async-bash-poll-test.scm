@@ -11,7 +11,11 @@
 ;;
 ;; 返回值
 ;; ----
-;; 'running，或 (done text is-error? clean-text)。
+;; 'running，或 (done text is-error? clean-text)。输出缓冲为滚动
+;; 尾窗：只保留尾部至多 100Ki 字符供清理/截断/节流比较（大于
+;; 串行截断阈值 50KB/2000 行，正常输出与截断文案不受影响），
+;; 总字节/行数流式累计；GB 级持续输出时内存与 CPU 有界、
+;; 超时检查不被饿死。
 
 (import (scheme base)
   (scheme time)
@@ -61,6 +65,10 @@
     (check-true
       (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3)
     ) ;check-true
+    ;; 有界尾窗回归：持续狂输出不落全文，clean-text 只保留尾部
+    ;; ≤ 100Ki 字符（+ format-result 的截断文案），内存有界。
+    (check-true (< (string-length (cadddr result)) (+ (* 100 1024) 512)))
+    (check-true (string-contains? (cadddr result) "output"))
   ) ;let
   (pi-async-bash-close! job)
 ) ;let*

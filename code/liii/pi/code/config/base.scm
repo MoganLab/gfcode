@@ -11,6 +11,7 @@
     (liii pi ai config runtime)
     (liii pi ai config settings)
     (liii pi code core tools)
+    (liii pi code core tools parallel)
   ) ;import
   (export pi-make-base-config)
   (begin
@@ -20,37 +21,42 @@
               cli-thinking-explicit? supports-thinking cli-proxy proxy-url tools
               settings headers gfsh? ext-emit
             ) ;pi-make-base-config
-      (pi-cfg-set
-        (pi-cfg-set (make-pi-config
-                      :agent-dir                agent-dir
-                      :config-dir               config-dir
-                      :provider                 provider
-                      :provider-api             provider-api
-                      :api-key                  api-key
-                      :model-id                 model-id
-                      :model-meta               meta
-                      :models-store             models-store
-                      :thinking-level           thinking-level
-                      :thinking-level-explicit? cli-thinking-explicit?
-                      :thinking-level-source
-                      (if cli-thinking-explicit? 'cli 'default)
-                      :supports-thinking supports-thinking
-                      :cli-proxy         cli-proxy
-                      :proxy-url         proxy-url
-                      :tools             tools
-                      :tool-execution
-                      (if (pi-settings? settings) (pi-settings-tool-execution settings) 'parallel)
-                      :tool-resolver        get-tool-definition
-                      :execute-tool-call    execute-tool-call
-                      :emit-extension-event ext-emit
-                      :settings             settings
-                    ) ;make-pi-config
-          'headers
-          headers
-        ) ;pi-cfg-set
-        'gfsh
-        gfsh?
-      ) ;pi-cfg-set
+      (let ((cfg
+              (pi-cfg-set
+                (pi-cfg-set (make-pi-config
+                              :agent-dir                agent-dir
+                              :config-dir               config-dir
+                              :provider                 provider
+                              :provider-api             provider-api
+                              :api-key                  api-key
+                              :model-id                 model-id
+                              :model-meta               meta
+                              :models-store             models-store
+                              :thinking-level           thinking-level
+                              :thinking-level-explicit? cli-thinking-explicit?
+                              :thinking-level-source
+                              (if cli-thinking-explicit? 'cli 'default)
+                              :supports-thinking supports-thinking
+                              :cli-proxy         cli-proxy
+                              :proxy-url         proxy-url
+                              :tools             tools
+                              :tool-execution
+                              (if (pi-settings? settings) (pi-settings-tool-execution settings) 'parallel)
+                              :tool-resolver        get-tool-definition
+                              :execute-tool-call    execute-tool-call
+                              :emit-extension-event ext-emit
+                              :settings             settings
+                            ) ;make-pi-config
+                  'headers
+                  headers
+                ) ;pi-cfg-set
+                'gfsh
+                gfsh?
+              ) ;pi-cfg-set
+            ) ;cfg
+           ) ;
+        (pi-cfg-set cfg 'parallel-runner (pi-make-parallel-runner cfg))
+      ) ;let
     ) ;define
 
   ) ;begin
