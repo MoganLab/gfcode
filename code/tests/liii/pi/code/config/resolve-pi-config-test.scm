@@ -166,6 +166,7 @@
        (cfg (resolve-pi-config args env))
       ) ;
   (check (pi-cfg-ref cfg 'tools) => '("read"))
+  (check (pi-cfg-ref cfg 'discovery-tools) => '())
 ) ;let*
 
 ;; 8.2b 无 settings defaultTools 时扩展 default-active 并入默认集
@@ -174,6 +175,7 @@
        (cfg (resolve-pi-config args env))
       ) ;
   (check (pi-cfg-ref cfg 'tools) => '("read" "web_search"))
+  (check (pi-cfg-ref cfg 'discovery-tools) => '("ls" "find" "grep"))
 ) ;let*
 
 ;; 8.4 resolve-pi-config 端到端 no-tools 验证

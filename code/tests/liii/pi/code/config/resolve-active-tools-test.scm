@@ -3,7 +3,8 @@
 ;;
 ;; 语法
 ;; ----
-;; (resolve-active-tools parsed-args settings [registry] [tui?])
+;; (resolve-active-tools parsed-args settings [registry] [tui?] [discovery?])
+;; discovery? 为真时将目录、文件及内容搜索加入默认候选，仍遵循用户选择。
 ;;
 ;; 参数
 ;; ----
@@ -148,6 +149,28 @@
   ) ;check
   (check (active '("--no-tools") #t) => '())
   (check (active '("--tools" "read") #t) => '("read"))
+) ;let
+
+(let ((reg (make-extension-api)))
+  (define (discovery args settings)
+    (resolve-active-tools (parse-pi-args args) settings reg #f #t)
+  ) ;define
+  (check (discovery '() #f) => '("read" "bash" "edit" "write" "ls" "find" "grep"))
+  (check (discovery '("--no-tools") #f) => '())
+  (check (discovery '("--tools" "read") #f) => '("read"))
+  (check (discovery '("--exclude-tools" "grep,find") #f)
+    =>
+    '("read" "bash" "edit" "write" "ls")
+  ) ;check
+  (check (discovery '() (pi-settings :default-tools '("read"))) => '("read"))
+  (check (discovery '("--tools" "-ls,-find") #f)
+    =>
+    '("read" "bash" "edit" "write" "grep")
+  ) ;check
+  (check (discovery '() (pi-settings :default-tools '("-grep")))
+    =>
+    '("read" "bash" "edit" "write" "ls" "find")
+  ) ;check
 ) ;let
 
 (check-report)

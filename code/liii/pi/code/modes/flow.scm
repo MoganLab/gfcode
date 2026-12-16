@@ -82,6 +82,7 @@
                   ) ;or
              ) ;reg
              (custom-info (%collect-custom-tool-info reg))
+             (active (pi-cfg-ref cfg 'get-active-tools))
              (max-turns (or (pi-args-ref parsed 'max-turns) (pi-cfg-ref cfg 'max-turns 0)))
              (session-timeout (%resolve-session-timeout parsed cfg))
              ;; skills 未传入时自行加载（独立调用场景）；
@@ -95,7 +96,7 @@
                ) ;or
              ) ;skills
             ) ;
-        (pi-build-system-prompt (pi-cfg-ref cfg 'tools)
+        (pi-build-system-prompt (if active (active) (pi-cfg-ref cfg 'tools '()))
           cwd
           (pi-load-project-context cwd)
           sys-override

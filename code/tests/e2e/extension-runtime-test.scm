@@ -17,6 +17,7 @@
   (liii list)
   (liii path)
   (liii uuid)
+  (liii string)
   (liii pi ai message)
   (liii pi ai config runtime)
   (liii pi agent tools)
@@ -135,6 +136,44 @@
     ) ;lambda
     (lambda () (delete-file file))
   ) ;dynamic-wind
+) ;let
+
+(let ((seen '()))
+  (define (request p c msgs sp tools emit timeout)
+    (set! seen (cons tools seen))
+    (check (string-contains? sp "- grep: ") => (if (member "grep" tools) #t #f))
+    (check (string-contains? sp "- bash: ") => (if (member "bash" tools) #t #f))
+    (pi-assistant-message '() :stop-reason "stop")
+  ) ;define
+  (let* ((cfg
+           (bind-extension-runtime (list '(tools "read" "bash")
+                                     '(discovery-tools "grep")
+                                     (cons 'config-dir (path-temp-dir))
+                                     (cons 'registry (make-extension-registry))
+                                     (cons 'request-fn request)
+                                   ) ;list
+             #f
+           ) ;bind-extension-runtime
+         ) ;cfg
+         (extra (extension-context-extra (pi-cfg-ref cfg 'extension-context)))
+        ) ;
+    (define (run)
+      (run-session-flow '((no-session . #t)
+                          (no-skills . #t)
+                          (no-auto-compact . #t))
+        cfg
+        "hello"
+        #f
+        (lambda args #t)
+        #f
+      ) ;run-session-flow
+    ) ;define
+    ((cdr (assq 'activate-discovery-tools! extra)) '("read"))
+    (run)
+    ((cdr (assq 'set-active-tools! extra)) '("read" "bash"))
+    (run)
+    (check seen => '(("read" "bash") ("read" "grep")))
+  ) ;let*
 ) ;let
 
 (check-report)

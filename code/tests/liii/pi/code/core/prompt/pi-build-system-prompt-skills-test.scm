@@ -71,4 +71,12 @@
   (check-false (string-contains? sp "<skills>"))
 ) ;let*
 
+;; 显式禁用 read 时保留技能描述，但不再指示模型调用该工具。
+(let* ((skill (pi-skill "pdf-tools" "PDF" "/path/SKILL.md" "/path" #f))
+       (sp (pi-build-system-prompt '() :skills (list skill)))
+      ) ;
+  (check-true (string-contains? sp "<name>pdf-tools</name>"))
+  (check-false (string-contains? sp "Use the read tool"))
+) ;let*
+
 (check-report)

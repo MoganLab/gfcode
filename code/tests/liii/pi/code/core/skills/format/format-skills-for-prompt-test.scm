@@ -5,12 +5,13 @@
 ;;
 ;; 语法
 ;; ----
-;; (format-skills-for-prompt skills) -> string
+;; (format-skills-for-prompt skills [can-read?]) -> string
 ;;
 ;; 参数
 ;; ----
 ;; skills : list
 ;; <pi-skill> 列表。
+;; can-read? 为 #f 时只展示技能信息，不引导模型打开技能文件。
 ;;
 ;; 返回值
 ;; ------

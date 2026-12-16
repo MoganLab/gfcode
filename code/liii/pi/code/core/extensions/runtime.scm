@@ -76,6 +76,23 @@
             ) ;begin
           ) ;and
         ) ;define
+        ;; 保留指定的原工具，只可额外启用经 CLI 和配置筛选的内置搜索工具。
+        (define (activate-discovery-tools names)
+          (let ((extra
+                  (filter (lambda (n) (member n '("ls" "find" "grep")))
+                    (pi-cfg-ref cfg 'discovery-tools '())
+                  ) ;filter
+                ) ;extra
+               ) ;
+            (and (list? names)
+              (every (lambda (n) (member n original)) names)
+              (begin
+                (set! active (delete-duplicates (append names extra)))
+                (get-tools)
+              ) ;begin
+            ) ;and
+          ) ;let
+        ) ;define
         (define (entries)
           (if file
             (let-values (((path reason) (pi-session-path (pi-read-session-entries file) leaf)))
@@ -164,6 +181,7 @@
         ) ;define
         (let* ((extra (list (cons 'get-active-tools get-tools)
                         (cons 'set-active-tools! set-tools)
+                        (cons 'activate-discovery-tools! activate-discovery-tools)
                         (cons 'branch-entries entries)
                         (cons 'append-state! append-state)
                         (cons 'send-message! send)

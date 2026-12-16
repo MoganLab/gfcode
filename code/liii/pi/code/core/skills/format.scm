@@ -30,8 +30,8 @@
 
     ;; 格式化技能列表注入系统提示词
     ;; 排除 disable-model-invocation 技能；若可见技能为空返回空字符串；
-    ;; 否则生成包含 read 工具指引与 <available_skills> XML 结构的 <skills> 根区块
-    (define (format-skills-for-prompt skills)
+    ;; 仅在 read 可用时附加读取技能文件的指引。
+    (define* (format-skills-for-prompt skills (can-read? #t))
       (let ((visible
               (filter (lambda (s) (not (pi-skill-disable-model-invocation? s))) skills)
             ) ;visible
@@ -40,8 +40,12 @@
           ""
           (let* ((header (string-append "<skills>\n"
                            "The following skills provide specialized instructions for specific tasks.\n"
-                           "Use the read tool to load a skill's file when the task matches its description.\n"
-                           "Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n"
+                           (if can-read?
+                             (string-append "Use the read tool to load a skill's file when the task matches its description.\n"
+                               "Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n"
+                             ) ;string-append
+                             "Skill files are unavailable in this request. Use only the descriptions below.\n\n"
+                           ) ;if
                            "<available_skills>"
                          ) ;string-append
                  ) ;header
@@ -70,7 +74,7 @@
           ) ;let*
         ) ;if
       ) ;let
-    ) ;define
+    ) ;define*
 
     ;; 展开 /skill:name 命令为完整正文消息
     (define (expand-skill-command text skills)

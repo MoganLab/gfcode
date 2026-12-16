@@ -137,25 +137,30 @@
 
     ;; 有效默认基础集 = 内置默认 + 注册表中声明 :default-active? 的扩展工具
     ;; （去重、保持顺序；reg 缺省动态取当前/默认注册表，传 #f 同样动态取）
-    (define (%effective-base-tools reg tui?)
+    (define (%effective-base-tools reg tui? discovery?)
       (let* ((r (or reg (current-extension-registry) (default-extension-registry)))
              (ext-names (if r (extension-registry-default-tool-names r) '()))
             ) ;
         (fold-right (lambda (name acc) (if (member name acc) acc (cons name acc)))
           '()
-          (append PI_DEFAULT_TOOL_NAMES (if tui? '("questionnaire") '()) ext-names)
+          (append PI_DEFAULT_TOOL_NAMES
+            (if tui? '("questionnaire") '())
+            ext-names
+            (if discovery? '("ls" "find" "grep") '())
+          ) ;append
         ) ;fold-right
       ) ;let*
     ) ;define
 
-    (define* (resolve-active-tools parsed-args settings (reg #f) (tui? #f))
+    (define* (resolve-active-tools parsed-args settings (reg #f) (tui? #f) (discovery? #f))
       (if (pi-args-ref parsed-args 'no-tools)
         '()
         (let* ((cli-tools (pi-args-ref parsed-args 'tools))
                (cli-exclude (pi-args-ref parsed-args 'exclude-tools))
                (settings-tools (and (pi-settings? settings) (pi-settings-default-tools settings))
                ) ;settings-tools
-               (base-tools (%effective-base-tools reg tui?))
+               ;; 在解析用户的替换列表、增量及排除项之前加入只读候选。
+               (base-tools (%effective-base-tools reg tui? discovery?))
                (base-tools
                  (cond
                   ((and (string? cli-tools) (not (string-null? (string-trim-both cli-tools))))
@@ -286,6 +291,10 @@
              (models-store (pi-build-user-catalog config-dir-str))
              (cli-proxy (pi-args-ref parsed-args 'proxy))
              (tools (resolve-active-tools parsed-args settings #f tui?))
+             (candidates (resolve-active-tools parsed-args settings #f tui? #t))
+             (extra
+               (filter (lambda (n) (not (member n tools))) candidates)
+             ) ;extra
             ) ;
         (let-values (((provider model-id)
                       (if missing
@@ -379,9 +388,13 @@
               ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key
               ;; 钩子，供请求层收到 401 后强制刷新重试一次。无 oauth 凭据不注入
               ;; （非 oauth provider 的 401 按现状失败）。钩子返回新 access / 'unauthorized / #f。
-              (pi-sync-oauth-refresh-hook (if missing (pi-cfg-set base-cfg 'missing-default-model (cdr missing)) base-cfg)
-                (or env '())
-              ) ;pi-sync-oauth-refresh-hook
+              (pi-cfg-set
+                (pi-sync-oauth-refresh-hook (if missing (pi-cfg-set base-cfg 'missing-default-model (cdr missing)) base-cfg)
+                  (or env '())
+                ) ;pi-sync-oauth-refresh-hook
+                'discovery-tools
+                extra
+              ) ;pi-cfg-set
             ) ;let
           ) ;let*
         ) ;let-values

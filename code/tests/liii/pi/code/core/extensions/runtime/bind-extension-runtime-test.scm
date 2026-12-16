@@ -122,4 +122,20 @@
   (check (ctx-add-dirs (bind-extension-runtime base #f)) => '())
 ) ;let*
 
+(let* ((cfg (bind-extension-runtime '((tools "read" "bash")
+                                      (discovery-tools "ls" "find" "edit"))
+              #f
+            ) ;bind-extension-runtime
+       ) ;cfg
+       (activate (op cfg 'activate-discovery-tools!))
+       (set-tools (op cfg 'set-active-tools!))
+      ) ;
+  (check (set-tools '("ls")) => #f)
+  (check (activate '("read")) => '("read" "ls" "find"))
+  (check (activate '("grep")) => #f)
+  (check (activate '("edit")) => #f)
+  (check ((op cfg 'get-active-tools)) => '("read" "ls" "find"))
+  (check (set-tools '("read" "bash")) => '("read" "bash"))
+) ;let*
+
 (check-report)

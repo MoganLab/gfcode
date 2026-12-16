@@ -60,4 +60,20 @@
   (check-true (string-contains? prompt "Max Turns: 5 turns"))
 ) ;let
 
+(let* ((active '("read" "grep"))
+       (cfg (list '(tools "bash" "edit" "write")
+              (cons 'get-active-tools (lambda () active))
+            ) ;list
+       ) ;cfg
+       (sp (prepare-system-prompt cfg '((append-system-prompt "extra note")) '()))
+      ) ;
+  (check-true (string-contains? sp "- grep: "))
+  (check-true (string-contains? sp "extra note"))
+  (check-false (string-contains? sp "Use bash for"))
+  (check-false (string-contains? sp "Use edit for"))
+  (check-false (string-contains? sp "executing commands"))
+  (set! active '())
+  (check-false (string-contains? (prepare-system-prompt cfg '() '()) "<tools>"))
+) ;let*
+
 (check-report)
