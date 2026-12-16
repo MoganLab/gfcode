@@ -266,6 +266,20 @@
   ) ;let-values
 ) ;let
 
+;; 大输出触发尾部滚动窗口：累计文本不无上限增长（避免 OOM），
+;; 早期输出被丢弃，但总行数计数器仍记录全量规模，
+;; 结算截断提示展示真实的总行数范围（对齐 async-bash）
+(let-values (((out is-err)
+              (pi-execute-bash '(("command" . "seq 1 50000")))))
+  (check is-err => #f)
+  ;; 最后的行保留在尾部窗口中
+  (check-true (string-contains? out "50000"))
+  ;; 早期的行已从尾部窗口丢弃，不应出现在结果中
+  (check-false (string-contains? out "\n1\n"))
+  ;; 截断提示采用流式累计的总行数（50000），而非窗口内行数
+  (check-true (string-contains? out "of 50000"))
+) ;let-values
+
 ;; 输出修剪与非零退出输出
 (let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'hello bash'")))))
   (check is-err => #f)
