@@ -17,8 +17,7 @@
     (liii pi agent tools-shared)
   ) ;import
   (export %entry-ref %execute-ready-entry %exec-opts %settle-entry
-    pi-settle-ready-outcome %commit-tool-msg %aborted-outcome %call-id
-    %call-name
+    %settle-ready-outcome %commit-tool-msg %aborted-outcome %call-id %call-name
   ) ;export
   (begin
 
@@ -125,12 +124,12 @@
     ;; 不发 toolResult 消息；blocked/skipped 已在 preflight 落定，直接复用
     (define (%settle-entry entry outcome emit opt-config)
       (if (eq? (%entry-ref entry 'state) 'ready)
-        (pi-settle-ready-outcome entry outcome emit opt-config)
+        (%settle-ready-outcome entry outcome emit opt-config)
         (%entry-ref entry 'settled)
       ) ;if
     ) ;define
 
-    (define (pi-settle-ready-outcome entry outcome emit opt-config)
+    (define (%settle-ready-outcome entry outcome emit opt-config)
       (%settle-executed entry
         outcome
         emit

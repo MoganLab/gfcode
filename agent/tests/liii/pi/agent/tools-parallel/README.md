@@ -6,8 +6,8 @@
 用注入的并行执行器还是父进程内顺序回退来执行。
 
 导出的 `pi-run-entries-parallel` 是分发器组合用的接口（供
-`(liii pi agent tools)` 调用）；库内部的 `%run-with-runner` /
-`%run-entries-inline` 以 `%` 前缀命名，不导出。本模块不依赖 code 域：
+`(liii pi agent tools)` 调用）；库内部的 `run-with-runner` /
+`run-entries-inline` 不导出（本库不用 % 前缀）。本模块不依赖 code 域：
 agent 单测用 fake runner 即可覆盖桥接协议，真实执行器（子进程并行）
 由 code 域经配置注入。
 
@@ -43,12 +43,13 @@ agent 单测用 fake runner 即可覆盖桥接协议，真实执行器（子进�
   （含 end 事件），桥接层过滤后交给 runner，绝不二次执行；回填时
   ready 位置用 runner 结果，其余位置复用 `entry 'settled`，整批仍按
   assistant 源顺序返回。
-- **settle 封装落定段**：闭包内是 `pi-settle-ready-outcome`（tools-exec 导出），
+- **settle 封装落定段**：闭包内是 `%settle-ready-outcome`（tools-exec
+  的内部段函数，沿用该库 % 惯例），
   保证 runner 路径与顺序回退的 end 事件/扩展桥完全一致；runner 只需
   在每条命令落定时调用 settle，无需复制事件逻辑。
 - **exec 回调**：封装 `%exec-opts`，runner 对非 bash 快工具可取 opts
   后自行调执行器（`%execute-ready-entry` 或直接 apply opts）。
-- **未注入或非过程**：走 `%run-entries-inline` 顺序回退（父进程内
+- **未注入或非过程**：走 `run-entries-inline` 顺序回退（父进程内
   逐个执行 + abort 预检），行为与第一阶段完全等价，供不依赖 code 域
   的 agent 单元测试使用。
 

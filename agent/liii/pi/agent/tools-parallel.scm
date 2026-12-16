@@ -19,13 +19,13 @@
     (define (pi-run-entries-parallel entries emit timeout opt-config)
       (let ((runner (pi-cfg-ref opt-config 'parallel-runner)))
         (if (procedure? runner)
-          (%run-with-runner runner entries emit timeout opt-config)
-          (%run-entries-inline entries emit timeout opt-config)
+          (run-with-runner runner entries emit timeout opt-config)
+          (run-entries-inline entries emit timeout opt-config)
         ) ;if
       ) ;let
     ) ;define
 
-    (define (%run-with-runner runner entries emit timeout opt-config)
+    (define (run-with-runner runner entries emit timeout opt-config)
       (let* ((ready
                (filter (lambda (entry) (eq? (%entry-ref entry 'state) 'ready)) entries)
              ) ;ready
@@ -40,7 +40,7 @@
                    ) ;%exec-opts
                  ) ;lambda
                  emit
-                 (lambda (entry outcome) (pi-settle-ready-outcome entry outcome emit opt-config))
+                 (lambda (entry outcome) (%settle-ready-outcome entry outcome emit opt-config))
                  timeout
                ) ;runner
              ) ;results
@@ -58,19 +58,19 @@
       ) ;let*
     ) ;define
 
-    (define (%run-entries-inline entries emit timeout opt-config)
+    (define (run-entries-inline entries emit timeout opt-config)
       (map
         (lambda (entry)
           (cond
            ((not (eq? (%entry-ref entry 'state) 'ready)) (%entry-ref entry 'settled))
            ((pi-aborted?)
-            (pi-settle-ready-outcome entry (%aborted-outcome entry) emit opt-config)
+            (%settle-ready-outcome entry (%aborted-outcome entry) emit opt-config)
            ) ;
-           (else (pi-settle-ready-outcome entry
+           (else (%settle-ready-outcome entry
                    (%execute-ready-entry entry emit timeout opt-config)
                    emit
                    opt-config
-                 ) ;pi-settle-ready-outcome
+                 ) ;%settle-ready-outcome
            ) ;else
           ) ;cond
         ) ;lambda

@@ -1,11 +1,11 @@
-;; pi-settle-ready-outcome
+;; %settle-ready-outcome
 ;; ready 条目的落定段：发 tool_execution_end（UI）与扩展 tool_result /
 ;; tool_execution_end 桥，不发 toolResult 消息（提交由分发层统一触发）。
 ;; 与 %settle-entry 的 ready 分支等价，供并行 runner 的 settle 回调复用。
 ;;
 ;; 语法
 ;; ----
-;; (pi-settle-ready-outcome entry outcome emit opt-config)
+;; (%settle-ready-outcome entry outcome emit opt-config)
 ;;
 ;; 参数
 ;; ----
@@ -52,7 +52,7 @@
 (let* ((rec (make-recorder))
        (entry (make-ready "c1" "toolA"))
        (outcome (cons (pi-tool-result "hello" #f) 42))
-       (settled (pi-settle-ready-outcome entry outcome (car rec) '()))
+       (settled (%settle-ready-outcome entry outcome (car rec) '()))
       ) ;
   (check (pi-tool-result-message-tool-call-id (car settled)) => "c1")
   (check (pi-tool-result-message-tool-name (car settled)) => "toolA")
@@ -82,7 +82,7 @@
        (cfg (list (cons 'emit-extension-event (car ext-rec))))
        (entry (make-ready "c2" "toolB"))
        (outcome (cons (pi-tool-result "bad" #t) 0))
-       (settled (pi-settle-ready-outcome entry outcome (car ui-rec) cfg))
+       (settled (%settle-ready-outcome entry outcome (car ui-rec) cfg))
       ) ;
   (check (pi-tool-result-message-is-error (car settled)) => #t)
   (check (map car ((cdr ext-rec))) => '(tool_result tool_execution_end))
@@ -95,7 +95,7 @@
        (entry (make-ready "c3" "toolC"))
        (outcome (cons (pi-tool-result "same" #f) 7))
        (via-entry (%settle-entry entry outcome (car rec-a) '()))
-       (via-ready (pi-settle-ready-outcome entry outcome (car rec-b) '()))
+       (via-ready (%settle-ready-outcome entry outcome (car rec-b) '()))
       ) ;
   (check (pi-tool-result-message-tool-call-id (car via-entry))
     =>
