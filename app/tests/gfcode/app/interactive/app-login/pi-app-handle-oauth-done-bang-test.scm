@@ -89,7 +89,7 @@
   ) ;check-true
   ;; reload_models 任务已入队
   (let ((job (chan-recv! (pi-app-jobs-chan app) 1000 'none)))
-    (check (and (pair? job) (car job)) => 'catalog_sync)
+    (check (and (pair? job) (car job)) => 'login_catalog_sync)
     (check (cadddr job) => 'oauth)
   ) ;let
   (if saved-env (putenv "GF_CONFIG_DIR" saved-env) (unsetenv "GF_CONFIG_DIR"))

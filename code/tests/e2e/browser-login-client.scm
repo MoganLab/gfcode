@@ -92,13 +92,29 @@
       ) ;
       ((equal? action "tui")
        (let ((app (make-pi-app
-                    :terminal (make-virtual-terminal :width 90 :height 24)
-                    :handler  (lambda args #t)
-                    :provider "gfcode-go-cn"
-                    :model    "unchanged"
+                    :terminal     (make-virtual-terminal :width 90 :height 24)
+                    :handler      (lambda args #t)
+                    :bash-handler (lambda args #t)
+                    :provider     "gfcode-go-cn"
+                    :model        "unchanged"
                   ) ;make-pi-app
              ) ;app
             ) ;
+         (define (handle! kind)
+           (let ((job (chan-try-recv! (pi-app-jobs-chan app) #f)))
+             (unless (and (pair? job) (eq? (car job) kind))
+               (error "missing login job" kind)
+             ) ;unless
+             (pi-worker-handle-job job
+               (parse-pi-args '())
+               (list (cons 'config-dir (getenv "GF_CONFIG_DIR")))
+               (vector #f)
+               (pi-app-event-chan app)
+               #f
+             ) ;pi-worker-handle-job
+             (pi-app-poll-events! app)
+           ) ;let
+         ) ;define
          (pi-app-submit-login! app "/login")
          (unless
            (string-contains? (string-join (component-render (pi-app-active-selector app) 90) "\n")
@@ -107,6 +123,7 @@
            (error "missing CLI credential")
          ) ;unless
          (component-handle-input (pi-app-active-selector app) 'enter)
+         (handle! 'catalog_probe)
          (component-handle-input (pi-app-active-selector app) 'enter)
          (let loop
            ((n 0))
@@ -119,8 +136,11 @@
          (when (pi-app-active-selector app)
            (error "worker timeout")
          ) ;when
-         (unless (equal? (pi-app-model app) "unchanged")
-           (error "model changed")
+         (handle! 'reload_models)
+         (unless (and (equal? (pi-app-provider app) "gfcode-go-cn")
+                   (equal? (pi-app-model app) "fixture/id")
+                 ) ;and
+           (error "browser login did not select the synced model")
          ) ;unless
        ) ;let
       ) ;

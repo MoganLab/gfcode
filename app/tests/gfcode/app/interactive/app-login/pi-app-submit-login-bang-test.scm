@@ -166,12 +166,18 @@
     ;; reload_models 任务已投递到 jobs-chan，载荷为 config-dir（gf-get-config-dir 返回 tmp）
     (let ((job (chan-try-recv! jobs #f)))
       (check-true (pair? job))
-      (check (car job) => 'catalog_sync)
+      (check (car job) => 'login_catalog_sync)
       (check (cadddr job) => 'api-key)
       ;; 载荷为指向 tmp 的路径字符串（macOS 下 /var 为 /private/var 符号链接，
       ;; gf-get-config-dir 会展开，故仅校验为字符串且末尾目录名与 tmp 一致）
       (check-true (string? (cadr job)))
       (check (path-last-name (cadr job)) => (path-last-name tmp))
+    ) ;let
+    ;; 内置模型无需同步目录，重载时仍需携带登录来源。
+    (pi-app-submit-login! app "/login google test-key")
+    (let ((job (chan-try-recv! jobs #f)))
+      (check (car job) => 'reload_models)
+      (check (cddr job) => '("google" login))
     ) ;let
   ) ;let*
   ;; 还原环境变量

@@ -295,7 +295,11 @@
                   ) ;
         (%pi-app-models-set! app models)
         (%pi-app-default-model-set! app default-model)
-        (pi-app-refresh-thinking! app models (and (> (length ev) 2) (caddr ev)))
+        (pi-app-refresh-thinking! app
+          models
+          (and (> (length ev) 2) (caddr ev))
+          (and (> (length ev) 3) (eq? (cadddr ev) 'login))
+        ) ;pi-app-refresh-thinking!
         (pi-app-render! app)
       ) ;let-values
     ) ;define
@@ -388,8 +392,7 @@
              (pi-app-remove-pending-message! app (cadr ev))
              (pi-app-add-user-message! app (cadr ev))
             ) ;
-            ;; worker reload_models 成功后回灌主 app：按新白名单重建
-            ;; pi-app-models/default-model 并重渲，使 /model 即时可见新登录 provider
+            ;; 重载目录后更新可选模型，登录时同步当前会话的选择。
             ((models_updated) (%pi-app-handle-models-updated! app ev))
             (else #t)
       ) ;case

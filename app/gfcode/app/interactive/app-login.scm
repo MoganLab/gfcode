@@ -105,14 +105,14 @@
                 (lambda ()
                   (chan-send! (pi-app-jobs-chan app)
                     (if (eq? (%catalog-kind provider cfg-dir) 'api-key)
-                      (list 'catalog_sync
+                      (list 'login_catalog_sync
                         (path->string (path cfg-dir))
                         provider
                         'api-key
                         (uuid4)
                         (%catalog-key-stamp provider key)
                       ) ;list
-                      (list 'reload_models (path->string (path cfg-dir)))
+                      (list 'reload_models (path->string (path cfg-dir)) provider 'login)
                     ) ;if
                     1000
                   ) ;chan-send!
@@ -332,7 +332,7 @@
                   (catch #t
                     (lambda ()
                       (chan-send! (pi-app-jobs-chan app)
-                        (list 'catalog_sync
+                        (list 'login_catalog_sync
                           (path->string (path cfg-dir))
                           provider
                           'oauth
