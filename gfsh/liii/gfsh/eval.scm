@@ -181,60 +181,84 @@
       ) ;unless
       (let ((op (car stem)) (args (cdr stem)))
         (let ((code
-                (case op
-                 ((noop) 0)
-                 ((sh-seq sh-group) (eval-seq args opts))
-                 ((sh-and) (eval-and args opts))
-                 ((sh-or) (eval-or args opts))
-                 ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))
-                 ((sh-if)
-                  (if (= (sh-stem-eval-with-opts (car args) opts) 0)
-                    (sh-stem-eval-with-opts (cadr args) opts)
-                    (sh-stem-eval-with-opts (caddr args) opts)
-                  ) ;if
-                 ) ;
-                 ;; 赋值值先展开（issue #242：FOO=$BAR 存 sh-ref 节点，
-                 ;; FOO=\$x 存字面字符串，统一经 sh-expand-arg 展开）。
-                 ((sh-set)
-                  (sh-var-set! (car args)
-                    (sh-expand-arg (cadr args) (lambda (c) (eval-cmd-for-output c sh-stem-eval)))
-                  ) ;sh-var-set!
-                  0
-                 ) ;
-                 ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
-                 ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
-                 ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
-                 ((sh-while)
-                  (error 'value-error
-                    "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
-                  ) ;error
-                 ) ;
-                 ;; case 解析阶段已产出 sh-case 节点（避免 guard 整条拦截），
-                 ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
-                 ((sh-case)
-                  (error 'value-error
-                    "gfsh: 'case' syntax is not supported, please use 'if' syntax"
-                  ) ;error
-                 ) ;
-                 ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
-                 ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
-                 ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
-                 ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
-                 ((sh-pipe) (eval-pipe-node stem opts sh-stem-eval))
-                 ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
-                 ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
-                 ((gfsh) (eval-subshell args opts))
-                 ;; gf 始终作为普通外部命令派生，不再有特殊形式语义。
-                 ((gf) (eval-simple-command 'gf args opts sh-stem-eval))
-                 ((env) (eval-env-command args opts sh-stem-eval))
-                 (else (eval-simple-command op args opts sh-stem-eval))
-                ) ;case
+                ;; 命令头是展开节点（~/bin/tool 的 (sh-concat (sh-tilde) ...)、
+                ;; $CMD 的 (sh-ref ...) 等）：case 的 list key 会按成员语义
+                ;; 误匹配，先按 pair 分流。波浪号头展开后按外部命令派生
+                ;; （与 bash 一致：带路径的词不走内建/PATH 查找）。
+                (if (pair? op)
+                  (eval-expanded-head op args opts)
+                  (case op
+                   ((noop) 0)
+                   ((sh-seq sh-group) (eval-seq args opts))
+                   ((sh-and) (eval-and args opts))
+                   ((sh-or) (eval-or args opts))
+                   ((sh-not) (if (= (sh-stem-eval-with-opts (car args) opts) 0) 1 0))
+                   ((sh-if)
+                    (if (= (sh-stem-eval-with-opts (car args) opts) 0)
+                      (sh-stem-eval-with-opts (cadr args) opts)
+                      (sh-stem-eval-with-opts (caddr args) opts)
+                    ) ;if
+                   ) ;
+                   ;; 赋值值先展开（issue #242：FOO=$BAR 存 sh-ref 节点，
+                   ;; FOO=\$x 存字面字符串，统一经 sh-expand-arg 展开）。
+                   ((sh-set)
+                    (sh-var-set! (car args)
+                      (sh-expand-arg (cadr args) (lambda (c) (eval-cmd-for-output c sh-stem-eval)))
+                    ) ;sh-var-set!
+                    0
+                   ) ;
+                   ((sh-for) (eval-for-loop (car args) (cdadr args) (caddr args) opts))
+                   ;; while 循环解析阶段已产出 sh-while 节点（避免 guard 整条拦截），
+                   ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
+                   ((sh-while)
+                    (error 'value-error
+                      "gfsh: 'while' loop is not supported, please use 'for' loop syntax"
+                    ) ;error
+                   ) ;
+                   ;; case 解析阶段已产出 sh-case 节点（避免 guard 整条拦截），
+                   ;; 但执行层不支持：在此明确告知用户，而非静默跳过或崩溃。
+                   ((sh-case)
+                    (error 'value-error
+                      "gfsh: 'case' syntax is not supported, please use 'if' syntax"
+                    ) ;error
+                   ) ;
+                   ((sh-bg) (eval-bg (car args) opts sh-stem-eval))
+                   ((sh-out sh-append sh-err sh-in) (eval-redirect op args opts))
+                   ;; 外层重定向按 bash 作用于整条管道，先剥掉再交给 eval-pipe；
+                   ;; :stdout 仍由 opts 携带（只决定末级输出去向）。
+                   ((sh-pipe) (eval-pipe-node stem opts sh-stem-eval))
+                   ;; gfsh：bash 子shell ( ... ) 的内部标记，在本进程求值并隔离 cwd；
+                   ;; 脚本文件执行统一由外部 gf sh 子命令（run-gfsh-cli）负责。
+                   ((gfsh) (eval-subshell args opts))
+                   ;; gf 始终作为普通外部命令派生，不再有特殊形式语义。
+                   ((gf) (eval-simple-command 'gf args opts sh-stem-eval))
+                   ((env) (eval-env-command args opts sh-stem-eval))
+                   (else (eval-simple-command op args opts sh-stem-eval))
+                  ) ;case
+                ) ;if
               ) ;code
              ) ;
           (sh-set-last-status! code)
           code
         ) ;let
       ) ;let
+    ) ;define
+
+    ;; 展开节点命令头：~/bin/tool 取 sh-expand-arg 展开（tilde → home）；
+    ;; $CMD / $(...) 等其余动态头无法静态得知命令身份，明确报不支持，
+    ;; 而非把模板占位符直接抛给用户（symbol->string 的 type-error）。
+    (define (eval-expanded-head op args opts)
+      (if (sh-tilde-head? op)
+        (eval-external-command
+          (cons (sh-expand-command-head op (lambda (c) (eval-cmd-for-output c sh-stem-eval)))
+            (expand-arg-list args sh-stem-eval)
+          ) ;cons
+          opts
+        ) ;eval-external-command
+        (error 'value-error
+          "gfsh: 动态命令名不支持（$VAR/$(...) 作为命令），请直接写出命令名或路径"
+        ) ;error
+      ) ;if
     ) ;define
 
     (define (sh-stem-eval stem)

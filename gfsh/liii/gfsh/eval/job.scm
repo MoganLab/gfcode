@@ -26,6 +26,7 @@
     (scheme write)
     (srfi srfi-1)
     (liii subprocess)
+    (liii gfsh state)
     (liii gfsh resolve)
     (liii gfsh builtin rm)
     (liii gfsh eval expand)
@@ -59,6 +60,12 @@
                ) ;
                ((and (pair? cmd) (symbol? (car cmd)) (not (sh-special-form? (car cmd))))
                 (cons (sh-resolve-command-head (symbol->string (car cmd)))
+                  (expand-arg-list (cdr cmd) ev)
+                ) ;cons
+               ) ;
+               ;; ~/bin/tool 等波浪号命令头：展开后按外部命令异步派生。
+               ((and (pair? cmd) (sh-tilde-head? (car cmd)))
+                (cons (sh-expand-command-head (car cmd) (lambda (c) (eval-cmd-for-output c ev)))
                   (expand-arg-list (cdr cmd) ev)
                 ) ;cons
                ) ;

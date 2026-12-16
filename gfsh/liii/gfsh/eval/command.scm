@@ -52,7 +52,7 @@
     (liii gfsh redirect-scope)
   ) ;import
   (export command-standard-path-executable eval-command-query
-    eval-simple-command eval-env-command
+    eval-simple-command eval-env-command eval-external-command
   ) ;export
   (begin
 
