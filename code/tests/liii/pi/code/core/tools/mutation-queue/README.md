@@ -30,8 +30,9 @@ queue ── entries: ((key . tokens) ...)
 
 - **queue**：`pi-make-file-mutation-queue` 创建，每批次一个，无全局状态；
   批次结束丢弃对象即整体清理，批次间天然隔离。
-- **token**：record，含 `queue` 与 `key` 两个字段，实例天然 `eq?` 唯一。
-  token 反向持有队列引用，因此 `ready?` / `release!` 只需 token 单参数。
+- **token**：纯身份对象（opaque identity），record 仅含 `queue` 与 `key`
+  两字段，实例天然 `eq?` 唯一。token 反向持有队列引用（共享指针，非
+  拷贝），因此 `ready?` / `release!` 只需 token 单参数。详见下节。
 - **key**：`pi-file-mutation-key` 生成的归一化路径字符串，**只含路径，
   不含工具名**。互斥粒度是文件：同批次的 write foo.txt 与 edit foo.txt
   必须得到同一个 key 才能排进同一条队列（若掺入工具名会各排各队、
@@ -40,6 +41,36 @@ queue ── entries: ((key . tokens) ...)
   `pi-resolve-path` 纯字符串解析（与 write/edit 实际落盘的路径判定同一
   实现），不触碰文件系统，目标文件可以不存在（write 新建场景）；折叠
   `.`/`..`、展开 `~`；Windows 统一 `/` 分隔符并转小写。
+
+### token 只是身份，语义解释在调用方
+
+token 不携带工具名、参数、内容，也没有序号/时间戳；顺序由链表位置
+隐式表达，`key` 字段只是「去哪个队伍问队首」的路由信息。整个协议对
+token 只有三件事：`acquire!` 发身份（排队尾）、`ready?` 问是否队首
+（唯一查询，`eq?` 判定）、`release!` 注销身份（退场）。队列本质上是一个
+**按 key 分组的身份排序器**，不理解任何业务含义。
+
+「是哪个工具、做什么事」由 runner 的 slot 层维护：slot 同时持有工具
+调用条目（entry）与 token（job），一一对应：
+
+```
+slot-1: entry=(write foo "A"), job=tok1
+slot-2: entry=(edit  foo A→B), job=tok2
+                    │
+                    ▼ 队列只看到
+        "foo.txt" . (tok1 tok2)
+```
+
+runner 遍历自己的 slots，拿 slot 里的 token 问 `ready?`，就绪则执行同
+slot 里的 entry——**token 是号码牌，slot 是拿着号码牌的人**；队列只管
+叫号，认人是 runner 的事。这层分离使库保持纯粹（单测用任意字符串假
+key 即可全覆盖，不需构造工具调用），排序只依赖登记顺序，由 runner
+按源顺序准备保证。
+
+另注意两层容量关系：每个 key 在关联表中**始终只有 1 个 entry**
+（`%set-queue-tokens!` 先滤旧 entry 再挂新 entry，key 无重复）；但 entry
+里的 token 链表长度在准备阶段一次性登记后可 ≥ 2（同文件多个
+write/edit 同时在队），随逐个 release 缩短，缩到空时 entry 移除。
 
 ### 协议与性质
 
