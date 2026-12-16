@@ -117,4 +117,35 @@
   (pi-abort-reset!)
 ) ;let*
 
+;; 回归：单次 poll 的读取配额（16×64KiB）不得丢失超出配额的输出。
+;; seq 生成 200000 行 8 字符行（约 1.8MB，远超每轮 1MiB 配额）；
+;; 修复前若子进程在首次 poll 前退出，退出后排空被 16 块配额截断，
+;; 尾窗停在约 1MiB 处丢失末行；修复后 EOF 不消耗预算且退出后
+;; 不限预算排空，尾窗必含最后一行、总行数为完整 200000。
+(let ((job (pi-async-bash-start '(("command" . "seq 1 200000")) 30 (getcwd) #f)))
+  (let loop
+    ((i 0))
+    (let ((result (pi-async-bash-poll job #f)))
+      (if (eq? result 'running)
+        (begin
+          (sleep 0.01)
+          (if (< i 3000)
+            (loop (+ i 1))
+            (check-true '(job-settled-within-30s . #f))
+          ) ;if
+        ) ;begin
+        (begin
+          (check (car result) => 'done)
+          (check (caddr result) => #f)
+          ;; 尾窗必须包含最后一行，而非停在退出前读到的 1MiB 处
+          (check-true (string-contains? (cadddr result) "200000\n"))
+          ;; 截断提示的总行数来自完整输出，不是被截断的配额量
+          (check-true (string-contains? (cadr result) "of 200000"))
+        ) ;begin
+      ) ;if
+    ) ;let
+  ) ;let
+  (pi-async-bash-close! job)
+) ;let
+
 (check-report)

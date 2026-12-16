@@ -20,6 +20,9 @@
     ;; 每轮最多读取 16 * 64KiB，持续输出也必须返回外层检查退出、abort 和超时。
     (define %OUTPUT-CHUNKS-PER-POLL 16)
 
+    ;; 读空哨兵：用唯一对象区分「未传预算」与「显式传 #f（不限预算）」。
+    (define %default-budget (list 'default))
+
     (define %OUTPUT-TAIL-CHARS (* 100 1024))
 
     (define-record-type <async-bash>
@@ -141,20 +144,24 @@
       ) ;let*
     ) ;define
 
-    (define (%read-output! job on-update)
-      (let ((proc (pi-async-bash-proc job)))
+    ;; budget 为每轮最多读取的真实数据块数；#f 表示不限，读到 EOF 为止。
+    ;; EOF 不消耗预算，避免空轮询烧光配额后丢弃管道内剩余数据。
+    (define (%read-output! job on-update . budget-arg)
+      (let ((budget (if (null? budget-arg) %OUTPUT-CHUNKS-PER-POLL (car budget-arg)))
+            (proc (pi-async-bash-proc job))
+           ) ;
         (let loop
-          ((remaining %OUTPUT-CHUNKS-PER-POLL))
-          (when (> remaining 0)
+          ((remaining budget))
+          (when (or (not remaining) (> remaining 0))
             (let ((event (process-poll-io proc 0)))
               (when (memq event '(stdout both))
                 (let ((chunk (process-read proc)))
                   (when (string? chunk)
                     (%append-output! job chunk)
                     (%send-update job on-update)
+                    (loop (and remaining (- remaining 1)))
                   ) ;when
                 ) ;let
-                (loop (- remaining 1))
               ) ;when
             ) ;let
           ) ;when
@@ -169,8 +176,10 @@
         (cond ((number? code)
                ;; 进程已退出：优先以真实退出码落定，避免被在此之后
                ;; 到达的 abort 信号或已过期的 deadline 误判为中止/超时。
-               ;; 退出后管道中仍可能有未取走的数据。
-               (%read-output! job on-update)
+               ;; 退出后管道中仍可能有未取走的数据：不限预算排空到
+               ;; EOF（read 非阻塞，管道读尽即停），保证快速退出的
+               ;; 大量输出不被 16 块配额截断丢弃。
+               (%read-output! job on-update #f)
                (%make-outcome job code on-update)
               ) ;
               ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
