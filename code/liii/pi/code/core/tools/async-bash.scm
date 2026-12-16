@@ -159,15 +159,17 @@
     (define (pi-async-bash-poll job on-update)
       (%read-output! job on-update)
       (let ((code (process-poll (pi-async-bash-proc job))))
-        (cond ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
-              ((>= (current-jiffy) (async-bash-deadline job))
-               (%kill! job)
-               (%make-outcome job -1 on-update)
-              ) ;
-              ((number? code)
+        (cond ((number? code)
+               ;; 进程已退出：优先以真实退出码落定，避免被在此之后
+               ;; 到达的 abort 信号或已过期的 deadline 误判为中止/超时。
                ;; 退出后管道中仍可能有未取走的数据。
                (%read-output! job on-update)
                (%make-outcome job code on-update)
+              ) ;
+              ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
+              ((>= (current-jiffy) (async-bash-deadline job))
+               (%kill! job)
+               (%make-outcome job -1 on-update)
               ) ;
               (else 'running)
         ) ;cond
