@@ -23,6 +23,9 @@
     ;; 每轮最多读取 16 * 64KiB，持续输出也必须返回外层检查退出、abort 和超时。
     (define %OUTPUT-CHUNKS-PER-POLL 16)
 
+    ;; 清理辅助命令不得卡住 abort/超时路径；失败后仍由 process-kill-tree 兜底。
+    (define %CLEANUP-COMMAND-TIMEOUT 1)
+
     (define-record-type <async-bash>
       (%make-async-bash proc cwd timeout gfsh? deadline text last-update
         last-update-ms
@@ -115,8 +118,17 @@
 
     (define (%stop-posix-tree! pid)
       (let ((id (number->string pid)))
-        (run (list "/bin/kill" "-STOP" id) :stderr 'discard)
-        (let ((children (run-either (list "/usr/bin/pgrep" "-P" id) :stdout 'capture)))
+        (run (list "/bin/kill" "-STOP" id)
+          :stderr  'discard
+          :timeout %CLEANUP-COMMAND-TIMEOUT
+        ) ;run
+        (let ((children (run-either (list "/usr/bin/pgrep" "-P" id)
+                          :stdout  'capture
+                          :timeout %CLEANUP-COMMAND-TIMEOUT
+                        ) ;run-either
+              ) ;children
+             ) ;
+
           (when (either-right? children)
             (for-each
               (lambda (raw)
@@ -130,7 +142,10 @@
             ) ;for-each
           ) ;when
         ) ;let
-        (run (list "/bin/kill" "-KILL" id) :stderr 'discard)
+        (run (list "/bin/kill" "-KILL" id)
+          :stderr  'discard
+          :timeout %CLEANUP-COMMAND-TIMEOUT
+        ) ;run
       ) ;let
     ) ;define
 
