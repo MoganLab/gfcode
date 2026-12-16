@@ -108,6 +108,38 @@
   (check (pi-model-metadata-matched? m) => #f)
 ) ;let
 
+;; minimax-cn：登录同步目录只有 id/display_name，规格缺失时用供应商兜底。
+;; max_tokens 兜底必须等于服务端上限 262144，否则 HTTP 400 invalid params
+;; ... does not support max tokens > 262144 (2013)。
+(let ((m (pi-resolve-model-metadata "minimax-cn" "MiniMax-M4" '())))
+  (check (pi-model-metadata-base-url m) => "https://api.minimaxi.com/anthropic")
+  (check (pi-model-metadata-context-window m) => 1000000)
+  (check (pi-model-metadata-max-tokens m) => 262144)
+  (check (pi-model-metadata-matched? m) => #f)
+) ;let
+
+;; minimax-cn：已同步但只有身份字段的模型文件同样落到兜底规格
+(let* ((store
+         '(("minimax-cn"
+            ("models" (("id" . "MiniMax-M4") ("name" . "MiniMax-M4")))))
+       ) ;store
+       (m (pi-resolve-model-metadata "minimax-cn" "MiniMax-M4" store))
+      ) ;
+  (check (pi-model-metadata-max-tokens m) => 262144)
+  (check (pi-model-metadata-context-window m) => 1000000)
+  (check (pi-model-metadata-matched? m) => #t)
+) ;let*
+
+;; minimax-cn：本地模型文件显式规格优先于供应商兜底
+(let* ((store
+         '(("minimax-cn"
+            ("models" (("id" . "MiniMax-M2.7") ("maxTokens" . 131072)))))
+       ) ;store
+       (m (pi-resolve-model-metadata "minimax-cn" "MiniMax-M2.7" store))
+      ) ;
+  (check (pi-model-metadata-max-tokens m) => 131072)
+) ;let*
+
 ;; 两种 DeepSeek 协议共用 provider；Anthropic 专用的环境变量不能污染 Flash。
 (let* ((store
          '(("deepseek"

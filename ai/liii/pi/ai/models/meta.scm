@@ -171,7 +171,11 @@
                            (is-ant? 64000)
                            (is-kimi? 8192)
                            (is-ds? 8192)
-                           (is-mm? 512000)
+                           ;; MiniMax 全系 max_tokens 上限 262144：同步目录只返回
+                           ;; id/display_name，规格缺失时兜底值不能超过服务端上限，
+                           ;; 否则 HTTP 400 invalid params ... does not support
+                           ;; max tokens > 262144 (2013)。
+                           (is-mm? 262144)
                            (is-zai? 131072)
                            (is-opencode? 131072)
                            (is-qwen? 131072)
