@@ -17,6 +17,7 @@
 
 (import (scheme base)
   (scheme time)
+  (liii time)
   (liii check)
   (liii os)
   (liii string)
