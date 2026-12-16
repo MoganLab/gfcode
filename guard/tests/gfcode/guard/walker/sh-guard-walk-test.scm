@@ -14,7 +14,9 @@
 ;; ----
 ;; list?
 ;; 每项为 command、args、dynamic-command?、dynamic-args? 关联列表。
-;; 动态命令名、非法节点和非法动态词抛 sh-guard-analysis-error。
+;; 命令头为 ~ 或 ~/path 时取词面路径（~ 原样保留）作为 command，
+;; 策略仍按 basename 匹配。其余动态命令名（$VAR、$(...)）、
+;; 非法节点和非法动态词抛 sh-guard-analysis-error。
 
 (import (scheme base) (liii check) (liii gfsh parser) (gfcode guard walker))
 (check-set-mode! 'report-failed)
@@ -111,6 +113,29 @@
   =>
   #t
 ) ;check
+;; 命令头波浪号展开：~/bin/tool 取词面路径作为命令名（~ 保留），
+;; 不再对整条命令 fail-closed；策略按 basename 匹配仍精确生效。
+(let ((calls (sh-guard-walk (bash->sh-stem "~/git/goldfish/bin/gf --version"))))
+  (check (length calls) => 1)
+  (check (field (car calls) 'command) => "~/git/goldfish/bin/gf")
+  (check (field (car calls) 'args) => '("--version"))
+  (check (field (car calls) 'dynamic-args?) => #f)
+) ;let
+(check (field (car (sh-guard-walk (bash->sh-stem "~"))) 'command) => "~")
+;; 参数位的 ~/path 仍是动态词（与 $VAR 同类展开语义）
+(check (field (car (sh-guard-walk (bash->sh-stem "echo ~/x"))) 'dynamic-args?)
+  =>
+  #t
+) ;check
+;; 混合动态头（~/$VAR/tool）无法静态得知命令身份，仍拒绝分析
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk '((sh-concat (sh-tilde) "/" (sh-ref "BIN") "/tool")))
+) ;check-catch
+;; 非波浪号的动态拼接头（$VAR/tool）同样拒绝
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk '((sh-concat (sh-ref "BIN") "/tool")))
+) ;check-catch
+
 (check-catch 'sh-guard-analysis-error (sh-guard-walk '(sh-cmd (echo))))
 (check-catch 'sh-guard-analysis-error
   (sh-guard-walk '((sh-ref "CMD") "status"))
