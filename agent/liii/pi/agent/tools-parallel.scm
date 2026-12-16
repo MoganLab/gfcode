@@ -13,10 +13,10 @@
     (liii pi ai config runtime)
     (liii pi agent tools-exec)
   ) ;import
-  (export %run-entries-parallel)
+  (export pi-run-entries-parallel)
   (begin
 
-    (define (%run-entries-parallel entries emit timeout opt-config)
+    (define (pi-run-entries-parallel entries emit timeout opt-config)
       (let ((runner (pi-cfg-ref opt-config 'parallel-runner)))
         (if (procedure? runner)
           (%run-with-runner runner entries emit timeout opt-config)
@@ -40,7 +40,7 @@
                    ) ;%exec-opts
                  ) ;lambda
                  emit
-                 (lambda (entry outcome) (%settle-ready-outcome entry outcome emit opt-config))
+                 (lambda (entry outcome) (pi-settle-ready-outcome entry outcome emit opt-config))
                  timeout
                ) ;runner
              ) ;results
@@ -64,13 +64,13 @@
           (cond
            ((not (eq? (%entry-ref entry 'state) 'ready)) (%entry-ref entry 'settled))
            ((pi-aborted?)
-            (%settle-ready-outcome entry (%aborted-outcome entry) emit opt-config)
+            (pi-settle-ready-outcome entry (%aborted-outcome entry) emit opt-config)
            ) ;
-           (else (%settle-ready-outcome entry
+           (else (pi-settle-ready-outcome entry
                    (%execute-ready-entry entry emit timeout opt-config)
                    emit
                    opt-config
-                 ) ;%settle-ready-outcome
+                 ) ;pi-settle-ready-outcome
            ) ;else
           ) ;cond
         ) ;lambda

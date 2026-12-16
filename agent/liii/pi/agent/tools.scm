@@ -244,7 +244,7 @@
     ;; end 事件按完成顺序即时发出，toolResult 消息整批落定后按源顺序提交
     (define (%run-batch-parallel tool-calls emit timeout opt-config)
       (let* ((entries (%preflight-batch tool-calls emit opt-config))
-             (settled (%run-entries-parallel entries emit timeout opt-config))
+             (settled (pi-run-entries-parallel entries emit timeout opt-config))
              (batch-term?
                (and (any (lambda (s) (cdr s)) settled) #t)
              ) ;batch-term?

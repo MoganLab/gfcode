@@ -1,11 +1,11 @@
-;; %settle-ready-outcome
+;; pi-settle-ready-outcome
 ;; ready 条目的落定段：发 tool_execution_end（UI）与扩展 tool_result /
 ;; tool_execution_end 桥，不发 toolResult 消息（提交由分发层统一触发）。
 ;; 与 %settle-entry 的 ready 分支等价，供并行 runner 的 settle 回调复用。
 ;;
 ;; 语法
 ;; ----
-;; (%settle-ready-outcome entry outcome emit opt-config)
+;; (pi-settle-ready-outcome entry outcome emit opt-config)
 ;;
 ;; 参数
 ;; ----
@@ -30,7 +30,11 @@
 
 (define (make-ready id name)
   (let ((call (list (cons 'id id) (cons 'name name) (cons 'arguments '()))))
-    (list (cons 'call call) (cons 'state 'ready) (cons 'args '()) (cons 'settled #f))
+    (list (cons 'call call)
+      (cons 'state 'ready)
+      (cons 'args '())
+      (cons 'settled #f)
+    ) ;list
   ) ;let
 ) ;define
 
@@ -48,12 +52,13 @@
 (let* ((rec (make-recorder))
        (entry (make-ready "c1" "toolA"))
        (outcome (cons (pi-tool-result "hello" #f) 42))
-       (settled (%settle-ready-outcome entry outcome (car rec) '()))
+       (settled (pi-settle-ready-outcome entry outcome (car rec) '()))
       ) ;
   (check (pi-tool-result-message-tool-call-id (car settled)) => "c1")
   (check (pi-tool-result-message-tool-name (car settled)) => "toolA")
   (check (pi-tool-result-message-is-error (car settled)) => #f)
-  (check (pi-text-block-text (car (pi-tool-result-message-content (car settled))))
+  (check
+    (pi-text-block-text (car (pi-tool-result-message-content (car settled))))
     =>
     "hello"
   ) ;check
@@ -62,7 +67,11 @@
     (check (map car evs) => '(tool_execution_end))
     (check (car (cdr (car evs))) => "c1")
     ;; end 事件末位携带耗时
-    (check (list-ref (car evs) (- (length (car evs)) 1)) => 42)
+    (check
+      (list-ref (car evs) (- (length (car evs)) 1))
+      =>
+      42
+    ) ;check
   ) ;let
 ) ;let*
 
@@ -73,7 +82,7 @@
        (cfg (list (cons 'emit-extension-event (car ext-rec))))
        (entry (make-ready "c2" "toolB"))
        (outcome (cons (pi-tool-result "bad" #t) 0))
-       (settled (%settle-ready-outcome entry outcome (car ui-rec) cfg))
+       (settled (pi-settle-ready-outcome entry outcome (car ui-rec) cfg))
       ) ;
   (check (pi-tool-result-message-is-error (car settled)) => #t)
   (check (map car ((cdr ext-rec))) => '(tool_result tool_execution_end))
@@ -86,7 +95,7 @@
        (entry (make-ready "c3" "toolC"))
        (outcome (cons (pi-tool-result "same" #f) 7))
        (via-entry (%settle-entry entry outcome (car rec-a) '()))
-       (via-ready (%settle-ready-outcome entry outcome (car rec-b) '()))
+       (via-ready (pi-settle-ready-outcome entry outcome (car rec-b) '()))
       ) ;
   (check (pi-tool-result-message-tool-call-id (car via-entry))
     =>
