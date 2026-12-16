@@ -142,9 +142,10 @@
          ;; ~/bin/tool 等波浪号命令头：展开后按外部命令派生（带路径
          ;; 的词不走内建/PATH 查找，与简单命令分派一致）。
          ((and (pair? cmd) (sh-tilde-head? (car cmd)))
-          (cons (cons (sh-expand-command-head (car cmd) (lambda (c) (eval-cmd-for-output c ev)))
-                  (expand-arg-list (cdr cmd) ev)
-                ) ;cons
+          (cons
+            (cons (sh-expand-command-head (car cmd) (lambda (c) (eval-cmd-for-output c ev)))
+              (expand-arg-list (cdr cmd) ev)
+            ) ;cons
             redir-opts
           ) ;cons
          ) ;

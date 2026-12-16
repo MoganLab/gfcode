@@ -24,12 +24,16 @@
 (check-set-mode! 'report-failed)
 
 (define home-var (if (os-windows?) "USERPROFILE" "HOME"))
+
 (define saved-home (getenv home-var))
+
 (define base (if (os-windows?) "C:\\gfsh-head-home" "/home/tester"))
 
 (putenv home-var base)
 
-(let ((expanded (sh-expand-command-head '(sh-concat (sh-tilde) "/bin/gf") (lambda (c) ""))))
+(let ((expanded (sh-expand-command-head '(sh-concat (sh-tilde) "/bin/gf") (lambda (c) ""))
+      ) ;expanded
+     ) ;
   (if (os-windows?)
     (begin
       (check expanded => "C:\\gfsh-head-home\\bin\\gf")

@@ -23,7 +23,11 @@
 (check (sh-tilde-head? '(sh-tilde)) => #t)
 (check (sh-tilde-head? '(sh-concat (sh-tilde) "/bin/gf")) => #t)
 ;; 嵌套 sh-concat 与多段字面串
-(check (sh-tilde-head? '(sh-concat (sh-concat (sh-tilde) "/bin") "/gf")) => #t)
+(check
+  (sh-tilde-head? '(sh-concat (sh-concat (sh-tilde) "/bin") "/gf"))
+  =>
+  #t
+) ;check
 (check (sh-tilde-head? '(sh-concat (sh-tilde) "/a" "/b")) => #t)
 
 ;; 非波浪号头不命中

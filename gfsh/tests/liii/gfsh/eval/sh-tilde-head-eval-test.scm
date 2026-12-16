@@ -31,13 +31,15 @@
 ;; 平台自带的稳定可执行文件：Windows 用 cmd.exe，POSIX 用 /bin/sh。
 ;; 把 home 环境变量指向其所在目录，~/cmd.exe /c exit 0（或 ~/sh -c true）
 ;; 即成为可执行的波浪号头命令，不依赖真实 home 内容。
+
 (define home-var (if (os-windows?) "USERPROFILE" "HOME"))
+
 (define saved-home (getenv home-var))
+
 (define exe-dir (if (os-windows?) "C:\\Windows\\System32" "/bin"))
 ;; Windows 上 /c 与其后命令必须是单个参数（cmd.exe 命令行约定）
-(define tilde-cmd
-  (if (os-windows?) "~/cmd.exe \"/c exit 0\"" "~/sh -c true")
-) ;define
+
+(define tilde-cmd (if (os-windows?) "~/cmd.exe \"/c exit 0\"" "~/sh -c true"))
 
 (putenv home-var exe-dir)
 
@@ -46,8 +48,7 @@
 ;; 管道成员
 (check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " | true"))) => 0)
 ;; 重定向 + 命令链
-(check (sh-stem-eval
-         (bash->sh-stem (string-append tilde-cmd " > tilde-head-out.txt && true"))
+(check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " > tilde-head-out.txt && true"))
        ) ;sh-stem-eval
   =>
   0
@@ -58,7 +59,9 @@
 (check (sh-stem-eval (bash->sh-stem "echo ~/x")) => 0)
 
 ;; 动态命令头：可读 value-error，而非 symbol->string 的模板占位符 type-error
-(check-catch 'value-error (sh-stem-eval (bash->sh-stem "$NO_SUCH_CMD_VAR --version")))
+(check-catch 'value-error
+  (sh-stem-eval (bash->sh-stem "$NO_SUCH_CMD_VAR --version"))
+) ;check-catch
 (check-catch 'value-error (sh-stem-eval (bash->sh-stem "$(echo true)")))
 ;; 混合动态头（~/$VAR/tool）同样拒绝
 (check-catch 'value-error
@@ -67,6 +70,8 @@
 
 ;; 清理：恢复 home 环境变量并删除临时输出
 (if saved-home (putenv home-var saved-home) (unsetenv home-var))
-(when (file-exists? "tilde-head-out.txt") (delete-file "tilde-head-out.txt"))
+(when (file-exists? "tilde-head-out.txt")
+  (delete-file "tilde-head-out.txt")
+) ;when
 
 (check-report)
