@@ -19,8 +19,11 @@
   (scheme file)
   (scheme time)
   (liii check)
+  (liii either)
   (liii os)
   (liii path)
+  (liii subprocess)
+  (liii time)
   (liii uuid)
   (liii pi agent tools)
   (liii pi ai message)
@@ -86,6 +89,59 @@
     (check (path-read-text path) => "XXX YYY")
   ) ;let
   (delete-file path)
+) ;let*
+
+;; settle/扩展事件异常时，dynamic-wind 必须回收已启动 bash。
+(let* ((pid-file (path->string (path-join (path-temp-dir) (uuid4))))
+       (command (string-append "python3 -c \"import os,time,pathlib; pathlib.Path(r'"
+                  pid-file
+                  "').write_text(str(os.getpid())); time.sleep(30)\""
+                ) ;string-append
+       ) ;command
+       (cfg (make-cfg))
+       (runner (cdr (assq 'parallel-runner cfg)))
+       (bash-entry
+         `((call (id . "cleanup")
+             (name . "bash")
+             (arguments (("command" . ,command))))
+           (state . ready)
+           (args ("command" . ,command))
+           (settled . #f))
+       ) ;bash-entry
+       (caught #f)
+      ) ;
+  (catch #t
+    (lambda ()
+      (runner (list bash-entry)
+        #f
+        #f
+        (lambda (entry outcome) (error 'test-settle-error "intentional"))
+        20
+      ) ;runner
+    ) ;lambda
+    (lambda (tag . info) (set! caught tag))
+  ) ;catch
+  (check caught => 'test-settle-error)
+  ;; 进程派生与首轮调度之间允许一小段启动延迟。
+  (let wait-ready
+    ((remaining 100))
+    (when (and (not (file-exists? pid-file)) (> remaining 0))
+      (sleep 0.01)
+      (wait-ready (- remaining 1))
+    ) ;when
+  ) ;let
+  (let ((pid (call-with-input-file pid-file (lambda (port) (read port)))))
+    (check-true (number? pid))
+    (when (number? pid)
+      (unless (os-windows?)
+        (check-true
+          (either-left? (run-either (list "/bin/kill" "-0" (number->string pid)) :stderr 'capture)
+          ) ;either-left?
+        ) ;check-true
+      ) ;unless
+    ) ;when
+  ) ;let
+  (delete-file pid-file)
 ) ;let*
 
 (let ((hooked

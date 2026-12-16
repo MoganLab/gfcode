@@ -45,22 +45,32 @@
 
     (define (%make-outcome job code on-update)
       (let ((clean (pi-bash-clean-output (async-bash-text job))))
-        (when (not (string=? (async-bash-text job) (async-bash-last-update job)))
-          (when (procedure? on-update)
-            (on-update clean)
+        ;; 较早的行可能已从尾窗丢弃，截断提示采用流式累计的总行数。
+        (let ((total-lines (async-bash-total-lines job)))
+          (when
+            (and (> (string-length (async-bash-text job)) 0)
+              (not (string-ends? (async-bash-text job) "\n"))
+            ) ;and
+            (set! total-lines (+ total-lines 1))
           ) ;when
-          (%set-async-bash-last-update! job (async-bash-text job))
-        ) ;when
-        (let-values (((text error?)
-                      (pi-bash-format-result clean
-                        code
-                        (async-bash-timeout job)
-                        (async-bash-gfsh? job)
-                      ) ;pi-bash-format-result
-                     ) ;
-                    ) ;
-          (list 'done text error? clean)
-        ) ;let-values
+          (when (not (string=? (async-bash-text job) (async-bash-last-update job)))
+            (when (procedure? on-update)
+              (on-update clean)
+            ) ;when
+            (%set-async-bash-last-update! job (async-bash-text job))
+          ) ;when
+          (let-values (((text error?)
+                        (pi-bash-format-result clean
+                          code
+                          (async-bash-timeout job)
+                          (async-bash-gfsh? job)
+                          total-lines
+                        ) ;pi-bash-format-result
+                       ) ;
+                      ) ;
+            (list 'done text error? clean)
+          ) ;let-values
+        ) ;let
       ) ;let
     ) ;define
 

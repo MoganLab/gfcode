@@ -4,12 +4,14 @@
 ;; 语法
 ;; ----
 ;; (pi-bash-format-result clean-text exit-code timeout is-gfsh?)
+;; (pi-bash-format-result clean-text exit-code timeout is-gfsh? total-lines)
 ;;
 ;; 参数
 ;; ----
 ;; clean-text : string?，已清理的输出。
 ;; exit-code : integer?，0 成功，-1 超时，-2 abort，其余为退出码。
 ;; timeout : number?；is-gfsh? : boolean?。
+;; total-lines : integer?，可选，滚动尾窗前的完整输出总行数。
 ;;
 ;; 返回值
 ;; ----
@@ -33,6 +35,11 @@
 (let-values (((text error?) (pi-bash-format-result "" -1 3 #t)))
   (check text => "gfsh execution error: Command timed out after 3 seconds")
   (check error? => #t)
+) ;let-values
+
+(let-values (((text error?) (pi-bash-format-result "tail-1\ntail-2\ntail-3" 0 10 #f 15000)))
+  (check-true (string-contains? text "Showing lines 14998-15000 of 15000"))
+  (check error? => #f)
 ) ;let-values
 
 (check-report)

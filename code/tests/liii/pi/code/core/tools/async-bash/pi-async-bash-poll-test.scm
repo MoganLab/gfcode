@@ -14,8 +14,8 @@
 ;; 'running，或 (done text is-error? clean-text)。输出缓冲为滚动
 ;; 尾窗：只保留尾部至多 100Ki 字符供清理/截断/节流比较（大于
 ;; 串行截断阈值 50KB/2000 行，正常输出与截断文案不受影响），
-;; 总字节/行数流式累计；GB 级持续输出时内存与 CPU 有界、
-;; 超时检查不被饿死。
+;; 总字节/行数流式累计，截断提示使用完整总行数而非尾窗行数；
+;; GB 级持续输出时内存与 CPU 有界、超时检查不被饿死。
 
 (import (scheme base)
   (scheme time)
@@ -69,6 +69,25 @@
     ;; ≤ 100Ki 字符（+ format-result 的截断文案），内存有界。
     (check-true (< (string-length (cadddr result)) (+ (* 100 1024) 512)))
     (check-true (string-contains? (cadddr result) "output"))
+  ) ;let
+  (pi-async-bash-close! job)
+) ;let*
+
+;; 尾窗丢弃历史后，截断提示仍采用完整输出的总行数。
+(let* ((command "python3 -c \"for i in range(3000): print(f'{i:05d}' + 'x' * 60)\"")
+       (job (pi-async-bash-start (list (cons "command" command)) 10 (getcwd) #f))
+      ) ;
+  (let loop
+    ()
+    (let ((result (pi-async-bash-poll job #f)))
+      (if (eq? result 'running)
+        (begin
+          (sleep 0.01)
+          (loop)
+        ) ;begin
+        (check-true (string-contains? (cadr result) "of 3000"))
+      ) ;if
+    ) ;let
   ) ;let
   (pi-async-bash-close! job)
 ) ;let*

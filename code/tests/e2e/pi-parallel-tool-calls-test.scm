@@ -22,12 +22,18 @@
   (append '("code" "agent" "." "../code" "../agent") *load-path*)
 ) ;set!
 (import (scheme base)
+  (scheme file)
   (scheme time)
   (liii check)
   (liii list)
   (liii go)
   (liii os)
+  (liii path)
+  (liii subprocess)
+  (liii either)
   (liii string)
+  (liii time)
+  (liii uuid)
   (liii pi ai abort)
   (liii pi ai config runtime)
   (liii pi ai message)
@@ -82,7 +88,8 @@
 ) ;let*
 
 (let* ((ch (make-chan 1))
-       (calls (list (bash-call "a1" "echo go; sleep 30") (bash-call "a2" "sleep 30")))
+       (calls (list (bash-call "a1" "printf 'go\\n'; sleep 30") (bash-call "a2" "sleep 30"))
+       ) ;calls
        (emit (lambda (kind . args)
                (when (eq? kind 'tool_execution_update)
                  (chan-send! ch 'abort 0)
@@ -99,29 +106,36 @@
     (check (map pi-tool-result-message-is-error messages) => '(#t #t))
     (check-true (string-contains? (msg-text (car messages)) "Command aborted"))
     (check (msg-text (cadr messages)) => "Command aborted")
-    (when (not (os-windows?))
-      (check (< elapsed 10) => #t)
-    ) ;when
+    (check (< elapsed 10) => #t)
   ) ;let
   (pi-abort-reset!)
 ) ;let*
 
 ;; 后台进程持管道：shell 已退出、后台 sleep 仍持 stdout，命令必须
 ;; 立即返回不悬挂（上游 #5303/#11613 的 gfcode 变体）。POSIX-only；
-;; 后台子孙被 kill-tree 清理的断言另见 async-bash close 单测。
+;; 后台子孙 PID 落盘后用 kill -0 断言确实已被 kill-tree 清理。
 (when (not (os-windows?))
-  (let* ((started (current-jiffy))
-         (messages (pi-execute-tool-calls (list (bash-call "bg" "sleep 5 & echo done"))
-                     #f
-                     20
-                     (make-cfg #t)
-                   ) ;pi-execute-tool-calls
+  (let* ((pid-file (path->string (path-join (path-temp-dir) (uuid4))))
+         (command (string-append "sh -c 'sleep 5 & printf '%s $! > \\\"" pid-file "\\\"; wait'")
+         ) ;command
+         (started (current-jiffy))
+         (messages (pi-execute-tool-calls (list (bash-call "bg" command)) #f 20 (make-cfg #t))
          ) ;messages
          (elapsed (/ (- (current-jiffy) started) (jiffies-per-second)))
         ) ;
     (check (map pi-tool-result-message-is-error messages) => '(#f))
-    (check (msg-text (car messages)) => "done\n")
+    (check (msg-text (car messages)) => "")
     (check-true (< elapsed 3))
+    (let ((pid (call-with-input-file pid-file (lambda (port) (read port)))))
+      (check-true (number? pid))
+      (when (number? pid)
+        (check-true
+          (either-left? (run-either (list "/bin/kill" "-0" (number->string pid)) :stderr 'capture)
+          ) ;either-left?
+        ) ;check-true
+      ) ;when
+    ) ;let
+    (delete-file pid-file)
   ) ;let*
 ) ;when
 
