@@ -14,7 +14,11 @@
 ;; boolean?；start 成功返回的记录为 #t，immediate 结果（普通
 ;; list）与其他对象为 #f。
 
-(import (scheme base) (liii check) (liii os) (liii pi code core tools async-bash))
+(import (scheme base)
+  (liii check)
+  (liii os)
+  (liii pi code core tools async-bash)
+) ;import
 (check-set-mode! 'report-failed)
 
 (let ((job (pi-async-bash-start '(("command" . "echo pred")) 10 (getcwd) #f)))
