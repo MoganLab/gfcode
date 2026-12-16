@@ -184,11 +184,7 @@
                        settle
                      ) ;%finish!
                     ) ;
-                    (else
-                      (let ((r (exec (parallel-slot-entry slot))))
-                        (%finish! slot r settle)
-                      ) ;let
-                    ) ;else
+                    (else (%finish! slot (exec (parallel-slot-entry slot)) settle))
               ) ;case
             ) ;else
       ) ;cond
