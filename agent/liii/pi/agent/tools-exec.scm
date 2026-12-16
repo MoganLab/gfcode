@@ -225,13 +225,26 @@
       ) ;cond
     ) ;define
 
+    ;; 扩展 / 第三方执行器可能把 isError 写成字符串 "false" 或符号 'false：
+    ;; 这些值在 Scheme 里是真值，会把成功调用误标为错误。统一收敛为布尔，
+    ;; 只有 #t / "true" / 'true 视为错误
+    (define (%truthy? v)
+      (cond ((eq? v #t) #t)
+            ((string? v) (string=? v "true"))
+            ((symbol? v) (eq? v 'true))
+            (else #f)
+      ) ;cond
+    ) ;define
+
     (define (%settle-executed entry outcome emit reg-emit id name)
       (let* ((raw-res (%normalize-raw-res (car outcome)))
              (args (%entry-ref entry 'args))
-             (is-err? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
-                            ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))
-                            (else (pi-agent-assoc-val 'isError "isError" raw-res #f))
-                      ) ;cond
+             (is-err?
+               (%truthy? (cond ((pi-tool-result? raw-res) (pi-tool-result-is-error raw-res))
+                               ((pi-tool-result-message? raw-res) (pi-tool-result-message-is-error raw-res))
+                               (else (pi-agent-assoc-val 'isError "isError" raw-res #f))
+                         ) ;cond
+               ) ;%truthy?
              ) ;is-err?
              (tool-msg
                (pi-make-tool-result-msg id
