@@ -59,21 +59,24 @@
       ) ;let
     ) ;define
 
-    ;; Responses usage -> 内部 usage alist（与 openai-completions 字段对齐）
-    ;; input_tokens / output_tokens 顶层；cached/reasoning 取自 *_details。
+    ;; Responses 的 input_tokens 已含缓存读写，内部按互斥分项累计和计费。
+    ;; reasoning 属于 output_tokens 的子集，不额外计入总量。
     (define (responses-map-usage usage-meta)
       (let* ((prompt-tokens (%num-val "input_tokens" usage-meta 0))
              (completion-tokens (%num-val "output_tokens" usage-meta 0))
              (in-details (%val "input_tokens_details" usage-meta '()))
              (out-details (%val "output_tokens_details" usage-meta '()))
-             (cached (%num-val "cached_tokens" in-details 0))
+             (cache-read (%num-val "cached_tokens" in-details 0))
+             (cache-write (%num-val "cache_write_tokens" in-details 0))
+             (uncached (max 0 (- prompt-tokens cache-read cache-write)))
              (reasoning-tok (%num-val "reasoning_tokens" out-details 0))
-             (tot-tok (+ prompt-tokens completion-tokens))
+             (tot-tok (%num-val "total_tokens" usage-meta (+ prompt-tokens completion-tokens))
+             ) ;tot-tok
             ) ;
-        (list (cons 'input prompt-tokens)
+        (list (cons 'input uncached)
           (cons 'output completion-tokens)
-          (cons 'cacheRead cached)
-          (cons 'cacheWrite 0)
+          (cons 'cacheRead cache-read)
+          (cons 'cacheWrite cache-write)
           (cons 'reasoning reasoning-tok)
           (cons 'totalTokens tot-tok)
         ) ;list

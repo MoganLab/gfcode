@@ -116,10 +116,31 @@
   ) ;process-responses-chunk
   (check (responses-stream-state-stop-reason state) => "stop")
   (let ((usage (responses-stream-state-usage state)))
-    (check (cdr (assoc 'input usage)) => 12)
+    (check (cdr (assoc 'input usage)) => 4)
     (check (cdr (assoc 'cacheRead usage)) => 8)
+    (check (cdr (assoc 'totalTokens usage)) => 17)
   ) ;let
 ) ;let*
+
+;; 截断时终态 usage 覆盖中间快照，不能重复累加。
+(let ((state (make-state)))
+  (process-responses-chunk (string->json "{\"type\":\"response.created\",\"usage\":{\"input_tokens\":10}}")
+    state
+    #f
+  ) ;process-responses-chunk
+  (process-responses-chunk (string->json "{\"type\":\"response.incomplete\",\"response\":{\"usage\":{\"input_tokens\":100,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":80,\"cache_write_tokens\":10}}}}"
+                           ) ;string->json
+    state
+    #f
+  ) ;process-responses-chunk
+  (check (responses-stream-state-stop-reason state) => "length")
+  (let ((usage (responses-stream-state-usage state)))
+    (check (cdr (assoc 'input usage)) => 10)
+    (check (cdr (assoc 'cacheRead usage)) => 80)
+    (check (cdr (assoc 'cacheWrite usage)) => 10)
+    (check (cdr (assoc 'totalTokens usage)) => 105)
+  ) ;let
+) ;let
 
 ;; 错误事件记录 error-message
 (let* ((state (make-state)) (emit (lambda (ev) #t)))
