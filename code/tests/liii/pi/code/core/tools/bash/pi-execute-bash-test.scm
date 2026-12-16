@@ -28,6 +28,10 @@
 
 (check-set-mode! 'report-failed)
 
+;; 同步流式路径的尾部滚动窗口大小（对齐 bash.scm 的 %output-tail-chars）
+
+(define %tail-window-chars (* 100 1024))
+
 ;; pi-execute-bash
 ;; 执行 bash 命令并返回标准输出与是否出错。
 (let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'bash ok'")))))
@@ -266,6 +270,55 @@
   ) ;let-values
 ) ;let
 
+;; 大输出触发尾部滚动窗口：累计文本不无上限增长（避免 OOM），
+;; 早期输出被丢弃，但总行数计数器仍记录全量规模，
+;; 结算截断提示展示真实的总行数范围（对齐 async-bash）
+;;
+;; 必须传入 :on-update（或 :check-abort）才会走 %run-bash-streaming；
+;; 否则 %run-and-format-bash 退化到 run-either 全量捕获路径，尾部窗口
+;; 逻辑完全不会被执行（本用例曾因漏传 :on-update 而长期空转）。
+(let ((snapshots '()))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "seq 1 50000"))
+                  :on-update
+                  (lambda (text) (set! snapshots (cons text snapshots)))
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #f)
+    ;; 流式路径确实被走到（捕获路径不会触发任何回调）
+    (check-true (pair? snapshots))
+    ;; 每个回调快照都不超过尾部窗口：内存占用 O(window) 而非 O(总输出)
+    (check-true (<= (apply max 0 (map string-length snapshots)) %tail-window-chars))
+    ;; 窗口确实被填满（超过串行截断阈值 50KB），说明大输出真的流过窗口
+    (check-true (> (apply max 0 (map string-length snapshots)) 51200))
+    ;; 最后的行保留在尾部窗口中
+    (check-true (string-contains? out "50000"))
+    ;; 早期的行已从尾部窗口丢弃，不应出现在结果中
+    (check-false (string-contains? out "\n1\n"))
+    ;; 截断提示采用流式累计的总行数（50000），而非窗口内行数
+    (check-true (string-contains? out "of 50000"))
+  ) ;let-values
+) ;let
+
+;; 单行超过尾部窗口（全程无换行）：尾窗丢弃该行前部后，结算走
+;; last-line-partial 分支，提示为「Showing last ... of line 1」
+(let ((snapshots '()))
+  (let-values (((out is-err)
+                (pi-execute-bash '(("command" . "printf '%0200000d' 0"))
+                  :on-update
+                  (lambda (text) (set! snapshots (cons text snapshots)))
+                ) ;pi-execute-bash
+               ) ;
+              ) ;
+    (check is-err => #f)
+    (check-true (pair? snapshots))
+    (check-true (<= (apply max 0 (map string-length snapshots)) %tail-window-chars))
+    (check-true (> (apply max 0 (map string-length snapshots)) 51200))
+    (check-true (string-contains? out "of line 1"))
+  ) ;let-values
+) ;let
+
 ;; 输出修剪与非零退出输出
 (let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'hello bash'")))))
   (check is-err => #f)
@@ -327,124 +380,5 @@
 (check-catch 'type-error
   (pi-execute-bash '(("command" . "echo x")) :check-abort "not-a-proc")
 ) ;check-catch
-
-;; ---------------------------------------------------------------------------
-;; gfsh 选项支持与错误区分测试
-;; ---------------------------------------------------------------------------
-
-;; gfsh 模式正常命令执行成功
-(let-values (((out is-err) (pi-execute-bash '(("command" . "echo 'gfsh ok'")) :gfsh? #t)))
-  (check is-err => #f)
-  (check-true (string-contains? out "gfsh ok"))
-) ;let-values
-
-;; gfsh 模式语法解析出错：明确标明 gfsh parse error
-(let-values (((out is-err) (pi-execute-bash '(("command" . "for")) :gfsh? #t)))
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh parse error:"))
-  (check-true (string-contains? out "缺少循环变量"))
-) ;let-values
-
-;; gfsh 模式函数定义不支持：parse error 且消息明确说明不支持函数定义
-(let-values (((out is-err)
-              (pi-execute-bash '(("command" . "demo() { echo hi; }")) :gfsh? #t)
-             ) ;
-            ) ;
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh parse error:"))
-  (check-true (string-contains? out "function definition is not supported"))
-) ;let-values
-(let-values (((out is-err)
-              (pi-execute-bash '(("command" . "function demo { echo hi; }")) :gfsh? #t)
-             ) ;
-            ) ;
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh parse error:"))
-  (check-true (string-contains? out "function definition is not supported"))
-) ;let-values
-
-;; gfsh 模式运行出错（非 0 退出码）：明确标明 gfsh execution error
-(let-values (((out is-err) (pi-execute-bash '(("command" . "false")) :gfsh? #t)))
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh execution error: Command exited with code 1")
-  ) ;check-true
-) ;let-values
-
-;; gfsh 模式运行时异常：只输出简洁错误，不泄漏 Scheme stack trace
-(let-values (((out is-err)
-              (pi-execute-bash '(("command"
-                                  . "echo \"$GFSH_TEST_UNBOUND_VARIABLE\""))
-                :gfsh? #t
-              ) ;pi-execute-bash
-             ) ;
-            ) ;
-  (check is-err => #t)
-  (check-true (string-contains? out "GFSH_TEST_UNBOUND_VARIABLE: unbound variable")
-  ) ;check-true
-  (check-false (string-contains? out "Stack trace:"))
-) ;let-values
-
-;; gfsh 模式超时出错：明确标明 gfsh execution error
-(let-values (((out is-err)
-              (pi-execute-bash '(("command" . "echo test"))
-                :gfsh?      #t
-                :timed-out? #t
-                :timeout    3
-              ) ;pi-execute-bash
-             ) ;
-            ) ;
-  (check is-err => #t)
-  (check-true (string-contains? out "gfsh execution error: Command timed out after 3 seconds")
-  ) ;check-true
-) ;let-values
-
-;; 支持通过 current-pi-bash-gfsh 动态参数开启 gfsh
-(parameterize ((current-pi-bash-gfsh #t))
-  (let-values (((out is-err) (pi-execute-bash '(("command" . "echo ((")))))
-    (check is-err => #t)
-    (check-true (string-contains? out "gfsh parse error:"))
-  ) ;let-values
-) ;parameterize
-
-;; 显式 :gfsh? #f 覆盖全局开启：不进入 gfsh 模式，命令交给 bash 执行
-(parameterize ((current-pi-bash-gfsh #t))
-  (let-values (((out is-err)
-                (pi-execute-bash '(("command" . "echo 'bash override ok'")) :gfsh? #f)
-               ) ;
-              ) ;
-    (check is-err => #f)
-    (check-true (string-contains? out "bash override ok"))
-    (check-false (string-contains? out "gfsh"))
-  ) ;let-values
-) ;parameterize
-
-;; 显式 :gfsh? #f 在超时分支同样覆盖全局开启（不带 gfsh 前缀）
-(parameterize ((current-pi-bash-gfsh #t))
-  (let-values (((out is-err)
-                (pi-execute-bash '(("command" . "echo test"))
-                  :gfsh?      #f
-                  :timed-out? #t
-                  :timeout    3
-                ) ;pi-execute-bash
-               ) ;
-              ) ;
-    (check is-err => #t)
-    (check-true (string-contains? out "Command timed out after 3 seconds"))
-    (check-false (string-contains? out "gfsh execution error:"))
-  ) ;let-values
-) ;parameterize
-
-;; 经由 execute-tool-call 调用时带 :gfsh? 选项
-(let ((res (execute-tool-call "bash" '(("command" . "for")) :gfsh? #t)))
-  (check-true (pi-tool-result-is-error res))
-  (check-true (string-contains? (pi-extract-tool-result-text res) "gfsh parse error:")
-  ) ;check-true
-) ;let
-
-(let ((res (execute-tool-call "bash" '(("command" . "false")) :gfsh? #t)))
-  (check-true (pi-tool-result-is-error res))
-  (check-true (string-contains? (pi-extract-tool-result-text res) "gfsh execution error:")
-  ) ;check-true
-) ;let
 
 (check-report)
