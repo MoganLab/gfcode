@@ -21,8 +21,12 @@
   (check-true (pi-file-mutation-ready? (pi-file-mutation-acquire! queue "solo")))
 ) ;let
 
-(let ((queue-a (pi-make-file-mutation-queue)) (queue-b (pi-make-file-mutation-queue)))
-  (let ((a (pi-file-mutation-acquire! queue-a "same")) (b (pi-file-mutation-acquire! queue-b "same")))
+(let ((queue-a (pi-make-file-mutation-queue))
+      (queue-b (pi-make-file-mutation-queue))
+     ) ;
+  (let ((a (pi-file-mutation-acquire! queue-a "same"))
+        (b (pi-file-mutation-acquire! queue-b "same"))
+       ) ;
     (check-true (pi-file-mutation-ready? a))
     (check-true (pi-file-mutation-ready? b))
     (pi-file-mutation-release! a)
