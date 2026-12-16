@@ -144,6 +144,14 @@
       (let ((model-id (%body-model-id req-body)))
         (cond
          ((or (not (string? level)) (string=? level "off")) req-body)
+         ((string=? model-id "MiniMax-M4")
+          (let ((effort (anthropic-thinking-level->effort level)))
+            (if effort
+              (cons (cons "output_config" (list (cons "effort" effort))) req-body)
+              req-body
+            ) ;if
+          ) ;let
+         ) ;
          ((string=? model-id "MiniMax-M3.1-Flash")
           (let ((effort (anthropic-thinking-level->effort level)))
             (if effort

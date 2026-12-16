@@ -18,6 +18,8 @@
   (liii string)
   (liii subprocess)
   (liii tempfile)
+  (liii pi ai thinking)
+  (liii pi ai api openai-completions thinking)
   (liii pi code config user-models)
   (liii pi code config model-catalog-sync)
   (liii pi code config catalog writer)
@@ -331,6 +333,41 @@
         (seed! target)
       ) ;lambda
       (list "kimi-coding" "deepseek" qp)
+    ) ;for-each
+  ) ;lambda
+) ;with-temp-dir
+
+;; 按模型的实际档位生成请求，其他厂商的模型不继承千问档位。
+(with-temp-dir
+  (lambda (dir)
+    (define (get . args)
+      (cons 200
+        (body (row "qwen3.8-max") (row "qwen3.8-flash") (row "qwen4-max") (row "other"))
+      ) ;cons
+    ) ;define
+    (save! dir "stored")
+    (parameterize ((%qwen-http get))
+      (sync dir)
+    ) ;parameterize
+    (check (length (models dir)) => 4)
+    (for-each
+      (lambda (m)
+        (let ((id (json-ref m "id")))
+          (if (equal? id "other")
+            (check (pi-model-thinking-levels m) => '())
+            (let ((mid (if (equal? id "qwen4-max") "high" "medium")))
+              (check (pi-model-thinking-levels m) => (list "off" "low" mid "xhigh"))
+              (check (openai-thinking-request-params m mid)
+                =>
+                `(("enable_thinking" . #t) ("reasoning_effort" . ,mid))
+              ) ;check
+              (check (openai-thinking-request-params m "off") => '(("enable_thinking"
+                                                                    . #f)))
+            ) ;let
+          ) ;if
+        ) ;let
+      ) ;lambda
+      (models dir)
     ) ;for-each
   ) ;lambda
 ) ;with-temp-dir

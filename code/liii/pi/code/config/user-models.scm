@@ -15,6 +15,7 @@
     (liii string)
     (liii os)
     (liii pi ai models builtin)
+    (only (liii pi ai providers minimax-cn) PI_MINIMAX_CN_BUILTIN_MODELS)
     (liii pi code all-in-one provider)
     (liii pi code config user-fs)
     (liii pi code config model-files)
@@ -319,6 +320,40 @@
       ) ;let*
     ) ;define
 
+    ;; 同步目录只含身份信息。按模型实际协议补齐缺失能力，已有本地配置优先。
+    (define (%synced-thinking-defaults p-id id)
+      (cond
+       ((and (equal? p-id "minimax-cn") (equal? id "MiniMax-M4"))
+        (filter (lambda (field) (member (car field) '("reasoning"
+                                                      "thinkingLevelMap")))
+          (or (%find-builtin PI_MINIMAX_CN_BUILTIN_MODELS id) '())
+        ) ;filter
+       ) ;
+       ((equal? p-id "qwen-token-plan-cn")
+        (let ((middle
+                (cond ((member id '("qwen3.8-max" "qwen3.8-flash")) "medium")
+                      ((equal? id "qwen4-max") "high")
+                      (else #f)
+                ) ;cond
+              ) ;middle
+             ) ;
+          (and middle
+            `(("reasoning" . #t)
+              ("compat"
+               ("thinkingFormat" . "qwen")
+               ("supportsReasoningEffort" . #t))
+              ("thinkingLevelMap"
+               ("off" . "off")
+               ("low" . "low")
+               (,middle . ,middle)
+               ("xhigh" . "xhigh")))
+          ) ;and
+        ) ;let
+       ) ;
+       (else #f)
+      ) ;cond
+    ) ;define
+
     ;; 给模型条目追加可用标记
     (define (%mark n m)
       (append m (list (cons "enabled" (and n #t))))
@@ -328,12 +363,14 @@
       (if (eq? entry 'not-supplied) (pi-load-provider-entry config-dir p-id) entry)
     ) ;define
 
-    (define (source-view rows wl fields marked?)
+    (define (source-view p-id rows wl fields marked?)
       (define (compose m enabled?)
         (let* ((id (pi-user-dict-ref m "id" ""))
+               (fallback (%synced-thinking-defaults p-id id))
                (inline (and wl (%find-builtin (filter pair? wl) id)))
                (defaults (if inline (%merge-fields fields inline) fields))
-               (entry (%merge-fields defaults m))
+               (merged (%merge-fields defaults m))
+               (entry (if (pair? fallback) (%merge-fields fallback merged) merged))
               ) ;
           (if marked? (%mark enabled? entry) entry)
         ) ;let*
@@ -372,7 +409,7 @@
                (rows (%source-models config-dir p-id))
                (builtin (and (not rows) (%builtin-table p-id)))
               ) ;
-          (cond (rows (source-view rows wl p-fields #t))
+          (cond (rows (source-view p-id rows wl p-fields #t))
                 (wl
                   (append (map (lambda (m) (%mark #t m))
                             (%whitelist-models config-dir p-id p-fields builtin wl)
@@ -399,7 +436,7 @@
                (rows (%source-models config-dir p-id))
                (builtin (and (not rows) (%builtin-table p-id)))
               ) ;
-          (cond (rows (source-view rows wl p-fields #f))
+          (cond (rows (source-view p-id rows wl p-fields #f))
                 (wl (%whitelist-models config-dir p-id p-fields builtin wl))
                 (else (%full-models config-dir p-id p-fields builtin))
           ) ;cond

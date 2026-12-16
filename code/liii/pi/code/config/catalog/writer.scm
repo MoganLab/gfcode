@@ -205,7 +205,8 @@
               (%check-name names target id)
               (set! names (cons (cons target id) names))
               (let* ((others (%old-files entries id target))
-                     (row (if complete? (%merge-model obj complete? files target others) obj))
+                     (row (if complete? (%merge-model obj complete? files target others provider) obj)
+                     ) ;row
                     ) ;
                 (list id ns target (%model-text row) others)
               ) ;let*

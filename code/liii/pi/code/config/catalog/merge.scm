@@ -105,13 +105,19 @@
       ) ;let
     ) ;define
 
-    (define (%merge-model row mode files target others)
+    (define (%merge-model row mode files target others provider)
       (let ((old (previous files target others)))
         (validate
           (cond ((not old) row)
                 ((eq? mode 'strict)
-                 (inherit (inherit row old protected) old '("api" "baseUrl"
-                                                            "headers" "compat"))
+                 ;; 这两个目录不下发 reasoning，保留用户显式配置。
+                 (inherit (inherit row old protected)
+                   old
+                   (if (member provider '("minimax-cn" "qwen-token-plan-cn"))
+                     '("api" "baseUrl" "headers" "compat" "reasoning")
+                     '("api" "baseUrl" "headers" "compat")
+                   ) ;if
+                 ) ;inherit
                 ) ;
                 (else (inherit row old protected))
           ) ;cond

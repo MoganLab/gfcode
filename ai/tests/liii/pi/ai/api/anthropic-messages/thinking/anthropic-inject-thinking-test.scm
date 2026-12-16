@@ -17,9 +17,8 @@
 ;; alist
 ;; 注入 thinking 配置后的请求体；level 为 off 时返回原请求体。
 ;;
-;; 说明
-;; ----
 ;; 按请求体中的 "model" 选择格式：
+;; - MiniMax-M4：只发送 output_config.effort，保持 max_tokens。
 ;; - 自适应思考模型（见 anthropic-adaptive-thinking-model?）：注入
 ;;   thinking = {"type": "adaptive", "display": "summarized"} 与
 ;;   output_config = {"effort": ...}；max_tokens 不变。Opus / Sonnet 4.6 没有
@@ -124,5 +123,19 @@
   (check (cdr (assoc "budget_tokens" th)) => 8192)
   (check-false (assoc "output_config" res))
 ) ;let*
+
+;; M4 始终开启思考，五档均使用 effort，不注入 token 预算。
+(let ((body '(("model" . "MiniMax-M4") ("max_tokens" . 4096))))
+  (for-each
+    (lambda (level)
+      (check (anthropic-inject-thinking body level)
+        =>
+        (cons `("output_config" ("effort" . ,level)) body)
+      ) ;check
+    ) ;lambda
+    '("low" "medium" "high" "xhigh" "max")
+  ) ;for-each
+  (check (anthropic-inject-thinking body "off") => body)
+) ;let
 
 (check-report)
