@@ -11,30 +11,41 @@
     (only (gfcode app interactive views theme) %fg-title %fg-accent %ansi-reset)
     (liii web-browser)
     (gfcode app auth browser-oauth)
+    (liii pi code config model-catalog-sync)
     (gfcode app interactive state)
     (gfcode app interactive render)
     (gfcode app interactive views)
   ) ;import
   (begin
     (define (%browser-login-worker id dir events cancel)
-      (let ((result
-              (catch #t
-                (lambda ()
-                  (pi-browser-oauth-login dir
-                    (lambda (url opened?)
-                      (chan-send! events (list 'browser_login id 'waiting url opened?))
-                    ) ;lambda
-                    (lambda () (chan-closed? cancel))
-                    :on-catalog
-                    (lambda (msg) (chan-send! events (list 'catalog_done dir msg "gfcode-go-cn")))
-                  ) ;pi-browser-oauth-login
-                ) ;lambda
-                pi-browser-oauth-error-message
-              ) ;catch
-            ) ;result
-           ) ;
+      (let* ((synced? #f)
+             (result
+               (catch #t
+                 (lambda ()
+                   (pi-browser-oauth-login dir
+                     (lambda (url opened?)
+                       (chan-send! events (list 'browser_login id 'waiting url opened?))
+                     ) ;lambda
+                     (lambda () (chan-closed? cancel))
+                     :sync!
+                     (lambda (dir cfg)
+                       (let ((report (pi-sync-model-catalog! dir cfg)))
+                         (set! synced? (not (cdr (assoc 'failed report))))
+                         report
+                       ) ;let
+                     ) ;lambda
+                     :on-catalog
+                     (lambda (msg)
+                       (chan-send! events (list 'browser_login id 'catalog dir msg synced?))
+                     ) ;lambda
+                   ) ;pi-browser-oauth-login
+                 ) ;lambda
+                 pi-browser-oauth-error-message
+               ) ;catch
+             ) ;result
+            ) ;
         (chan-send! events (list 'browser_login id 'done result) 1000)
-      ) ;let
+      ) ;let*
     ) ;define
     (define (retry-open url)
       (catch #t (lambda () (web-browser-open url)) (lambda args #f))
@@ -121,6 +132,18 @@
         (when (and state (equal? (browser-login-state-id state) (cadr ev)))
           (case (caddr ev)
                 ((waiting) ((browser-login-state-on-url state) (list-ref ev 3) (list-ref ev 4)))
+                ;; 在主线程核对本轮登录仍然有效后才触发重载。
+                ((catalog)
+                 (let ((dir (list-ref ev 3)) (msg (list-ref ev 4)))
+                   (chan-send! (pi-app-event-chan app)
+                     (if (list-ref ev 5)
+                       (list 'catalog_done dir msg "gfcode-go-cn" 'login)
+                       (list 'catalog_done dir msg "gfcode-go-cn")
+                     ) ;if
+                     1000
+                   ) ;chan-send!
+                 ) ;let
+                ) ;
                 ((done)
                  (%pi-app-active-selector-set! app #f)
                  (editor-set-focused! (pi-app-editor app) #t)

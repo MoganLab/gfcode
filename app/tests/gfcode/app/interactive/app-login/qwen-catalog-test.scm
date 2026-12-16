@@ -8,7 +8,7 @@
 ;; 无；使用临时配置和可计数的假 GET。
 ;; 返回值
 ;; ----
-;; 每轮同步只重载一次，不切换当前会话。取消时不发请求。
+;; 登录切换模型，手动同步不重复记录切换。取消时不发请求。
 (import (scheme base)
   (liii check)
   (liii go)
@@ -81,8 +81,8 @@
       (check-true (string-contains? (menu) "API Key"))
       (check-false (string-contains? (menu) "OAuth"))
     ) ;define
-    (define (finish!)
-      (handle 'catalog_sync)
+    (define (finish! kind)
+      (handle kind)
       (check-true
         (string-contains?
           (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
@@ -90,8 +90,12 @@
         ) ;string-contains?
       ) ;check-true
       (handle 'reload_models)
+      (when (eq? kind 'login_catalog_sync)
+        (check (car (chan-try-recv! jobs '(missing))) => 'session_state)
+      ) ;when
       (check-false (chan-try-recv! jobs #f))
-      (check (pi-app-provider app) => "google")
+      (check (pi-app-provider app) => "qwen-token-plan-cn")
+      (check (pi-app-model app) => "catalog-test-id")
     ) ;define
     (parameterize ((%qwen-http get))
       (select!)
@@ -101,13 +105,13 @@
       (check-false (chan-try-recv! jobs #f))
       (check gets => 0)
       (pi-app-submit-login! app "/login qwen-token-plan-cn saved")
-      (finish!)
+      (finish! 'login_catalog_sync)
       (select!)
       (check-true (string-contains? (menu) "同步模型列表"))
       (check gets => 1)
       (input 'down)
       (input 'enter)
-      (finish!)
+      (finish! 'catalog_sync)
       (check (getenv "QWEN_TOKEN_PLAN_TEAM_CN_API_KEY") => "env-only")
       (pi-app-submit! app "/model")
       (for-each input (string->list "catalog-test"))

@@ -269,21 +269,23 @@
       ) ;let*
     ) ;define
 
-    (define (catalog-message dir cfg provider kind . stamp)
+    (define (catalog-result dir cfg provider kind . stamp)
       (catch #t
         (lambda ()
           (let ((report (apply %sync-provider! dir cfg provider kind stamp)))
             (if (cdr (assoc 'failed report))
-              "Model catalog partly updated; retry sync"
-              "Model catalog synchronized"
+              (values "Model catalog partly updated; retry sync" #f)
+              (values "Model catalog synchronized" #t)
             ) ;if
           ) ;let
         ) ;lambda
         (lambda (tag details)
-          (if (eq? tag 'catalog-error)
-            (car details)
-            "Model catalog update failed; retry sync"
-          ) ;if
+          (values (if (eq? tag 'catalog-error)
+                    (car details)
+                    "Model catalog update failed; retry sync"
+                  ) ;if
+            #f
+          ) ;values
         ) ;lambda
       ) ;catch
     ) ;define
@@ -436,20 +438,25 @@
             (pi-tui-send-event! event-chan (cons 'catalog_ready (cddr job)))
           ) ;when
          ) ;
-         ((and (pair? job) (eq? (car job) 'catalog_sync))
-          (let ((msg (apply catalog-message
-                       (cadr job)
-                       effective-cfg
-                       (caddr job)
-                       (cadddr job)
-                       (list-tail job 5)
-                     ) ;apply
-                ) ;msg
-               ) ;
+         ((and (pair? job) (memq (car job) '(catalog_sync login_catalog_sync)))
+          (let-values (((msg synced?)
+                        (apply catalog-result
+                          (cadr job)
+                          effective-cfg
+                          (caddr job)
+                          (cadddr job)
+                          (list-tail job 5)
+                        ) ;apply
+                       ) ;
+                      ) ;
+            ;; 只有本次登录成功同步的目录可以切换已有模型。
             (pi-tui-send-event! event-chan
-              (list 'catalog_done (cadr job) msg (caddr job) (cadddr job) (list-ref job 4))
+              (if (and synced? (eq? (car job) 'login_catalog_sync))
+                (list 'catalog_done (cadr job) msg (caddr job) 'login)
+                (list 'catalog_done (cadr job) msg (caddr job) (cadddr job) (list-ref job 4))
+              ) ;if
             ) ;pi-tui-send-event!
-          ) ;let
+          ) ;let-values
          ) ;
          ((and (pair? job) (eq? (car job) 'reload_models))
           (catch #t

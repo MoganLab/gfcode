@@ -233,7 +233,7 @@
     ) ;define
 
     ;; 重建思考能力后发布请求快照；提取为独立入口避免事件分发器超行数限制。
-    (define* (pi-app-refresh-thinking! app models (synced-provider #f))
+    (define* (pi-app-refresh-thinking! app models (synced-provider #f) (login? #f))
       (let* ((provider (pi-app-provider app))
              (id (pi-app-model app))
              (current
@@ -245,13 +245,22 @@
                ) ;find
              ) ;current
              (target (or synced-provider provider))
-             (initial
-               (and (equal? id "")
-                 (pi-provider-catalog? target)
+             ;; 登录时保留同一供应商下仍可用的选择，否则取该供应商的首个可用模型。
+             ;; 普通刷新只允许在尚未选模时初始化目录模型。
+             (candidate
+               (and
+                 (or
+                   (and login? synced-provider (not (and current (equal? provider target))))
+                   (and (equal? id "") (pi-provider-catalog? target))
+                 ) ;or
                  (find (lambda (m) (equal? target (%model-ref m 'provider))) models)
                ) ;and
-             ) ;initial
-             (removed? (and (not current) (pi-provider-catalog? provider) (not (equal? id "")))
+             ) ;candidate
+             (removed? (and (not candidate)
+                         (not current)
+                         (pi-provider-catalog? provider)
+                         (not (equal? id ""))
+                       ) ;and
              ) ;removed?
             ) ;
         (when removed?
@@ -263,11 +272,14 @@
           ) ;container-add!
         ) ;when
         (pi-app-apply-model-ui! app
-          (or current
-            initial
+          (or candidate
+            current
             (list (cons 'provider provider) (cons 'id (if removed? "" id)))
           ) ;or
         ) ;pi-app-apply-model-ui!
+        (when (and login? candidate)
+          (%record-model-change! app target (pi-app-model app))
+        ) ;when
         (pi-app-publish-request-selection! app)
       ) ;let*
     ) ;define*

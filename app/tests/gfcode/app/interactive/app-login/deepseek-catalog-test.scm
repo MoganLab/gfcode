@@ -8,7 +8,7 @@
 ;; 无；使用临时配置和可计数的假 GET。
 ;; 返回值
 ;; ----
-;; 每轮同步只重载一次，不切换当前会话。取消时不发请求。
+;; 登录切换模型，手动同步保留选择。取消时不发请求。
 (import (scheme base)
   (liii check)
   (liii go)
@@ -78,8 +78,8 @@
       (check-true (string-contains? (menu) "API Key"))
       (check-false (string-contains? (menu) "OAuth"))
     ) ;define
-    (define (finish!)
-      (handle 'catalog_sync)
+    (define (finish! kind)
+      (handle kind)
       (check-true
         (string-contains?
           (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
@@ -87,8 +87,6 @@
         ) ;string-contains?
       ) ;check-true
       (handle 'reload_models)
-      (check-false (chan-try-recv! jobs #f))
-      (check (pi-app-provider app) => "google")
     ) ;define
     (parameterize ((%deepseek-http get))
       (select!)
@@ -97,15 +95,40 @@
       (input 'escape)
       (check-false (chan-try-recv! jobs #f))
       (check gets => 0)
+      (check (pi-app-provider app) => "google")
       (pi-app-submit-login! app "/login deepseek saved")
-      (finish!)
+      (finish! 'login_catalog_sync)
+      (check (pi-app-provider app) => "deepseek")
+      (check (pi-app-model app) => "catalog-test-id")
+      (check (list-ref (%pi-app-job-payload app "hello") 3) => "catalog-test-id")
+      (check (chan-try-recv! jobs #f)
+        =>
+        '(session_state "model_change"
+           (("provider" . "deepseek") ("modelId" . "catalog-test-id")))
+      ) ;check
+      ;; 模拟用户改选其他供应商后，仅同步 DeepSeek 目录。
+      (%pi-app-provider-set! app "google")
+      (%pi-app-model-set! app "gemini-2.5-pro")
       (select!)
       (check-true (string-contains? (menu) "同步模型列表"))
       (check gets => 1)
       (input 'down)
       (input 'enter)
-      (finish!)
+      (finish! 'catalog_sync)
+      (check-false (chan-try-recv! jobs #f))
+      (check (pi-app-provider app) => "google")
+      (check (pi-app-model app) => "gemini-2.5-pro")
       (check (getenv "DEEPSEEK_API_KEY") => "env-only")
+      ;; 登录同步失败时，不能因已有缓存而切换当前供应商。
+      (parameterize
+        ((%deepseek-http (lambda args (cons 503 "unavailable"))))
+        (pi-app-submit-login! app "/login deepseek saved")
+        (handle 'login_catalog_sync)
+        (handle 'reload_models)
+        (check (pi-app-provider app) => "google")
+        (check (pi-app-model app) => "gemini-2.5-pro")
+        (check-false (chan-try-recv! jobs #f))
+      ) ;parameterize
       (pi-app-submit! app "/model")
       (for-each input (string->list "catalog-test"))
       (check-true (string-contains? (menu) "catalog-test-id"))
