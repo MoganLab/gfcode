@@ -18,7 +18,8 @@
 ;; ----
 ;; list?，settled 结果 (tool-msg . term?) 按 entries 源顺序排列。
 ;; runner 收到 (ready-entries exec emit settle timeout) 五参数，只含
-;; ready 条目；runner 非过程时走顺序回退，不抛错。
+;; ready 条目；runner 非过程时走顺序回退，不抛错。runner 的返回值必须是
+;; 与 ready 条目数量一致的 proper list，否则抛 pi-runner-protocol-error。
 
 (import (scheme base)
   (liii check)
@@ -204,5 +205,25 @@
       ) ;
   (check (msg-text (car (car settled))) => "ok")
 ) ;let*
+
+;; 6. runner 协议校验：过短、过长及非 proper list 的结果均拒绝
+
+(define (make-result-runner results)
+  (lambda (ready exec emit settle timeout) results)
+) ;define
+
+(define (check-invalid-runner-results results)
+  (check-catch 'pi-runner-protocol-error
+    (pi-run-entries-parallel (list (make-ready "c1" "toolA") (make-ready "c2" "toolB"))
+      #f
+      10
+      (list (cons 'parallel-runner (make-result-runner results)))
+    ) ;pi-run-entries-parallel
+  ) ;check-catch
+) ;define
+
+(check-invalid-runner-results '())
+(check-invalid-runner-results '((unused . 0) (unused . 0) (unused . 0)))
+(check-invalid-runner-results '((unused . 0) . improper-tail))
 
 (check-report)

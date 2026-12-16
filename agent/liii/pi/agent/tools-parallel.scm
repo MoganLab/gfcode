@@ -45,6 +45,13 @@
                ) ;runner
              ) ;results
             ) ;
+        (unless (same-result-count? results ready)
+          (error 'pi-runner-protocol-error
+            "parallel-runner must return a proper result list with one result per ready entry"
+            (length ready)
+            results
+          ) ;error
+        ) ;unless
         (let loop
           ((rest entries) (remaining results) (acc '()))
           (if (null? rest)
@@ -56,6 +63,13 @@
           ) ;if
         ) ;let
       ) ;let*
+    ) ;define
+
+    (define (same-result-count? results ready)
+      (cond ((null? ready) (null? results))
+            ((pair? results) (same-result-count? (cdr results) (cdr ready)))
+            (else #f)
+      ) ;cond
     ) ;define
 
     (define (run-entries-inline entries emit timeout opt-config)

@@ -35,6 +35,7 @@ agent 单测用 fake runner 即可覆盖桥接协议，真实执行器（子进�
         settle          ; (lambda (entry outcome) ...) → (tool-msg . term?)
         timeout)        ; 秒，原样透传
 ;; 返回值：settled 结果列表，与传入 ready-entries 一一对应、同序
+;; 返回值不是 proper list 或数量不一致时，抛出 pi-runner-protocol-error
 ```
 
 协议要点：
