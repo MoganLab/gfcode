@@ -96,8 +96,24 @@
       ) ;let
     ) ;define
 
+    (define (%find-grep-path)
+      (if (not (os-windows?))
+        "grep"
+        (let ((bash (pi-find-bash-path)))
+          (if (not (string-contains? bash "Git"))
+            "grep"
+            (let* ((p (if (string-contains? bash "usr") (path-parent (path bash)) (path bash)))
+                   (grep-p (path-join (path-parent p) "usr" "bin" "grep.exe"))
+                  ) ;
+              (if (path-file? grep-p) (path->string grep-p) "grep")
+            ) ;let*
+          ) ;if
+        ) ;let
+      ) ;if
+    ) ;define
+
     (define (%scan-file-regex abs-path rel-path pattern ignore-case? timeout)
-      (let* ((args (append (list (pi-find-grep-path) "-H" "-n" "-E")
+      (let* ((args (append (list (%find-grep-path) "-H" "-n" "-E")
                      (if ignore-case? (list "-i") '())
                      (list "--" pattern abs-path)
                    ) ;append
