@@ -194,16 +194,19 @@
       (let loop
         ((pending slots))
         (when (pair? pending)
-          (let ((next
-                  (filter (lambda (slot) (not (%step! slot exec emit settle timeout opt-config cwd)))
-                    pending
-                  ) ;filter
-                ) ;next
-               ) ;
-            (when (pair? next)
-              (pi-abort-wait 0.01)
-            ) ;when
-            (loop next)
+          (let loop2
+            ((rest pending) (next '()))
+            (if (null? rest)
+              (let ((next (reverse next)))
+                (when (pair? next)
+                  (pi-abort-wait 0.01)
+                ) ;when
+                (loop next)
+              ) ;let
+              (let ((r (%step! (car rest) exec emit settle timeout opt-config cwd)))
+                (loop2 (cdr rest) (if r next (cons (car rest) next)))
+              ) ;let
+            ) ;if
           ) ;let
         ) ;when
       ) ;let
