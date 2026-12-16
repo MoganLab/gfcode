@@ -84,6 +84,9 @@
       ) ;if
     ) ;define
 
+    ;; 哨兵值：用于区分「关键字未提供」与「显式传入 #f」
+    (define %unset-opt (list 'unset))
+
     (define PI_MAX_TIMEOUT_SECONDS 2147483.647)
 
     (define (pi-bash-schema . maybe-default-timeout)
@@ -130,36 +133,46 @@
       ) ;let
     ) ;define
 
-    (define (pi-truncate-bash-output text)
+    (define (pi-truncate-bash-output text . totals)
       (let ((trunc (pi-truncate-tail text)))
-        (if (not (pi-trunc-result-truncated trunc))
-          text
-          (let* ((total (pi-trunc-result-total-lines trunc))
-                 (out-lines (pi-trunc-result-output-lines trunc))
-                 (start (+ (- total out-lines) 1))
-                 (tail (if (eq? (pi-trunc-result-truncated-by trunc) 'lines) ".]" " (50.0KB limit).]")
-                 ) ;tail
-                ) ;
-            (string-append (pi-trunc-result-content trunc)
-              (if (pi-trunc-result-last-line-partial? trunc)
-                (string-append "\n\n[Showing last "
-                  (pi-format-size (pi-trunc-result-output-bytes trunc))
-                  " of line "
-                  (number->string total)
-                  ".]"
-                ) ;string-append
-                (string-append "\n\n[Showing lines "
-                  (number->string start)
-                  "-"
-                  (number->string total)
-                  " of "
-                  (number->string total)
-                  tail
-                ) ;string-append
-              ) ;if
-            ) ;string-append
-          ) ;let*
-        ) ;if
+        (let* ((window-total (pi-trunc-result-total-lines trunc))
+               (total (if (pair? totals) (car totals) window-total))
+              ) ;
+          (if (and (not (pi-trunc-result-truncated trunc)) (= total window-total))
+            text
+            (let* ((out-lines (pi-trunc-result-output-lines trunc))
+                   (start (+ (- total out-lines) 1))
+                   (tail
+                     (if
+                       (and (pi-trunc-result-truncated trunc)
+                         (not (eq? (pi-trunc-result-truncated-by trunc) 'lines))
+                       ) ;and
+                       " (50.0KB limit).]"
+                       ".]"
+                     ) ;if
+                   ) ;tail
+                  ) ;
+              (string-append (pi-trunc-result-content trunc)
+                (if (pi-trunc-result-last-line-partial? trunc)
+                  (string-append "\n\n[Showing last "
+                    (pi-format-size (pi-trunc-result-output-bytes trunc))
+                    " of line "
+                    (number->string total)
+                    ".]"
+                  ) ;string-append
+                  (string-append "\n\n[Showing lines "
+                    (number->string start)
+                    "-"
+                    (number->string total)
+                    " of "
+                    (number->string total)
+                    tail
+                  ) ;string-append
+                ) ;if
+              ) ;string-append
+            ) ;let*
+          ) ;if
+        ) ;let*
       ) ;let
     ) ;define
 
@@ -228,8 +241,10 @@
     ;; 结算格式化：输入为已清理文本（各执行路径自行完成唯一一次全量清理，
     ;; 流式路径在 %run-bash-streaming、捕获路径在调用点），此处只做
     ;; 截断与错误状态拼装，不再重复清理
-    (define (%format-bash-result clean-text exit-code timeout is-gfsh?)
-      (let* ((text (pi-truncate-bash-output clean-text)) (trimmed (string-trim-both text)))
+    (define (%format-bash-result clean-text exit-code timeout is-gfsh? . totals)
+      (let* ((text (apply pi-truncate-bash-output clean-text totals))
+             (trimmed (string-trim-both text))
+            ) ;
         (if (= exit-code 0)
           (values text #f)
           (let ((msg
@@ -295,8 +310,8 @@
       ) ;if
     ) ;define
 
-    (define (pi-bash-format-result clean-text exit-code timeout is-gfsh?)
-      (%format-bash-result clean-text exit-code timeout is-gfsh?)
+    (define (pi-bash-format-result clean-text exit-code timeout is-gfsh? . totals)
+      (apply %format-bash-result clean-text exit-code timeout is-gfsh? totals)
     ) ;define
 
     (define (%validate-timeout raw-arg)
@@ -352,7 +367,8 @@
       (let* ((timed-out? (%keyword-value :timed-out? opts #f))
              (cwd (%keyword-value :cwd opts (getcwd)))
              (raw-def (%keyword-value :timeout opts 600))
-             (gfsh? (or (%keyword-value :gfsh? opts #f) (current-pi-bash-gfsh)))
+             (raw-gfsh (%keyword-value :gfsh? opts %unset-opt))
+             (gfsh? (if (eq? raw-gfsh %unset-opt) (current-pi-bash-gfsh) raw-gfsh))
              (check-abort (%keyword-value :check-abort opts #f))
              (on-update (%keyword-value :on-update opts #f))
             ) ;

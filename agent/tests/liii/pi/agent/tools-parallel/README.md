@@ -30,7 +30,7 @@ agent 单测用 fake runner 即可覆盖桥接协议，真实执行器（子进�
 
 ```scheme
 (runner ready-entries   ; 仅 state 为 ready 的条目，源顺序
-        exec            ; (lambda (entry) ...) → 执行器 opts（%exec-opts 组装）
+        exec-opts       ; (lambda (entry) ...) → 执行器 opts（%exec-opts 组装）
         emit            ; 事件派发过程，原样透传
         settle          ; (lambda (entry outcome) ...) → (tool-msg . term?)
         timeout)        ; 秒，原样透传
@@ -48,8 +48,10 @@ agent 单测用 fake runner 即可覆盖桥接协议，真实执行器（子进�
   的内部段函数，沿用该库 % 惯例），
   保证 runner 路径与顺序回退的 end 事件/扩展桥完全一致；runner 只需
   在每条命令落定时调用 settle，无需复制事件逻辑。
-- **exec 回调**：封装 `%exec-opts`，runner 对非 bash 快工具可取 opts
-  后自行调执行器（`%execute-ready-entry` 或直接 apply opts）。
+- **exec-opts 回调**：封装 `%exec-opts`，返回工具执行器 opts。
+  默认 runner 使用 `%execute-ready-entry` 直接执行，并注入批次 cwd
+  快照，因此不调用该回调；自定义 runner 可取 opts 后自行 apply
+  执行器。参数名是 `exec-opts`，不要误当作直接执行 entry 的回调。
 - **未注入或非过程**：走 `run-entries-inline` 顺序回退（父进程内
   逐个执行 + abort 预检），行为与第一阶段完全等价，供不依赖 code 域
   的 agent 单元测试使用。

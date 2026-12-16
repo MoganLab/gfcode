@@ -19,10 +19,14 @@
 ;; 返回值
 ;; ----
 ;; pi-config?，含 headers / gfsh 扩展键；tool-execution 取自 settings
-;; （缺失时默认 'parallel）。
+;; （缺失时默认 'parallel）。默认注入 parallel-runner；sequential
+;; 批次走原串行路径，不调用 runner。
 
 (import (scheme base)
   (liii check)
+  (liii pi agent tools)
+  (liii pi ai message)
+  (liii pi ai tools result)
   (liii pi ai config settings)
   (liii pi code config base)
   (liii pi code config query)
@@ -63,6 +67,7 @@
   (check (pi-cfg-ref cfg 'gfsh) => #t)
   (check-true (procedure? (pi-cfg-ref cfg 'tool-resolver)))
   (check-true (procedure? (pi-cfg-ref cfg 'execute-tool-call)))
+  (check-true (procedure? (pi-cfg-ref cfg 'parallel-runner)))
 ) ;let
 
 ;; 2. settings 声明 sequential：透传到 tool-execution
@@ -74,5 +79,32 @@
 (let ((cfg (make-base (pi-settings))))
   (check (pi-cfg-ref cfg 'tool-execution) => 'parallel)
 ) ;let
+
+;; sequential 设置必须绕过已注入的 parallel-runner。
+(let* ((cfg (make-base (pi-settings :tool-execution 'sequential)))
+       (called? #f)
+       (runner (pi-cfg-ref cfg 'parallel-runner))
+       (broken-cfg (pi-cfg-set cfg
+                     'parallel-runner
+                     (lambda args
+                       (set! called? #t)
+                       (error 'unexpected-runner "must stay sequential")
+                     ) ;lambda
+                   ) ;pi-cfg-set
+       ) ;broken-cfg
+       (messages
+         (pi-execute-tool-calls '(((id . "seq")
+                                   (name . "unknown-tool")
+                                   (arguments)))
+           #f
+           10
+           broken-cfg
+         ) ;pi-execute-tool-calls
+       ) ;messages
+      ) ;
+  (check-true (procedure? runner))
+  (check-false called?)
+  (check (map pi-tool-result-message-is-error messages) => '(#t))
+) ;let*
 
 (check-report)

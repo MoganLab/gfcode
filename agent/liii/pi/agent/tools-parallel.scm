@@ -37,6 +37,7 @@
                      emit
                      timeout
                      opt-config
+                     #f
                    ) ;%exec-opts
                  ) ;lambda
                  emit
@@ -81,7 +82,7 @@
             (%settle-ready-outcome entry (%aborted-outcome entry) emit opt-config)
            ) ;
            (else (%settle-ready-outcome entry
-                   (%execute-ready-entry entry emit timeout opt-config)
+                   (%execute-ready-entry entry emit timeout opt-config #f)
                    emit
                    opt-config
                  ) ;%settle-ready-outcome

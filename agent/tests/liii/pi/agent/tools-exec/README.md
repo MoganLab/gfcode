@@ -20,8 +20,9 @@
 
 ### 执行段
 
-- `%execute-ready-entry` - 执行 ready 条目（异常转为该调用的错误结果）
-- `%exec-opts` - 组装执行器 opts（timeout / on-update / gfsh 等）
+- `%execute-ready-entry` - 执行 ready 条目（异常转为该调用的错误结果；
+  cwd 快照透传给执行器）
+- `%exec-opts` - 组装执行器 opts（timeout / on-update / gfsh / :cwd 快照等）
 - `%aborted-outcome` - 中止时未启动调用的错误结果
 
 ### 落定与提交段

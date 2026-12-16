@@ -178,7 +178,7 @@
 
     (define (%run-ready-entry entry emit timeout opt-config)
       (let* ((outcome (and (eq? (%entry-ref entry 'state) 'ready)
-                        (%execute-ready-entry entry emit timeout opt-config)
+                        (%execute-ready-entry entry emit timeout opt-config #f)
                       ) ;and
              ) ;outcome
             ) ;

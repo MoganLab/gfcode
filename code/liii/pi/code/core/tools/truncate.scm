@@ -9,6 +9,7 @@
     (scheme char)
     (liii string)
     (liii list)
+    (only (liii base) string->byte-vector)
     (liii pi ai tools trunc-result)
   ) ;import
   (export PI_DEFAULT_MAX_LINES PI_DEFAULT_MAX_BYTES PI_GREP_MAX_LINE_LENGTH
@@ -27,8 +28,13 @@
     (define PI_DEFAULT_MAX_BYTES 51200)
     (define PI_GREP_MAX_LINE_LENGTH 500)
 
+    ;; 字节长度按原始字节统计（string->byte-vector），不再经 string->utf8：
+    ;; 工具输出与文件内容可能含非法 UTF-8 字节（GBK 输出、二进制、被截断的
+    ;; 多字节序列），string->utf8 遇非法字节会抛 value-error，使整次工具调用
+    ;; 失败（read 的截断统计、并行 bash 的 async-bash 字节计数都走这里）。
+    ;; 合法字符串的字节数与 string->utf8 完全一致。
     (define (pi-byte-length str)
-      (bytevector-length (string->utf8 str))
+      (bytevector-length (string->byte-vector str))
     ) ;define
 
     (define (pi-format-size bytes)
