@@ -6,8 +6,14 @@
 
 (define-library (liii pi agent tools-compat)
   (import (scheme base) (liii json) (liii list) (liii pi ai message))
-  (export %maybe-json-block %maybe-json-msg %to-block-list)
+  (export %maybe-json-block %maybe-json-msg %to-block-list %alist?)
   (begin
+
+    ;; s7 的 assoc 要求对象是「元素全为 pair 的真列表」：(1 2)、("a" "b")、
+    ;; 点对等形状会抛 type-error。供调用方在 assoc 前做形状校验
+    (define (%alist? x)
+      (and (list? x) (every pair? x))
+    ) ;define
 
     (define (%assoc-val key alt-key obj default-val)
       (let ((pair (or (assoc key obj) (assoc alt-key obj))))

@@ -22,10 +22,11 @@
   ) ;export
   (begin
 
-    ;; obj 可能是执行器返回的任意形状（字符串 / #f / vector 等）：
-    ;; 非 pair 时直接返回默认值，不让 assoc 抛 type-error 拖垮调用方
+    ;; obj 可能是执行器返回的任意形状（字符串 / #f / vector / 非 alist 的
+    ;; pair 如 (1 2)、("a" "b")、点对）：非 alist 时直接返回默认值，
+    ;; 不让 assoc 抛 type-error 拖垮调用方
     (define (pi-agent-assoc-val key alt-key obj default-val)
-      (if (pair? obj)
+      (if (%alist? obj)
         (let ((pair (or (assoc key obj) (assoc alt-key obj))))
           (if (pair? pair) (cdr pair) default-val)
         ) ;let

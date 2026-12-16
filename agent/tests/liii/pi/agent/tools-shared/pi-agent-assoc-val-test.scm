@@ -9,13 +9,13 @@
 ;; ----
 ;; key : any?，主键名（如符号 'content）。
 ;; alt-key : any?，备选键名（如字符串 "content"）。
-;; obj : any?，待查询的 alist 对象；非 pair（字符串 / #f / vector 等）
-;;       时不抛异常。
+;; obj : any?，待查询的 alist 对象；非 alist（字符串 / #f / vector /
+;;       非 alist 的 pair 如 (1 2)、("a" "b")、点对）时不抛异常。
 ;; default-val : any?，未找到键时的兜底默认值。
 ;;
 ;; 返回值
 ;; ----
-;; any?，匹配项的 cdr 值；若未匹配或 obj 非 pair 则返回 default-val。
+;; any?，匹配项的 cdr 值；若未匹配或 obj 非 alist 则返回 default-val。
 
 (import (scheme base) (liii check) (liii pi agent tools-shared))
 
@@ -45,5 +45,14 @@
 (check (pi-agent-assoc-val 'isError "isError" #f 'fallback) => 'fallback)
 (check (pi-agent-assoc-val 'isError "isError" #(1 2) #f) => #f)
 (check (pi-agent-assoc-val 'isError "isError" 42 #f) => #f)
+
+;; 6. 非 alist 的 pair（s7 的 assoc 会抛 type-error）：同样返回兜底默认值
+(check (pi-agent-assoc-val 'isError "isError" '(1 2) #f) => #f)
+(check (pi-agent-assoc-val 'isError "isError" '("a" "b") 'fallback)
+  =>
+  'fallback
+) ;check
+(check (pi-agent-assoc-val 'isError "isError" (cons "a" "b") #f) => #f)
+(check (pi-agent-assoc-val 'isError "isError" '((type . "text") 5) #f) => #f)
 
 (check-report)
