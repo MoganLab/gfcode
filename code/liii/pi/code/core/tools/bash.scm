@@ -25,8 +25,9 @@
     (liii pi code core tools bash gfsh)
     (liii pi code core tools bash process)
   ) ;import
-  (export pi-bash-schema pi-execute-bash pi-find-bash-path pi-find-grep-path
-    pi-truncate-bash-output pi-bash-clean-output PI_MAX_TIMEOUT_SECONDS
+  (export pi-bash-schema pi-execute-bash pi-bash-prepare pi-bash-format-result
+    pi-find-bash-path pi-find-grep-path pi-truncate-bash-output
+    pi-bash-clean-output PI_MAX_TIMEOUT_SECONDS
   ) ;export
   (begin
     (define (%find-windows-bash)
@@ -310,6 +311,10 @@
       ) ;if
     ) ;define
 
+    (define (pi-bash-format-result clean-text exit-code timeout is-gfsh?)
+      (%format-bash-result clean-text exit-code timeout is-gfsh?)
+    ) ;define
+
     (define (%validate-timeout raw-arg)
       (cond
        ((or (not (finite? raw-arg)) (<= raw-arg 0))
@@ -327,59 +332,76 @@
       ) ;cond
     ) ;define
 
+    ;; 串行与异步执行共用的 timeout 归一化：模型显式 timeout 优先（非法值
+    ;; 抛错），否则用正数默认值，无效默认值回退 600 秒。
+    (define (%effective-bash-timeout args raw-default)
+      (let* ((def-timeout (if (and (number? raw-default) (> raw-default 0)) raw-default 600))
+             (has-timeout? (or (assoc "timeout" args) (assoc 'timeout args)))
+            ) ;
+        (if has-timeout? (%validate-timeout (cdr has-timeout?)) def-timeout)
+      ) ;let*
+    ) ;define
+
+    ;; 串行与并行执行共用的参数校验和 argv 构造。
+    ;; 返回 (values argv effective-timeout immediate-error)；gfsh 解析/安全
+    ;; 检查失败时 argv 为 #f，immediate-error 为完整工具错误文本。
+    (define (pi-bash-prepare args raw-default gfsh?)
+      (let* ((timeout (%effective-bash-timeout args raw-default))
+             (command (pi-arg-ref args "command"))
+            ) ;
+        (unless (string? command)
+          (error 'error "command must be a string")
+        ) ;unless
+        (if gfsh?
+          (let ((check-res (pi-gfsh-parse-and-check-safety command)))
+            (case (car check-res)
+                  ((parse-error)
+                   (values #f timeout (string-append "gfsh parse error: " (cdr check-res)))
+                  ) ;
+                  ((exec-error)
+                   (values #f timeout (string-append "gfsh execution error: " (cdr check-res)))
+                  ) ;
+                  (else (values (pi-make-gfsh-exec-argv command) timeout #f))
+            ) ;case
+          ) ;let
+          (values (list (pi-find-bash-path) "-c" command) timeout #f)
+        ) ;if
+      ) ;let*
+    ) ;define
+
     (define (pi-execute-bash args . opts)
       (let* ((timed-out? (%keyword-value :timed-out? opts #f))
              (cwd (%keyword-value :cwd opts (getcwd)))
              (raw-def (%keyword-value :timeout opts 600))
-             (def-timeout (if (and (number? raw-def) (> raw-def 0)) raw-def 600))
-             (has-timeout? (or (assoc "timeout" args) (assoc 'timeout args)))
-             (timeout (if has-timeout? (%validate-timeout (cdr has-timeout?)) def-timeout))
-             (command (pi-arg-ref args "command"))
-             (on-update (%keyword-value :on-update opts #f))
-             (check-abort (%keyword-value :check-abort opts #f))
              (gfsh? (or (%keyword-value :gfsh? opts #f) (current-pi-bash-gfsh)))
+             (check-abort (%keyword-value :check-abort opts #f))
+             (on-update (%keyword-value :on-update opts #f))
             ) ;
         (if timed-out?
-          (let ((msg (string-append "Command timed out after " (number->string timeout) " seconds")
-                ) ;msg
-               ) ;
+          (let* ((timeout (%effective-bash-timeout args raw-def))
+                 (msg (string-append "Command timed out after " (number->string timeout) " seconds")
+                 ) ;msg
+                ) ;
             (values (if gfsh? (string-append "gfsh execution error: " msg) msg) #t)
-          ) ;let
+          ) ;let*
           (begin
-            (unless (string? command)
-              (error 'error "command must be a string")
-            ) ;unless
             (when (and on-update (not (procedure? on-update)))
               (error 'type-error "on-update must be a procedure")
             ) ;when
             (when (and check-abort (not (procedure? check-abort)))
               (error 'type-error "check-abort must be a procedure")
             ) ;when
-            (if gfsh?
-              (let ((check-res (pi-gfsh-parse-and-check-safety command)))
-                (case (car check-res)
-                      ((parse-error) (values (string-append "gfsh parse error: " (cdr check-res)) #t))
-                      ((exec-error)
-                       (values (string-append "gfsh execution error: " (cdr check-res)) #t)
-                      ) ;
-                      (else (%run-and-format-bash (pi-make-gfsh-exec-argv command)
-                              cwd
-                              timeout
-                              on-update
-                              check-abort
-                              #t
-                            ) ;%run-and-format-bash
-                      ) ;else
-                ) ;case
-              ) ;let
-              (%run-and-format-bash (list (pi-find-bash-path) "-c" command)
-                cwd
-                timeout
-                on-update
-                check-abort
-                #f
-              ) ;%run-and-format-bash
-            ) ;if
+            (let-values (((exec-argv effective-timeout immediate-error)
+                          (pi-bash-prepare args raw-def gfsh?)
+                         ) ;
+                        ) ;
+              (if immediate-error
+                (values immediate-error #t)
+                (%run-and-format-bash exec-argv cwd effective-timeout on-update
+                  check-abort gfsh?
+                ) ;%run-and-format-bash
+              ) ;if
+            ) ;let-values
           ) ;begin
         ) ;if
       ) ;let*

@@ -5,6 +5,7 @@ bash 工具：命令执行与输出捕获。
 ## 查看函数文档
 
 使用以下命令查看函数文档和测试用例：
+
 ```bash
 bin/gf doc "函数名"
 ```
@@ -15,6 +16,8 @@ bin/gf doc "函数名"
 
 - `pi-bash-schema`
 - `pi-execute-bash`
+- `pi-bash-prepare`
+- `pi-bash-format-result`
 - `pi-find-bash-path`
 - `pi-find-grep-path`
 - `pi-truncate-bash-output`
