@@ -22,7 +22,10 @@
   (liii path)
   (liii json)
   (liii check)
+  (liii string)
+  (liii time)
   (liii tui)
+  (liii subprocess)
   (gfcode app interactive bg-cleanup)
 ) ;import
 
@@ -83,6 +86,92 @@
   ) ;call-with-output-file
   (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! %term))) => 'ok)
 ) ;let
+
+;; 5. pid 为 0 / 负数 / 浮点：不得进入存活探测与回收。
+;; POSIX 下 kill -0 0 / -1 会成功（分别指向调用方自身进程组、全部可信号
+;; 进程），若按存活处理就会对自身进程组广播信号——本进程能跑完断言即
+;; 证明这些 pid 被跳过。标准终端 + 字符串端口用于断言无任何清理输出。
+(define (%write-jobs! file jobs)
+  (call-with-output-file file (lambda (p) (write-string (json->string jobs) p)))
+) ;define
+
+(define (%cleanup-output jobs)
+  (let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badpid")))
+         (file (path->string (path-join dir "jobs.json")))
+         (port (open-output-string))
+         (term (make-standard-terminal :output-port port
+                                       :detect-size-fn (lambda () '(80 24))))
+        ) ;
+    (path-mkdir dir :parents #t :exist-ok #t)
+    (putenv "GF_SESSION_JOBS_FILE" file)
+    (%write-jobs! file jobs)
+    (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
+    (get-output-string port)
+  ) ;let*
+) ;define
+
+;; 非法 pid 不得产生任何逐项输出（header 只看登记项非空，与 pid 合法性无关）
+(define (%has-item-output? out)
+  (or (string-contains out "check ")
+      (string-contains out "kill  ")
+      (string-contains out "done  "))
+) ;define
+
+(let ((argv (vector "python3" "-c" "pass")))
+  ;; 0：POSIX 进程组语义（自身进程组），必须跳过
+  (check (%has-item-output?
+           (%cleanup-output (vector (vector 0 "2026-12-17T00:00:00" argv "x.log" "sleep")))
+         ) ;%has-item-output?
+    =>
+    #f
+  ) ;check
+  ;; -1：POSIX 全部可信号进程，必须跳过
+  (check (%has-item-output?
+           (%cleanup-output (vector (vector -1 "2026-12-17T00:00:00" argv "x.log" "sleep")))
+         ) ;%has-item-output?
+    =>
+    #f
+  ) ;check
+  ;; 浮点 pid：process-kill-tree 契约是 positive integer，跳过
+  (check (%has-item-output?
+           (%cleanup-output (vector (vector 3.14 "2026-12-17T00:00:00" argv "x.log" "sleep")))
+         ) ;%has-item-output?
+    =>
+    #f
+  ) ;check
+) ;let
+
+;; 6. 正整数存活 pid：正常回收并输出 check / kill / done
+(let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-live")))
+       (file (path->string (path-join dir "jobs.json")))
+       (port (open-output-string))
+       (term (make-standard-terminal :output-port port
+                                     :detect-size-fn (lambda () '(80 24))))
+       (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
+               :detached #t
+               :stdin    'null
+               :stdout   'discard
+               :stderr   'discard
+             ) ;process-spawn
+       ) ;proc
+       (pid (process-pid proc))
+      ) ;
+  (path-mkdir dir :parents #t :exist-ok #t)
+  (putenv "GF_SESSION_JOBS_FILE" file)
+  (%write-jobs! file
+    (vector (vector pid "2026-12-17T00:00:00" (vector "python3" "-c" "pass") "x.log" "sleep 30"))
+  ) ;%write-jobs!
+  (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
+  (process-wait proc 3000)
+  (check (process-alive? proc) => #f)
+  (let ((out (get-output-string port)))
+    (check-true (string-contains out "Killing background jobs:"))
+    (check-true (string-contains out (string-append "check " (number->string pid))))
+    (check-true (string-contains out "sleep 30"))
+    (check-true (string-contains out (string-append "done  " (number->string pid))))
+  ) ;let
+  (process-close proc)
+) ;let*
 
 ;; 恢复原 GF_SESSION_DIR
 (if %old-sdir (putenv "GF_SESSION_DIR" %old-sdir) (unsetenv "GF_SESSION_DIR"))

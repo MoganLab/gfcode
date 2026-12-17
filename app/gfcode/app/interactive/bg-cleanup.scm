@@ -95,6 +95,14 @@
       ) ;guard
     ) ;define
 
+    ;; 登记 pid 是否可安全回收：必须是正整数。process-kill-tree 的契约是
+    ;; positive integer；0 / 负数在 POSIX 是进程组语义（kill -0 0 指向调用方
+    ;; 自身进程组、-1 指向全部可信号进程），存活探测会误判为存活，随后广播
+    ;; 信号可能杀掉 gf 自身乃至父 shell。浮点 pid 同样拒绝。
+    (define (%safe-pid? pid)
+      (and (integer? pid) (exact? pid) (> pid 0))
+    ) ;define
+
     ;; 单行展示串：过长截断。
     (define (%truncate-display s)
       (if (> (string-length s) 80) (string-append (substring s 0 77) "...") s)
@@ -135,7 +143,7 @@
         (for-each
           (lambda (entry)
             (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-              (when (and (integer? pid) (vector? argv) (%pid-alive? pid))
+              (when (and (%safe-pid? pid) (vector? argv) (%pid-alive? pid))
                 (when show?
                   (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
                   (terminal-flush term)
