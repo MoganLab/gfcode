@@ -70,6 +70,7 @@
     (define %c-logo-blue '(54 180 229))
     (define %c-logo-green '(147 213 11))
     (define %c-logo-red '(250 66 56))
+    (define %c-silver '(192 192 192))
 
     (define (%fg c . parts)
       (show #f (apply as-true-color (cons c parts)))
@@ -97,12 +98,12 @@
       ) ;let
     ) ;define
 
-    (%logo-hbar 0 5 7 %c-mid)
-    (%logo-hbar 1 2 7 %c-mid)
-    (%logo-hbar 2 0 11 %c-mid)
-    (%logo-put! 2 11 "▖" %c-mid)
-    (%logo-hbar 3 2 7 %c-mid)
-    (%logo-hbar 4 5 7 %c-mid)
+    (%logo-hbar 0 5 7 %c-silver)
+    (%logo-hbar 1 2 7 %c-silver)
+    (%logo-hbar 2 0 11 %c-silver)
+    (%logo-put! 2 11 "▖" %c-silver)
+    (%logo-hbar 3 2 7 %c-silver)
+    (%logo-hbar 4 5 7 %c-silver)
     (%logo-put! 1 10 "▄" %c-logo-blue)
     (%logo-put! 2 12 "▗" %c-logo-green)
     (%logo-put! 2 13 "▖" %c-logo-green)
