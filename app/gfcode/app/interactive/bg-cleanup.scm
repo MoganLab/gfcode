@@ -9,20 +9,17 @@
 ;; 语义：gfsh 的 `&` 后台以 :detached #t 派生，已通过 CREATE_BREAKAWAY_FROM_JOB
 ;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
 ;; 退出时读取本对话 jobs.json（GF_SESSION_JOBS_FILE 注入，每对话唯一）登记的
-;; pid，对仍存活的进程调 process-kill-tree 回收。有登记项时先显示
+;; pid，通过 process-kill-tree 回收。有登记项时先显示
 ;; “Killing background jobs:” header 并 flush（让用户立即看到清理开始），
-;; 再逐项处理：探测存活后才打印 `check <pid>`（死进程完全静默，避免
-;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
-;; 并 flush 后 kill（kill 行带可读命令名：登记的 bash 文本，旧版登记降
-;; 级 argv，便于排查）；process-kill-tree 成功返回 #t 则打印 `done <pid>`。
-;; 无登记项时静默。
+;; 再逐项处理：合法 pid 打印 `check <pid>`；紧接着打印
+;; `kill <pid>: <命令名>` 并 flush 后 kill（kill 行带可读命令名：登记的
+;; bash 文本，旧版登记降级 argv，便于排查）；process-kill-tree 成功返回 #t
+;; 则打印 `done <pid>`。无登记项时静默。
 ;;
-;; 存活探测跨平台：Windows 用 tasklist /FI + CSV 输出精确匹配 PID 列
-;; （","<pid>","，避免内存列等数字子串误判）；POSIX 先用 ps -p <pid> -o pid=
-;; 判定（stdout 有 pid 行即存活），ps 未命中或不可用时再用 kill -0 复核，两者
-;; 都判定不存在才按已死处理。探测本身失败（spawn 失败 / 超时 / 无法判定）
-;; 一律按存活处理：process-kill-tree 对已退出 pid 是 no-op，宁可多杀一次也
-;; 不漏留孤儿。
+;; 这里只有 jobs.json 中的 PID，没有 process-alive? 所需的进程对象，因此不
+;; 通过 tasklist、ps 或 kill -0 等外部命令另做存活探测。process-kill-tree
+;; 直接接受正整数 PID，对已退出或不存在的 PID 幂等返回 #t，由库统一处理
+;; 跨平台进程回收。
 (define-library (gfcode app interactive bg-cleanup)
   (export pi-app-cleanup-bg-jobs!)
   (import (scheme base)
@@ -32,7 +29,6 @@
     (liii string)
     (liii list)
     (liii json)
-    (liii either)
     (liii subprocess)
     (liii tui)
   ) ;import
@@ -60,75 +56,6 @@
     ;; 信号，可能杀掉 gf 自身乃至父 shell。浮点 pid 同样拒绝。
     (define (%safe-pid? pid)
       (and (integer? pid) (exact? pid) (> pid 0))
-    ) ;define
-
-    ;; POSIX：ps -p <pid> -o pid= 是否列出该 pid。ps 未命中时以非 0 退出
-    ;; （run-either 返回 Left）；ps 不可用 / 不支持 -p 时同样是 Left，故 Left
-    ;; 不单独作为“已死”证据，交给 kill -0 复核。
-    (define (%ps-lists-pid? pid)
-      (let ((r (run-either (list "ps" "-p" (number->string pid) "-o" "pid=")
-                 :stdout  'capture
-                 :stderr  'discard
-                 :timeout 5
-               ) ;run-either
-            ) ;r
-           ) ;
-        (and (either-right? r) (string-contains (to-right r) (number->string pid)))
-      ) ;let
-    ) ;define
-
-    ;; POSIX：kill -0 是否成功。探测本身抛异常（spawn 失败 / 超时）时无法
-    ;; 判定，按存活处理。
-    (define (%kill-0-ok? pid)
-      (catch #t
-        (lambda ()
-          (= 0
-            (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
-              :stdout  'discard
-              :stderr  'discard
-              :timeout 5
-            ) ;run
-          ) ;=
-        ) ;lambda
-        (lambda args #t)
-      ) ;catch
-    ) ;define
-
-    ;; 跨平台存活探测：返回 #t 存活、#f 已退出。非法 pid 直接判死，绝不进入
-    ;; 探测（POSIX 分支含 shell 插值，调用方与本函数双重 %safe-pid? 把关）。
-    ;; 探测本身失败（spawn 失败 / 超时 / 无法判定）一律按存活处理 ——
-    ;; process-kill-tree 对已退出 pid 是 no-op，宁可多杀一次也不漏留孤儿。
-    (define (%pid-alive? pid)
-      (and (%safe-pid? pid)
-        (if (os-windows?)
-          (let ((r
-                  (run-either (list "tasklist"
-                                "/FI"
-                                (string-append "PID eq " (number->string pid))
-                                "/NH"
-                                "/FO"
-                                "CSV"
-                              ) ;list
-                    :stdout  'capture
-                    :stderr  'discard
-                    :timeout 5
-                  ) ;run-either
-                ) ;r
-               ) ;
-            (if (either-right? r)
-              ;; CSV 各字段带引号：精确匹配 PID 列（","<pid>","），避免内存列
-              ;; 等数字子串把已退出进程误判为存活。
-              (string-contains (to-right r)
-                (string-append "\",\"" (number->string pid) "\",\"")
-              ) ;string-contains
-              #t
-            ) ;if
-          ) ;let
-          ;; POSIX：ps 列出即存活；ps 未命中或不可用时用 kill -0 复核，两者
-          ;; 都判定不存在才按已死处理（ps 不可用的环境退回旧行为）。
-          (or (%ps-lists-pid? pid) (%kill-0-ok? pid))
-        ) ;if
-      ) ;and
     ) ;define
 
     ;; 读 jobs.json 为 vector；缺失/损坏返回空 vector。
@@ -177,12 +104,11 @@
     ) ;define
 
     ;; 有登记项即先显示 header 并 flush（让用户立即看到清理开始），再逐项
-    ;; 处理：探测存活后才打印 `check <pid>` 并 flush（死进程完全静默，避免
-    ;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
-    ;; 并 flush 后调 process-kill-tree（kill 行带可读命令名，便于排查）；
-    ;; process-kill-tree 返回 #t（成功终止，含目标已退出的优雅情形）则打印
-    ;; `done <pid>`，异常则不打印。无登记项时静默；类型不符的登记项跳过；
-    ;; 单个 pid 回收异常不影响其余项。
+    ;; 处理：合法 pid 打印 `check <pid>` 并 flush；紧接着打印
+    ;; `kill <pid>: <命令名>` 并 flush 后调 process-kill-tree（kill 行带可读
+    ;; 命令名，便于排查）；process-kill-tree 返回 #t（成功终止，含目标已退出
+    ;; 的优雅情形）则打印 `done <pid>`，异常则不打印。无登记项时静默；类型
+    ;; 不符的登记项跳过；单个 pid 回收异常不影响其余项。
     (define (%kill-jobs! term jobs)
       (let ((show? (standard-terminal? term)))
         (when (and show? (pair? jobs))
@@ -193,21 +119,21 @@
       ) ;let
     ) ;define
 
-    ;; 处理单个登记项：形状不符直接跳过；其余步骤（存活探测、展示、回收）
-    ;; 整体包 catch —— 探测命令 spawn 失败/超时等异常不得中断 for-each，
-    ;; 保证单个条目失败不影响其余项回收。
+    ;; 处理单个登记项：形状不符直接跳过；其余步骤（PID 校验、展示、回收）
+    ;; 整体包 catch，保证单个条目失败不影响其余项回收。
     (define (%kill-entry! term show? entry)
       (when (%entry-ok? entry)
         (catch #t (lambda () (%kill-one! term show? entry)) (lambda args #f))
       ) ;when
     ) ;define
 
-    ;; 存活项的展示与回收：check → kill（带可读命令名）→ done。
-    ;; 回收的前置条件只有 pid 合法且存活：argv 仅用于展示，登记被截断或手写
-    ;; 导致 argv 非数组时也必须回收（否则进程成为无人跟踪的孤儿）。
+    ;; 合法登记项的展示与回收：check → kill（带可读命令名）→ done。
+    ;; 回收的前置条件只有 pid 合法：argv 仅用于展示，登记被截断或手写导致
+    ;; argv 非数组时也必须回收。已退出或不存在的 pid 由 process-kill-tree
+    ;; 幂等处理，无需外部命令探测。
     (define (%kill-one! term show? entry)
       (let ((pid (vector-ref entry 0)))
-        (when (and (%safe-pid? pid) (%pid-alive? pid))
+        (when (%safe-pid? pid)
           (when show?
             (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
             (terminal-flush term)
@@ -231,7 +157,7 @@
       ) ;let
     ) ;define
 
-    ;; 退出时清理本会话后台任务：先显示 header → 逐项探测→显示→回收。
+    ;; 退出时清理本会话后台任务：先显示 header → 逐项校验→显示→回收。
     ;; 在标准终端执行，任何异常都不影响退出。
     (define (pi-app-cleanup-bg-jobs! term)
       (catch #t

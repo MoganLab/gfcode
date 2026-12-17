@@ -1,8 +1,9 @@
 ;; pi-app-cleanup-bg-jobs!
 ;; 退出时清理本会话后台任务：读取本对话登记表（GF_SESSION_JOBS_FILE 优先，
-;; 退而求 GF_SESSION_DIR 下的 jobs.json），对仍存活的 pid 调
-;; process-kill-tree 回收，并在标准终端显示被清理的 pid 与登记的命令文本
-;; （旧版登记降级为 argv 空格连接；argv 非数组时降级为占位串）。
+;; 退而求 GF_SESSION_DIR 下的 jobs.json），对合法 pid 直接调
+;; process-kill-tree 回收（已退出或不存在的 pid 由库幂等处理），并在标准终端
+;; 显示被清理的 pid 与登记的命令文本（旧版登记降级为 argv 空格连接；argv
+;; 非数组时降级为占位串）。不通过 tasklist、ps 或 kill -0 探测进程。
 ;;
 ;; 语法
 ;; ----
@@ -73,7 +74,7 @@
   (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! %term))) => 'ok)
 ) ;let
 
-;; 4. jobs.json 含一条已不存在的 pid：存活探测返回 #f，不显示、不抛错
+;; 4. jobs.json 含一条已不存在的 pid：process-kill-tree 幂等处理，不抛错
 (let ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-dead"))))
   (path-mkdir dir :parents #t :exist-ok #t)
   (putenv "GF_SESSION_DIR" dir)
@@ -89,10 +90,8 @@
   (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! %term))) => 'ok)
 ) ;let
 
-;; 5. pid 为 0 / 负数 / 浮点：不得进入存活探测与回收。
-;; POSIX 下 kill -0 0 / -1 会成功（分别指向调用方自身进程组、全部可信号
-;; 进程），若按存活处理就会对自身进程组广播信号——本进程能跑完断言即
-;; 证明这些 pid 被跳过。标准终端 + 字符串端口用于断言无任何清理输出。
+;; 5. pid 为 0 / 负数 / 浮点：不得进入回收。
+;; 标准终端 + 字符串端口用于断言无任何逐项清理输出。
 
 (define (%write-jobs! file jobs)
   (call-with-output-file file (lambda (p) (write-string (json->string jobs) p)))

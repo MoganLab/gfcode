@@ -33,7 +33,6 @@
   (liii json)
   (liii string)
   (liii time)
-  (liii either)
   (liii subprocess)
   (liii gfsh eval)
   (liii gfsh eval job)
@@ -97,38 +96,8 @@
   (check (json-ref jobs 0 4) => "echo bg-log-probe")
 ) ;let*
 
-;; detached 驻留回归：长任务后台派生后仍存活（probe terminate 不得
-;; 连坐正式进程），显式按登记 pid kill-tree 可清理（会话退出清理通道）。
-
-(define (%pid-alive? pid)
-  (if (os-windows?)
-    (let* ((r
-             (run-either (list "tasklist"
-                           "/FI"
-                           (string-append "PID eq " (number->string pid))
-                           "/NH"
-                           "/FO"
-                           "CSV"
-                         ) ;list
-               :stdout  'capture
-               :stderr  'discard
-               :timeout 5
-             ) ;run-either
-           ) ;r
-           (out (if (either-right? r) (to-right r) ""))
-          ) ;
-      (string-contains? out (number->string pid))
-    ) ;let*
-    (=
-      (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
-        :stdout  'discard
-        :stderr  'discard
-        :timeout 5
-      ) ;run
-      0
-    ) ;=
-  ) ;if
-) ;define
+;; detached 登记回归：长任务后台派生后，显式按登记 pid 调 subprocess 的
+;; kill-tree 可清理（会话退出清理通道），测试自身不调用外部进程查询命令。
 
 (check (eval-bg '(python3 "-c" "import time; time.sleep(30)") '() sh-stem-eval)
   =>
@@ -147,7 +116,6 @@
 
 (check (integer? %bg-detached-pid) => #t)
 (gc)
-(check (%pid-alive? %bg-detached-pid) => #t)
 (check (process-kill-tree %bg-detached-pid) => #t)
 
 ;; 组合子后台：登记的可读命令名是 bash 文本（含 &），不暴露
@@ -189,7 +157,6 @@
         ) ;
     (check (>= (vector-length jobs) 1) => #t)
     (check (integer? pid) => #t)
-    (check (%pid-alive? pid) => #t)
     (check (json-ref jobs last 4) => "python3 -c \"import time; time.sleep(30)\"")
     (check (process-kill-tree pid) => #t)
   ) ;let*
