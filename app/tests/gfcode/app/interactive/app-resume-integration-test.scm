@@ -87,7 +87,7 @@
 (check-false (pi-app-resume-command? "hello /resume"))
 (check-false (pi-app-resume-command? "/res"))
 
-;; 2. 斜杠命令菜单包含 /resume，描述为 Select and resume a session；/res 可 fuzzy 命中
+;; 2. 斜杠命令菜单包含 /compact 和 /resume；/res 可 fuzzy 命中
 (let* ((vterm (make-virtual-terminal :width 100 :height 40))
        (app (make-pi-app :terminal vterm :handler (lambda (a msg) #t)))
        (ed (pi-app-editor app))
@@ -98,7 +98,7 @@
       (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
-    '("model" "thinking" "name" "session" "resume" "config" "login" "exit")
+    '("model" "thinking" "name" "compact" "session" "resume" "config" "login")
   ) ;check
   (check
     (map (lambda (item) (cdr (assoc 'description item)))
@@ -106,8 +106,9 @@
     ) ;map
     =>
     '("Select model" "Set thinking level" "Get or set session name"
-      "Show session statistics" "Select and resume a session"
-      "Edit providers and models" "Configure provider authentication" "Exit gf")
+      "Compact the current session" "Show session statistics"
+      "Select and resume a session" "Edit providers and models"
+      "Configure provider authentication")
   ) ;check
   (for-each (lambda (key) (component-handle-input ed key)) '("r" "e" "s"))
   (check
