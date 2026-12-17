@@ -130,7 +130,10 @@ class Handler(BaseHTTPRequestHandler):
                 "type": "response.output_item.added", "output_index": 0,
                 "item": {"type": "function_call", "id": "fc_bad", "name": "bash"},
             }))
-        code = "invalid_request" if scenario == "failure:other" else "middleware_failed"
+        if scenario == "failure:context-overflow":
+            code = "context_length_exceeded"
+        else:
+            code = "invalid_request" if scenario == "failure:other" else "middleware_failed"
         error = {"code": code, "type": "server_error", "message": "invalid stream"}
         events.append(("response.failed", {
             "type": "response.failed", "error": error,

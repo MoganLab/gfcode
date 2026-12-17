@@ -65,16 +65,17 @@
       ) ;let*
     ) ;define
 
-    (define* (%finalize-stream stream-state provider model-id (aborted? #f))
+    (define* (%finalize-stream stream-state provider model-id (aborted? #f) (error-code #f))
       (pi-assistant-message (responses-stream-state-blocks stream-state)
         :stop-reason
         (if aborted? "aborted" (responses-stream-state-stop-reason stream-state))
         :usage (responses-stream-state-usage stream-state)
         :error-message
         (and (not aborted?) (responses-stream-state-error-message stream-state))
-        :provider provider
-        :model    model-id
-        :api      "openai-responses"
+        :error-code (and (not aborted?) error-code)
+        :provider   provider
+        :model      model-id
+        :api        "openai-responses"
       ) ;pi-assistant-message
     ) ;define*
 
@@ -328,7 +329,7 @@
                            (loop (+ attempt 1) api-key)
                          ) ;if
                        ) ;begin
-                       (%finalize-stream stream-state provider model-id)
+                       (%finalize-stream stream-state provider model-id #f failure-code)
                      ) ;if
                     ) ;
                     ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)
