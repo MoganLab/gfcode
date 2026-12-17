@@ -11,11 +11,11 @@
 ;; 退出时读取本会话 jobs.json（GF_SESSION_DIR 注入，每会话唯一）登记的
 ;; pid，对仍存活的进程调 process-kill-tree 回收。有登记项时先显示
 ;; “Killing background jobs:” header 并 flush（让用户立即看到清理开始），
-;; 再逐项处理：探测前先打印 `check <pid>` 并 flush（用户实时看到“正在查
-;; 这个”）；探测存活则打印 `kill <pid>: <命令名>` 并 flush 后 kill（kill 行
-;; 带可读命令名：登记的 bash 文本，旧版登记降级 argv，便于排查）；
-;; process-kill-tree 成功返回 #t 则打印 `done <pid>`。已退出的进程只打
-;; check 行。无登记项时静默。
+;; 再逐项处理：探测存活后才打印 `check <pid>`（死进程完全静默，避免
+;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
+;; 并 flush 后 kill（kill 行带可读命令名：登记的 bash 文本，旧版登记降
+;; 级 argv，便于排查）；process-kill-tree 成功返回 #t 则打印 `done <pid>`。
+;; 无登记项时静默。
 ;;
 ;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
 ;; 进程名与 pid，找不到时输出本地化"无匹配"提示，其内不含 pid 数字）；
@@ -113,11 +113,12 @@
     ) ;define
 
     ;; 有登记项即先显示 header 并 flush（让用户立即看到清理开始），再逐项
-    ;; 处理：探测前先打印 `check <pid>` 并 flush（用户实时看到“正在查这个”），
-    ;; 探测存活则打印 `kill <pid>: <命令名>` 并 flush 后调 process-kill-tree
-    ;; （kill 行带可读命令名，便于排查）；process-kill-tree 返回 #t（成功
-    ;; 终止，含目标已退出的优雅情形）则打印 `done <pid>`，异常则不打印。
-    ;; 无登记项时静默；类型不符的登记项跳过；单个 pid 回收异常不影响其余项。
+    ;; 处理：探测存活后才打印 `check <pid>` 并 flush（死进程完全静默，避免
+    ;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
+    ;; 并 flush 后调 process-kill-tree（kill 行带可读命令名，便于排查）；
+    ;; process-kill-tree 返回 #t（成功终止，含目标已退出的优雅情形）则打印
+    ;; `done <pid>`，异常则不打印。无登记项时静默；类型不符的登记项跳过；
+    ;; 单个 pid 回收异常不影响其余项。
     (define (%kill-jobs! term jobs)
       (let ((show? (standard-terminal? term)))
         (when (and show? (pair? jobs))
@@ -127,30 +128,26 @@
         (for-each
           (lambda (entry)
             (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-              (when (and (integer? pid) (vector? argv))
+              (when (and (integer? pid) (vector? argv) (%pid-alive? pid))
                 (when show?
                   (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
                   (terminal-flush term)
+                  (terminal-write term
+                    (string-append "  kill  "
+                      (number->string pid)
+                      ": "
+                      (%entry-display entry)
+                      "\r\n"
+                    ) ;string-append
+                  ) ;terminal-write
+                  (terminal-flush term)
                 ) ;when
-                (when (%pid-alive? pid)
-                  (when show?
-                    (terminal-write term
-                      (string-append "  kill  "
-                        (number->string pid)
-                        ": "
-                        (%entry-display entry)
-                        "\r\n"
-                      ) ;string-append
-                    ) ;terminal-write
+                (let ((ok (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))))
+                  (when (and show? ok)
+                    (terminal-write term (string-append "  done  " (number->string pid) "\r\n"))
                     (terminal-flush term)
                   ) ;when
-                  (let ((ok (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))))
-                    (when (and show? ok)
-                      (terminal-write term (string-append "  done  " (number->string pid) "\r\n"))
-                      (terminal-flush term)
-                    ) ;when
-                  ) ;let
-                ) ;when
+                ) ;let
               ) ;when
             ) ;let
           ) ;lambda
