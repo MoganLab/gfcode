@@ -183,7 +183,10 @@
     ;; 错误（写 *stderr*，避免 Windows 宿主 current-error-port 的
     ;; 退出码 127 问题）+ 退出码 1，不把 Scheme 栈轨迹砸给用户。
     ;; run-gfsh-cli 本身不兜底，security-error 等拦截语义对调用方保持可感知。
+    ;; 所有执行入口（gfsh-main 与 gf pi bash 工具直调）都经这里，
+    ;; HOME 补齐放在此处而非仅 gfsh-main，保证每条路径都生效。
     (define (run-gfsh-cli-safely args)
+      (sh-ensure-home!)
       (guard
         (e
          (#t
@@ -202,7 +205,6 @@
     ) ;define
 
     (define (gfsh-main)
-      (sh-ensure-home!)
       (run-gfsh-cli-safely (strip-sh-prefix (cdr (command-line))))
     ) ;define
 
