@@ -1,5 +1,4 @@
 ---
-
 name: tmux
 description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互式程序，发送消息、捕获输出并恢复会话。用户要求在 tmux 中运行 gf pi、与已有会话交互、观察终端输出，或遇到 no server running、会话消失等问题时使用。
 
@@ -20,12 +19,12 @@ description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互�
 
 本 harness shell 是 **gfsh**（基于 Windows cmd）。实测限制：
 
-- 无 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue`/`exit` 不可用**（`exit` 终止整个工具调用）。早停用标志位门控：`done=0`，循环体 `if [ "$done" -eq 0 ]; then ... fi`，满足时 `done=1` 空转到结束。
-- **引用未绑定变量会让该条命令失败**（如 `gfsh: TMPDIR: unbound variable`，不展开为空）：用 `;` 串联时前面命令仍执行，仅该条失败。先赋值再引用；`$TMPDIR` 未定义用 `$TMP`，`$0`/`$1` 同未绑定。
+- 无 `disown`/`nohup`/`setsid`/`while`（用 `for`）；`break`/`continue`/`exit` 不可用（`exit` 终止整个工具调用）。早停用标志位门控：`done=0`，循环体 `if [ "$done" -eq 0 ]; then ... fi`，满足时 `done=1` 空转到结束。
+- **引用未绑定变量会让该条命令失败**（如 `gfsh: TMPDIR: unbound variable`）：用 `;` 串联时前面命令仍执行，仅该条失败。先赋值再引用；`$TMPDIR` 未定义用 `$TMP`。
 - `cygpath` 不存在；`mktemp -d -t gf-pi-XXXXXX` 已直接返回 Windows 风格路径，无需转换。
-- **`$(...)` 内不能含管道/分号/重定向**（报 `unknown arg expansion node`），只放单条命令。需过滤先赋值再处理，或对目录用 `rg` 递归规避 glob。
-- 避免 `>&2`（触发 `Guard analysis failed`）；普通 `echo` 即可。
-- **`rg` 无匹配时退出码非零**，gfsh 回显 `Command exited with code 1`，不代表命令真出错。核对计数用 `rg ... | wc -l`（管道吞掉非零码），不要据此判断落盘失败。
+- **`$(...)` 内不能含管道/分号/重定向**（报 `unknown arg expansion node`），只放单条命令。需过滤先赋值再处理。
+- **`$DIR/*.jsonl` 这类 glob 在反斜杠 Windows 路径下会拼成坏参数**（`rg: /*.jsonl: ... os error 123`，gfsh 退出码 2）：对目录用 `rg` 递归（`rg ... "$DIR"`），不要 glob 文件。避免 `>&2`（触发 `Guard analysis failed`），用普通 `echo`。
+- **`rg` 无匹配时退出码非零**，gfsh 回显 `Command exited with code 1`，不代表命令真出错。核对计数用 `rg ... | wc -l`（管道吞掉非零码）。
 
 ## 1\. 检查环境与会话
 
@@ -53,14 +52,13 @@ else
   psmux.exe new-session -d -s "$SESSION" -- gf pi --session-dir "$SESSION_DIR" hello &
 fi
 
-sleep 6
+sleep 8
 tmux has-session -t "$SESSION" 2>/dev/null && \
   tmux capture-pane -p -t "$SESSION" -S -100
 ```
 
-- **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model` 统一指定，子 `gf pi` 仅 `--session-dir` + 可选首条消息。
-- `&` 仍不能保证永久存活（harness/Job 偶发清理），务必配合隔离 `--session-dir` 以便 `--continue` 恢复。
-- `gf pi` 把对话以 `*.jsonl` 落盘到按 cwd 命名的目录（默认 `~/.pi/agent/sessions/<cwd 编码>`）。`--continue` 按**文件名（ISO 时间戳）字典序**取最大文件作"最新会话"恢复，不读 mtime；外层 agent 与子 `gf pi` 同 cwd 时外层对话常是字典序最大，裸 `--continue` 会恢复**外层对话**。故每个子对话用独立 `--session-dir` 并记录路径。`--no-session` 关闭落盘则无法 `--continue`。
+- **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model` 统一指定，子 `gf pi` 仅 `--session-dir` + 可选首条消息。`&` 仍不保证永久存活（harness/Job 偶发清理），务必配合隔离 `--session-dir` 以便 `--continue` 恢复。
+- `gf pi` 把对话以 `*.jsonl` 落盘到按 cwd 命名的目录（默认 `~/.pi/agent/sessions/<cwd 编码>`）。`--continue` 按**文件名（ISO 时间戳）字典序**取最大文件作"最新会话"恢复，不读 mtime；外层 agent 与子 `gf pi` 同 cwd 时外层对话常是字典序最大，裸 `--continue` 会恢复**外层对话**。故每个子对话用独立 `--session-dir` 并记录路径。
 
 ## 3\. 发送消息并观察输出
 
@@ -80,7 +78,7 @@ else
   tmux send-keys -t "$SESSION" "$MESSAGE"            # 1) 先输入文本
   sleep 1                                            #    等 TUI 渲染（不要省略）
   tmux send-keys -t "$SESSION" Enter                 # 2) 再单独提交
-  sleep 5                                            #    等模型开始回复
+  sleep 6                                            #    等模型回复
   tmux capture-pane -p -t "$SESSION" -S -150
 fi
 ```
@@ -93,7 +91,7 @@ Enter 已按、输入框清空 **不等于**消息已提交（模型 Working 时
 
 ```bash
 SESSION_DIR='C:\Users\darcy\AppData\Local\Temp\gf-pi-xxxxxx'   # 与启动时同一个隔离目录
-rg '"role":"user"' "$SESSION_DIR" | tail -5                  # 对目录用 rg 递归，避免 glob
+rg '"role":"user"' "$SESSION_DIR" | tail -5                  # 对目录用 rg 递归，不要 glob
 ```
 
 - 看到新增 `"role":"user"` 且 `content` 是该消息，才算送达。
@@ -107,16 +105,14 @@ rg '"role":"user"' "$SESSION_DIR" | tail -5                  # 对目录用 rg �
 
 ## 4\. 处理会话消失与 `no server running`
 
-典型错误：`psmux: no server running on ...` 或 `can't find session: ...`，说明**执行当前命令时**目标会话/服务端不可用，不能据此判断之前消息是否送达或回复失败。
-
-psmux 服务端无空闲超时，存活到 `kill-server` 或系统重启；但**杀掉最后一个会话后空服务端随之退出**。`no server running` 几乎都不是超时/崩溃，而是会话被清空或前台启动的服务端被 Job 回收——这是 harness 与 psmux 生命周期不兼容，非 psmux bug，靠 `&` 后台启动规避（见 §2）。
+典型错误：`psmux: no server running on ...` 或 `can't find session: ...`，说明**执行当前命令时**目标会话/服务端不可用，不能据此判断之前消息是否送达或回复失败。psmux 服务端无空闲超时，存活到 `kill-server` 或系统重启；但**杀掉最后一个会话后空服务端随之退出**。`no server running` 几乎都是会话被清空或前台服务端被 Job 回收，靠 `&` 后台启动规避（见 §2），而非超时/崩溃。
 
 处理步骤：
 
 1. `tmux list-sessions` 确认当前状态并记录该命令自身的错误。
 2. 会话仍在：直接捕获输出，不要重建或重发。
 3. 会话消失：先查隔离目录 jsonl 判断最后一条是否落盘。**已落盘**用 `--continue --session-dir <隔离目录>` 恢复，不重发；**未落盘**才重发。状态未知时不自动重发。
-4. 重启继续**同一子对话**时复用启动时保存的隔离 `--session-dir`，仍用 `&` 启动：`psmux.exe new-session -d -s "$SESSION" -- gf pi --continue --session-dir <隔离目录> [<message>] &`。`--continue <message>` 仅在需把该消息作为恢复后下一条用户消息时附加；只想查看旧会话不要附加。多会话挑选用 `--resume` 或 `--session-file <path>`。`--continue` 只恢复对话记录，不重建已退出的 tmux 服务端。
+4. 重启继续**同一子对话**时复用启动时保存的隔离 `--session-dir`，仍用 `&` 启动：`psmux.exe new-session -d -s "$SESSION" -- gf pi --continue --session-dir <隔离目录> [<message>] &`。`--continue <message>` 仅在需把该消息作为恢复后下一条用户消息时附加；只想查看旧会话不要附加。多会话挑选用 `--resume` 或 `--session-file <path>`；`--no-session` 关闭落盘则无法 `--continue`。
 
 ## 5\. 汇报与清理
 
