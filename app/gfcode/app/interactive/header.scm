@@ -19,12 +19,8 @@
   ) ;import
   (begin
 
-    ;; 库体顶层缓存本源码文件的绝对路径（运行期调用 library-file 会返回
-    ;; 调用方文件，必须在此捕获）。用于判定正式安装 / 开发者模式。
     (define %self-source-file (library-file))
 
-    ;; 正式安装布局：库位于 ~/.gf/site-lisp 之下；其余（如直接在本仓库
-    ;; ~/git/gfcode 运行）视为开发者模式。
     (define (%dev-mode?)
       (and %self-source-file
         (catch #t
@@ -39,7 +35,6 @@
       ) ;and
     ) ;define
 
-    ;; 把绝对路径中的 home 前缀缩写成 ~，分隔符统一为 /。
     (define (%abbreviate-home dir)
       (let* ((posix (path-as-posix (path dir)))
              (home
@@ -69,23 +64,18 @@
       ) ;and
     ) ;define
 
-    ;; 页眉配色（24-bit RGB）
     (define %c-brand '(138 190 183))
     (define %c-dim '(126 136 142))
     (define %c-mid '(157 165 169))
 
-    ;; 上色：parts 逐段拼接
     (define (%fg c . parts)
       (show #f (apply as-true-color (cons c parts)))
     ) ;define
 
-    ;; 品牌色加粗
     (define (%fg-bold c . parts)
       (show #f (as-bold (apply as-true-color (cons c parts))))
     ) ;define
 
-    ;; 页眉内容只随 version 与开发者标记变化，与宽度无关，故一次构造后复用。
-    ;; dev-suffix 为 #f（正式安装）或形如 " (~/git/gfcode)" 的标记。
     (define (%header-lines version dev-suffix)
       (let* ((dot (%fg %c-mid " · "))
              (line1 (string-append " "
@@ -120,7 +110,6 @@
       ) ;let*
     ) ;define
 
-    ;; 开发者模式标记：显示代码根（home 前缀缩写成 ~）；正式安装不显示。
     (define (%dev-suffix)
       (if (%dev-mode?)
         (let ((root (pi-code-root)))

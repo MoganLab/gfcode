@@ -18,10 +18,8 @@
   ) ;import
   (export PI_HELP_TEXT display-pi-help)
   (begin
-    ;; 库体顶层缓存本源码文件的绝对路径，用于判定正式安装 / 开发者模式。
     (define %self-source-file (library-file))
 
-    ;; 正式安装布局：库位于 ~/.gf/site-lisp 之下；否则为开发者模式。
     (define (%dev-mode?)
       (and %self-source-file
         (catch #t
@@ -36,7 +34,6 @@
       ) ;and
     ) ;define
 
-    ;; 把绝对路径中的 home 前缀缩写成 ~，分隔符统一为 /。
     (define (%abbreviate-home dir)
       (let* ((posix (path-as-posix (path dir)))
              (home
@@ -129,7 +126,6 @@
       ) ;string-append
     ) ;define
 
-    ;; 完整帮助文本：首行含版本号与开发者模式标记。
     (define PI_HELP_TEXT (%pi-help-text))
 
     (define (%pad-right s width)
@@ -161,7 +157,6 @@
 
     (define (%extension-help-lines reg)
       (let* ((flags (extension-registry-flags-list reg))
-             ;; 同一命令可能以 "/name" 与 "name" 双名注册，按展示名去重。
              (cmds (%dedup-commands (extension-registry-commands-list reg)))
             ) ;
         (if (and (null? flags) (null? cmds))
