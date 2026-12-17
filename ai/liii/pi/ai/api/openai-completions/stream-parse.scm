@@ -128,15 +128,7 @@
                (usage (openai-stream-state-usage stream-state))
               ) ;
           (if (not (string? last-text))
-            (let ((cur-idx (length blocks)) (think-idx (%thinking-block-index blocks)))
-              ;; 正文开始前关闭思考卡片，避免思考与正文卡片粘在一起
-              (when (and think-idx (procedure? on-event))
-                (on-event (list (cons 'type "thinking_end")
-                            (cons 'contentIndex think-idx)
-                            (cons 'usage usage)
-                          ) ;list
-                ) ;on-event
-              ) ;when
+            (let ((cur-idx (length blocks)))
               (openai-stream-state-blocks-set! stream-state
                 (append blocks (list (pi-text-block text)))
               ) ;openai-stream-state-blocks-set!
@@ -354,11 +346,11 @@
                 ) ;reasoning
                 (raw-tc (json-ref delta "tool_calls"))
                ) ;
-            (when (and (string? content) (not (string-null? content)))
-              (append-openai-stream-text stream-state content on-event)
-            ) ;when
             (when (and (string? reasoning) (not (string-null? reasoning)))
               (append-openai-stream-reasoning stream-state reasoning on-event)
+            ) ;when
+            (when (and (string? content) (not (string-null? content)))
+              (append-openai-stream-text stream-state content on-event)
             ) ;when
             (when (or (vector? raw-tc) (list? raw-tc))
               (let ((tc-list (if (vector? raw-tc) (vector->list raw-tc) raw-tc)))
