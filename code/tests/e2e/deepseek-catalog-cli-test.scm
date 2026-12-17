@@ -92,17 +92,25 @@
           "{\"deepseek\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
         (path-write-text (path-join dir "models/providers.json") "[\"deepseek\"]")
-        (path-write-text (path-join dir "models/deepseek/deepseek-flash.json")
-          (json->string `(("baseUrl" . ,host) ("api" . "openai-completions")))
-        ) ;path-write-text
+        ;; 模型同步会刷新路由。同步后再配置回环地址和测试协议。
         (path-write-text (path-join dir "models/deepseek/manual.json")
-          (json->string `(("id" . "team/new")
-                          ("api" . "openai-responses")
-                          ("baseUrl" . ,host))
-          ) ;json->string
+          "{\"id\":\"team/new\"}"
         ) ;path-write-text
         (fetch! "{\"object\":\"list\",\"data\":[{\"object\":\"model\",\"id\":\"deepseek-flash\",\"owned_by\":\"ds\",\"baseUrl\":\"bad\"},{\"object\":\"model\",\"id\":\"team/new\",\"owned_by\":\"ds\",\"api\":\"bad\"}]}"
         ) ;fetch!
+        (for-each
+          (lambda (name api)
+            (let* ((file (path-join dir "models/deepseek" name))
+                   (model (string->json (path-read-text file)))
+                  ) ;
+              (path-write-text file
+                (json->string `(("baseUrl" . ,host) ("api" . ,api) ,@model))
+              ) ;path-write-text
+            ) ;let*
+          ) ;lambda
+          '("deepseek-flash.json" "manual.json")
+          '("openai-completions" "openai-responses")
+        ) ;for-each
         (infer "deepseek-flash" "chat/completions")
         (infer "team/new" "responses")
         (fetch! "{\"object\":\"list\",\"data\":[]}")

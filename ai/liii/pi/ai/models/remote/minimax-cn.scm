@@ -10,7 +10,7 @@
   (begin
     ;; Anthropic 兼容模型列表端点（GET /anthropic/v1/models），Coding Plan
     ;; 订阅 Key 与按量付费 Key 共用；请求走 Authorization: Bearer（%catalog-get）。
-    ;; 响应仅提供身份字段。按已知 ID 声明思考能力，忽略远端路由和思考字段。
+    ;; 列表只提供模型身份，全目录共用同一套规格。
     (define %minimax-url "https://api.minimaxi.com/anthropic/v1/models")
     (define (nonblank? value)
       (and (string? value) (not (string-null? (string-trim-both value))))
@@ -19,19 +19,6 @@
       (unless ok
         (error 'catalog-error "Invalid or incomplete MiniMax model catalog")
       ) ;unless
-    ) ;define
-    (define (thinking id)
-      (if (member id '("MiniMax-M3.1-Flash" "MiniMax-M4"))
-        '(("reasoning" . true)
-          ("compat" ("thinkingFormat" . "output_config.effort"))
-          ("thinkingLevelMap"
-           ("low" . "low")
-           ("medium" . "medium")
-           ("high" . "high")
-           ("xhigh" . "xhigh")
-           ("max" . "max")))
-        '()
-      ) ;if
     ) ;define
     (define (project obj)
       (let ((id (json-ref obj "id")) (name (json-ref obj "display_name")))
@@ -43,7 +30,17 @@
         ) ;require!
         `(("id" . ,id)
           ("name" . ,(if (nonblank? name) name id))
-          ,@(thinking id))
+          ("contextWindow" . 1000000)
+          ("maxTokens" . 262144)
+          ("input" . #("text" "image"))
+          ("reasoning" . true)
+          ("compat" ("thinkingFormat" . "output_config.effort"))
+          ("thinkingLevelMap"
+           ("low" . "low")
+           ("medium" . "medium")
+           ("high" . "high")
+           ("xhigh" . "xhigh")
+           ("max" . "max")))
       ) ;let
     ) ;define
     (define (%minimax-decode text)

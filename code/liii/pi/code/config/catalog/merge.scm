@@ -109,8 +109,14 @@
       (let ((old (previous files target others)))
         (validate
           (cond ((not old) row)
+                ((and (eq? mode 'strict)
+                   (member provider '("kimi-coding" "minimax-cn" "deepseek"
+                                      "qwen-token-plan-cn"))
+                 ) ;and
+                 ;; These providers refresh every field except their three user limits.
+                 (inherit row old protected)
+                ) ;
                 ((eq? mode 'strict)
-                 ;; 这两个目录不下发 reasoning，保留用户显式配置。
                  (inherit (inherit row old protected)
                    old
                    (if (member provider '("minimax-cn" "qwen-token-plan-cn"))

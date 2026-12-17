@@ -1,5 +1,5 @@
 ;; %deepseek-decode
-;; 解析 DeepSeek 模型标识、思考级别和可选能力。
+;; 解析 DeepSeek 模型标识并应用统一规格。
 ;;
 ;; 语法
 ;; ----
@@ -13,6 +13,7 @@
 (import (scheme base)
   (liii check)
   (liii json)
+  (liii pi ai thinking)
   (liii pi ai models remote deepseek)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -27,9 +28,11 @@
       ) ;m
      ) ;
   (check (json-ref m "id") => "id")
-  (check (json-ref m "maxTokens") => 23)
-  (check (json-ref m "thinkingLevelMap" "high") => "high")
-  (check (json-ref m "contextWindow") => 123)
+  (check (json-ref m "maxTokens") => 384000)
+  (check (pi-model-thinking-levels m) => '("off" "low" "high"))
+  (check (json-ref m "thinkingLevelMap" "off") => "disabled")
+  (check (json-ref m "input") => #("text"))
+  (check (json-ref m "contextWindow") => 1000000)
 ) ;let
 (check-true (invalid? "{\"object\":\"list\",\"data\":[{\"object\":\"model\",\"id\":\"id\",\"context_window\":123,\"max_output_tokens\":23,\"input_modalities\":[\"text\"],\"effort\":{\"supported_levels\":[\"high\",\"unknown\"]}}]}"
             ) ;invalid?

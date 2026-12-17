@@ -1,7 +1,7 @@
 ;; All three providers must reformat compact files even without semantic changes.
 (import (scheme base) (liii string) (liii json) (liii path) (liii check))
 
-(define (check-catalog-format file sync! level)
+(define* (check-catalog-format file sync! level (input #("text")))
   (define text (path-read-text file))
   (define model (string->json text))
   (define keys (json-keys model))
@@ -15,7 +15,7 @@
               ) ;string-contains?
   ) ;check-true
   (check-true (string-contains? text "\n  \"input\": [\n    \"text\""))
-  (check (json-ref model "input") => #("text"))
+  (check (json-ref model "input") => input)
   (let loop
     ((rest keys))
     (unless (null? rest)
@@ -29,4 +29,4 @@
   (sync!)
   (check (path-read-text file) => text)
   (check (string->json (path-read-text file)) => model)
-) ;define
+) ;define*

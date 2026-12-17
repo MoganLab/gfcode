@@ -98,17 +98,25 @@
         (path-write-text (path-join dir "models/providers.json")
           "[\"qwen-token-plan-cn\"]"
         ) ;path-write-text
-        (path-write-text (path-join dir "models/qwen-token-plan-cn/qwen3.8-max.json")
-          (json->string `(("baseUrl" . ,host)))
-        ) ;path-write-text
         (path-write-text (path-join dir "models/qwen-token-plan-cn/manual.json")
-          (json->string `(("id" . "team/new")
-                          ("api" . "openai-responses")
-                          ("baseUrl" . ,host))
-          ) ;json->string
+          "{\"id\":\"team/new\"}"
         ) ;path-write-text
         (fetch! "{\"object\":\"list\",\"data\":[{\"object\":\"model\",\"id\":\"qwen3.8-max\",\"owned_by\":\"system\",\"baseUrl\":\"bad\"},{\"object\":\"model\",\"id\":\"team/new\",\"owned_by\":\"system\",\"api\":\"bad\"}]}"
         ) ;fetch!
+        ;; 同步后替换模型路由，确保 CLI 只访问回环服务。
+        (for-each
+          (lambda (name api)
+            (let* ((file (path-join dir "models/qwen-token-plan-cn" name))
+                   (model (string->json (path-read-text file)))
+                  ) ;
+              (path-write-text file
+                (json->string (json-set (json-set model "baseUrl" host) "api" api))
+              ) ;path-write-text
+            ) ;let*
+          ) ;lambda
+          '("qwen3.8-max.json" "manual.json")
+          '("openai-completions" "openai-responses")
+        ) ;for-each
         (infer "qwen3.8-max" "chat/completions")
         (infer "team/new" "responses")
         (fetch! "{\"object\":\"list\",\"data\":[]}")

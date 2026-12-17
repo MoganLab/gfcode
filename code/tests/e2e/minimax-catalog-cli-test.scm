@@ -103,17 +103,17 @@
           "{\"minimax-cn\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
         (path-write-text (path-join dir "models/providers.json") "[\"minimax-cn\"]")
-        ;; 本地模型文件维护规格与端点覆盖。
+        ;; 回环地址配置在供应商层，独立于每次刷新的模型文件。
+        (path-write-text (path-join dir "models/minimax-cn.json")
+          (json->string `(("baseUrl" . ,host)))
+        ) ;path-write-text
         (path-write-text (path-join dir "models/minimax-cn/MiniMax-M3.json")
-          (json->string `(("baseUrl" . ,host)
-                          ("contextWindow" . 1048576)
-                          ("maxTokens" . 512000))
-          ) ;json->string
+          (json->string '(("contextWindow" . 1048576) ("maxTokens" . 512000)))
         ) ;path-write-text
         (fetch! "{\"data\":[{\"id\":\"MiniMax-M3\",\"display_name\":\"MiniMax M3\",\"type\":\"model\",\"baseUrl\":\"bad\"},{\"id\":\"MiniMax-M4\",\"type\":\"model\"}],\"has_more\":false}"
         ) ;fetch!
         (infer "MiniMax-M3" #f)
-        ;; 未提供本地规格的新模型走 provider 默认端点，不在本用例推理
+        ;; 独立 CLI 进程可列出新同步的模型。
         (check-true (string-contains? (run '("--provider"
                                              "minimax-cn"
                                              "--list-models"))
@@ -124,9 +124,7 @@
         (for-each
           (lambda (id)
             (path-write-text (path-join dir "models/minimax-cn" (string-append id ".json"))
-              (json->string `(("id" . ,id)
-                              ("baseUrl" . ,host)
-                              ("maxTokens" . 4096)))
+              (json->string `(("id" . ,id) ("maxTokens" . 4096)))
             ) ;path-write-text
           ) ;lambda
           '("MiniMax-M3.1-Flash" "MiniMax-M4")
