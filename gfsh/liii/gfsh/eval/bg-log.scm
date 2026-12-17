@@ -18,9 +18,9 @@
 ;;
 ;; 职责拆分：日志归 shell —— ~/.gf/shell/jobs/<YYYYMMDD>/<id>.log，
 ;; 是 gfsh 的行为产物，与 agent 无关，裸用 gf sh 同样落这里；
-;; 登记归 session —— <session-dir>/jobs.json，session 目录由环境变量
-;; GF_SESSION_DIR 注入，保证每个 session 的登记表唯一，会话退出只清理
-;; 本 session 登记的进程；无 session 上下文时兜底
+;; 登记归 session —— GF_SESSION_JOBS_FILE 由 gf pi 注入为
+;; ~/.gf/agent/jobs/<date>_<session-id>/jobs.json（每个对话唯一），
+;; 会话退出只清理本对话登记的进程；无 session 上下文时兜底
 ;; ~/.gf/shell/jobs/jobs.json，手动清理入口总能找到孤儿。
 ;;
 ;; id 优先用子进程 pid（调用方先 spawn 预知 pid 后传入）；缺省时用
@@ -81,16 +81,23 @@
       ) ;guard
     ) ;define
 
-    ;; 登记表路径：GF_SESSION_DIR 注入的 session 目录优先，
+    ;; 登记表路径：GF_SESSION_JOBS_FILE（gf pi 注入，
+    ;; ~/.gf/agent/jobs/<date>_<session-id>/jobs.json，每个对话唯一）优先；
+    ;; 退而求 GF_SESSION_DIR 注入目录下的 jobs.json；
     ;; 否则兜底 shell 域根目录；root 不可用时返回 #f。
     (define (bg-jobs-file)
-      (let ((sdir (getenv "GF_SESSION_DIR")))
-        (if (and sdir (not (string-null? sdir)))
+      (let ((sfile (getenv "GF_SESSION_JOBS_FILE")) (sdir (getenv "GF_SESSION_DIR")))
+        (cond
+         ((and sfile (not (string-null? sfile))) sfile)
+         ((and sdir (not (string-null? sdir)))
           (path->string (path-join sdir "jobs.json"))
-          (let ((root (bg-jobs-root)))
-            (and root (path->string (path-join root "jobs.json")))
-          ) ;let
-        ) ;if
+         ) ;
+         (else
+           (let ((root (bg-jobs-root)))
+             (and root (path->string (path-join root "jobs.json")))
+           ) ;let
+         ) ;else
+        ) ;cond
       ) ;let
     ) ;define
 
@@ -109,13 +116,15 @@
       (guard (e (#t #f))
         (let ((registry (bg-jobs-file)))
           (and registry
-            (let* ((cmd (if (and (pair? maybe-cmd) (string? (car maybe-cmd)))
-                          (car maybe-cmd)
-                          (string-join (map (lambda (x) (if (string? x) x (object->string x))) argv)
-                            " "
-                          ) ;string-join
-                        ) ;if
-                    ) ;cmd
+            (let* ((cmd
+                     (if (and (pair? maybe-cmd) (string? (car maybe-cmd)))
+                       (car maybe-cmd)
+                       (string-join
+                         (map (lambda (x) (if (string? x) x (object->string x))) argv)
+                         " "
+                       ) ;string-join
+                     ) ;if
+                   ) ;cmd
                    (entry (vector pid
                             (timestamp->iso-8601 (current-system-timestamp))
                             (list->vector argv)

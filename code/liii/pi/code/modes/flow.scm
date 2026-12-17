@@ -412,15 +412,25 @@
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
                    ) ;
-        ;; 把 session 目录注入环境，供 gfsh sh-bg 将后台任务登记到
-        ;; <session-dir>/jobs.json（每 session 唯一，退出清理不误杀）。
-        ;; 无 session 目录时回退到会话文件所在目录；都没有则不注入，
-        ;; gfsh 侧兜底 ~/.gf/shell/jobs/jobs.json。
-        (let ((job-dir (or sdir (and sfile (path->string (path-parent (path sfile)))))))
-          (when job-dir
-            (putenv "GF_SESSION_DIR" job-dir)
-          ) ;when
-        ) ;let
+        ;; 把会话级 jobs 文件路径注入环境，供 gfsh sh-bg 将后台任务登记到
+        ;; ~/.gf/agent/jobs/<date>_<session-id>/jobs.json（每个对话唯一，
+        ;; 退出清理只处理本对话登记的进程，同 cwd 并发会话互不影响）。
+        ;; jobs 登记是临时产物，放 gfcode 自己的 ~/.gf/agent 域，不混入
+        ;; 会话历史 ~/.pi/agent/sessions/（那里只留 .jsonl）。
+        ;; 无会话文件时退化为 ~/.gf/agent/jobs/jobs.json（共享）；都没有则
+        ;; 不注入，gfsh 侧兜底 ~/.gf/shell/jobs/jobs.json。
+        (let* ((jobs-root (path->string (path-join (pi-get-agent-dir) "jobs")))
+               (job-file
+                 (path->string
+                   (if sfile
+                     (path-join jobs-root (path-stem (path sfile)) "jobs.json")
+                     (path-join jobs-root "jobs.json")
+                   ) ;if
+                 ) ;path->string
+               ) ;job-file
+              ) ;
+          (putenv "GF_SESSION_JOBS_FILE" job-file)
+        ) ;let*
         (define run-cfg (pi-cfg-set cfg 'defer-agent-end? #t))
         (for-each display-stderr warnings)
         (let ((prompts (append (if (string-null? initial-msg) '() (list initial-msg)) rest-msgs)
