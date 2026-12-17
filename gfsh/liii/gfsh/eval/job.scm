@@ -25,7 +25,9 @@
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
+    (liii string)
     (liii subprocess)
+    (liii gfsh stem)
     (liii gfsh state)
     (liii gfsh resolve)
     (liii gfsh builtin rm)
@@ -111,7 +113,12 @@
                ) ;
             (set! *bg-processes* (cons proc *bg-processes*))
             (when log
-              (bg-register-job! (process-pid proc) full-cmd log)
+              ;; 可读命令名：原始 stem 经 sh-stem->bash 逆向为 bash 文本
+              ;; （组合子不暴露 gf sh + write 序列化，rm 不暴露 worker 命令）；
+              ;; 逆向失败时降级为实际 argv 空格连接。
+              (let ((cmd-text (guard (e (#t (string-join full-cmd " "))) (sh-stem->bash cmd))))
+                (bg-register-job! (process-pid proc) full-cmd log cmd-text)
+              ) ;let
             ) ;when
             (display (string-append "[bg] pid="
                        (number->string (process-pid proc))

@@ -1,10 +1,11 @@
 ;; bg-register-job!
-;; 向登记表追加一条后台任务记录：#(pid started argv log)。
+;; 向登记表追加一条后台任务记录：#(pid started argv log cmd)。
 ;; 首次调用创建 jobs.json（含中间目录），后续调用追加、不丢旧条目。
 ;;
 ;; 语法
 ;; ----
 ;; (bg-register-job! pid argv log)
+;; (bg-register-job! pid argv log cmd)
 ;;
 ;; 参数
 ;; ----
@@ -14,6 +15,8 @@
 ;; 完整命令参数表（string 列表），登记为 JSON 数组。
 ;; log : string?
 ;; 日志文件路径。
+;; cmd : string?，可选
+;; 可读命令名（bash 文本），供退出清理展示；缺省时用 argv 空格连接。
 ;;
 ;; 返回值
 ;; ----
@@ -47,23 +50,25 @@
 (putenv "USERPROFILE" %fake-home)
 (putenv "GF_SESSION_DIR" (path->string (path-join %fake-home "session-reg")))
 
-;; 首次登记：创建 jobs.json，条目为 #(pid started argv log)
+;; 首次登记：创建 jobs.json，条目为 #(pid started argv log cmd)
 (let ((log "/tmp/gf-bg-reg-4242.log"))
-  (check (bg-register-job! 5151 (list "echo" "hi") log) => #t)
+  (check (bg-register-job! 5151 (list "echo" "hi") log "echo hi") => #t)
   (let ((jobs (string->json (path-read-text (bg-jobs-file)))))
     (check (vector? jobs) => #t)
     (check (vector-length jobs) => 1)
     (check (json-ref jobs 0 0) => 5151)
     (check (json-ref jobs 0 2 0) => "echo")
     (check (json-ref jobs 0 3) => log)
+    (check (json-ref jobs 0 4) => "echo hi")
   ) ;let
 ) ;let
 
-;; 追加登记：数组增长，不丢旧条目
+;; 追加登记：数组增长，不丢旧条目；省略 cmd 时降级为 argv 空格连接
 (check (bg-register-job! 5152 (list "true") "/tmp/gf-bg-reg-5152.log") => #t)
 (let ((jobs (string->json (path-read-text (bg-jobs-file)))))
   (check (vector-length jobs) => 2)
   (check (json-ref jobs 1 0) => 5152)
+  (check (json-ref jobs 1 4) => "true")
 ) ;let
 
 ;; 登记表不可用（无 session 注入且 root 不可用）：静默返回 #f

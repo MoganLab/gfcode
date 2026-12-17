@@ -103,15 +103,24 @@
       ) ;guard
     ) ;define
 
-    ;; 追加一条登记：#((pid started argv log) ...)。失败静默（不影响后台派生）。
-    (define (bg-register-job! pid argv log)
+    ;; 追加一条登记：#((pid started argv log cmd) ...)。失败静默（不影响后台派生）。
+    ;; cmd 为可读命令名（bash 文本），供退出清理展示；缺省时用 argv 空格连接。
+    (define (bg-register-job! pid argv log . maybe-cmd)
       (guard (e (#t #f))
         (let ((registry (bg-jobs-file)))
           (and registry
-            (let* ((entry (vector pid
+            (let* ((cmd (if (and (pair? maybe-cmd) (string? (car maybe-cmd)))
+                          (car maybe-cmd)
+                          (string-join (map (lambda (x) (if (string? x) x (object->string x))) argv)
+                            " "
+                          ) ;string-join
+                        ) ;if
+                    ) ;cmd
+                   (entry (vector pid
                             (timestamp->iso-8601 (current-system-timestamp))
                             (list->vector argv)
                             log
+                            cmd
                           ) ;vector
                    ) ;entry
                    (jobs (vector-append (%read-jobs registry) (vector entry)))

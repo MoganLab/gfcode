@@ -1,6 +1,6 @@
 # (gfcode app interactive bg-cleanup) 模块函数索引
 
-`(gfcode app interactive bg-cleanup)` 提供退出时清理本会话后台任务（gfsh `&` 派生的 detached 进程）的逻辑：读取 `GF_SESSION_DIR` 下的 jobs.json，对仍存活的 pid 调 `process-kill-tree` 回收，并在标准终端显示被清理的 pid 与 argv（对齐上游 pi 的 `killTrackedDetachedChildren`）。
+`(gfcode app interactive bg-cleanup)` 提供退出时清理本会话后台任务（gfsh `&` 派生的 detached 进程）的逻辑：读取 `GF_SESSION_DIR` 下的 jobs.json，对仍存活的 pid 调 `process-kill-tree` 回收，并在标准终端显示被清理的 pid 与可读命令名（登记的 bash 文本，旧版登记降级 argv；对齐上游 pi 的 `killTrackedDetachedChildren`）。
 
 使用时导入：
 

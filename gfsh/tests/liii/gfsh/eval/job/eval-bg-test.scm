@@ -88,6 +88,8 @@
     ;; Windows 文本模式端口可能写入 CRLF，只断言内容行
     (check (string-contains? (path-read-text log) "bg-log-probe") => #t)
   ) ;let
+  ;; 可读命令名：原始 stem 逆向为 bash 文本，不是实际 argv
+  (check (json-ref jobs 0 4) => "echo bg-log-probe")
 ) ;let*
 
 ;; detached 驻留回归：长任务后台派生后仍存活（probe terminate 不得
@@ -142,6 +144,18 @@
 (gc)
 (check (%pid-alive? %bg-detached-pid) => #t)
 (check (process-kill-tree %bg-detached-pid) => #t)
+
+;; 组合子后台：登记的可读命令名是 bash 文本（含 &），不暴露
+;; gf sh + write 序列化的 stem。
+(check (eval-bg '(sh-and (true) (true)) '() sh-stem-eval) => 0)
+(sleep 0.3)
+(let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json")))
+       (jobs (string->json (path-read-text registry)))
+       (last (- (vector-length jobs) 1))
+      ) ;
+  (check (json-ref jobs last 4) => "true && true")
+  (check (json-ref jobs last 2 0) => "gf")
+) ;let*
 
 ;; 还原环境
 (if %bg-old-home (putenv "HOME" %bg-old-home) (unsetenv "HOME"))

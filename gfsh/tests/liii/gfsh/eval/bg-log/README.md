@@ -11,15 +11,16 @@
 进程；无 session 上下文时兜底 `~/.gf/shell/jobs/jobs.json`，手动清理入口总能
 找到孤儿。
 
-id 优先用子进程 pid；登记记录 pid、启动时间戳（防 pid 复用误杀）、argv 与
-日志路径。所有落盘/登记错误静默降级（返回 `#f`），不影响后台派生本身。
+id 优先用子进程 pid；登记记录 pid、启动时间戳（防 pid 复用误杀）、argv、
+日志路径与可读命令名（bash 文本，供退出清理展示）。所有落盘/登记错误静默
+降级（返回 `#f`），不影响后台派生本身。
 
 ## 函数分类索引
 
 - `bg-jobs-root` - shell 域 jobs 根目录（`~/.gf/shell/jobs`）
 - `bg-alloc-log` - 分配日志路径并确保日期目录存在（同名防碰撞）
 - `bg-jobs-file` - 登记表路径（session 目录优先，shell 域兜底）
-- `bg-register-job!` - 追加登记条目 `#(pid started argv log)`
+- `bg-register-job!` - 追加登记条目 `#(pid started argv log cmd)`
 
 ## 使用时导入
 

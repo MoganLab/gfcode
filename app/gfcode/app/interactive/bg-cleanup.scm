@@ -10,7 +10,8 @@
 ;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
 ;; 退出时读取本会话 jobs.json（GF_SESSION_DIR 注入，每会话唯一）登记的
 ;; pid，对仍存活的进程调 process-kill-tree 回收，并在终端显示被清理的
-;; pid 与 argv，便于排查。已自然退出的进程不显示、不报错。
+;; pid 与可读命令名（登记的 bash 文本，旧版登记降级 argv），便于排查。
+;; 已自然退出的进程不显示、不报错。
 ;;
 ;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
 ;; 进程名与 pid，找不到时输出本地化"无匹配"提示，其内不含 pid 数字）；
@@ -83,26 +84,41 @@
       ) ;guard
     ) ;define
 
-    ;; argv 向量 → 单行展示串：空格连接，过长截断。
-    (define (%argv->string argv)
-      (let ((s
-              (string-join
-                (map (lambda (x) (if (string? x) x (object->string x))) (vector->list argv))
-                " "
-              ) ;string-join
-            ) ;s
-           ) ;
-        (if (> (string-length s) 80) (string-append (substring s 0 77) "...") s)
-      ) ;let
+    ;; 单行展示串：过长截断。
+    (define (%truncate-display s)
+      (if (> (string-length s) 80) (string-append (substring s 0 77) "...") s)
     ) ;define
 
-    ;; 从 jobs 列表收集仍存活的 (pid . argv) 对。
+    ;; argv 向量 → 单行展示串：空格连接（旧版登记无 cmd 字段时的降级）。
+    (define (%argv->string argv)
+      (%truncate-display
+        (string-join
+          (map (lambda (x) (if (string? x) x (object->string x))) (vector->list argv))
+          " "
+        ) ;string-join
+      ) ;%truncate-display
+    ) ;define
+
+    ;; 条目展示串：优先用登记的可读命令名（第 5 列，bash 文本），
+    ;; 旧版 4 列登记降级为 argv 空格连接。
+    (define (%entry-display entry)
+      (if (and (>= (vector-length entry) 5) (string? (vector-ref entry 4)))
+        (%truncate-display (vector-ref entry 4))
+        (%argv->string (vector-ref entry 2))
+      ) ;if
+    ) ;define
+
+    ;; 从 jobs 列表收集仍存活的 (pid . 展示串) 对。
     (define (%collect-alive jobs)
       (filter (lambda (x) x)
         (map
           (lambda (entry)
             (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-              (and (integer? pid) (vector? argv) (%pid-alive? pid) (cons pid argv))
+              (and (integer? pid)
+                (vector? argv)
+                (%pid-alive? pid)
+                (cons pid (%entry-display entry))
+              ) ;and
             ) ;let
           ) ;lambda
           jobs
@@ -110,7 +126,7 @@
       ) ;filter
     ) ;define
 
-    ;; 在标准终端显示被清理的 pid 与 argv。
+    ;; 在标准终端显示被清理的 pid 与命令名。
     (define (%display-alive term alive)
       (when (standard-terminal? term)
         (terminal-write term "\r\nKilling background jobs:\r\n")
@@ -120,7 +136,7 @@
               (string-append "  "
                 (number->string (car pa))
                 ": "
-                (%argv->string (cdr pa))
+                (cdr pa)
                 "\r\n"
               ) ;string-append
             ) ;terminal-write
