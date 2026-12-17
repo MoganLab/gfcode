@@ -9,6 +9,7 @@
   (import (scheme base)
     (liii format base)
     (liii format color)
+    (liii os)
     (liii path)
     (liii string)
     (liii sys)
@@ -128,27 +129,28 @@
     (define (%header-lines version dev-suffix)
       (let* ((dot (%fg %c-mid " · "))
              (line1 (string-append " "
-                      (%fg-bold %c-brand "gfcode")
+                      (%fg-bold %c-logo-blue "gfcode")
                       (%fg %c-dim " v" version)
                       (or dev-suffix "")
                     ) ;string-append
              ) ;line1
-             (line2 (string-append " "
-                      (%fg %c-dim "escape")
-                      (%fg %c-mid " interrupt")
-                      dot
-                      (%fg %c-dim "ctrl+c/ctrl+d")
-                      (%fg %c-mid " clear/exit")
-                      dot
-                      (%fg %c-dim "ctrl+z")
-                      (%fg %c-mid " undo")
-                      dot
-                      (%fg %c-dim "/")
-                      (%fg %c-mid " commands")
-                      dot
-                      (%fg %c-dim "!")
-                      (%fg %c-mid " bash")
-                    ) ;string-append
+             (line2
+               (string-append " "
+                 (%fg %c-dim (if (os-windows?) "alt+q" "alt+enter"))
+                 (%fg %c-mid " follow up")
+                 dot
+                 (%fg %c-dim "esc")
+                 (%fg %c-mid " escape")
+                 dot
+                 (%fg %c-dim "/")
+                 (%fg %c-mid " commands")
+                 dot
+                 (%fg %c-dim "@")
+                 (%fg %c-mid " paths")
+                 dot
+                 (%fg %c-dim "!")
+                 (%fg %c-mid " bash")
+               ) ;string-append
              ) ;line2
              (line4 (%fg %c-dim
                       " gfcode can explain its own features and look up its docs. Ask it how to use or extend it."

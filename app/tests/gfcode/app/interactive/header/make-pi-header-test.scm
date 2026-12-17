@@ -17,6 +17,7 @@
 (import (scheme base)
   (liii check)
   (liii json)
+  (liii os)
   (liii path)
   (liii string)
   (liii sys)
@@ -71,10 +72,12 @@
   ;; 不断言具体仓库名（CI 上 checkout 目录名与本地可能不同）。
   (check-true (string-contains? (list-ref plain-lines 1) " ("))
   (check-true (string-contains? (list-ref plain-lines 1) ")"))
-  (check-true (string-contains? (list-ref plain-lines 2) "escape interrupt"))
-  (check-true (string-contains? (list-ref plain-lines 2) "ctrl+c/ctrl+d clear/exit")
+  (check-true (string-contains? (list-ref plain-lines 2)
+                (if (os-windows?) "alt+q follow up" "alt+enter follow up")
+              ) ;string-contains?
   ) ;check-true
-  (check-true (string-contains? (list-ref plain-lines 2) "ctrl+z undo"))
+  (check-true (string-contains? (list-ref plain-lines 2) "esc escape"))
+  (check-true (string-contains? (list-ref plain-lines 2) "@ paths"))
   (check-true (string-contains? (list-ref plain-lines 2) "/ commands"))
   (check-true (string-contains? (list-ref plain-lines 2) "! bash"))
   (check-false (string-contains? (list-ref plain-lines 2) "ctrl+o"))
