@@ -40,8 +40,12 @@
 
 (define %old-sdir (getenv "GF_SESSION_DIR"))
 
-;; 1. 无 GF_SESSION_DIR（会话上下文缺失）：不抛错，静默返回
+(define %old-sfile (getenv "GF_SESSION_JOBS_FILE"))
+
+;; 1. 无 GF_SESSION_JOBS_FILE / GF_SESSION_DIR（会话上下文缺失）：
+;; 不抛错，静默返回
 (unsetenv "GF_SESSION_DIR")
+(unsetenv "GF_SESSION_JOBS_FILE")
 (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! %term))) => 'ok)
 
 ;; 2. GF_SESSION_DIR 指向目录但 jobs.json 不存在：不抛错
@@ -82,5 +86,9 @@
 
 ;; 恢复原 GF_SESSION_DIR
 (if %old-sdir (putenv "GF_SESSION_DIR" %old-sdir) (unsetenv "GF_SESSION_DIR"))
+(if %old-sfile
+  (putenv "GF_SESSION_JOBS_FILE" %old-sfile)
+  (unsetenv "GF_SESSION_JOBS_FILE")
+) ;if
 
 (check-report)

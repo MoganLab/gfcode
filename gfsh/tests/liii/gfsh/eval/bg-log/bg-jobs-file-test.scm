@@ -30,6 +30,8 @@
 
 (define %old-sdir (getenv "GF_SESSION_DIR"))
 
+(define %old-sfile (getenv "GF_SESSION_JOBS_FILE"))
+
 (define %fake-home
   (path->string
     (path-join (path-temp-dir)
@@ -40,6 +42,7 @@
 (putenv "HOME" %fake-home)
 (putenv "USERPROFILE" %fake-home)
 (unsetenv "GF_SESSION_DIR")
+(unsetenv "GF_SESSION_JOBS_FILE")
 
 ;; 无 GF_SESSION_DIR：兜底到 shell 域根目录
 (check (bg-jobs-file) => (path->string (path-join (bg-jobs-root) "jobs.json")))
@@ -59,5 +62,9 @@
 (if %old-home (putenv "HOME" %old-home) (unsetenv "HOME"))
 (if %old-profile (putenv "USERPROFILE" %old-profile) (unsetenv "USERPROFILE"))
 (if %old-sdir (putenv "GF_SESSION_DIR" %old-sdir) (unsetenv "GF_SESSION_DIR"))
+(if %old-sfile
+  (putenv "GF_SESSION_JOBS_FILE" %old-sfile)
+  (unsetenv "GF_SESSION_JOBS_FILE")
+) ;if
 
 (check-report)

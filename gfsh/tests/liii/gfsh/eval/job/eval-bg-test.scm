@@ -54,7 +54,8 @@
 
 ;; 日志落盘与登记：隔离 HOME/USERPROFILE 到临时目录后，
 ;; 后台 echo 的输出写入 ~/.gf/shell/jobs/<date>/<pid>.log，
-;; jobs.json 登记 pid/argv/log（GF_SESSION_DIR 未注入时兜底 shell 域）。
+;; jobs.json 登记 pid/argv/log（GF_SESSION_JOBS_FILE / GF_SESSION_DIR
+;; 均未注入时兜底 shell 域）。
 
 (define %bg-test-home
   (path->string
@@ -69,10 +70,13 @@
 (define %bg-old-profile (getenv "USERPROFILE"))
 
 (define %bg-old-sdir (getenv "GF_SESSION_DIR"))
+
+(define %bg-old-sfile (getenv "GF_SESSION_JOBS_FILE"))
 (path-mkdir (path %bg-test-home) :parents #t :exist-ok #t)
 (putenv "HOME" %bg-test-home)
 (putenv "USERPROFILE" %bg-test-home)
 (unsetenv "GF_SESSION_DIR")
+(unsetenv "GF_SESSION_JOBS_FILE")
 
 (check (eval-bg '(echo "bg-log-probe") '() sh-stem-eval) => 0)
 (sleep 0.5)
@@ -149,7 +153,8 @@
 ;; gf sh + write 序列化的 stem。
 (check (eval-bg '(sh-and (true) (true)) '() sh-stem-eval) => 0)
 (sleep 0.3)
-(let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json")))
+(let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json"))
+       ) ;registry
        (jobs (string->json (path-read-text registry)))
        (last (- (vector-length jobs) 1))
       ) ;
@@ -166,6 +171,10 @@
 (if %bg-old-sdir
   (putenv "GF_SESSION_DIR" %bg-old-sdir)
   (unsetenv "GF_SESSION_DIR")
+) ;if
+(if %bg-old-sfile
+  (putenv "GF_SESSION_JOBS_FILE" %bg-old-sfile)
+  (unsetenv "GF_SESSION_JOBS_FILE")
 ) ;if
 
 ;; 参数个数错误
