@@ -67,6 +67,9 @@
     (define %c-brand '(138 190 183))
     (define %c-dim '(126 136 142))
     (define %c-mid '(157 165 169))
+    (define %c-logo-blue '(54 180 229))
+    (define %c-logo-green '(147 213 11))
+    (define %c-logo-red '(250 66 56))
 
     (define (%fg c . parts)
       (show #f (apply as-true-color (cons c parts)))
@@ -74,6 +77,51 @@
 
     (define (%fg-bold c . parts)
       (show #f (as-bold (apply as-true-color (cons c parts))))
+    ) ;define
+
+    (define %logo-w 15)
+    (define %logo-grid (make-vector (* %logo-w 5) #f))
+    (define (%logo-idx r c)
+      (+ (* r %logo-w) c)
+    ) ;define
+    (define (%logo-put! r c ch col)
+      (vector-set! %logo-grid (%logo-idx r c) (cons ch col))
+    ) ;define
+    (define (%logo-hbar r c0 len col)
+      (let loop
+        ((i 0))
+        (unless (>= i len)
+          (%logo-put! r (+ c0 i) "▄" col)
+          (loop (+ i 1))
+        ) ;unless
+      ) ;let
+    ) ;define
+
+    (%logo-hbar 0 5 7 %c-mid)
+    (%logo-hbar 1 2 7 %c-mid)
+    (%logo-hbar 2 0 11 %c-mid)
+    (%logo-put! 2 11 "▖" %c-mid)
+    (%logo-hbar 3 2 7 %c-mid)
+    (%logo-hbar 4 5 7 %c-mid)
+    (%logo-put! 1 10 "▄" %c-logo-blue)
+    (%logo-put! 2 12 "▗" %c-logo-green)
+    (%logo-put! 2 13 "▖" %c-logo-green)
+    (%logo-put! 3 10 "▄" %c-logo-red)
+
+    (define (%logo-cell r c)
+      (or (vector-ref %logo-grid (%logo-idx r c)) (cons " " #f))
+    ) ;define
+
+    (define (%logo-row r)
+      (let loop
+        ((c 0) (acc ""))
+        (if (>= c %logo-w)
+          acc
+          (let* ((cl (%logo-cell r c)) (ch (car cl)) (col (cdr cl)))
+            (loop (+ c 1) (string-append acc (if col (%fg col ch) ch)))
+          ) ;let*
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%header-lines version dev-suffix)
@@ -102,11 +150,18 @@
                     ) ;string-append
              ) ;line2
              (line4 (%fg %c-dim
-                      "Goldfish Scheme Agent can explain its own features and look up its docs. Ask it how to use or extend it."
+                      " gfcode can explain its own features and look up its docs. Ask it how to use or extend it."
                     ) ;%fg
              ) ;line4
+             (texts (list "" line1 line2 "" line4))
             ) ;
-        (list "" line1 line2 "" line4 "")
+        (let loop
+          ((r 0) (acc '()))
+          (if (>= r 5)
+            (reverse (cons "" acc))
+            (loop (+ r 1) (cons (string-append (%logo-row r) (list-ref texts r)) acc))
+          ) ;if
+        ) ;let
       ) ;let*
     ) ;define
 

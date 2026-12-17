@@ -59,7 +59,8 @@
       ) ;
   (check (component? hdr) => #t)
   (check (length lines) => 6)
-  (check (list-ref plain-lines 0) => "")
+  (check-false (string=? (list-ref plain-lines 0) ""))
+  (check-true (string-contains? (list-ref plain-lines 0) "▄"))
   (check-true (string-contains? (list-ref plain-lines 1) " gfcode v"))
   ;; 版本号来自被加载的 gfcode 代码根，而不是 Goldfish 的 (version)。
   (check-true (string-contains? (list-ref plain-lines 1) %expected-version))
@@ -77,9 +78,10 @@
   (check-true (string-contains? (list-ref plain-lines 2) "/ commands"))
   (check-true (string-contains? (list-ref plain-lines 2) "! bash"))
   (check-false (string-contains? (list-ref plain-lines 2) "ctrl+o"))
-  (check (list-ref plain-lines 3) => "")
+  (check-false (string=? (list-ref plain-lines 3) ""))
+  (check-true (string-contains? (list-ref plain-lines 3) "▄"))
   (check-true (string-contains? (list-ref plain-lines 4)
-                "Goldfish Scheme Agent can explain its own features"
+                "gfcode can explain its own features"
               ) ;string-contains?
   ) ;check-true
   (check (list-ref plain-lines 5) => "")
