@@ -28,8 +28,26 @@
     (liii gfsh stem)
     (liii gfsh eval)
   ) ;import
-  (export gfsh-main run-gfsh-cli run-gfsh-cli-safely main)
+  (export gfsh-main sh-ensure-home! run-gfsh-cli run-gfsh-cli-safely main)
   (begin
+
+    ;; Windows 原生环境没有 HOME，只有 USERPROFILE。进入 gfsh 时补齐
+    ;; HOME（已有非空值则不覆盖），本进程及派生的子进程都继承它，
+    ;; 规避外部工具（git/ssh/python 等）依赖 HOME 导致的执行问题。
+    ;; POSIX 不改动；USERPROFILE 也缺失时保持现状，由调用方报错。
+    (define (sh-ensure-home!)
+      (when (os-windows?)
+        (let ((home (getenv "HOME")) (profile (getenv "USERPROFILE")))
+          (when (and (or (not home) (string=? home ""))
+                  profile
+                  (not (string=? profile ""))
+                ) ;and
+            (putenv "HOME" profile)
+          ) ;when
+        ) ;let
+      ) ;when
+      (getenv "HOME")
+    ) ;define
 
     ;; 跳过命令行里的 "sh" / "sh.exe" 子命令前缀（或 gf run liii.gfsh.tool），
     ;; 返回真正的 gf sh 参数列表。
@@ -187,6 +205,7 @@
     ) ;define
 
     (define (gfsh-main)
+      (sh-ensure-home!)
       (run-gfsh-cli-safely (strip-sh-prefix (cdr (command-line))))
     ) ;define
 

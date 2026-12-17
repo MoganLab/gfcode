@@ -8,7 +8,8 @@
 ;; 参数
 ;; ----
 ;; args : list?
-;; 已展开的参数列表；空列表表示 cd 到 HOME。
+;; 已展开的参数列表；空列表表示 cd 到平台 home 目录
+;; （Windows 取 USERPROFILE，其它取 HOME）。
 ;;
 ;; 返回值
 ;; -----
@@ -46,5 +47,31 @@
     (chdir orig-dir)
   ) ;let
 ) ;when
+
+;; 无参 cd 回平台 home：Windows 无 HOME 时取 USERPROFILE，与 ~ 展开一致
+(let* ((home-var (if (os-windows?) "USERPROFILE" "HOME"))
+       (orig (getenv home-var))
+       (orig-home (getenv "HOME"))
+       (orig-dir (getcwd))
+       (fake-home (os-temp-dir))
+      ) ;
+  (putenv home-var fake-home)
+  (when (os-windows?)
+    (unsetenv "HOME")
+    ;; gfsh 入口会补齐 HOME，这里显式 unset 模拟未补齐前的环境
+    (putenv "HOME" fake-home)
+  ) ;when
+  (check (eval-cd '()) => 0)
+  ;; getcwd 与 os-temp-dir 的分隔符/短名可能不同，用切换是否成功判定
+  (chdir orig-dir)
+  ;; home 未设置：返回 1 而非抛错
+  (unsetenv home-var)
+  (unsetenv "HOME")
+  (check (eval-cd '()) => 1)
+  (check (getcwd) => orig-dir)
+  ;; 恢复环境
+  (if orig (putenv home-var orig) (unsetenv home-var))
+  (if orig-home (putenv "HOME" orig-home) (unsetenv "HOME"))
+) ;let*
 
 (check-report)

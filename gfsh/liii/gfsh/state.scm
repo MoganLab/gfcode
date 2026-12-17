@@ -16,11 +16,20 @@
 
 (define-library (liii gfsh state)
   (import (scheme base) (scheme char) (liii os) (liii path) (liii string))
-  (export sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
+  (export sh-home-dir sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
     sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
     sh-tilde-head? sh-expand-command-head
   ) ;export
   (begin
+
+    ;; 平台 home 目录：Windows 原生环境通常没有 HOME，只有 USERPROFILE，
+    ;; 这里统一按平台取值（Windows 取 USERPROFILE，其它取 HOME）。
+    ;; 未设置或为空时返回 #f，调用方自行报错或降级。
+    (define (sh-home-dir)
+      (let ((home (getenv (if (os-windows?) "USERPROFILE" "HOME"))))
+        (and home (not (string=? home "")) home)
+      ) ;let
+    ) ;define
 
     (define *sh-variables* '())
 
@@ -103,15 +112,17 @@
     ;; 波浪号展开：~ 在执行阶段按平台取 home 变量，
     ;; 解析阶段只标记为 (sh-tilde) 节点（与 sh-ref 同属展开语义，
     ;; 平台判断集中在执行层，保持 AST 平台无关）。
-    ;; Windows 取 USERPROFILE，其它取 HOME；未设置/为空时报可读错误
-    ;; （与 sh-ref 的 unbound variable、eval-cd 的 HOME 未设置一致）。
+    ;; home 取值统一走 sh-home-dir；未设置/为空时报可读错误
+    ;; （与 sh-ref 的 unbound variable、eval-cd 的 home 未设置一致）。
     (define (expand-tilde)
-      (let* ((var (if (os-windows?) "USERPROFILE" "HOME")) (home (getenv var)))
-        (if (and home (not (string=? home "")))
-          home
-          (error 'value-error (string-append "gfsh: ~: " var " 环境变量未设置"))
-        ) ;if
-      ) ;let*
+      (or (sh-home-dir)
+        (error 'value-error
+          (string-append "gfsh: ~: "
+            (if (os-windows?) "USERPROFILE" "HOME")
+            " 环境变量未设置"
+          ) ;string-append
+        ) ;error
+      ) ;or
     ) ;define
 
     ;; 波浪号命令头展开为可执行文件路径：Windows 上统一为原生 \ 分隔。
