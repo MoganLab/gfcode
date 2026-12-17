@@ -129,10 +129,6 @@
               ) ;
           (if (not (string? last-text))
             (let ((cur-idx (length blocks)))
-              ;; 对齐上游 openai-completions.ts 的 ensureTextBlock：
-              ;; 正文开始时不关闭思考块（thinking 与 text 是两个独立指针，可并行存在），
-              ;; thinking_end 统一由 finish-openai-stream 在流末发出；
-              ;; 否则 reasoning→content→reasoning 会被截成两段思考块。
               (openai-stream-state-blocks-set! stream-state
                 (append blocks (list (pi-text-block text)))
               ) ;openai-stream-state-blocks-set!
@@ -350,8 +346,6 @@
                 ) ;reasoning
                 (raw-tc (json-ref delta "tool_calls"))
                ) ;
-            ;; 对齐上游 openai-completions.ts：同一 chunk 内先处理 reasoning 后处理 content，
-            ;; 保证思考块在正文块之前（部分代理如 LiteLLM 会把 reasoning 与 answer 聚合进一个 delta）
             (when (and (string? reasoning) (not (string-null? reasoning)))
               (append-openai-stream-reasoning stream-state reasoning on-event)
             ) ;when
