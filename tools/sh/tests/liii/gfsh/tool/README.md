@@ -23,4 +23,5 @@
 ### 一、入口函数
 
 - `run-gfsh-cli` - 执行 gf sh 命令行选项与参数
-- `gfsh-main` - 命令行主入口
+- `gfsh-main` - 命令行主入口（进入前补齐 HOME）
+- `sh-ensure-home!` - Windows 上用 USERPROFILE 补齐缺失的 HOME（已有非空值不覆盖）

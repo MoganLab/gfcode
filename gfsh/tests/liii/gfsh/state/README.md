@@ -21,6 +21,7 @@
 
 ### 状态管理
 
+- `sh-home-dir` - 平台 home 目录（Windows 取 USERPROFILE，其它取 HOME；未设置返回 #f）
 - `sh-var-set!` - 设置环境变量
 - `sh-var-ref` - 读取环境变量
 - `sh-expand-arg` - 展开变量与命令替换

@@ -45,8 +45,13 @@
     ;; 这里统一捕获并转为退出码 1，向 stderr 输出可读信息，
     ;; 保证 sh-or / sh-if 等组合子的兜底分支可达。
     (define (eval-cd args)
-      (let ((target (if (null? args) (getenv "HOME") (car args))))
-        (cond ((not target) (sh-error-display "gfsh: cd: HOME 环境变量未设置") 1)
+      ;; 无参 cd 回 home：经 sh-home-dir 按平台取值
+      ;; （Windows 无 HOME，取 USERPROFILE），与波浪号展开一致。
+      (let ((target (if (null? args) (sh-home-dir) (car args))))
+        (cond ((not target)
+               (sh-error-display "gfsh: cd: home 环境变量未设置（HOME/USERPROFILE）")
+               1
+              ) ;
               ((not (string? target))
                (sh-error-display "gfsh: cd: 目标路径必须是字符串")
                1

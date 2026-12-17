@@ -14,8 +14,10 @@
 ;; ------
 ;; integer?
 ;; 成功时返回命令退出码，发生异常时返回 1，不向调用方抛出异常。
+;; Windows 上执行前补齐 HOME（取 USERPROFILE，已有非空值不覆盖），
+;; 保证 gf pi bash 工具直调本入口时 $HOME 同样可用。
 
-(import (scheme base) (liii check) (liii gfsh tool))
+(import (scheme base) (liii check) (liii os) (liii gfsh tool))
 
 (check-set-mode! 'report-failed)
 
@@ -24,5 +26,17 @@
   =>
   1
 ) ;check
+
+;; Windows：直调本入口（gf pi bash 工具路径）同样补齐 HOME
+(when (os-windows?)
+  (let ((old-home (getenv "HOME")) (old-profile (getenv "USERPROFILE")))
+    (unsetenv "HOME")
+    (putenv "USERPROFILE" "C:\\gfsh-safely-probe")
+    (check (run-gfsh-cli-safely '("-c" "true")) => 0)
+    (check (getenv "HOME") => "C:\\gfsh-safely-probe")
+    (if old-home (putenv "HOME" old-home) (unsetenv "HOME"))
+    (if old-profile (putenv "USERPROFILE" old-profile) (unsetenv "USERPROFILE"))
+  ) ;let
+) ;when
 
 (check-report)
