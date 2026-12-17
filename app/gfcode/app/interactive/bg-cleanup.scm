@@ -118,6 +118,14 @@
       ) ;%truncate-display
     ) ;define
 
+    ;; 条目形状是否可处理：必须是长度 >= 3 的 vector（pid started argv ...）。
+    ;; jobs.json 可能被截断/手写/篡改，非数组条目（数字、字符串、对象）或
+    ;; 短条目直接 vector-ref 会抛 type-error，中断整个 for-each 使其后登记
+    ;; 项全部漏杀，故先校验形状再取列。
+    (define (%entry-ok? entry)
+      (and (vector? entry) (>= (vector-length entry) 3))
+    ) ;define
+
     ;; 条目展示串：优先用登记的可读命令名（第 5 列，bash 文本），
     ;; 旧版 4 列登记降级为 argv 空格连接。
     (define (%entry-display entry)
@@ -140,34 +148,43 @@
           (terminal-write term "\r\nKilling background jobs:\r\n")
           (terminal-flush term)
         ) ;when
-        (for-each
-          (lambda (entry)
-            (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-              (when (and (%safe-pid? pid) (vector? argv) (%pid-alive? pid))
-                (when show?
-                  (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
-                  (terminal-flush term)
-                  (terminal-write term
-                    (string-append "  kill  "
-                      (number->string pid)
-                      ": "
-                      (%entry-display entry)
-                      "\r\n"
-                    ) ;string-append
-                  ) ;terminal-write
-                  (terminal-flush term)
-                ) ;when
-                (let ((ok (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))))
-                  (when (and show? ok)
-                    (terminal-write term (string-append "  done  " (number->string pid) "\r\n"))
-                    (terminal-flush term)
-                  ) ;when
-                ) ;let
-              ) ;when
-            ) ;let
-          ) ;lambda
-          jobs
-        ) ;for-each
+        (for-each (lambda (entry) (%kill-entry! term show? entry)) jobs)
+      ) ;let
+    ) ;define
+
+    ;; 处理单个登记项：形状不符直接跳过；其余步骤（存活探测、展示、回收）
+    ;; 整体包 catch —— 探测命令 spawn 失败/超时等异常不得中断 for-each，
+    ;; 保证单个条目失败不影响其余项回收。
+    (define (%kill-entry! term show? entry)
+      (when (%entry-ok? entry)
+        (catch #t (lambda () (%kill-one! term show? entry)) (lambda args #f))
+      ) ;when
+    ) ;define
+
+    ;; 存活项的展示与回收：check → kill（带可读命令名）→ done。
+    (define (%kill-one! term show? entry)
+      (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
+        (when (and (%safe-pid? pid) (vector? argv) (%pid-alive? pid))
+          (when show?
+            (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
+            (terminal-flush term)
+            (terminal-write term
+              (string-append "  kill  "
+                (number->string pid)
+                ": "
+                (%entry-display entry)
+                "\r\n"
+              ) ;string-append
+            ) ;terminal-write
+            (terminal-flush term)
+          ) ;when
+          (let ((ok (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))))
+            (when (and show? ok)
+              (terminal-write term (string-append "  done  " (number->string pid) "\r\n"))
+              (terminal-flush term)
+            ) ;when
+          ) ;let
+        ) ;when
       ) ;let
     ) ;define
 

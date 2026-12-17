@@ -173,6 +173,44 @@
   (process-close proc)
 ) ;let*
 
+;; 7. 畸形登记项（非数组 / 短条目）不得中断后续条目的回收：
+;; 数字、字符串、对象、长度 < 3 的短数组均应跳过，最后的存活 pid 仍被回收。
+(let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badentry")))
+       (file (path->string (path-join dir "jobs.json")))
+       (port (open-output-string))
+       (term (make-standard-terminal :output-port port
+                                     :detect-size-fn (lambda () '(80 24))))
+       (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
+               :detached #t
+               :stdin    'null
+               :stdout   'discard
+               :stderr   'discard
+             ) ;process-spawn
+       ) ;proc
+       (pid (process-pid proc))
+      ) ;
+  (path-mkdir dir :parents #t :exist-ok #t)
+  (putenv "GF_SESSION_JOBS_FILE" file)
+  (%write-jobs! file
+    (vector 42
+      "oops"
+      '((pid . 1))
+      (vector 7 "2026-12-17T00:00:00")
+      (vector pid "2026-12-17T00:00:00" (vector "python3" "-c" "pass") "x.log" "sleep 30")
+    ) ;vector
+  ) ;%write-jobs!
+  (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
+  (process-wait proc 3000)
+  (check (process-alive? proc) => #f)
+  (let ((out (get-output-string port)))
+    (check-true (string-contains out (string-append "done  " (number->string pid))))
+    ;; 畸形项不得产生逐项输出
+    (check-true (not (string-contains out "check 42")))
+    (check-true (not (string-contains out "check 7")))
+  ) ;let
+  (process-close proc)
+) ;let*
+
 ;; 恢复原 GF_SESSION_DIR
 (if %old-sdir (putenv "GF_SESSION_DIR" %old-sdir) (unsetenv "GF_SESSION_DIR"))
 (if %old-sfile
