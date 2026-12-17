@@ -14,20 +14,21 @@
 
 (define-library (gfcode app version)
   (import (scheme base) (liii json) (liii path) (liii sys) (liii gfproject tools))
-  (export pi-version pi-version-from-root)
+  (export pi-version pi-version-from-root pi-code-root)
   (begin
 
     ;; 库体顶层缓存本源码文件的绝对路径（运行期调用 library-file 返回调用方
     ;; 文件，必须在此捕获）。
     (define %self-source-file (library-file))
 
-    ;; 向上查找的最大层数：源码仓库与安装布局下 gfproject.json 都在 5 级之内。
+    ;; 向上查找的最大层数：源码仓库根较深，留足余量。
     (define %max-up-levels 8)
 
     ;; 代码根：从本库源码文件向上查找最近的、含 gfproject.json 的目录。
     ;; 源码仓库下为仓库根；正式安装布局下为
     ;; ~/.gf/site-lisp/<organization>/<name>/<version>（其中直接含 gfproject.json）。
-    (define (%code-root)
+    ;; 解析失败返回 #f，不抛异常。
+    (define (pi-code-root)
       (and %self-source-file
         (catch #t
           (lambda ()
@@ -76,7 +77,7 @@
     ;; gfcode 版本号：实际加载的代码根优先，其次工具注册目录，
     ;; 最终兜底为 Goldfish 的 (version)。
     (define (pi-version)
-      (or (pi-version-from-root (%code-root))
+      (or (pi-version-from-root (pi-code-root))
         (pi-version-from-root (%tool-base-dir))
         (version)
       ) ;or

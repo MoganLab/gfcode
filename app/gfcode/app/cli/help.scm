@@ -58,25 +58,13 @@
       ) ;let*
     ) ;define
 
-    ;; 源码仓库根：.../<repo>/app/gfcode/app/cli/help.scm 上溯 4 级。
-    (define (%source-repo-root)
-      (and %self-source-file
-        (catch #t
-          (lambda ()
-            (let loop
-              ((p (path-parent (path %self-source-file))) (n 0))
-              (if (= n 4) (path->string p) (loop (path-parent p) (+ n 1)))
-            ) ;let
-          ) ;lambda
-          (lambda args #f)
-        ) ;catch
-      ) ;and
-    ) ;define
+    ;; 源码仓库根：复用 version.scm 的 pi-code-root（向上查找 gfproject.json），
+    ;; 不再硬编码上溯层数。
 
     ;; 开发者模式标记：" (~/git/gfcode)"；正式安装为空串。
     (define (%dev-suffix)
       (if (%dev-mode?)
-        (let ((root (%source-repo-root)))
+        (let ((root (pi-code-root)))
           (if root (string-append " (" (%abbreviate-home root) ")") "")
         ) ;let
         ""
