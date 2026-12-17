@@ -93,6 +93,7 @@
 ;; POSIX 下 kill -0 0 / -1 会成功（分别指向调用方自身进程组、全部可信号
 ;; 进程），若按存活处理就会对自身进程组广播信号——本进程能跑完断言即
 ;; 证明这些 pid 被跳过。标准终端 + 字符串端口用于断言无任何清理输出。
+
 (define (%write-jobs! file jobs)
   (call-with-output-file file (lambda (p) (write-string (json->string jobs) p)))
 ) ;define
@@ -101,8 +102,9 @@
   (let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badpid")))
          (file (path->string (path-join dir "jobs.json")))
          (port (open-output-string))
-         (term (make-standard-terminal :output-port port
-                                       :detect-size-fn (lambda () '(80 24))))
+         (term (make-standard-terminal :output-port port :detect-size-fn (lambda () '(80
+                                                                                      24)))
+         ) ;term
         ) ;
     (path-mkdir dir :parents #t :exist-ok #t)
     (putenv "GF_SESSION_JOBS_FILE" file)
@@ -113,31 +115,35 @@
 ) ;define
 
 ;; 非法 pid 不得产生任何逐项输出（header 只看登记项非空，与 pid 合法性无关）
+
 (define (%has-item-output? out)
   (or (string-contains out "check ")
-      (string-contains out "kill  ")
-      (string-contains out "done  "))
+    (string-contains out "kill  ")
+    (string-contains out "done  ")
+  ) ;or
 ) ;define
 
 (let ((argv (vector "python3" "-c" "pass")))
   ;; 0：POSIX 进程组语义（自身进程组），必须跳过
-  (check (%has-item-output?
-           (%cleanup-output (vector (vector 0 "2026-12-17T00:00:00" argv "x.log" "sleep")))
-         ) ;%has-item-output?
+  (check
+    (%has-item-output? (%cleanup-output (vector (vector 0 "2026-12-17T00:00:00" argv "x.log" "sleep")))
+    ) ;%has-item-output?
     =>
     #f
   ) ;check
   ;; -1：POSIX 全部可信号进程，必须跳过
-  (check (%has-item-output?
-           (%cleanup-output (vector (vector -1 "2026-12-17T00:00:00" argv "x.log" "sleep")))
-         ) ;%has-item-output?
+  (check
+    (%has-item-output? (%cleanup-output (vector (vector -1 "2026-12-17T00:00:00" argv "x.log" "sleep"))
+                       ) ;%cleanup-output
+    ) ;%has-item-output?
     =>
     #f
   ) ;check
   ;; 浮点 pid：process-kill-tree 契约是 positive integer，跳过
-  (check (%has-item-output?
-           (%cleanup-output (vector (vector 3.14 "2026-12-17T00:00:00" argv "x.log" "sleep")))
-         ) ;%has-item-output?
+  (check
+    (%has-item-output? (%cleanup-output (vector (vector 3.14 "2026-12-17T00:00:00" argv "x.log" "sleep"))
+                       ) ;%cleanup-output
+    ) ;%has-item-output?
     =>
     #f
   ) ;check
@@ -147,8 +153,9 @@
 (let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-live")))
        (file (path->string (path-join dir "jobs.json")))
        (port (open-output-string))
-       (term (make-standard-terminal :output-port port
-                                     :detect-size-fn (lambda () '(80 24))))
+       (term (make-standard-terminal :output-port port :detect-size-fn (lambda () '(80
+                                                                                    24)))
+       ) ;term
        (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
                :detached #t
                :stdin    'null
@@ -161,7 +168,13 @@
   (path-mkdir dir :parents #t :exist-ok #t)
   (putenv "GF_SESSION_JOBS_FILE" file)
   (%write-jobs! file
-    (vector (vector pid "2026-12-17T00:00:00" (vector "python3" "-c" "pass") "x.log" "sleep 30"))
+    (vector (vector pid
+              "2026-12-17T00:00:00"
+              (vector "python3" "-c" "pass")
+              "x.log"
+              "sleep 30"
+            ) ;vector
+    ) ;vector
   ) ;%write-jobs!
   (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
   (process-wait proc 3000)
@@ -180,8 +193,9 @@
 (let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badentry")))
        (file (path->string (path-join dir "jobs.json")))
        (port (open-output-string))
-       (term (make-standard-terminal :output-port port
-                                     :detect-size-fn (lambda () '(80 24))))
+       (term (make-standard-terminal :output-port port :detect-size-fn (lambda () '(80
+                                                                                    24)))
+       ) ;term
        (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
                :detached #t
                :stdin    'null
@@ -198,7 +212,12 @@
       "oops"
       '((pid . 1))
       (vector 7 "2026-12-17T00:00:00")
-      (vector pid "2026-12-17T00:00:00" (vector "python3" "-c" "pass") "x.log" "sleep 30")
+      (vector pid
+        "2026-12-17T00:00:00"
+        (vector "python3" "-c" "pass")
+        "x.log"
+        "sleep 30"
+      ) ;vector
     ) ;vector
   ) ;%write-jobs!
   (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
@@ -218,8 +237,9 @@
 (let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badargv")))
        (file (path->string (path-join dir "jobs.json")))
        (port (open-output-string))
-       (term (make-standard-terminal :output-port port
-                                     :detect-size-fn (lambda () '(80 24))))
+       (term (make-standard-terminal :output-port port :detect-size-fn (lambda () '(80
+                                                                                    24)))
+       ) ;term
        (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
                :detached #t
                :stdin    'null
@@ -242,6 +262,52 @@
     (check-true (string-contains out (string-append "done  " (number->string pid))))
     (check-true (string-contains out "<argv unavailable>"))
   ) ;let
+  (process-close proc)
+) ;let*
+
+;; 9. inexact 整数 pid（integer? 为 #t 但 exact? 为 #f）：必须跳过，不得回收。
+;; 3.14 这类值 integer? 本就为 #f，覆盖不到 exact? 子句；这里把真实存活子进程
+;; 的 pid 写成 inexact：守卫生效时进程保持存活且无逐项输出，守卫失效时进程会
+;; 被回收并产生逐项输出。
+(let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-inexactpid")))
+       (file (path->string (path-join dir "jobs.json")))
+       (port (open-output-string))
+       (term (make-standard-terminal :output-port port :detect-size-fn (lambda () '(80
+                                                                                    24)))
+       ) ;term
+       (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
+               :detached #t
+               :stdin    'null
+               :stdout   'discard
+               :stderr   'discard
+             ) ;process-spawn
+       ) ;proc
+       (pid (process-pid proc))
+      ) ;
+  (path-mkdir dir :parents #t :exist-ok #t)
+  (putenv "GF_SESSION_JOBS_FILE" file)
+  (%write-jobs! file
+    (vector (vector (exact->inexact pid)
+              "2026-12-17T00:00:00"
+              (vector "python3" "-c" "pass")
+              "x.log"
+              "sleep 30"
+            ) ;vector
+    ) ;vector
+  ) ;%write-jobs!
+  ;; 前提：写入 jobs.json 再读回后 pid 仍是 inexact 整数
+  (let* ((back (call-with-input-file file (lambda (p) (read-json p))))
+         (back-pid (vector-ref (vector-ref back 0) 0))
+        ) ;
+    (check-true (integer? back-pid))
+    (check-true (not (exact? back-pid)))
+  ) ;let*
+  (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
+  (check-true (not (%has-item-output? (get-output-string port))))
+  ;; 进程不得被回收
+  (check-true (process-alive? proc))
+  ;; 清理本用例自建进程
+  (process-kill-tree proc)
   (process-close proc)
 ) ;let*
 
