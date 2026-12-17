@@ -67,14 +67,6 @@ tmux has-session -t "$SESSION" 2>/dev/null && \
 - **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model ...` 统一指定，子 `gf pi` 应是普通启动（仅 `--session-dir` + 可选首条消息）。
 - `&` 仍不能保证服务端永久存活（harness/Job 偶发清理），务必配合隔离 `--session-dir` 以便 `--continue` 恢复。
 
-### `Start-Process` 作为备选
-
-若 `&` 异常，可改用（本环境实测未稳定生效，仅作备选）：
-
-```bash
-powershell.exe -NoProfile -Command "Start-Process psmux.exe -ArgumentList 'new-session','-d','-s','$SESSION','--','gf','pi','--session-dir','$SESSION_DIR','hello' -WindowStyle Hidden"
-```
-
 ### 为什么用 `--session-dir` 隔离会话存储
 
 `gf pi` 把对话以 `*.jsonl` 落盘到"按 cwd 命名的会话目录"下（默认 `~/.pi/agent/sessions/<cwd 编码>`，注意是 `.pi` 不是 `.gf`）。`--continue` 在该目录里按**文件名（ISO 时间戳前缀）字典序**取最大一个作为"最新会话"恢复，不读 mtime、不校验哪个进程在用。
@@ -127,7 +119,7 @@ rg '"role":"user"' "$SESSION_DIR" | tail -5
 - jsonl 只有旧消息、输入框已清空：消息在排队——继续轮询，不要重发。
 - jsonl 只有旧消息、输入框还停着该文本：Enter 被吞——`C-c` 清空后重试拆开的两次 send-keys。
 - 状态未知时不要自动重发，避免重复请求。
-- 注意：jsonl 在**会话存活期间可能不实时刷新**（assistant 消息常在会话结束时才落盘）。核对落盘以 user 消息为准；数 assistant 条数应只对已结束的会话做。
+- 实测 jsonl 在会话存活期间也会实时刷新（assistant 消息随每轮回复落盘，可随时 `rg -c` 计数）；核对**消息是否送达**仍以新增的 `"role":"user"` 记录为准。
 
 ### 观察回复
 
@@ -163,14 +155,6 @@ psmux 服务端无空闲超时，设计为存活到 `kill-server` 或系统重�
 
 - gfsh 为每次工具调用执行命令，调用结束回收相关后代进程（Windows Job 连坐）；前台 `psmux new-session -d`/`start-server` 的服务端随调用结束被终止。
 - **`&` 后台启动 new-session** 是本环境实测最可靠的方式（见第 2 节）。这是 harness 与 psmux 进程生命周期不兼容，非 psmux bug，无法仅靠 psmux 配置根除。
-
-### 如何确认是不是这种清理
-
-看 psmux 状态目录 `~/.psmux`（实测布局，会话名记为 `<S>`）：
-
-- 顶层每会话一组 `<S>.key`/`<S>.pid`/`<S>.port`/`<S>.sid` 才是会话在册记录；另有 `__warm__.*` 预热文件及 `.registry_sweep`、`next_session_id` 等内部杂项（可忽略）。
-- `instances/`、`killed/` 各含一个 `default-0000000000000000`，**不**按会话名分文件，不能用来查某个具名会话。
-- `servers/<pid>` 按 server pid 分目录；没有 `crash.log`/`server-startup.log`。
 
 ### 处理步骤
 
