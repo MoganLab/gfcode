@@ -21,7 +21,7 @@ description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互�
 本 harness 的 shell 是 **gfsh**（基于 Windows cmd），不是 bash。照搬 bash 写法会报错。实测限制：
 
 - 没有 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue` 也不可用**（`gfsh: break: command not found`），`exit` 会终止整个工具调用而非跳出循环。早停用**标志位门控**：设 `done=0`，循环体用 `if [ "$done" -eq 0 ]; then ... fi` 包裹，满足条件时 `done=1`，循环空转到结束。
-- `$HOME`/`$TMPDIR` 未定义；用 `$USERPROFILE`/`$TMP`。**引用任何未绑定变量会让整条命令失败**（`gfsh: HOME: unbound variable`，而非展开为空），所以 `echo "HOME=$HOME"` 整条报错、什么也不输出。需先确认变量已赋值再引用，或拆成只引用已定义变量的命令。
+- `$HOME`/`$TMPDIR` 未定义；用 `$USERPROFILE`/`$TMP`。位置参数 `$0`/`$1` 等同样未绑定，不能用 `echo $0` 探测 shell。**引用任何未绑定变量会让该条命令失败**（`gfsh: HOME: unbound variable`，而非展开为空）：整条 bash 调用只有这一条命令时什么都不会输出；用 `;` 串联多条时，**前面的命令仍正常执行并输出**，仅含未绑定变量的那条失败、整个调用以非零退出。需先确认变量已赋值再引用，或拆成只引用已定义变量的命令。
 - `cygpath` 不存在；但 `mktemp -d -t gf-pi-XXXXXX` 已直接返回 Windows 风格路径（`C:\Users\...\Temp\gf-pi-XXXXXX`），无需转换。
 - **`$(...)` 内部不能含管道/分号/重定向**：`$(echo hi | head -1)`、`$(ls /x 2>/dev/null)`、`$(a; b)` 均报 `unknown arg expansion node`。简单嵌套 `"$(echo "$(echo nested)")"` 反而可行。规则：`$(...)` 内只放单条命令；需要管道/过滤/重定向时拆成多步——先把 `$()` 结果赋给变量，再用 `for`/`rg`/`tail` 等单独处理，或直接对目录用 `rg` 递归搜索规避 glob。
 - 避免 `>&2`（触发 `Guard analysis failed`）；普通 `echo` 即可。
@@ -34,7 +34,7 @@ tmux -V
 tmux list-sessions          # 无服务端时返回非零，不一定是安装故障
 ```
 
-Windows 下错误前缀可能是 `psmux`，仍按 tmux 处理。
+Windows 下错误前缀可能是 `psmux`，仍按 tmux 处理。本环境 `tmux -V` 实测打印两行——先 `tmux 3.4.0` 再 `psmux 3.4.0 (...)`——scoop 的 `tmux` 与 `psmux`/`psmux.exe` 是同一个 shim（`command -v` 均指向 `scoop\shims\psmux.exe`），所以 `tmux new-session` 与 `psmux.exe new-session` 完全等价，示例混用两者只是习惯，不必特意换名。
 
 ```bash
 SESSION='gf-pi-hello'
@@ -63,6 +63,7 @@ tmux has-session -t "$SESSION" 2>/dev/null && \
   tmux capture-pane -p -t "$SESSION" -S -100
 ```
 
+- `&` 会在 stdout 先打印一行 `[bg] pid=<n> log=<jobs 日志路径>`（如 `...\.gf\shell\jobs\<日期>\<序号>.log`），这是 gfsh 登记后台作业的正常回显，不是报错；其后 `sleep 6` 再 `has-session` 即可确认服务端存活。
 - 首条消息追加到 `--` 之后（上例末尾的 `hello`）作为启动参数，**最可靠**：绕过 TUI 输入框，不存在 Enter 被吞。需要发首条消息时优先用启动参数；只有向**已运行**会话追加消息才用第 3 节的两次 send-keys。
 - 显式指定要运行的程序，不要假设新窗格默认运行 `gf pi`。
 - **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model ...`（代理/父进程）统一指定，子 `gf pi` 应是普通启动（仅 `--session-dir` + 可选首条消息）。子进程再加 `--model` 会覆盖或冲突外层设定。
@@ -172,7 +173,7 @@ psmux 服务端无空闲超时，设计为存活到 `kill-server` 或系统重�
 
 看 psmux 状态目录 `~/.psmux`（实测布局，会话名记为 `<S>`）：
 
-- 顶层每会话一组 `<S>.key`/`<S>.pid`/`<S>.port`/`<S>.sid`（如 `gf-pi-glm.key`），这才是会话在册记录；另有 `__warm__.*` 一组预热服务端文件。
+- 顶层每会话一组 `<S>.key`/`<S>.pid`/`<S>.port`/`<S>.sid`（如 `gf-pi-glm.key`），这才是会话在册记录；另有 `__warm__.*` 一组预热服务端文件及 `.registry_sweep`、`next_session_id` 等内部杂项文件（均可忽略）。
 - `instances/`、`killed/` 各含一个 `default-0000000000000000`（内为数值 id），**不**按会话名分文件，不能用它查某个具名会话是否存在。
 - `servers/<pid>` 按 server pid 分目录。
 - 没有 `crash.log`/`server-startup.log`；psmux 自身崩溃会另有现象，本环境下未观察到崩溃日志文件。
