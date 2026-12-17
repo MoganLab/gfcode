@@ -128,15 +128,11 @@
                (usage (openai-stream-state-usage stream-state))
               ) ;
           (if (not (string? last-text))
-            (let ((cur-idx (length blocks)) (think-idx (%thinking-block-index blocks)))
-              ;; 正文开始前关闭思考卡片，避免思考与正文卡片粘在一起
-              (when (and think-idx (procedure? on-event))
-                (on-event (list (cons 'type "thinking_end")
-                            (cons 'contentIndex think-idx)
-                            (cons 'usage usage)
-                          ) ;list
-                ) ;on-event
-              ) ;when
+            (let ((cur-idx (length blocks)))
+              ;; 对齐上游 openai-completions.ts 的 ensureTextBlock：
+              ;; 正文开始时不关闭思考块（thinking 与 text 是两个独立指针，可并行存在），
+              ;; thinking_end 统一由 finish-openai-stream 在流末发出；
+              ;; 否则 reasoning→content→reasoning 会被截成两段思考块。
               (openai-stream-state-blocks-set! stream-state
                 (append blocks (list (pi-text-block text)))
               ) ;openai-stream-state-blocks-set!
@@ -354,11 +350,13 @@
                 ) ;reasoning
                 (raw-tc (json-ref delta "tool_calls"))
                ) ;
-            (when (and (string? content) (not (string-null? content)))
-              (append-openai-stream-text stream-state content on-event)
-            ) ;when
+            ;; 对齐上游 openai-completions.ts：同一 chunk 内先处理 reasoning 后处理 content，
+            ;; 保证思考块在正文块之前（部分代理如 LiteLLM 会把 reasoning 与 answer 聚合进一个 delta）
             (when (and (string? reasoning) (not (string-null? reasoning)))
               (append-openai-stream-reasoning stream-state reasoning on-event)
+            ) ;when
+            (when (and (string? content) (not (string-null? content)))
+              (append-openai-stream-text stream-state content on-event)
             ) ;when
             (when (or (vector? raw-tc) (list? raw-tc))
               (let ((tc-list (if (vector? raw-tc) (vector->list raw-tc) raw-tc)))
