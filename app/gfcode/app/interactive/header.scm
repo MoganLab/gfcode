@@ -61,9 +61,6 @@
       ) ;let*
     ) ;define
 
-    ;; 源码仓库根：复用 version.scm 的 pi-code-root（向上查找 gfproject.json），
-    ;; 不再硬编码上溯层数，目录结构变化时自动跟随。
-
     (define (pi-header? obj)
       (and (component? obj)
         (let ((d (component-data obj)))

@@ -21,13 +21,9 @@
     ;; 文件，必须在此捕获）。
     (define %self-source-file (library-file))
 
-    ;; 向上查找的最大层数：源码仓库根较深，留足余量。
+    ;; 向上查找的最大层数：源码仓库与安装布局下 gfproject.json 都在 5 级之内。
     (define %max-up-levels 8)
 
-    ;; 代码根：从本库源码文件向上查找最近的、含 gfproject.json 的目录。
-    ;; 源码仓库下为仓库根；正式安装布局下为
-    ;; ~/.gf/site-lisp/<organization>/<name>/<version>（其中直接含 gfproject.json）。
-    ;; 解析失败返回 #f，不抛异常。
     (define (pi-code-root)
       (and %self-source-file
         (catch #t

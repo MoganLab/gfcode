@@ -58,10 +58,6 @@
       ) ;let*
     ) ;define
 
-    ;; 源码仓库根：复用 version.scm 的 pi-code-root（向上查找 gfproject.json），
-    ;; 不再硬编码上溯层数。
-
-    ;; 开发者模式标记：" (~/git/gfcode)"；正式安装为空串。
     (define (%dev-suffix)
       (if (%dev-mode?)
         (let ((root (pi-code-root)))
