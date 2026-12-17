@@ -25,12 +25,15 @@
   (import (scheme base)
     (scheme write)
     (srfi srfi-1)
+    (liii string)
     (liii subprocess)
+    (liii gfsh stem)
     (liii gfsh state)
     (liii gfsh resolve)
     (liii gfsh builtin rm)
     (liii gfsh eval expand)
     (liii gfsh eval redirect)
+    (liii gfsh eval bg-log)
   ) ;import
   (export eval-bg)
   (begin
@@ -76,8 +79,57 @@
               ) ;cond
             ) ;full-cmd
            ) ;
-        (set! *bg-processes* (cons (process-spawn full-cmd) *bg-processes*))
-        0
+        ;; 日志落盘 ~/.gf/shell/jobs/<YYYYMMDD>/<pid>.log，与调用管道脱钩。
+        ;; pid 预知：先无重定向 spawn 取 pid，分配日志后 terminate+close，
+        ;; 再以日志重定向重新派生（短暂双启动窗口是 PR-1 的已知限制，
+        ;; 待 process-spawn 支持预知 pid 后消除）。落盘不可用时降级 discard；
+        ;; 登记写 session 目录的 jobs.json，供会话退出清理与手动入口使用。
+        ;; 两次派生均 :detached #t：进程生命周期与宿主脱钩（GC 析构只释放
+        ;; 句柄不连坐；Windows 不建 Job 并以 CREATE_BREAKAWAY_FROM_JOB 逃出
+        ;; 外层 Job），跨多次 bash 工具调用存活；回收通道是会话退出时按
+        ;; jobs.json 登记的 pid 显式 process-kill-tree。
+        (let* ((probe (process-spawn full-cmd
+                        :detached #t
+                        :stdin    'null
+                        :stdout   'discard
+                        :stderr   'discard
+                      ) ;process-spawn
+               ) ;probe
+               (pid (process-pid probe))
+               (log (bg-alloc-log pid))
+              ) ;
+          (process-terminate probe)
+          (process-close probe)
+          (let ((proc (if log
+                        (process-spawn full-cmd :detached #t :stdin 'null :stdout log :stderr 'stdout)
+                        (process-spawn full-cmd
+                          :detached #t
+                          :stdin    'null
+                          :stdout   'discard
+                          :stderr   'discard
+                        ) ;process-spawn
+                      ) ;if
+                ) ;proc
+               ) ;
+            (set! *bg-processes* (cons proc *bg-processes*))
+            (when log
+              ;; 可读命令名：原始 stem 经 sh-stem->bash 逆向为 bash 文本
+              ;; （组合子不暴露 gf sh + write 序列化，rm 不暴露 worker 命令）；
+              ;; 逆向失败时降级为实际 argv 空格连接。
+              (let ((cmd-text (guard (e (#t (string-join full-cmd " "))) (sh-stem->bash cmd))))
+                (bg-register-job! (process-pid proc) full-cmd log cmd-text)
+              ) ;let
+            ) ;when
+            (display (string-append "[bg] pid="
+                       (number->string (process-pid proc))
+                       (if log (string-append " log=" log) "")
+                       "\n"
+                     ) ;string-append
+              *stderr*
+            ) ;display
+            0
+          ) ;let
+        ) ;let*
       ) ;let
     ) ;define
 

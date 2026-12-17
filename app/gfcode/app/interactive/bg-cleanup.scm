@@ -1,0 +1,182 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+;; 退出时清理本会话后台任务（对齐上游 pi 的 killTrackedDetachedChildren）。
+;;
+;; 语义：gfsh 的 `&` 后台以 :detached #t 派生，已通过 CREATE_BREAKAWAY_FROM_JOB
+;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
+;; 退出时读取本对话 jobs.json（GF_SESSION_JOBS_FILE 注入，每对话唯一）登记的
+;; pid，对仍存活的进程调 process-kill-tree 回收。有登记项时先显示
+;; “Killing background jobs:” header 并 flush（让用户立即看到清理开始），
+;; 再逐项处理：探测存活后才打印 `check <pid>`（死进程完全静默，避免
+;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
+;; 并 flush 后 kill（kill 行带可读命令名：登记的 bash 文本，旧版登记降
+;; 级 argv，便于排查）；process-kill-tree 成功返回 #t 则打印 `done <pid>`。
+;; 无登记项时静默。
+;;
+;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
+;; 进程名与 pid，找不到时输出本地化"无匹配"提示，其内不含 pid 数字）；
+;; POSIX 用 kill -0（退出码 0 为存活）。kill -0 失败也可能源于权限而非
+;; 进程已死，此时按存活处理（宁可多杀一次 no-op，不漏留孤儿）。
+(define-library (gfcode app interactive bg-cleanup)
+  (export pi-app-cleanup-bg-jobs!)
+  (import (scheme base)
+    (scheme file)
+    (liii os)
+    (liii path)
+    (liii string)
+    (liii list)
+    (liii json)
+    (liii either)
+    (liii subprocess)
+    (liii tui)
+  ) ;import
+  (begin
+
+    ;; 本对话后台登记表路径：GF_SESSION_JOBS_FILE（gf pi 注入，每个对话唯一）
+    ;; 优先，退而求 GF_SESSION_DIR 目录下的 jobs.json；都没有则不清理。
+    ;; （gfsh 兜底到 shell 域根目录的 jobs.json 跨会话共享，退出清理
+    ;; 只应处理本对话登记的进程，故无 session 上下文时不清理。）
+    (define (%bg-jobs-file)
+      (let ((sfile (getenv "GF_SESSION_JOBS_FILE")) (sdir (getenv "GF_SESSION_DIR")))
+        (cond
+         ((and sfile (not (string-null? sfile))) sfile)
+         ((and sdir (not (string-null? sdir)))
+          (path->string (path-join sdir "jobs.json"))
+         ) ;
+         (else #f)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 跨平台存活探测：返回 #t 存活、#f 已退出。
+    (define (%pid-alive? pid)
+      (if (os-windows?)
+        (let* ((r
+                 (run-either (list "tasklist"
+                               "/FI"
+                               (string-append "PID eq " (number->string pid))
+                               "/NH"
+                               "/FO"
+                               "CSV"
+                             ) ;list
+                   :stdout  'capture
+                   :stderr  'discard
+                   :timeout 5
+                 ) ;run-either
+               ) ;r
+               (out (if (either-right? r) (to-right r) ""))
+              ) ;
+          (string-contains out (number->string pid))
+        ) ;let*
+        ;; POSIX: kill -0 退出码 0 为存活；非 0 可能是权限不足（按存活处理）
+        (let ((code
+                (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
+                  :stdout  'discard
+                  :stderr  'discard
+                  :timeout 5
+                ) ;run
+              ) ;code
+             ) ;
+          (= code 0)
+        ) ;let
+      ) ;if
+    ) ;define
+
+    ;; 读 jobs.json 为 vector；缺失/损坏返回空 vector。
+    (define (%read-jobs file)
+      (guard (e (#t #()))
+        (let ((data (call-with-input-file file (lambda (p) (read-json p)))))
+          (if (vector? data) data #())
+        ) ;let
+      ) ;guard
+    ) ;define
+
+    ;; 单行展示串：过长截断。
+    (define (%truncate-display s)
+      (if (> (string-length s) 80) (string-append (substring s 0 77) "...") s)
+    ) ;define
+
+    ;; argv 向量 → 单行展示串：空格连接（旧版登记无 cmd 字段时的降级）。
+    (define (%argv->string argv)
+      (%truncate-display
+        (string-join
+          (map (lambda (x) (if (string? x) x (object->string x))) (vector->list argv))
+          " "
+        ) ;string-join
+      ) ;%truncate-display
+    ) ;define
+
+    ;; 条目展示串：优先用登记的可读命令名（第 5 列，bash 文本），
+    ;; 旧版 4 列登记降级为 argv 空格连接。
+    (define (%entry-display entry)
+      (if (and (>= (vector-length entry) 5) (string? (vector-ref entry 4)))
+        (%truncate-display (vector-ref entry 4))
+        (%argv->string (vector-ref entry 2))
+      ) ;if
+    ) ;define
+
+    ;; 有登记项即先显示 header 并 flush（让用户立即看到清理开始），再逐项
+    ;; 处理：探测存活后才打印 `check <pid>` 并 flush（死进程完全静默，避免
+    ;; jobs.json 堆积的已退出条目刷屏）；紧接着打印 `kill <pid>: <命令名>`
+    ;; 并 flush 后调 process-kill-tree（kill 行带可读命令名，便于排查）；
+    ;; process-kill-tree 返回 #t（成功终止，含目标已退出的优雅情形）则打印
+    ;; `done <pid>`，异常则不打印。无登记项时静默；类型不符的登记项跳过；
+    ;; 单个 pid 回收异常不影响其余项。
+    (define (%kill-jobs! term jobs)
+      (let ((show? (standard-terminal? term)))
+        (when (and show? (pair? jobs))
+          (terminal-write term "\r\nKilling background jobs:\r\n")
+          (terminal-flush term)
+        ) ;when
+        (for-each
+          (lambda (entry)
+            (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
+              (when (and (integer? pid) (vector? argv) (%pid-alive? pid))
+                (when show?
+                  (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
+                  (terminal-flush term)
+                  (terminal-write term
+                    (string-append "  kill  "
+                      (number->string pid)
+                      ": "
+                      (%entry-display entry)
+                      "\r\n"
+                    ) ;string-append
+                  ) ;terminal-write
+                  (terminal-flush term)
+                ) ;when
+                (let ((ok (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))))
+                  (when (and show? ok)
+                    (terminal-write term (string-append "  done  " (number->string pid) "\r\n"))
+                    (terminal-flush term)
+                  ) ;when
+                ) ;let
+              ) ;when
+            ) ;let
+          ) ;lambda
+          jobs
+        ) ;for-each
+      ) ;let
+    ) ;define
+
+    ;; 退出时清理本会话后台任务：先显示 header → 逐项探测→显示→回收。
+    ;; 在标准终端执行，任何异常都不影响退出。
+    (define (pi-app-cleanup-bg-jobs! term)
+      (catch #t
+        (lambda ()
+          (let ((file (%bg-jobs-file)))
+            (when (and file (file-exists? file))
+              (%kill-jobs! term (vector->list (%read-jobs file)))
+            ) ;when
+          ) ;let
+        ) ;lambda
+        (lambda args #f)
+      ) ;catch
+    ) ;define
+
+  ) ;begin
+) ;define-library

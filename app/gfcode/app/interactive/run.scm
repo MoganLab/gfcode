@@ -32,6 +32,7 @@
     (gfcode app interactive app-completion)
     (gfcode app interactive common)
     (gfcode app interactive exit-summary)
+    (gfcode app interactive bg-cleanup)
   ) ;import
   (begin
 
@@ -380,6 +381,7 @@
               (%pi-app-active-selector-set! app #f)
               (pi-app-print-transcript! app)
               (pi-app-print-exit-summary! app term)
+              (pi-app-cleanup-bg-jobs! term)
               (terminal-write term "\x1b;[?2004l\r\n")
               (terminal-set-paste-mode! #f)
               (terminal-show-cursor! term)
