@@ -20,7 +20,7 @@ description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互�
 
 本 harness 的 shell 是 **gfsh**（基于 Windows cmd），不是 bash。照搬 bash 写法会报错。实测限制：
 
-- 没有 `disown`/`nohup`/`setsid`/`while`（用 `for` + `break`）；不要用 `exit`，用 `break`。
+- 没有 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue` 也不可用**（`gfsh: break: command not found`），`exit` 会终止整个工具调用而非跳出循环。早停用**标志位门控**：设 `done=0`，循环体用 `if [ "$done" -eq 0 ]; then ... fi` 包裹，满足条件时 `done=1`，循环空转到结束。
 - `$HOME`/`$TMPDIR` 未定义；用 `$USERPROFILE`/`$TMP`。
 - `cygpath` 不存在；但 `mktemp -d -t gf-pi-XXXXXX` 已直接返回 Windows 风格路径（`C:\Users\...\Temp\gf-pi-XXXXXX`），无需转换。
 - **`$(...)` 内部不能含管道/分号/重定向**：`$(echo hi | head -1)`、`$(ls /x 2>/dev/null)`、`$(a; b)` 均报 `unknown arg expansion node`。简单嵌套 `"$(echo "$(echo nested)")"` 反而可行。规则：`$(...)` 内只放单条命令；需要管道/过滤/重定向时拆成多步——先把 `$()` 结果赋给变量，再用 `for`/`rg`/`tail` 等单独处理，或直接对目录用 `rg` 递归搜索规避 glob。
@@ -96,16 +96,17 @@ powershell.exe -NoProfile -Command "Start-Process psmux.exe -ArgumentList 'new-s
 SESSION='gf-pi-hello'
 MESSAGE='world'
 
-tmux has-session -t "$SESSION" 2>/dev/null || { echo "Session is unavailable: $SESSION"; break; }
+if ! tmux has-session -t "$SESSION" 2>/dev/null; then
+  echo "Session is unavailable: $SESSION"
+else
+  tmux capture-pane -p -t "$SESSION" -S -100          # 发送前快照
 
-tmux capture-pane -p -t "$SESSION" -S -100          # 发送前快照
-
-tmux send-keys -t "$SESSION" "$MESSAGE"            # 1) 先输入文本
-sleep 1                                            #    等 TUI 渲染（不要省略）
-tmux send-keys -t "$SESSION" Enter                 # 2) 再单独提交
-sleep 5                                            #    等模型开始回复
-tmux has-session -t "$SESSION" 2>/dev/null && \
+  tmux send-keys -t "$SESSION" "$MESSAGE"            # 1) 先输入文本
+  sleep 1                                            #    等 TUI 渲染（不要省略）
+  tmux send-keys -t "$SESSION" Enter                 # 2) 再单独提交
+  sleep 5                                            #    等模型开始回复
   tmux capture-pane -p -t "$SESSION" -S -150
+fi
 ```
 
 - 不要写合并的 `send-keys "$MESSAGE" Enter`；必须分两次，中间 `sleep 1`。
@@ -133,20 +134,23 @@ rg '"role":"user"' "$SESSION_DIR" | tail -5
 - 用 `-S -100` 或更大负数读滚动历史；不要只看屏幕底部。
 - 发送成功不等于模型已回复。等待后重新捕获，必要时每 5–10 秒轮询。
 
-连续观察用带会话检查和次数上限的轮询（gfsh 用 `for` + `break`）：
+连续观察用带会话检查和次数上限的轮询（gfsh 无 `break`，用标志位门控）：
 
 ```bash
 SESSION='gf-pi-hello'
 
+done=0
 for attempt in 1 2 3 4 5 6; do
-  if ! tmux has-session -t "$SESSION" 2>/dev/null; then
-    echo "Session disappeared while waiting: $SESSION"
-    break
+  if [ "$done" -eq 0 ]; then
+    if ! tmux has-session -t "$SESSION" 2>/dev/null; then
+      echo "Session disappeared while waiting: $SESSION"
+      done=1
+    else
+      echo "--- poll $attempt ---"
+      tmux capture-pane -p -t "$SESSION" -S -100
+      sleep 5
+    fi
   fi
-
-  echo "--- poll $attempt ---"
-  tmux capture-pane -p -t "$SESSION" -S -100
-  sleep 5
 done
 ```
 
@@ -165,11 +169,12 @@ psmux 服务端无空闲超时，设计为存活到 `kill-server` 或系统重�
 
 ### 如何确认是不是这种清理
 
-看 psmux 状态目录 `~/.psmux`：
+看 psmux 状态目录 `~/.psmux`（实测布局，会话名记为 `<S>`）：
 
-- `crash.log` 不存在（存在才是 psmux 自身崩溃，带 panic + backtrace）。
-- `instances/<session>` 记录在册会话、`killed/<session>` 记录被清理的会话。
-- `server-startup.log` 记录首次 spawn shell 失败（如 `default-shell` 路径不存在），与本现象无关。
+- 顶层每会话一组 `<S>.key`/`<S>.pid`/`<S>.port`/`<S>.sid`（如 `gf-pi-glm.key`），这才是会话在册记录；另有 `__warm__.*` 一组预热服务端文件。
+- `instances/`、`killed/` 各含一个 `default-0000000000000000`（内为数值 id），**不**按会话名分文件，不能用它查某个具名会话是否存在。
+- `servers/<pid>` 按 server pid 分目录。
+- 没有 `crash.log`/`server-startup.log`；psmux 自身崩溃会另有现象，本环境下未观察到崩溃日志文件。
 
 ### 处理步骤
 
