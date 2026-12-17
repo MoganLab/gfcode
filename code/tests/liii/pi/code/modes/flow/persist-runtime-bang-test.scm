@@ -40,10 +40,13 @@
   (when (file-exists? file)
     (path-unlink (path file))
   ) ;when
-  (save-session-header! file "persist-runtime-test" "2026-01-01T00:00:00.000Z" "/tmp")
+  (save-session-header! file "persist-runtime-test" "2026-01-01T00:00:00.000Z"
+    "/tmp"
+  ) ;save-session-header!
 ) ;define
 
 ;; 执行不抛异常即视为通过
+
 (define (%no-raise thunk)
   (catch #t (lambda () (thunk) 'ok) (lambda args 'raised))
 ) ;define
@@ -56,17 +59,22 @@
        (msg-b (pi-user-message "fresh"))
        (written '())
        (cfg
-         (list
-           (cons 'extension-saved? (lambda (msg) (eq? msg msg-a)))
+         (list (cons 'extension-saved? (lambda (msg) (eq? msg msg-a)))
            (cons 'extension-write
              (lambda (build)
-               (set! written (cons (build "id-1" "parent-1" "2026-01-01T00:00:01.000Z") written))
+               (set! written
+                 (cons (build "id-1" "parent-1" "2026-01-01T00:00:01.000Z") written)
+               ) ;set!
              ) ;lambda
            ) ;cons
          ) ;list
        ) ;cfg
       ) ;
-  (check (%no-raise (lambda () (%persist-runtime! cfg (list msg-a msg-b)))) => 'ok)
+  (check
+    (%no-raise (lambda () (%persist-runtime! cfg (list msg-a msg-b))))
+    =>
+    'ok
+  ) ;check
   ;; 只有未投递的 msg-b 触发一次写入
   (check (length written) => 1)
   (check-true (pi-session-message-entry? (car written)))
@@ -92,10 +100,18 @@
   (let ((entries (pi-read-session-entries SFILE)))
     (check (length entries) => 2)
     (check (cdr (assoc "type" (cadr entries))) => "message")
-    (check (cdr (assoc "role" (cdr (assoc "message" (cadr entries))))) => "user")
+    (check
+      (cdr
+        (assoc "role" (cdr (assoc "message" (cadr entries))))
+      ) ;cdr
+      =>
+      "user"
+    ) ;check
     (check-true
       (string-contains
-        (cdr (assoc "content" (cdr (assoc "message" (cadr entries)))))
+        (cdr
+          (assoc "content" (cdr (assoc "message" (cadr entries))))
+        ) ;cdr
         "fallback-msg"
       ) ;string-contains
     ) ;check-true
