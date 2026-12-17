@@ -113,17 +113,12 @@
                    (member provider '("kimi-coding" "minimax-cn" "deepseek"
                                       "qwen-token-plan-cn"))
                  ) ;and
-                 ;; These providers refresh every field except their three user limits.
+                 ;; 这四家与 Go 目录一样，仅继承本地已有的三项规格。
                  (inherit row old protected)
                 ) ;
                 ((eq? mode 'strict)
-                 (inherit (inherit row old protected)
-                   old
-                   (if (member provider '("minimax-cn" "qwen-token-plan-cn"))
-                     '("api" "baseUrl" "headers" "compat" "reasoning")
-                     '("api" "baseUrl" "headers" "compat")
-                   ) ;if
-                 ) ;inherit
+                 (inherit (inherit row old protected) old '("api" "baseUrl"
+                                                            "headers" "compat"))
                 ) ;
                 (else (inherit row old protected))
           ) ;cond
