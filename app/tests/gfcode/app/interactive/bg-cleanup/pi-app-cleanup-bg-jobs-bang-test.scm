@@ -1,6 +1,8 @@
 ;; pi-app-cleanup-bg-jobs!
-;; 退出时清理本会话后台任务：读取 GF_SESSION_DIR 下的 jobs.json，对仍存活的
-;; pid 调 process-kill-tree 回收，并在标准终端显示被清理的 pid 与 argv。
+;; 退出时清理本会话后台任务：读取本对话登记表（GF_SESSION_JOBS_FILE 优先，
+;; 退而求 GF_SESSION_DIR 下的 jobs.json），对仍存活的 pid 调
+;; process-kill-tree 回收，并在标准终端显示被清理的 pid 与登记的命令文本
+;; （旧版登记降级为 argv 空格连接；argv 非数组时降级为占位串）。
 ;;
 ;; 语法
 ;; ----
@@ -207,6 +209,38 @@
     ;; 畸形项不得产生逐项输出
     (check-true (not (string-contains out "check 42")))
     (check-true (not (string-contains out "check 7")))
+  ) ;let
+  (process-close proc)
+) ;let*
+
+;; 8. 合法 pid + 非数组 argv（登记被截断/手写）：argv 仅用于展示，进程仍须
+;; 被回收，展示降级为占位串（不得因展示信息缺失而漏杀）。
+(let* ((dir (path->string (path-join (os-temp-dir) "gf-bg-cleanup-badargv")))
+       (file (path->string (path-join dir "jobs.json")))
+       (port (open-output-string))
+       (term (make-standard-terminal :output-port port
+                                     :detect-size-fn (lambda () '(80 24))))
+       (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
+               :detached #t
+               :stdin    'null
+               :stdout   'discard
+               :stderr   'discard
+             ) ;process-spawn
+       ) ;proc
+       (pid (process-pid proc))
+      ) ;
+  (path-mkdir dir :parents #t :exist-ok #t)
+  (putenv "GF_SESSION_JOBS_FILE" file)
+  ;; 第 3 列 argv 为字符串（非数组），且无第 5 列 cmd
+  (%write-jobs! file
+    (vector (vector pid "2026-12-17T00:00:00" "python3 -c pass" "x.log"))
+  ) ;%write-jobs!
+  (check (%no-raise (lambda () (pi-app-cleanup-bg-jobs! term))) => 'ok)
+  (process-wait proc 3000)
+  (check (process-alive? proc) => #f)
+  (let ((out (get-output-string port)))
+    (check-true (string-contains out (string-append "done  " (number->string pid))))
+    (check-true (string-contains out "<argv unavailable>"))
   ) ;let
   (process-close proc)
 ) ;let*

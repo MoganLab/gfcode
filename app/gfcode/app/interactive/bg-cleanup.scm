@@ -17,10 +17,12 @@
 ;; 级 argv，便于排查）；process-kill-tree 成功返回 #t 则打印 `done <pid>`。
 ;; 无登记项时静默。
 ;;
-;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
-;; 进程名与 pid，找不到时输出本地化"无匹配"提示，其内不含 pid 数字）；
-;; POSIX 用 kill -0（退出码 0 为存活）。kill -0 失败也可能源于权限而非
-;; 进程已死，此时按存活处理（宁可多杀一次 no-op，不漏留孤儿）。
+;; 存活探测跨平台：Windows 用 tasklist /FI + CSV 输出精确匹配 PID 列
+;; （","<pid>","，避免内存列等数字子串误判）；POSIX 先用 ps -p <pid> -o pid=
+;; 判定（stdout 有 pid 行即存活），ps 未命中或不可用时再用 kill -0 复核，两者
+;; 都判定不存在才按已死处理。探测本身失败（spawn 失败 / 超时 / 无法判定）
+;; 一律按存活处理：process-kill-tree 对已退出 pid 是 no-op，宁可多杀一次也
+;; 不漏留孤儿。
 (define-library (gfcode app interactive bg-cleanup)
   (export pi-app-cleanup-bg-jobs!)
   (import (scheme base)
@@ -52,38 +54,81 @@
       ) ;let
     ) ;define
 
-    ;; 跨平台存活探测：返回 #t 存活、#f 已退出。
+    ;; 登记 pid 是否可安全回收：必须是正整数。process-kill-tree 的契约是
+    ;; positive integer；0 / 负数在 POSIX 是进程组语义（kill 0 指向调用方自身
+    ;; 进程组、-1 指向全部可信号进程），一旦进入回收就会对自身进程组广播
+    ;; 信号，可能杀掉 gf 自身乃至父 shell。浮点 pid 同样拒绝。
+    (define (%safe-pid? pid)
+      (and (integer? pid) (exact? pid) (> pid 0))
+    ) ;define
+
+    ;; POSIX：ps -p <pid> -o pid= 是否列出该 pid。ps 未命中时以非 0 退出
+    ;; （run-either 返回 Left）；ps 不可用 / 不支持 -p 时同样是 Left，故 Left
+    ;; 不单独作为“已死”证据，交给 kill -0 复核。
+    (define (%ps-lists-pid? pid)
+      (let ((r (run-either (list "ps" "-p" (number->string pid) "-o" "pid=")
+                 :stdout  'capture
+                 :stderr  'discard
+                 :timeout 5
+               ) ;run-either
+            ) ;r
+           ) ;
+        (and (either-right? r) (string-contains (to-right r) (number->string pid)))
+      ) ;let
+    ) ;define
+
+    ;; POSIX：kill -0 是否成功。探测本身抛异常（spawn 失败 / 超时）时无法
+    ;; 判定，按存活处理。
+    (define (%kill-0-ok? pid)
+      (catch #t
+        (lambda ()
+          (= 0
+            (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
+              :stdout  'discard
+              :stderr  'discard
+              :timeout 5
+            ) ;run
+          ) ;=
+        ) ;lambda
+        (lambda args #t)
+      ) ;catch
+    ) ;define
+
+    ;; 跨平台存活探测：返回 #t 存活、#f 已退出。非法 pid 直接判死，绝不进入
+    ;; 探测（POSIX 分支含 shell 插值，调用方与本函数双重 %safe-pid? 把关）。
+    ;; 探测本身失败（spawn 失败 / 超时 / 无法判定）一律按存活处理 ——
+    ;; process-kill-tree 对已退出 pid 是 no-op，宁可多杀一次也不漏留孤儿。
     (define (%pid-alive? pid)
-      (if (os-windows?)
-        (let* ((r
-                 (run-either (list "tasklist"
-                               "/FI"
-                               (string-append "PID eq " (number->string pid))
-                               "/NH"
-                               "/FO"
-                               "CSV"
-                             ) ;list
-                   :stdout  'capture
-                   :stderr  'discard
-                   :timeout 5
-                 ) ;run-either
-               ) ;r
-               (out (if (either-right? r) (to-right r) ""))
-              ) ;
-          (string-contains out (number->string pid))
-        ) ;let*
-        ;; POSIX: kill -0 退出码 0 为存活；非 0 可能是权限不足（按存活处理）
-        (let ((code
-                (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
-                  :stdout  'discard
-                  :stderr  'discard
-                  :timeout 5
-                ) ;run
-              ) ;code
-             ) ;
-          (= code 0)
-        ) ;let
-      ) ;if
+      (and (%safe-pid? pid)
+        (if (os-windows?)
+          (let ((r
+                  (run-either (list "tasklist"
+                                "/FI"
+                                (string-append "PID eq " (number->string pid))
+                                "/NH"
+                                "/FO"
+                                "CSV"
+                              ) ;list
+                    :stdout  'capture
+                    :stderr  'discard
+                    :timeout 5
+                  ) ;run-either
+                ) ;r
+               ) ;
+            (if (either-right? r)
+              ;; CSV 各字段带引号：精确匹配 PID 列（","<pid>","），避免内存列
+              ;; 等数字子串把已退出进程误判为存活。
+              (string-contains (to-right r)
+                (string-append "\",\"" (number->string pid) "\",\"")
+              ) ;string-contains
+              #t
+            ) ;if
+          ) ;let
+          ;; POSIX：ps 列出即存活；ps 未命中或不可用时用 kill -0 复核，两者
+          ;; 都判定不存在才按已死处理（ps 不可用的环境退回旧行为）。
+          (or (%ps-lists-pid? pid) (%kill-0-ok? pid))
+        ) ;if
+      ) ;and
     ) ;define
 
     ;; 读 jobs.json 为 vector；缺失/损坏返回空 vector。
@@ -93,14 +138,6 @@
           (if (vector? data) data #())
         ) ;let
       ) ;guard
-    ) ;define
-
-    ;; 登记 pid 是否可安全回收：必须是正整数。process-kill-tree 的契约是
-    ;; positive integer；0 / 负数在 POSIX 是进程组语义（kill -0 0 指向调用方
-    ;; 自身进程组、-1 指向全部可信号进程），存活探测会误判为存活，随后广播
-    ;; 信号可能杀掉 gf 自身乃至父 shell。浮点 pid 同样拒绝。
-    (define (%safe-pid? pid)
-      (and (integer? pid) (exact? pid) (> pid 0))
     ) ;define
 
     ;; 单行展示串：过长截断。
@@ -126,13 +163,17 @@
       (and (vector? entry) (>= (vector-length entry) 3))
     ) ;define
 
-    ;; 条目展示串：优先用登记的可读命令名（第 5 列，bash 文本），
-    ;; 旧版 4 列登记降级为 argv 空格连接。
+    ;; 条目展示串：优先用登记的可读命令名（第 5 列，bash 文本），旧版 4 列
+    ;; 登记降级为 argv 空格连接；argv 非数组（登记被截断/手写）时降级为占位
+    ;; 串 —— 展示信息缺失不得阻断回收。
     (define (%entry-display entry)
-      (if (and (>= (vector-length entry) 5) (string? (vector-ref entry 4)))
+      (cond
+       ((and (>= (vector-length entry) 5) (string? (vector-ref entry 4)))
         (%truncate-display (vector-ref entry 4))
-        (%argv->string (vector-ref entry 2))
-      ) ;if
+       ) ;
+       ((vector? (vector-ref entry 2)) (%argv->string (vector-ref entry 2)))
+       (else "<argv unavailable>")
+      ) ;cond
     ) ;define
 
     ;; 有登记项即先显示 header 并 flush（让用户立即看到清理开始），再逐项
@@ -162,9 +203,11 @@
     ) ;define
 
     ;; 存活项的展示与回收：check → kill（带可读命令名）→ done。
+    ;; 回收的前置条件只有 pid 合法且存活：argv 仅用于展示，登记被截断或手写
+    ;; 导致 argv 非数组时也必须回收（否则进程成为无人跟踪的孤儿）。
     (define (%kill-one! term show? entry)
-      (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-        (when (and (%safe-pid? pid) (vector? argv) (%pid-alive? pid))
+      (let ((pid (vector-ref entry 0)))
+        (when (and (%safe-pid? pid) (%pid-alive? pid))
           (when show?
             (terminal-write term (string-append "  check " (number->string pid) "\r\n"))
             (terminal-flush term)
