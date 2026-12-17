@@ -226,6 +226,23 @@
             ((eq? event-type 'compaction)
              (pi-tui-send-event! event-chan (list 'compaction))
             ) ;
+            ((eq? event-type 'compaction_start)
+             (when (pair? args)
+               (pi-tui-send-event! event-chan (list 'tps_report (car args)))
+             ) ;when
+            ) ;
+            ((eq? event-type 'compaction_done)
+             (when (pair? args)
+               (pi-tui-send-event! event-chan (list 'tps_report (car args)))
+             ) ;when
+            ) ;
+            ((eq? event-type 'compaction_error)
+             (when (pair? args)
+               (pi-tui-send-event! event-chan
+                 (list 'tps_report (string-append "Automatic compaction failed: " (car args)))
+               ) ;pi-tui-send-event!
+             ) ;when
+            ) ;
             ;; all-in-one 交接完成：携带当前实际节点（provider model thinking-level）
             ;; 实际节点窗口仅用于本次请求的 usage 换算，优先级高于本次 effective-cfg
             ;; 的模型窗口；切换模型后随 agent_settled 清除，避免污染普通模型

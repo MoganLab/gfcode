@@ -60,29 +60,18 @@
       ) ;or
     ) ;define
 
-    (define (pi-app-submit-extension-command! app command args)
+    (define (%submit-command! app label job)
       (editor-set-text! (pi-app-editor app) "")
       (cond
        ((not (pi-queue-idle? (pi-app-queue app)))
-        (pi-app-flash! app
-          "Wait for the current task before running an extension command."
-        ) ;pi-app-flash!
+        (pi-app-flash! app "Wait for the current task before running a command.")
        ) ;
-       (else
-         (pi-app-add-user-message! app
-           (string-append (if (string-starts? (extension-command-def-name command) "/") "" "/")
-             (extension-command-def-name command)
-             (if (string-null? args) "" (string-append " " args))
-           ) ;string-append
-         ) ;pi-app-add-user-message!
+       (else (pi-app-add-user-message! app label)
          (catch #t
            (lambda ()
              ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
              (chan-try-recv! (pi-app-abort-chan app) #f)
-             (chan-send! (pi-app-jobs-chan app)
-               (list 'extension_command (extension-command-def-name command) args)
-               1000
-             ) ;chan-send!
+             (chan-send! (pi-app-jobs-chan app) job 1000)
              ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
              ;; 保证后续消息排队而非并发直投、Working 动画启动、
              ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
@@ -90,12 +79,24 @@
              (pi-queue-set-busy! (pi-app-queue app))
              (working-reset! (pi-app-working app))
            ) ;lambda
-           (lambda (tag . err) (pi-app-flash! app "Failed to start extension command."))
+           (lambda (tag . err) (pi-app-flash! app "Failed to start command."))
          ) ;catch
        ) ;else
       ) ;cond
       (pi-app-render! app)
       #t
+    ) ;define
+
+    (define (pi-app-submit-extension-command! app command args)
+      (let ((name (extension-command-def-name command)))
+        (%submit-command! app
+          (string-append (if (string-starts? name "/") "" "/")
+            name
+            (if (string-null? args) "" (string-append " " args))
+          ) ;string-append
+          (list 'extension_command name args)
+        ) ;%submit-command!
+      ) ;let
     ) ;define
 
     ;; 启动初始消息：按顺序提交，保证接在恢复的历史之后
@@ -138,6 +139,7 @@
         (unless (string-null? clean)
           (cond ((pi-app-model-command? clean) (pi-app-submit-model! app clean))
                 ((pi-app-thinking-command? clean) (pi-app-submit-thinking! app clean))
+                ((string=? clean "/compact") (%submit-command! app clean '(compact)))
                 ((pi-app-session-command? clean) (pi-app-submit-session! app))
                 ((pi-app-name-command? clean) (pi-app-submit-name! app clean))
                 ((pi-app-resume-command? clean) (pi-app-submit-resume! app clean))

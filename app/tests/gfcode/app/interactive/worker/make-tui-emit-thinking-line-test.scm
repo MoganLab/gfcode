@@ -123,4 +123,21 @@
   (check (recv-ev! ch) => 'none)
 ) ;let*
 
+;; 自动压缩开始、完成与失败都作为可见状态行回传。
+(let* ((ch (make-chan 16)) (emit (make-tui-emit ch)))
+  (emit 'compaction_start "Automatically compacting 120000 tokens")
+  (check (recv-ev! ch) => '(tps_report "Automatically compacting 120000 tokens"))
+  (emit 'compaction_done "Auto-compacted session: summarized 8 messages")
+  (check (recv-ev! ch)
+    =>
+    '(tps_report "Auto-compacted session: summarized 8 messages")
+  ) ;check
+  (emit 'compaction_error "summary provider unavailable")
+  (check (recv-ev! ch)
+    =>
+    '(tps_report "Automatic compaction failed: summary provider unavailable")
+  ) ;check
+  (check (recv-ev! ch) => 'none)
+) ;let*
+
 (check-report)

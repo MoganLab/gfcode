@@ -44,7 +44,7 @@
       (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
-    '("model" "thinking" "name" "session" "resume" "config" "login" "exit")
+    '("model" "thinking" "name" "compact" "session" "resume" "config" "login")
   ) ;check
   (pi-app-render! app)
   (let ((plain (map strip-ansi (alt-screen-lines (pi-app-screen app)))))
@@ -59,12 +59,8 @@
       (check-true (string-contains? (list-ref plain (list-ref rows 1)) "Set thinking level")
       ) ;check-true
       (check-true (string-contains? (list-ref plain (list-ref rows 2)) "/name"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 3)) "/session"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 4)) "/resume"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 4))
-                    "Select and resume a session"
-                  ) ;string-contains?
-      ) ;check-true
+      (check-true (string-contains? (list-ref plain (list-ref rows 3)) "/compact"))
+      (check-true (string-contains? (list-ref plain (list-ref rows 4)) "/session"))
       ;; 第六项及之后需要滚动，扩展命令也计入总数。
       (check-true
         (string-contains? (list-ref plain 37)

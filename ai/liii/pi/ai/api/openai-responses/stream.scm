@@ -65,16 +65,17 @@
       ) ;let*
     ) ;define
 
-    (define* (%finalize-stream stream-state provider model-id (aborted? #f))
+    (define* (%finalize-stream stream-state provider model-id (aborted? #f) (error-code #f))
       (pi-assistant-message (responses-stream-state-blocks stream-state)
         :stop-reason
         (if aborted? "aborted" (responses-stream-state-stop-reason stream-state))
         :usage (responses-stream-state-usage stream-state)
         :error-message
         (and (not aborted?) (responses-stream-state-error-message stream-state))
-        :provider provider
-        :model    model-id
-        :api      "openai-responses"
+        :error-code (and (not aborted?) error-code)
+        :provider   provider
+        :model      model-id
+        :api        "openai-responses"
       ) ;pi-assistant-message
     ) ;define*
 
@@ -167,6 +168,9 @@
              (err-text (if (string? resp-err) (string-trim resp-err) ""))
              (body (%stream-error-body resp err-acc))
              (limit (pi-usage-limit-error? status body provider))
+             (overflow? (pi-context-overflow? "openai-responses" status body))
+             (parsed-body (extract-responses-stream-error-message body))
+             (display-body (or parsed-body body))
              (err-msg
                (cond
                 ((and limit (string? (pi-usage-limit-error-message limit provider)))
@@ -178,8 +182,8 @@
                    (string-append "Request failed: " err-text)
                  ) ;if
                 ) ;
-                ((not (string-null? body))
-                 (string-append "HTTP " (number->string status) ": " body)
+                ((not (string-null? display-body))
+                 (string-append "HTTP " (number->string status) ": " display-body)
                 ) ;
                 (else (string-append "HTTP " (number->string status) " stream error"))
                ) ;cond
@@ -187,6 +191,7 @@
             ) ;
         (pi-assistant-message '()
           :stop-reason   "error"
+          :error-code    (and overflow? "context_length_exceeded")
           :usage         (responses-map-usage '())
           :error-message err-msg
           :provider      provider
@@ -324,7 +329,7 @@
                            (loop (+ attempt 1) api-key)
                          ) ;if
                        ) ;begin
-                       (%finalize-stream stream-state provider model-id)
+                       (%finalize-stream stream-state provider model-id #f failure-code)
                      ) ;if
                     ) ;
                     ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)

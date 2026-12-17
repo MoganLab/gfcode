@@ -153,10 +153,17 @@
   (check (responses-stream-state-stop-reason state) => "error")
 ) ;let*
 
-(define (check-error frame expected)
-  (let ((state (make-state)))
-    (process-responses-chunk (string->json frame) state #f)
+(define (check-error frame expected . expected-code)
+  (let ((state (make-state)) (actual-code #f))
+    (process-responses-chunk (string->json frame)
+      state
+      #f
+      (lambda (event code kind id pending-tools?) (set! actual-code code))
+    ) ;process-responses-chunk
     (check (responses-stream-state-stop-reason state) => "error")
+    (when (pair? expected-code)
+      (check actual-code => (car expected-code))
+    ) ;when
     (let ((msg (or (responses-stream-state-error-message state) "")))
       (for-each (lambda (part) (check-true (string-contains? msg part))) expected)
     ) ;let
@@ -165,6 +172,10 @@
 
 (check-error "{\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"nested\",\"code\":\"server_busy\"}}}"
   '("nested" "server_busy")
+) ;check-error
+(check-error "{\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"input too large\",\"code\":\"context_length_exceeded\"}}}"
+  '("input too large" "context_length_exceeded")
+  "context_length_exceeded"
 ) ;check-error
 (check-error "{\"type\":\"response.failed\",\"error\":{\"message\":\"top\"}}"
   '("top")

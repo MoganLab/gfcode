@@ -8,9 +8,10 @@
   (import (scheme base) (liii base) (liii pi ai time))
   (export pi-assistant-message pi-assistant-message? pi-assistant-message-role
     pi-assistant-message-content pi-assistant-message-stop-reason
-    pi-assistant-message-error-message pi-assistant-message-usage
-    pi-assistant-message-timestamp pi-assistant-message-provider
-    pi-assistant-message-model pi-assistant-message-api
+    pi-assistant-message-error-message pi-assistant-message-error-code
+    pi-assistant-message-usage pi-assistant-message-timestamp
+    pi-assistant-message-provider pi-assistant-message-model
+    pi-assistant-message-api
   ) ;export
   (begin
 
@@ -23,6 +24,7 @@
         (provider #f)
         (model #f)
         (api #f)
+        (error-code #f)
       ) ;pi-assistant-message
       pi-assistant-message?
       (content pi-assistant-message-content)
@@ -33,6 +35,7 @@
       (provider pi-assistant-message-provider)
       (model pi-assistant-message-model)
       (api pi-assistant-message-api)
+      (error-code pi-assistant-message-error-code)
     ) ;define*-record-type
 
     (define (pi-assistant-message-role msg)

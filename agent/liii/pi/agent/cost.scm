@@ -14,8 +14,89 @@
     (liii pi agent tools)
     (liii pi agent tools-compat)
   ) ;import
-  (export pi-agent-attach-cost pi-agent-session-cost-summary)
+  (export pi-agent-attach-cost
+    pi-agent-session-cost-summary
+    pi-agent-carry-last-usage
+  ) ;export
   (begin
+
+    (define (%usage-has-tokens? usage)
+      (and (pair? usage)
+        (let loop
+          ((rest usage))
+          (and (pair? rest)
+            (or
+              (and (pair? (car rest))
+                (or (memq (caar rest) '(input output totalTokens total cacheRead
+                                         cacheWrite))
+                  (member (caar rest)
+                    '("input" "output" "totalTokens" "total" "cacheRead"
+                      "cacheWrite")
+                  ) ;member
+                ) ;or
+                (number? (cdar rest))
+                (> (cdar rest) 0)
+              ) ;and
+              (loop (cdr rest))
+            ) ;or
+          ) ;and
+        ) ;let
+      ) ;and
+    ) ;define
+
+    (define (%last-known-usage msgs)
+      (let loop
+        ((rest (reverse msgs)))
+        (cond ((null? rest) #f)
+              ((and (pi-assistant-message? (car rest))
+                 (%usage-has-tokens? (pi-assistant-message-usage (car rest)))
+               ) ;and
+               (pi-assistant-message-usage (car rest))
+              ) ;
+              ((and (pair? (car rest))
+                 (%usage-has-tokens? (pi-agent-assoc-val 'usage "usage" (car rest) '()))
+               ) ;and
+               (pi-agent-assoc-val 'usage "usage" (car rest) '())
+              ) ;
+              (else (loop (cdr rest)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (pi-agent-carry-last-usage resp msgs)
+      (let* ((usage (if (pi-assistant-message? resp)
+                      (pi-assistant-message-usage resp)
+                      (and (pair? resp) (pi-agent-assoc-val 'usage "usage" resp #f))
+                    ) ;if
+             ) ;usage
+             (last (and (not (%usage-has-tokens? usage)) (%last-known-usage msgs)))
+            ) ;
+        (cond ((not last) resp)
+              ((pi-assistant-message? resp)
+               (pi-assistant-message (pi-assistant-message-content resp)
+                 :stop-reason   (pi-assistant-message-stop-reason resp)
+                 :error-message (pi-assistant-message-error-message resp)
+                 :error-code    (pi-assistant-message-error-code resp)
+                 :usage         last
+                 :timestamp     (pi-assistant-message-timestamp resp)
+                 :provider      (pi-assistant-message-provider resp)
+                 :model         (pi-assistant-message-model resp)
+                 :api           (pi-assistant-message-api resp)
+               ) ;pi-assistant-message
+              ) ;
+              ((pair? resp)
+               (append
+                 (remove
+                   (lambda (x) (and (pair? x) (or (eq? (car x) 'usage) (equal? (car x) "usage"))))
+                   resp
+                 ) ;remove
+                 (list (cons 'usage last))
+               ) ;append
+              ) ;
+              (else resp)
+        ) ;cond
+      ) ;let*
+    ) ;define
 
     (define (pi-agent-attach-cost resp config)
       (if (not (or (pair? resp) (pi-assistant-message? resp)))
@@ -47,6 +128,7 @@
                 (pi-assistant-message (pi-assistant-message-content resp)
                   :stop-reason   (pi-assistant-message-stop-reason resp)
                   :error-message (pi-assistant-message-error-message resp)
+                  :error-code    (pi-assistant-message-error-code resp)
                   :usage         new-u
                   :timestamp     (pi-assistant-message-timestamp resp)
                   :provider      (pi-assistant-message-provider resp)

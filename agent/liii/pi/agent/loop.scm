@@ -15,6 +15,7 @@
     (liii pi ai message)
     (liii pi ai time)
     (liii pi ai dispatch)
+    (liii pi agent compaction-recovery)
     (liii pi agent tools)
     (liii pi agent cost)
     (liii pi agent budget)
@@ -38,84 +39,6 @@
       ) ;let
     ) ;define
 
-    ;; usage 是否携带有效 token 计数：错误占位消息（max-turns / 会话超时 / 请求异常）
-    ;; usage 全零或仅含 cost 等非计数字段，不能用于上下文占比换算
-    (define (%usage-has-tokens? usage)
-      (and (pair? usage)
-        (let loop
-          ((rest usage))
-          (and (pair? rest)
-            (or (and (pair? (car rest))
-                  (memq (caar rest) '(input output totalTokens total cacheRead
-                                       cacheWrite))
-                  (number? (cdar rest))
-                  (> (cdar rest) 0)
-                ) ;and
-              (loop (cdr rest))
-            ) ;or
-          ) ;and
-        ) ;let
-      ) ;and
-    ) ;define
-
-    ;; 最近一条携带有效 usage 的 assistant 消息的 usage（无则 #f）：
-    ;; 全零占位消息结算时回退沿用，避免页脚上下文占比闪回 0.0%
-    (define (%last-known-usage msgs)
-      (let loop
-        ((rest (reverse msgs)))
-        (cond ((null? rest) #f)
-              ((and (pi-assistant-message? (car rest))
-                 (%usage-has-tokens? (pi-assistant-message-usage (car rest)))
-               ) ;and
-               (pi-assistant-message-usage (car rest))
-              ) ;
-              ((and (pair? (car rest))
-                 (%usage-has-tokens? (pi-agent-assoc-val 'usage "usage" (car rest) '()))
-               ) ;and
-               (pi-agent-assoc-val 'usage "usage" (car rest) '())
-              ) ;
-              (else (loop (cdr rest)))
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    ;; 结算响应 usage 全零/缺失时回填最近已知 usage：
-    ;; 请求并未消耗上下文，沿用已知值可避免 message_usage 把占比打回 0.0%。
-    ;; 仅作用于内存结算与事件上报，不改动落盘消息
-    (define (%carry-last-usage resp msgs)
-      (let* ((u (if (pi-assistant-message? resp)
-                  (pi-assistant-message-usage resp)
-                  (and (pair? resp) (pi-agent-assoc-val 'usage "usage" resp #f))
-                ) ;if
-             ) ;u
-             (last (and (not (%usage-has-tokens? u)) (%last-known-usage msgs)))
-            ) ;
-        (cond ((not last) resp)
-              ((pi-assistant-message? resp)
-               (pi-assistant-message (pi-assistant-message-content resp)
-                 :stop-reason   (pi-assistant-message-stop-reason resp)
-                 :error-message (pi-assistant-message-error-message resp)
-                 :usage         last
-                 :timestamp     (pi-assistant-message-timestamp resp)
-                 :provider      (pi-assistant-message-provider resp)
-                 :model         (pi-assistant-message-model resp)
-                 :api           (pi-assistant-message-api resp)
-               ) ;pi-assistant-message
-              ) ;
-              ((pair? resp)
-               (append
-                 (remove
-                   (lambda (x) (and (pair? x) (or (eq? (car x) 'usage) (equal? (car x) "usage"))))
-                   resp
-                 ) ;remove
-                 (list (cons 'usage last))
-               ) ;append
-              ) ;
-              (else resp)
-        ) ;cond
-      ) ;let*
-    ) ;define
-
     (define* (pi-step-agent-turn config msgs system-prompt emit timeout request-fn)
       (let* ((eff-cfg (%resolve-effective-cfg config))
              (context (%extension-field (%ext-emit config) 'context 'messages msgs list?))
@@ -137,14 +60,21 @@
                          active-tools on-stream-ev timeout
                        ) ;request-fn
              ) ;raw-resp
+             (recovered-context-box (pi-cfg-ref config 'overflow-context-box #f))
+             (recovered-context (and (vector? recovered-context-box)
+                                  (list? (vector-ref recovered-context-box 0))
+                                  (vector-ref recovered-context-box 0)
+                                ) ;and
+             ) ;recovered-context
+             (effective-context (or recovered-context msgs))
              (resp (pi-agent-attach-cost raw-resp eff-cfg))
             ) ;
         (when (procedure? emit)
           (emit 'message_start resp)
           ;; 结算事件用回填后的副本；落盘历史（new-msgs）保留原始 usage
-          (emit 'message_end (%carry-last-usage resp msgs))
+          (emit 'message_end (pi-agent-carry-last-usage resp effective-context))
         ) ;when
-        (let* ((new-msgs (append msgs (list resp)))
+        (let* ((new-msgs (append effective-context (list resp)))
                (stop-reason (if (pi-assistant-message? resp)
                               (pi-assistant-message-stop-reason resp)
                               (pi-agent-assoc-val 'stopReason "stopReason" resp "")
@@ -212,7 +142,7 @@
           (emit 'turn_start)
           (emit 'message_start resp)
           ;; 事件上报使用回填后的 resp；返回/落盘保留原始占位 usage
-          (emit 'message_end (%carry-last-usage resp msgs))
+          (emit 'message_end (pi-agent-carry-last-usage resp msgs))
           (emit 'turn_end resp #())
         ) ;when
         (pi-emit-agent-end emit final-msgs "error" config)
@@ -397,10 +327,24 @@
              (pi-emit-agent-error (%make-max-turns-error) msgs emit config)
             ) ;
             (else
-              (let* ((cfg (pi-cfg-set config 'turn-index turn))
-                     (decision (%run-agent-turn cfg msgs compaction emit timeout
-                                 request-fn system-prompt turn max-turns
-                                 deadline-sec session-timeout last-tool-calls
+              (let* ((recovered-context-box (vector #f))
+                     (cfg (pi-cfg-set (pi-cfg-set config 'turn-index turn)
+                            'overflow-context-box
+                            recovered-context-box
+                          ) ;pi-cfg-set
+                     ) ;cfg
+                     (decision (%run-agent-turn cfg
+                                 msgs
+                                 compaction
+                                 emit
+                                 timeout
+                                 (pi-request-with-overflow-recovery request-fn compaction recovered-context-box)
+                                 system-prompt
+                                 turn
+                                 max-turns
+                                 deadline-sec
+                                 session-timeout
+                                 last-tool-calls
                                ) ;%run-agent-turn
                      ) ;decision
                      (d-msgs (cdr (assq 'msgs decision)))

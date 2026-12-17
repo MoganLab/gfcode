@@ -8,6 +8,7 @@
   (import (scheme base)
     (scheme char)
     (liii string)
+    (liii pi ai limits)
     (liii pi ai message)
     (liii pi ai log)
     (liii pi ai api google-generative-ai core)
@@ -112,6 +113,8 @@
                ) ;
             (pi-assistant-message (gemini-stream-state-blocks stream-state)
               :stop-reason "error"
+              :error-code
+              (and (pi-context-overflow? api status body) "context_length_exceeded")
               :error-message
               (let ((parsed-msg (extract-stream-error-message body)))
                 (if (and parsed-msg (not (string=? parsed-msg "")))

@@ -186,6 +186,20 @@
       ) ;and
     ) ;define
 
+    ;; 保留段的 usage 描述的是压缩前的请求。只在投影副本上移除，
+    ;; 原始 JSONL 仍用于累计计费，压缩后的新响应仍可用于估算。
+    (define (%without-old-usage entry)
+      (let ((msg (%ref entry "message")))
+        (if (and (pair? msg) (equal? (%ref msg "role") "assistant"))
+          (cons
+            (cons "message" (remove (lambda (p) (member (car p) '("usage" usage))) msg))
+            (remove (lambda (p) (member (car p) '("message" message))) entry)
+          ) ;cons
+          entry
+        ) ;if
+      ) ;let
+    ) ;define
+
     ;; pi-context-entries：压缩感知的路径裁剪（对齐上游 buildContextEntries）
     ;; 输入为根到叶顺序的路径条目（pi-session-path 的第一个返回值）：
     ;; - 无压缩：返回路径全部条目与空摘要，不裁剪
@@ -202,9 +216,10 @@
                  (kept-id (%ref compaction "firstKeptEntryId"))
                  (kept-idx (%kept-start-index path cidx kept-id))
                  (kept-part
-                   (cond (kept-idx (drop (take path cidx) kept-idx))
-                         ;; 降级：只保留压缩点之后的条目，近期消息不丢
-                         (else '())
+                   (cond
+                     (kept-idx (map %without-old-usage (drop (take path cidx) kept-idx)))
+                     ;; 降级：只保留压缩点之后的条目，近期消息不丢
+                     (else '())
                    ) ;cond
                  ) ;kept-part
                  (after-part (drop path (+ cidx 1)))

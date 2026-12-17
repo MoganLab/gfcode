@@ -88,6 +88,7 @@
                 (pi-assistant-message (%lax-content "assistant" (%to-list-content (pi-assistant-message-content msg)))
                   :stop-reason   (pi-assistant-message-stop-reason msg)
                   :error-message (pi-assistant-message-error-message msg)
+                  :error-code    (pi-assistant-message-error-code msg)
                   :usage         (pi-assistant-message-usage msg)
                   :provider      (pi-assistant-message-provider msg)
                   :model         (pi-assistant-message-model msg)

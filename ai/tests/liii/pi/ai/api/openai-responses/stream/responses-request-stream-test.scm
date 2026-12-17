@@ -54,6 +54,10 @@
     ) ;let*
   ) ;define
   (check (pi-assistant-message-stop-reason (request "recover" #t)) => "stop")
+  (let ((msg (request "context-overflow" #f)))
+    (check (pi-assistant-message-stop-reason msg) => "error")
+    (check (pi-assistant-message-error-code msg) => "context_length_exceeded")
+  ) ;let
   (expect-failure "exhaust" #t "2")
   (expect-failure "disabled" #f "1")
   (expect-failure "other" #t "1")

@@ -62,4 +62,17 @@
   (check-true (pi-queue-idle? (pi-app-queue app)))
 ) ;let*
 
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :handler (lambda args (error 'unexpected "sent /compact to model"))
+           ) ;make-pi-app
+      ) ;app
+     ) ;
+  (pi-app-submit! app "/compact")
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => '(compact))
+  (check-true (pi-queue-busy? (pi-app-queue app)))
+  (pi-app-submit! app "/compact")
+  (check-false (chan-try-recv! (pi-app-jobs-chan app) #f))
+) ;let
+
 (check-report)
