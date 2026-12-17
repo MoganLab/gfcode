@@ -9,10 +9,11 @@
 ;; 语义：gfsh 的 `&` 后台以 :detached #t 派生，已通过 CREATE_BREAKAWAY_FROM_JOB
 ;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
 ;; 退出时读取本会话 jobs.json（GF_SESSION_DIR 注入，每会话唯一）登记的
-;; pid，对仍存活的进程调 process-kill-tree 回收。逐项处理：确认存活后
-;; 立即在终端显示该项的 pid 与可读命令名（登记的 bash 文本，旧版登记
-;; 降级 argv）并 flush，紧接着执行 kill，用户实时看到“正在处理这个”。
-;; 已自然退出的进程不显示、不报错。
+;; pid，对仍存活的进程调 process-kill-tree 回收。有登记项时先显示
+;; “Killing background jobs:” header 并 flush（让用户立即看到清理开始），
+;; 再逐项探测存活：确认存活后立即显示该项的 pid 与可读命令名（登记的
+;; bash 文本，旧版登记降级 argv）并 flush，紧接着执行 kill，用户实时看到
+;; “正在处理这个”。无登记项时静默；已自然退出的进程不显示、不报错。
 ;;
 ;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
 ;; 进程名与 pid，找不到时输出本地化"无匹配"提示，其内不含 pid 数字）；
@@ -109,20 +110,20 @@
       ) ;if
     ) ;define
 
-    ;; 逐项处理：对每个登记项先探测存活，确认存活后立即显示该行
-    ;; 并 flush（“正在处理这个”），紧接着对该 pid 调 process-kill-tree。
-    ;; 探测/显示/回收逐项交替，用户实时看到清理进度。
-    ;; 已自然退出的项不显示；单个 pid 回收异常不影响其余项。
+    ;; 有登记项即先显示 header 并 flush（让用户立即看到清理开始），再逐项
+    ;; 探测存活：确认存活后显示该行并 flush（“正在处理这个”），紧接着对该
+    ;; pid 调 process-kill-tree。无登记项时静默；已自然退出的项不显示；
+    ;; 单个 pid 回收异常不影响其余项。
     (define (%kill-jobs! term jobs)
-      (let ((show? (standard-terminal? term)) (header? #f))
+      (let ((show? (standard-terminal? term)))
+        (when (and show? (pair? jobs))
+          (terminal-write term "\r\nKilling background jobs:\r\n")
+          (terminal-flush term)
+        ) ;when
         (for-each
           (lambda (entry)
             (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
               (when (and (integer? pid) (vector? argv) (%pid-alive? pid))
-                (when (and show? (not header?))
-                  (terminal-write term "\r\nKilling background jobs:\r\n")
-                  (set! header? #t)
-                ) ;when
                 (when show?
                   (terminal-write term
                     (string-append "  " (number->string pid) ": " (%entry-display entry) "\r\n")
@@ -135,13 +136,10 @@
           ) ;lambda
           jobs
         ) ;for-each
-        (when header?
-          (terminal-flush term)
-        ) ;when
       ) ;let
     ) ;define
 
-    ;; 退出时清理本会话后台任务：逐项探测→显示→回收。
+    ;; 退出时清理本会话后台任务：先显示 header → 逐项探测→显示→回收。
     ;; 在标准终端执行，任何异常都不影响退出。
     (define (pi-app-cleanup-bg-jobs! term)
       (catch #t
