@@ -21,6 +21,8 @@
 ;; 日志落盘 ~/.gf/shell/jobs/<YYYYMMDD>/<pid>.log，登记写入
 ;; GF_SESSION_DIR 目录的 jobs.json（无注入时兜底 shell 域根目录）；
 ;; 落盘不可用时降级 discard，不影响返回值。
+;; 后台进程以 :detached #t 派生（驻留）：probe 终止不影响正式进程，
+;; 回收通道是按登记 pid 显式 process-kill-tree。
 
 (import (scheme base)
   (scheme file)
@@ -30,6 +32,8 @@
   (liii json)
   (liii string)
   (liii time)
+  (liii either)
+  (liii subprocess)
   (liii gfsh eval)
   (liii gfsh eval job)
 ) ;import
@@ -85,6 +89,59 @@
     (check (string-contains? (path-read-text log) "bg-log-probe") => #t)
   ) ;let
 ) ;let*
+
+;; detached 驻留回归：长任务后台派生后仍存活（probe terminate 不得
+;; 连坐正式进程），显式按登记 pid kill-tree 可清理（会话退出清理通道）。
+
+(define (%pid-alive? pid)
+  (if (os-windows?)
+    (let* ((r
+             (run-either (list "tasklist"
+                           "/FI"
+                           (string-append "PID eq " (number->string pid))
+                           "/NH"
+                           "/FO"
+                           "CSV"
+                         ) ;list
+               :stdout  'capture
+               :stderr  'discard
+               :timeout 5
+             ) ;run-either
+           ) ;r
+           (out (if (either-right? r) (to-right r) ""))
+          ) ;
+      (string-contains? out (number->string pid))
+    ) ;let*
+    (=
+      (run (list "sh" "-c" (string-append "kill -0 " (number->string pid)))
+        :stdout  'discard
+        :stderr  'discard
+        :timeout 5
+      ) ;run
+      0
+    ) ;=
+  ) ;if
+) ;define
+
+(check (eval-bg '(python3 "-c" "import time; time.sleep(30)") '() sh-stem-eval)
+  =>
+  0
+) ;check
+(sleep 0.5)
+
+(define %bg-detached-pid
+  (let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json"))
+         ) ;registry
+         (jobs (string->json (path-read-text registry)))
+        ) ;
+    (json-ref jobs (- (vector-length jobs) 1) 0)
+  ) ;let*
+) ;define
+
+(check (integer? %bg-detached-pid) => #t)
+(gc)
+(check (%pid-alive? %bg-detached-pid) => #t)
+(check (process-kill-tree %bg-detached-pid) => #t)
 
 ;; 还原环境
 (if %bg-old-home (putenv "HOME" %bg-old-home) (unsetenv "HOME"))
