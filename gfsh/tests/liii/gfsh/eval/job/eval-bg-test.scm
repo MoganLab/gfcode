@@ -148,7 +148,10 @@
   (putenv "GF_SESSION_JOBS_FILE" sfile)
   (putenv "HOME" "")
   (putenv "USERPROFILE" "")
-  (check (eval-bg '(python3 "-c" "import time; time.sleep(30)") '() sh-stem-eval) => 0)
+  (check (eval-bg '(python3 "-c" "import time; time.sleep(30)") '() sh-stem-eval)
+    =>
+    0
+  ) ;check
   (sleep 0.5)
   (check (file-exists? sfile) => #t)
   (let* ((jobs (string->json (path-read-text sfile)))
