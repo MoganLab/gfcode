@@ -601,6 +601,15 @@
       ) ;parameterize
     ) ;define
 
+    ;; 分支体首词若是 THEN/ELIF/ELSE/FI/DO/DONE 这类保留字，
+    ;; parse-simple-or-env 在 words 为空时会把它当停止符原样返回 noop 且
+    ;; 不消费该 token，导致 parse-and-or 返回未前进的 rem；若不在此拦截，
+    ;; else 分支会反复以同一 cur 调 parse-and-or 形成死循环。
+    ;; bash 同样把这些视为分支体内的语法错误，故直接报错。
+    (define (case-body-illegal-head? type)
+      (memq type '(THEN ELIF ELSE FI DO DONE))
+    ) ;define
+
     (define (parse-case-body-inner toks)
       (let loop
         ((cur (skip-semi toks)) (cmds '()))
@@ -615,11 +624,25 @@
             cur
           ) ;values
          ) ;
+         ((case-body-illegal-head? (token-type (car cur)))
+          (error 'value-error
+            (string-append "gfsh: case 分支体不能以保留字 '"
+              (token-val (car cur))
+              "' 开头"
+            ) ;string-append
+            cur
+          ) ;error
+         ) ;
          (else
            (let-values (((cmd rem) (parse-and-or cur)))
              (cond ((null? rem) (loop rem (cons cmd cmds)))
                    ((eq? (token-type (car rem)) 'AMP)
                     (loop (skip-semi (cdr rem)) (cons (list 'sh-bg cmd) cmds))
+                   ) ;
+                   ;; parse-and-or 未前进（rem 与 cur 同一对象）必为异常
+                   ;; token，避免任何遗漏的停止符导致死循环。
+                   ((eq? rem cur)
+                    (error 'value-error "gfsh: case 分支体出现意外的 token" cur)
                    ) ;
                    (else (loop (skip-semi rem) (cons cmd cmds)))
              ) ;cond
