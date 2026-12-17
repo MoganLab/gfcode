@@ -161,9 +161,6 @@
                (full (string-append (or last-text "") text))
                (block (pi-text-block full))
               ) ;
-          (unless last-text
-            (%end-thinking state on-event)
-          ) ;unless
           (responses-stream-state-blocks-set! state
             (if last-text
               (%replace-list-index blocks idx block)
