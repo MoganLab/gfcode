@@ -95,8 +95,11 @@
                 ) ;proc
                ) ;
             (set! *bg-processes* (cons proc *bg-processes*))
-            (when log (bg-register-job! (process-pid proc) full-cmd log))
-            (display (string-append "[bg] pid=" (number->string (process-pid proc))
+            (when log
+              (bg-register-job! (process-pid proc) full-cmd log)
+            ) ;when
+            (display (string-append "[bg] pid="
+                       (number->string (process-pid proc))
                        (if log (string-append " log=" log) "")
                        "\n"
                      ) ;string-append

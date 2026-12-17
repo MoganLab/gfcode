@@ -417,7 +417,9 @@
         ;; 无 session 目录时回退到会话文件所在目录；都没有则不注入，
         ;; gfsh 侧兜底 ~/.gf/shell/jobs/jobs.json。
         (let ((job-dir (or sdir (and sfile (path->string (path-parent (path sfile)))))))
-          (when job-dir (putenv "GF_SESSION_DIR" job-dir))
+          (when job-dir
+            (putenv "GF_SESSION_DIR" job-dir)
+          ) ;when
         ) ;let
         (define run-cfg (pi-cfg-set cfg 'defer-agent-end? #t))
         (for-each display-stderr warnings)
