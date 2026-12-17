@@ -9,8 +9,9 @@
 ;; 语义：gfsh 的 `&` 后台以 :detached #t 派生，已通过 CREATE_BREAKAWAY_FROM_JOB
 ;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
 ;; 退出时读取本会话 jobs.json（GF_SESSION_DIR 注入，每会话唯一）登记的
-;; pid，对仍存活的进程调 process-kill-tree 回收，并在终端显示被清理的
-;; pid 与可读命令名（登记的 bash 文本，旧版登记降级 argv），便于排查。
+;; pid，对仍存活的进程调 process-kill-tree 回收。逐项处理：确认存活后
+;; 立即在终端显示该项的 pid 与可读命令名（登记的 bash 文本，旧版登记
+;; 降级 argv）并 flush，紧接着执行 kill，用户实时看到“正在处理这个”。
 ;; 已自然退出的进程不显示、不报错。
 ;;
 ;; 存活探测跨平台：Windows 用 tasklist /FI + 输出含 pid 判定（CSV 行含
@@ -108,63 +109,46 @@
       ) ;if
     ) ;define
 
-    ;; 从 jobs 列表收集仍存活的 (pid . 展示串) 对。
-    (define (%collect-alive jobs)
-      (filter (lambda (x) x)
-        (map
+    ;; 逐项处理：对每个登记项先探测存活，确认存活后立即显示该行
+    ;; 并 flush（“正在处理这个”），紧接着对该 pid 调 process-kill-tree。
+    ;; 探测/显示/回收逐项交替，用户实时看到清理进度。
+    ;; 已自然退出的项不显示；单个 pid 回收异常不影响其余项。
+    (define (%kill-jobs! term jobs)
+      (let ((show? (standard-terminal? term)) (header? #f))
+        (for-each
           (lambda (entry)
             (let ((pid (vector-ref entry 0)) (argv (vector-ref entry 2)))
-              (and (integer? pid)
-                (vector? argv)
-                (%pid-alive? pid)
-                (cons pid (%entry-display entry))
-              ) ;and
+              (when (and (integer? pid) (vector? argv) (%pid-alive? pid))
+                (when (and show? (not header?))
+                  (terminal-write term "\r\nKilling background jobs:\r\n")
+                  (set! header? #t)
+                ) ;when
+                (when show?
+                  (terminal-write term
+                    (string-append "  " (number->string pid) ": " (%entry-display entry) "\r\n")
+                  ) ;terminal-write
+                  (terminal-flush term)
+                ) ;when
+                (catch #t (lambda () (process-kill-tree pid)) (lambda args #f))
+              ) ;when
             ) ;let
           ) ;lambda
           jobs
-        ) ;map
-      ) ;filter
-    ) ;define
-
-    ;; 在标准终端显示被清理的 pid 与命令名。
-    (define (%display-alive term alive)
-      (when (standard-terminal? term)
-        (terminal-write term "\r\nKilling background jobs:\r\n")
-        (for-each
-          (lambda (pa)
-            (terminal-write term
-              (string-append "  "
-                (number->string (car pa))
-                ": "
-                (cdr pa)
-                "\r\n"
-              ) ;string-append
-            ) ;terminal-write
-          ) ;lambda
-          alive
         ) ;for-each
-        (terminal-flush term)
-      ) ;when
+        (when header?
+          (terminal-flush term)
+        ) ;when
+      ) ;let
     ) ;define
 
-    ;; 对存活项调 process-kill-tree 回收。
-    (define (%kill-alive alive)
-      (for-each (lambda (pa) (process-kill-tree (car pa))) alive)
-    ) ;define
-
-    ;; 退出时清理本会话后台任务并显示被清理项。
+    ;; 退出时清理本会话后台任务：逐项探测→显示→回收。
     ;; 在标准终端执行，任何异常都不影响退出。
     (define (pi-app-cleanup-bg-jobs! term)
       (catch #t
         (lambda ()
           (let ((file (%bg-jobs-file)))
             (when (and file (file-exists? file))
-              (let ((alive (%collect-alive (vector->list (%read-jobs file)))))
-                (when (pair? alive)
-                  (%display-alive term alive)
-                  (%kill-alive alive)
-                ) ;when
-              ) ;let
+              (%kill-jobs! term (vector->list (%read-jobs file)))
             ) ;when
           ) ;let
         ) ;lambda
