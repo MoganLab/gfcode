@@ -38,10 +38,7 @@
     (define (sh-ensure-home!)
       (when (os-windows?)
         (let ((home (getenv "HOME")) (profile (getenv "USERPROFILE")))
-          (when (and (or (not home) (string=? home ""))
-                  profile
-                  (not (string=? profile ""))
-                ) ;and
+          (when (and (or (not home) (string=? home "")) profile (not (string=? profile "")))
             (putenv "HOME" profile)
           ) ;when
         ) ;let
