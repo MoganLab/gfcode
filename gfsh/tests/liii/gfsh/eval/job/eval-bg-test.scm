@@ -51,11 +51,19 @@
 ;; 日志落盘与登记：隔离 HOME/USERPROFILE 到临时目录后，
 ;; 后台 echo 的输出写入 ~/.gf/shell/jobs/<date>/<pid>.log，
 ;; jobs.json 登记 pid/argv/log（GF_SESSION_DIR 未注入时兜底 shell 域）。
+
 (define %bg-test-home
-  (path->string (path-join (path-temp-dir)
-                  (string-append "gf-eval-bg-test-" (number->string (getpid))))))
+  (path->string
+    (path-join (path-temp-dir)
+      (string-append "gf-eval-bg-test-" (number->string (getpid)))
+    ) ;path-join
+  ) ;path->string
+) ;define
+
 (define %bg-old-home (getenv "HOME"))
+
 (define %bg-old-profile (getenv "USERPROFILE"))
+
 (define %bg-old-sdir (getenv "GF_SESSION_DIR"))
 (path-mkdir (path %bg-test-home) :parents #t :exist-ok #t)
 (putenv "HOME" %bg-test-home)
@@ -65,9 +73,9 @@
 (check (eval-bg '(echo "bg-log-probe") '() sh-stem-eval) => 0)
 (sleep 0.5)
 
-(let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json")))
-       (jobs (and (file-exists? registry)
-                (string->json (path-read-text registry))))
+(let* ((registry (path->string (path-join %bg-test-home ".gf" "shell" "jobs" "jobs.json"))
+       ) ;registry
+       (jobs (and (file-exists? registry) (string->json (path-read-text registry))))
       ) ;
   (check (vector? jobs) => #t)
   (check (>= (vector-length jobs) 1) => #t)
@@ -80,8 +88,14 @@
 
 ;; 还原环境
 (if %bg-old-home (putenv "HOME" %bg-old-home) (unsetenv "HOME"))
-(if %bg-old-profile (putenv "USERPROFILE" %bg-old-profile) (unsetenv "USERPROFILE"))
-(if %bg-old-sdir (putenv "GF_SESSION_DIR" %bg-old-sdir) (unsetenv "GF_SESSION_DIR"))
+(if %bg-old-profile
+  (putenv "USERPROFILE" %bg-old-profile)
+  (unsetenv "USERPROFILE")
+) ;if
+(if %bg-old-sdir
+  (putenv "GF_SESSION_DIR" %bg-old-sdir)
+  (unsetenv "GF_SESSION_DIR")
+) ;if
 
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (eval-bg '(true) '()))
