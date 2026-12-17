@@ -13,15 +13,15 @@ description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互�
 
 - 使用固定的描述性会话名（如 `gf-pi-hello`），跨调用复用；`$SESSION` 等变量只在单次 shell 调用内有效。
 - 每次 `send-keys`/`capture-pane` 前先 `has-session` 检查；失败就报告实际错误，不要假装成功。
-- 不要用 `kill-server` 或清理所有会话解决单个会话问题；未经同意不关闭用户已有会话。
+- 不要用 `kill-server` 清理所有会话解决单个会话问题；未经同意不关闭用户已有会话。
 - 首条消息用启动参数（§2）；向**已运行**会话追加消息才用 §3 的两次 send-keys（文本 → `sleep 1` → Enter）。
 
 ## 0\. gfsh 不是 bash（重要）
 
 本 harness 的 shell 是 **gfsh**（基于 Windows cmd），不是 bash。实测限制：
 
-- 无 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue` 也不可用**，`exit` 终止整个工具调用。早停用标志位门控：`done=0`，循环体 `if [ "$done" -eq 0 ]; then ... fi`，满足时 `done=1` 空转到结束。
-- **引用未绑定变量会让该条命令失败**（如 `gfsh: TMPDIR: unbound variable`，不展开为空）：用 `;` 串联时前面命令仍执行，仅该条失败、整调用非零退出。先确认赋值再引用。`$TMPDIR` 未定义用 `$TMP`；`$0`/`$1` 同样未绑定。
+- 无 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue`/`exit` 不可用**（`exit` 终止整个工具调用）。早停用标志位门控：`done=0`，循环体 `if [ "$done" -eq 0 ]; then ... fi`，满足时 `done=1` 空转到结束。
+- **引用未绑定变量会让该条命令失败**（如 `gfsh: TMPDIR: unbound variable`，不展开为空）：用 `;` 串联时前面命令仍执行，仅该条失败、整调用非零退出。先赋值再引用；`$TMPDIR` 未定义用 `$TMP`，`$0`/`$1` 同未绑定。
 - `cygpath` 不存在；`mktemp -d -t gf-pi-XXXXXX` 已直接返回 Windows 风格路径，无需转换。
 - **`$(...)` 内不能含管道/分号/重定向**（报 `unknown arg expansion node`），只放单条命令。需过滤时先赋值给变量再处理，或对目录用 `rg` 递归规避 glob。
 - 避免 `>&2`（触发 `Guard analysis failed`）；普通 `echo` 即可。
@@ -34,7 +34,7 @@ tmux -V
 tmux list-sessions          # 无服务端时返回非零，不一定是安装故障
 ```
 
-Windows 下错误前缀可能是 `psmux`，仍按 tmux 处理。scoop 的 `tmux` 与 `psmux`/`psmux.exe` 是同一个 shim，`tmux new-session` 与 `psmux.exe new-session` 完全等价，示例混用只是习惯。`tmux -V` 会打印两行（先 `tmux 3.4.0` 再 `psmux 3.4.0 (...)`），属正常。
+Windows 下错误前缀可能是 `psmux`，仍按 tmux 处理。scoop 的 `tmux` 与 `psmux`/`psmux.exe` 是同一个 shim，`tmux new-session` 与 `psmux.exe new-session` 完全等价。`tmux -V` 打印两行（先 `tmux 3.4.0` 再 `psmux 3.4.0 (...)`）属正常。
 
 ```bash
 SESSION='gf-pi-hello'
@@ -45,7 +45,7 @@ tmux has-session -t "$SESSION" 2>/dev/null    # 返回成功才能继续操作�
 
 ### 用 `&` 后台启动 new-session（推荐）
 
-实测在本 gfsh 里，**`&` 把 `new-session` 放后台** 能让 psmux 服务端脱离单次工具调用的进程回收，跨多次调用稳定存活。前台 `new-session -d`、`start-server`、`Start-Process` 在本环境均未能稳定存活。后台进程由 gfsh 登记到 `~/.gf/shell/jobs/`。
+实测在本 gfsh 里，**`&` 把 `new-session` 放后台** 能让 psmux 服务端脱离单次工具调用的进程回收，跨多次调用稳定存活。前台 `new-session -d`/`start-server`/`Start-Process` 均随调用结束被 Windows Job 连坐回收。后台进程由 gfsh 登记到 `~/.gf/shell/jobs/`。
 
 ```bash
 SESSION='gf-pi-hello'
@@ -63,15 +63,13 @@ tmux has-session -t "$SESSION" 2>/dev/null && \
   tmux capture-pane -p -t "$SESSION" -S -100
 ```
 
-- `&` 会先打印一行 `[bg] pid=<n> log=<jobs 日志路径>`，是 gfsh 登记后台作业的正常回显，不是报错；其后 `sleep 6` 再 `has-session` 确认存活。
+- `&` 会先打印一行 `[bg] pid=<n> log=<jobs 日志路径>`，是 gfsh 登记后台作业的正常回显，不是报错。
 - **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model ...` 统一指定，子 `gf pi` 应是普通启动（仅 `--session-dir` + 可选首条消息）。
 - `&` 仍不能保证服务端永久存活（harness/Job 偶发清理），务必配合隔离 `--session-dir` 以便 `--continue` 恢复。
 
 ### 为什么用 `--session-dir` 隔离会话存储
 
-`gf pi` 把对话以 `*.jsonl` 落盘到"按 cwd 命名的会话目录"下（默认 `~/.pi/agent/sessions/<cwd 编码>`，注意是 `.pi` 不是 `.gf`）。`--continue` 按**文件名（ISO 时间戳前缀）字典序**取最大一个作为"最新会话"恢复，不读 mtime、不校验占用。
-
-当外层 agent 与子 `gf pi` 同 cwd 时，外层对话常是字典序最大的，裸 `gf pi --continue` 会恢复**外层对话**（窗格里出现外层对话内容就是信号）。因此**为每个 tmux 子对话指定独立 `--session-dir`**（如 `mktemp -d`），`--continue` 只在该隔离目录里找"最新"，互不污染。记录该路径供后续恢复复用。不要复用项目本身或默认目录；`--no-session` 关闭落盘则无法 `--continue`。
+`gf pi` 把对话以 `*.jsonl` 落盘到"按 cwd 命名的会话目录"下（默认 `~/.pi/agent/sessions/<cwd 编码>`，注意是 `.pi` 不是 `.gf`）。`--continue` 按**文件名（ISO 时间戳前缀）字典序**取最大一个作为"最新会话"恢复，不读 mtime、不校验占用。当外层 agent 与子 `gf pi` 同 cwd 时，外层对话常是字典序最大的，裸 `gf pi --continue` 会恢复**外层对话**（窗格里出现外层对话内容就是信号）。因此**为每个 tmux 子对话指定独立 `--session-dir`**（如 `mktemp -d`），`--continue` 只在该隔离目录里找"最新"，互不污染。记录该路径供后续恢复复用；不要复用项目本身或默认目录；`--no-session` 关闭落盘则无法 `--continue`。
 
 ## 3\. 发送消息并观察输出
 
@@ -103,14 +101,14 @@ fi
 
 ### 如何判断消息是否真正送达
 
-Enter 已按、输入框清空 **不等于**消息已提交（模型 Working 时消息排队，屏幕不立即显示）。看**隔离目录里的 jsonl**，而非屏幕（jsonl 在会话存活期间实时刷新）：
+Enter 已按、输入框清空 **不等于**消息已提交（模型 Working 时消息排队，屏幕不立即显示）。看**隔离目录里的 jsonl**（会话存活期间实时刷新），而非屏幕：
 
 ```bash
 SESSION_DIR='C:\Users\darcy\AppData\Local\Temp\gf-pi-xxxxxx'   # 与启动时同一个隔离目录
 rg '"role":"user"' "$SESSION_DIR" | tail -5
 ```
 
-（对目录用 `rg` 递归搜索所有 `*.jsonl`，避免 glob `*.jsonl` 在 Windows 路径下展开成 `/*.jsonl` 报错。）
+（对目录用 `rg` 递归，避免 glob `*.jsonl` 在 Windows 路径下展开成 `/*.jsonl` 报错。）
 
 - 看到新增 `"role":"user"` 且 `content` 是该消息，才算送达。
 - jsonl 只有旧消息、输入框已清空：消息在排队——继续轮询，不要重发。
@@ -119,19 +117,15 @@ rg '"role":"user"' "$SESSION_DIR" | tail -5
 
 ### 观察回复
 
-- 用 `-S -100` 或更大负数读滚动历史；不要只看屏幕底部。发送成功不等于模型已回复，必要时每 5–10 秒轮询。
-
-连续观察用带会话检查和次数上限的轮询（gfsh 无 `break`，用标志位门控）：
+用 `-S -100` 或更大负数读滚动历史，不要只看屏幕底部。发送成功不等于模型已回复，必要时每 5–10 秒轮询。连续观察用带会话检查和次数上限的轮询（gfsh 无 `break`，用标志位门控）：
 
 ```bash
 SESSION='gf-pi-hello'
-
 done=0
 for attempt in 1 2 3 4 5 6; do
   if [ "$done" -eq 0 ]; then
     if ! tmux has-session -t "$SESSION" 2>/dev/null; then
-      echo "Session disappeared while waiting: $SESSION"
-      done=1
+      echo "Session disappeared: $SESSION"; done=1
     else
       echo "--- poll $attempt ---"
       tmux capture-pane -p -t "$SESSION" -S -100
@@ -147,7 +141,7 @@ done
 
 ### psmux 服务端为什么会被清理
 
-psmux 服务端无空闲超时，存活到 `kill-server` 或系统重启。但**杀掉最后一个会话后空服务端随之退出**（实测 `kill-session` 掉最后一个会话后 `list-sessions` 立即报 no server running），保留至少一个会话是维持服务端的前提。`no server running` 几乎都不是超时/崩溃，而是被**外部终止**或**会话被清空**：前台 `psmux new-session -d`/`start-server` 的服务端随工具调用结束被回收（Windows Job 连坐），**`&` 后台启动 new-session** 是本环境实测最可靠的方式（见 §2）。这是 harness 与 psmux 生命周期不兼容，非 psmux bug。
+psmux 服务端无空闲超时，存活到 `kill-server` 或系统重启。但**杀掉最后一个会话后空服务端随之退出**（实测 `kill-session` 掉最后一个会话后 `list-sessions` 立即报 no server running），保留至少一个会话是维持服务端的前提。`no server running` 几乎都不是超时/崩溃，而是被**外部终止**或**会话被清空**：前台 `psmux new-session -d`/`start-server` 的服务端随工具调用结束被 Windows Job 连坐回收，**`&` 后台启动 new-session** 是本环境实测最可靠的方式（见 §2）。这是 harness 与 psmux 生命周期不兼容，非 psmux bug。
 
 ### 处理步骤
 
@@ -173,9 +167,7 @@ tmux has-session -t "$SESSION" 2>/dev/null && \
 
 ### 关于 `--continue` 的恢复目标
 
-`--continue` 恢复"会话目录内文件名字典序最大的 `*.jsonl`"，**不**一定是被清掉的那轮子对话。始终带 `--session-dir` 指向隔离目录。`--continue <message>` 仅在需把该消息作为恢复后下一条用户消息时才附加；只想查看旧会话不要附加。多个历史会话里挑选用 `gf pi --resume` 或 `--session-file <path>`。`--continue` 只恢复 gfcode 对话记录，不恢复已退出的 tmux 服务端。
-
-即便用 `&`，服务端仍可能被宿主/harness 偶发清理。保留隔离目录 jsonl 用于恢复。不要承诺会话仍在，除非刚通过 `has-session` 验证。
+`--continue` 恢复"会话目录内文件名字典序最大的 `*.jsonl`"，**不**一定是被清掉的那轮子对话，故始终带 `--session-dir` 指向隔离目录。`--continue <message>` 仅在需把该消息作为恢复后下一条用户消息时才附加；只想查看旧会话不要附加。多个历史会话里挑选用 `gf pi --resume` 或 `--session-file <path>`。`--continue` 只恢复 gfcode 对话记录，不恢复已退出的 tmux 服务端。即便用 `&`，服务端仍可能被宿主/harness 偶发清理——保留隔离目录 jsonl 用于恢复，不要承诺会话仍在，除非刚通过 `has-session` 验证。
 
 ## 5\. 汇报与清理
 
