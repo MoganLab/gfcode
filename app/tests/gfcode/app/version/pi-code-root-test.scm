@@ -31,6 +31,7 @@
 (define %test-source-file (library-file))
 
 ;; 期望值：从测试文件向上找最近的 gfproject.json 所在目录。
+
 (define %expected-root
   (let loop
     ((p (path-parent (path %test-source-file))) (n 0))
