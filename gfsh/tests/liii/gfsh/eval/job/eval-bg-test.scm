@@ -20,7 +20,8 @@
 ;; 副作用：向 *stderr* 打印 [bg] pid=<pid> log=<路径> 提示行；
 ;; 日志落盘 ~/.gf/shell/jobs/<YYYYMMDD>/<pid>.log，登记写入
 ;; GF_SESSION_DIR 目录的 jobs.json（无注入时兜底 shell 域根目录）；
-;; 落盘不可用时降级 discard，不影响返回值。
+;; 落盘不可用时降级 discard，不影响返回值；登记与日志落盘解耦，
+;; 日志不可用（log 为 #f）时仍登记 pid/argv/cmd（log 列记 JSON false）。
 ;; 后台进程以 :detached #t 派生（驻留）：probe 终止不影响正式进程，
 ;; 回收通道是按登记 pid 显式 process-kill-tree。
 
@@ -160,6 +161,40 @@
       ) ;
   (check (json-ref jobs last 4) => "true && true")
   (check (json-ref jobs last 2 0) => "gf")
+) ;let*
+
+;; 日志不可用（HOME/USERPROFILE 置空 → bg-alloc-log 返回 #f）时仍须登记：
+;; 进程照常 detached 派生，若不登记就成了无人跟踪的孤儿。此时 log 列
+;; 为 JSON false，pid 与可读命令名仍写入 session 登记表。
+(let* ((sdir (path->string (path-join %bg-test-home "session-nolog")))
+       (sfile (path->string (path-join sdir "jobs.json")))
+       (proc (process-spawn '("python3" "-c" "import time; time.sleep(30)")
+               :detached #t
+               :stdin    'null
+               :stdout   'discard
+               :stderr   'discard
+             ) ;process-spawn
+       ) ;proc
+      ) ;
+  (path-mkdir sdir :parents #t :exist-ok #t)
+  (putenv "GF_SESSION_JOBS_FILE" sfile)
+  (putenv "HOME" "")
+  (putenv "USERPROFILE" "")
+  (check (eval-bg '(python3 "-c" "import time; time.sleep(30)") '() sh-stem-eval) => 0)
+  (sleep 0.5)
+  (check (file-exists? sfile) => #t)
+  (let* ((jobs (string->json (path-read-text sfile)))
+         (last (- (vector-length jobs) 1))
+         (pid (json-ref jobs last 0))
+        ) ;
+    (check (>= (vector-length jobs) 1) => #t)
+    (check (integer? pid) => #t)
+    (check (%pid-alive? pid) => #t)
+    (check (json-ref jobs last 4) => "python3 -c \"import time; time.sleep(30)\"")
+    (check (process-kill-tree pid) => #t)
+  ) ;let*
+  (process-kill-tree proc)
+  (process-close proc)
 ) ;let*
 
 ;; 还原环境
