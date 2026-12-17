@@ -70,7 +70,7 @@
     (define %c-logo-blue '(54 180 229))
     (define %c-logo-green '(147 213 11))
     (define %c-logo-red '(250 66 56))
-    (define %c-silver '(192 192 192))
+    (define %c-silver '(45 48 52))
 
     (define (%fg c . parts)
       (show #f (apply as-true-color (cons c parts)))
