@@ -21,7 +21,7 @@ description: 使用 tmux（包括 Windows 上的 psmux）启动和控制交互�
 本 harness 的 shell 是 **gfsh**（基于 Windows cmd），不是 bash。照搬 bash 写法会报错。实测限制：
 
 - 没有 `disown`/`nohup`/`setsid`/`while`（用 `for`）；**`break`/`continue` 也不可用**（`gfsh: break: command not found`），`exit` 会终止整个工具调用而非跳出循环。早停用**标志位门控**：设 `done=0`，循环体用 `if [ "$done" -eq 0 ]; then ... fi` 包裹，满足条件时 `done=1`，循环空转到结束。
-- `$HOME`/`$TMPDIR` 未定义；用 `$USERPROFILE`/`$TMP`。
+- `$HOME`/`$TMPDIR` 未定义；用 `$USERPROFILE`/`$TMP`。**引用任何未绑定变量会让整条命令失败**（`gfsh: HOME: unbound variable`，而非展开为空），所以 `echo "HOME=$HOME"` 整条报错、什么也不输出。需先确认变量已赋值再引用，或拆成只引用已定义变量的命令。
 - `cygpath` 不存在；但 `mktemp -d -t gf-pi-XXXXXX` 已直接返回 Windows 风格路径（`C:\Users\...\Temp\gf-pi-XXXXXX`），无需转换。
 - **`$(...)` 内部不能含管道/分号/重定向**：`$(echo hi | head -1)`、`$(ls /x 2>/dev/null)`、`$(a; b)` 均报 `unknown arg expansion node`。简单嵌套 `"$(echo "$(echo nested)")"` 反而可行。规则：`$(...)` 内只放单条命令；需要管道/过滤/重定向时拆成多步——先把 `$()` 结果赋给变量，再用 `for`/`rg`/`tail` 等单独处理，或直接对目录用 `rg` 递归搜索规避 glob。
 - 避免 `>&2`（触发 `Guard analysis failed`）；普通 `echo` 即可。
