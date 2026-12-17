@@ -28,8 +28,23 @@
     (liii gfsh stem)
     (liii gfsh eval)
   ) ;import
-  (export gfsh-main run-gfsh-cli run-gfsh-cli-safely main)
+  (export gfsh-main sh-ensure-home! run-gfsh-cli run-gfsh-cli-safely main)
   (begin
+
+    ;; Windows 原生环境没有 HOME，只有 USERPROFILE。进入 gfsh 时补齐
+    ;; HOME（已有非空值则不覆盖），本进程及派生的子进程都继承它，
+    ;; 规避外部工具（git/ssh/python 等）依赖 HOME 导致的执行问题。
+    ;; POSIX 不改动；USERPROFILE 也缺失时保持现状，由调用方报错。
+    (define (sh-ensure-home!)
+      (when (os-windows?)
+        (let ((home (getenv "HOME")) (profile (getenv "USERPROFILE")))
+          (when (and (or (not home) (string=? home "")) profile (not (string=? profile "")))
+            (putenv "HOME" profile)
+          ) ;when
+        ) ;let
+      ) ;when
+      (getenv "HOME")
+    ) ;define
 
     ;; 跳过命令行里的 "sh" / "sh.exe" 子命令前缀（或 gf run liii.gfsh.tool），
     ;; 返回真正的 gf sh 参数列表。
@@ -168,7 +183,10 @@
     ;; 错误（写 *stderr*，避免 Windows 宿主 current-error-port 的
     ;; 退出码 127 问题）+ 退出码 1，不把 Scheme 栈轨迹砸给用户。
     ;; run-gfsh-cli 本身不兜底，security-error 等拦截语义对调用方保持可感知。
+    ;; 所有执行入口（gfsh-main 与 gf pi bash 工具直调）都经这里，
+    ;; HOME 补齐放在此处而非仅 gfsh-main，保证每条路径都生效。
     (define (run-gfsh-cli-safely args)
+      (sh-ensure-home!)
       (guard
         (e
          (#t

@@ -38,13 +38,14 @@
     (liii json)
     (liii string)
     (liii date-time)
+    (liii gfsh state)
   ) ;import
   (export bg-jobs-root bg-alloc-log bg-jobs-file bg-register-job!)
   (begin
 
     (define (bg-jobs-root)
-      (let ((home (if (os-windows?) (getenv "USERPROFILE") (getenv "HOME"))))
-        (and home (not (string-null? home)) (path-join home ".gf" "shell" "jobs"))
+      (let ((home (sh-home-dir)))
+        (and home (path-join home ".gf" "shell" "jobs"))
       ) ;let
     ) ;define
 
