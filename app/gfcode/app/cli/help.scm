@@ -73,7 +73,7 @@
       ) ;and
     ) ;define
 
-    ;; 开发者模式标记：" (~/git/gfcode2)"；正式安装为空串。
+    ;; 开发者模式标记：" (~/git/gfcode)"；正式安装为空串。
     (define (%dev-suffix)
       (if (%dev-mode?)
         (let ((root (%source-repo-root)))

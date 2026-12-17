@@ -24,7 +24,7 @@
     (define %self-source-file (library-file))
 
     ;; 正式安装布局：库位于 ~/.gf/site-lisp 之下；其余（如直接在本仓库
-    ;; ~/git/gfcode2 运行）视为开发者模式。
+    ;; ~/git/gfcode 运行）视为开发者模式。
     (define (%dev-mode?)
       (and %self-source-file
         (catch #t
@@ -61,14 +61,14 @@
       ) ;let*
     ) ;define
 
-    ;; 源码仓库根：.../<repo>/app/liii/pi/app/interactive/header.scm 上溯 5 级。
+    ;; 源码仓库根：.../<repo>/app/gfcode/app/interactive/header.scm 上溯 4 级。
     (define (%source-repo-root)
       (and %self-source-file
         (catch #t
           (lambda ()
             (let loop
               ((p (path-parent (path %self-source-file))) (n 0))
-              (if (= n 5) (path->string p) (loop (path-parent p) (+ n 1)))
+              (if (= n 4) (path->string p) (loop (path-parent p) (+ n 1)))
             ) ;let
           ) ;lambda
           (lambda args #f)
@@ -100,7 +100,7 @@
     ) ;define
 
     ;; 页眉内容只随 version 与开发者标记变化，与宽度无关，故一次构造后复用。
-    ;; dev-suffix 为 #f（正式安装）或形如 " (~/git/gfcode2)" 的标记。
+    ;; dev-suffix 为 #f（正式安装）或形如 " (~/git/gfcode)" 的标记。
     (define (%header-lines version dev-suffix)
       (let* ((dot (%fg %c-mid " · "))
              (line1 (string-append " "
