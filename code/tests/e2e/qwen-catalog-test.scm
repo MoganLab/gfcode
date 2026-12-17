@@ -249,7 +249,8 @@
       ) ;check
       (check (json-ref m "compat" "thinkingFormat") => "qwen")
       (check (json-ref m "name") => "Remote")
-      (check-false (json-contains-key? m "contextWindow"))
+      (check (json-ref m "contextWindow") => 1000000)
+      (check (json-ref m "maxTokens") => 131072)
       (check-false (json-contains-key? m "api_capabilities"))
       (check-false (pair? (json-ref m "headers")))
       (check-false
@@ -258,9 +259,9 @@
         ) ;json-contains-key?
       ) ;check-false
       (check (json-ref local "name") => "team/x")
-      (check (json-ref local "api") => "custom")
-      (check (json-ref local "baseUrl") => "local")
-      (check-true (json-ref local "compat" "local"))
+      (check (json-ref local "api") => "openai-completions")
+      (check (json-ref local "baseUrl") => (json-ref m "baseUrl"))
+      (check (json-ref local "compat" "thinkingFormat") => "qwen")
     ) ;let
     (for-each
       (lambda (text)
@@ -342,7 +343,7 @@
   ) ;lambda
 ) ;with-temp-dir
 
-;; 按模型的实际档位生成请求，其他厂商的模型不继承千问档位。
+;; Token Plan 内所有 ID 共用同一套请求档位。
 (with-temp-dir
   (lambda (dir)
     (define (get . args)
@@ -357,20 +358,13 @@
     (check (length (models dir)) => 4)
     (for-each
       (lambda (m)
-        (let ((id (json-ref m "id")))
-          (if (equal? id "other")
-            (check (pi-model-thinking-levels m) => '())
-            (let ((mid (if (equal? id "qwen4-max") "high" "medium")))
-              (check (pi-model-thinking-levels m) => (list "off" "low" mid "xhigh"))
-              (check (openai-thinking-request-params m mid)
-                =>
-                `(("enable_thinking" . #t) ("reasoning_effort" . ,mid))
-              ) ;check
-              (check (openai-thinking-request-params m "off") => '(("enable_thinking"
-                                                                    . #f)))
-            ) ;let
-          ) ;if
-        ) ;let
+        (check (pi-model-thinking-levels m) => '("off" "low" "medium" "xhigh"))
+        (check (openai-thinking-request-params m "medium")
+          =>
+          '(("enable_thinking" . #t) ("reasoning_effort" . "medium"))
+        ) ;check
+        (check (openai-thinking-request-params m "off") => '(("enable_thinking"
+                                                              . #f)))
       ) ;lambda
       (models dir)
     ) ;for-each

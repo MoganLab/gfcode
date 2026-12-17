@@ -1,5 +1,5 @@
 ;; %minimax-decode
-;; 读取 MiniMax 模型标识与显示名，为 M3.1 Flash 和 M4 声明本地思考能力。
+;; 读取 MiniMax 模型标识与显示名，统一采用供应商规格。
 ;;
 ;; 语法
 ;; ----
@@ -24,6 +24,9 @@
 ) ;define
 
 (define (check-effort m)
+  (check (json-ref m "contextWindow") => 1000000)
+  (check (json-ref m "maxTokens") => 262144)
+  (check (json-ref m "input") => #("text" "image"))
   (check (pi-model-thinking-levels m) => '("low" "medium" "high" "xhigh" "max"))
   (check (json-ref m "compat" "thinkingFormat") => "output_config.effort")
   (check (pi-model-thinking-target m "high") => "high")
@@ -41,11 +44,9 @@
   (check (json-ref m "name") => "MiniMax-M3.1-Flash")
   (check (json-ref m3 "name") => "MiniMax M3")
   (check-effort m)
-  (check (pi-model-thinking-levels m3) => '())
-  (check-false (json-contains-key? m3 "compat"))
+  (check-effort m3)
   ;; 规格与路由字段一律不来自远端
   (check-false (json-contains-key? m "created_at"))
-  (check-false (json-contains-key? m "contextWindow"))
   (check-false (json-contains-key? m "api"))
   (check-false (json-contains-key? m "baseUrl"))
 ) ;let*

@@ -161,8 +161,7 @@
           (body (row "  "))
           (body (row "ok") '(("object" . "model") ("id" . "bad")))
           (body '(("id" . "bad") ("owned_by" . "owner")))
-          (body (cons '("context_window" . -1) (row "bad")))
-          (body (cons '("effort" . "bad") (row "bad")))
+          (body (cons '("name" . 1) (row "bad")))
         ) ;list
       ) ;for-each
       (let ((stamp (%catalog-stamp dir ds)) (before calls))
@@ -252,10 +251,10 @@
       (check-false (assoc "baseUrl" m))
       (check-false (assoc "compat" m))
       (check (json-ref m "name") => "Flash")
-      (check (json-ref m "contextWindow") => 8192)
-      (check (json-ref m "maxTokens") => 2048)
+      (check (json-ref m "contextWindow") => 1000000)
+      (check (json-ref m "maxTokens") => 384000)
       (check (json-ref m "input") => #("text"))
-      (check (pi-model-thinking-levels m) => '("off" "low" "max"))
+      (check (pi-model-thinking-levels m) => '("off" "low" "high"))
       (check-false (json-contains-key? m "api_capabilities"))
       (check-false (pair? (json-ref m "headers")))
       (check-false
@@ -264,9 +263,9 @@
         ) ;json-contains-key?
       ) ;check-false
       (check (json-ref local "name") => "team/x")
-      (check (json-ref local "api") => "custom")
-      (check (json-ref local "baseUrl") => "local")
-      (check-true (json-ref local "compat" "local"))
+      (check-false (json-contains-key? local "api"))
+      (check-false (json-contains-key? local "baseUrl"))
+      (check-false (json-contains-key? local "compat"))
     ) ;let
     (for-each
       (lambda (text)
@@ -361,14 +360,14 @@
     (run flash)
     (check-catalog-format file (lambda () (run flash)) "off")
     (let ((m (read-model)))
-      (check (json-ref m "contextWindow") => 8192)
-      (check (json-ref m "maxTokens") => 2048)
+      (check (json-ref m "contextWindow") => 1000000)
+      (check (json-ref m "maxTokens") => 384000)
       (check (json-ref m "thinkingLevelMap" "low") => "low")
     ) ;let
     (path-write-text file
       "{\"id\":\"deepseek-flash\",\"contextWindow\":4096,\"maxTokens\":512,\"thinkingLevelMap\":{\"high\":null},\"headers\":{\"X-Test\":\"local\"},\"api\":\"custom\",\"compat\":{},\"baseUrl\":\"local\"}"
     ) ;path-write-text
-    (check-catch 'catalog-error (run (json-set flash "context_window" -1)))
+    (run (json-set flash "context_window" -1))
     (for-each
       (lambda (model)
         (run model)
@@ -376,21 +375,21 @@
           (check (json-ref m "contextWindow") => 4096)
           (check (json-ref m "maxTokens") => 512)
           (check (json-ref m "thinkingLevelMap") => '(("high" . null)))
-          (check (json-ref m "headers" "X-Test") => "local")
-          (check (json-ref m "api") => "custom")
-          (check (json-ref m "baseUrl") => "local")
-          (check (json-ref m "compat") => '(()))
+          (for-each (lambda (key) (check-false (json-contains-key? m key)))
+            '("headers" "api" "baseUrl" "compat")
+          ) ;for-each
         ) ;let
       ) ;lambda
       (list flash basic)
     ) ;for-each
     (check (json-ref (read-model) "name") => "deepseek-flash")
-    (path-write-text file "{\"id\":\"deepseek-flash\"}")
+    (path-write-text file "{\"id\":\"deepseek-flash\",\"contextWindow\":500000}")
     (run basic)
-    (for-each
-      (lambda (k) (check-false (json-contains-key? (read-model) k)))
-      '("contextWindow" "maxTokens" "thinkingLevelMap")
-    ) ;for-each
+    (let ((m (read-model)))
+      (check (json-ref m "contextWindow") => 500000)
+      (check (json-ref m "maxTokens") => 384000)
+      (check (pi-model-thinking-levels m) => '("off" "low" "high"))
+    ) ;let
   ) ;lambda
 ) ;with-temp-dir
 

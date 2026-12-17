@@ -15,25 +15,6 @@
     ) ;define
     ;; DashScope compatible-mode rows only carry identity fields. Keep the
     ;; provider protocol, address and thinking format local, never remote.
-    (define (thinking id)
-      (let ((middle
-              (cond ((equal? id "qwen4-max") "high")
-                    ((member id '("qwen3.8-max" "qwen3.8-flash")) "medium")
-                    (else #f)
-              ) ;cond
-            ) ;middle
-           ) ;
-        (if middle
-          `(("reasoning" . true)
-            ("thinkingLevelMap"
-             ("off" . "off")
-             ("low" . "low")
-             (,middle . ,middle)
-             ("xhigh" . "xhigh")))
-          '()
-        ) ;if
-      ) ;let
-    ) ;define
     (define (project obj)
       (let ((id (json-ref obj "id")) (name (json-ref obj "name")))
         (require!
@@ -51,7 +32,15 @@
           ("compat"
            ("thinkingFormat" . "qwen")
            ("supportsReasoningEffort" . #t))
-          ,@(thinking id))
+          ("contextWindow" . 1000000)
+          ("maxTokens" . 131072)
+          ("input" . #("text" "image"))
+          ("reasoning" . true)
+          ("thinkingLevelMap"
+           ("off" . "off")
+           ("low" . "low")
+           ("medium" . "medium")
+           ("xhigh" . "xhigh")))
       ) ;let
     ) ;define
     (define (%qwen-decode text)

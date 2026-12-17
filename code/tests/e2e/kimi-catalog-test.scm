@@ -68,12 +68,12 @@
     (sync 'api-key "fixture-stored" row)
     (let ((m (car (pi-user-provider-models dir provider))))
       (check (json-ref m "id") => "team/a")
-      (check (json-ref m "baseUrl") => "local")
-      (check (pi-model-thinking-levels m) => '("high"))
+      (check-false (json-contains-key? m "baseUrl"))
+      (check (pi-model-thinking-levels m) => '("low" "high" "max"))
     ) ;let
     (for-each
-      (lambda (type valid expected)
-        ;; 删除本地映射，单独验证各类远端映射的转换。
+      (lambda (type valid)
+        ;; 移除本地映射后，任意远端声明都应得到相同的供应商档位。
         (path-write-text file
           (json->string (json-drop (string->json (path-read-text file)) "thinkingLevelMap")
           ) ;json->string
@@ -86,19 +86,16 @@
         ) ;sync
         (check (pi-model-thinking-levels (car (pi-user-provider-models dir provider)))
           =>
-          expected
+          '("low" "high" "max")
         ) ;check
       ) ;lambda
       '("both" "none" "only")
       '("medium" "high" "unknown")
-      '(("off" "medium") ("off") ())
     ) ;for-each
     (check-catch 'catalog-error
       (sync 'api-key "fixture-stored" "{\"data\":[],\"has_more\":true}")
     ) ;check-catch
-    (check-catch 'catalog-error
-      (sync 'api-key "fixture-stored" "{\"data\":[{\"id\":\"bad\"}]}")
-    ) ;check-catch
+    (check-catch 'catalog-error (sync 'api-key "fixture-stored" "{\"data\":[{}]}"))
     (let ((stamp (%catalog-stamp dir provider)))
       (save! "{\"type\":\"api_key\",\"key\":\"replaced\"}")
       (check-catch 'catalog-error (%sync-provider! dir '() provider 'api-key stamp))
@@ -270,8 +267,9 @@
       "{\"kimi-coding\":{\"type\":\"api_key\",\"key\":\"fixture\"}}"
     ) ;path-write-text
     (initial!)
-    (check-false (json-contains-key? (read-model) "maxTokens"))
-    (check-catalog-format file initial! "high")
+    (check (json-ref (read-model) "contextWindow") => 1048576)
+    (check (json-ref (read-model) "maxTokens") => 131072)
+    (check-catalog-format file initial! "off" #("text" "image"))
     (path-write-text file
       "{\"id\":\"team/a\",\"contextWindow\":4096,\"maxTokens\":512,\"thinkingLevelMap\":{\"medium\":\"low\",\"max\":null},\"api\":\"local\"}"
     ) ;path-write-text
@@ -283,11 +281,10 @@
     (sync 'oauth changed)
     (let ((m (read-model)))
       (check (json-ref m "name") => "Next")
-      (check-false (json-ref m "reasoning"))
-      (check (pi-model-thinking-levels m) => '())
-      (check (json-ref m "api") => "local")
+      (check-true (json-ref m "reasoning"))
+      (check (pi-model-thinking-levels m) => '("medium"))
       (for-each (lambda (k) (check-false (json-contains-key? m k)))
-        '("headers" "compat" "baseUrl")
+        '("api" "headers" "compat" "baseUrl")
       ) ;for-each
       (check (json-ref m "contextWindow") => 4096)
       (check (json-ref m "maxTokens") => 512)

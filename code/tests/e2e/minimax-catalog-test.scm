@@ -193,7 +193,7 @@
     (save! dir "stored")
     (check (ids dir) => '())
     (path-mkdir (path-parent nested) :parents #t)
-    ;; 本地模型文件维护规格字段（上下文/输出/思考档位），同步只更新身份字段
+    ;; 旧文件中的三项规格优先。
     (path-write-text legacy
       "{\"id\":\"MiniMax-M3\",\"contextWindow\":1048576,\"maxTokens\":512000,\"thinkingLevelMap\":{\"off\":\"off\",\"high\":\"high\"}}"
     ) ;path-write-text
@@ -229,8 +229,10 @@
       ;; 运行时 meta 层按 provider 默认值补齐，与 qwen 同步目录一致）
       (check-false (json-contains-key? m "api"))
       (check-false (json-contains-key? m "baseUrl"))
-      (check-false (json-contains-key? m "contextWindow"))
-      (check-false (json-contains-key? m "thinkingLevelMap"))
+      (check (json-ref m "contextWindow") => 1000000)
+      (check (json-ref m "maxTokens") => 262144)
+      (check (pi-model-thinking-levels m) => '("low" "medium" "high" "xhigh"
+                                               "max"))
       (check-false (pair? (json-ref m "headers")))
       (check-false
         (json-contains-key? (string->json (path-read-text (path-join root "Remote.json")))
@@ -238,9 +240,9 @@
         ) ;json-contains-key?
       ) ;check-false
       (check (json-ref local "name") => "team/x")
-      (check (json-ref local "api") => "custom")
-      (check (json-ref local "baseUrl") => "local")
-      (check-true (json-ref local "compat" "local"))
+      (check-false (json-contains-key? local "api"))
+      (check-false (json-contains-key? local "baseUrl"))
+      (check (json-ref local "compat" "thinkingFormat") => "output_config.effort")
     ) ;let
     (for-each
       (lambda (text)
@@ -387,8 +389,20 @@
       "{\"id\":\"MiniMax-M4\",\"thinkingLevelMap\":{\"high\":\"high\"}}"
     ) ;path-write-text
     (check (pi-model-thinking-levels (reload)) => '("high"))
-    (path-write-text file "{\"id\":\"MiniMax-M4\",\"reasoning\":false}")
-    (check-false (pi-model-supports-reasoning? (reload)))
+    (path-write-text file
+      "{\"id\":\"MiniMax-M4\",\"reasoning\":false,\"maxTokens\":4096}"
+    ) ;path-write-text
+    (let ((m (reload)))
+      (check-true (pi-model-supports-reasoning? m))
+      (check (json-ref m "maxTokens") => 4096)
+      (check (json-ref m "contextWindow") => 1000000)
+      (check (pi-model-thinking-levels m) => levels)
+    ) ;let
+    (let ((original "{\"id\":\"MiniMax-M4\",\"contextWindow\":4096}"))
+      (path-write-text file original)
+      (check-catch 'catalog-error (reload))
+      (check (path-read-text file) => original)
+    ) ;let
   ) ;lambda
 ) ;with-temp-dir
 

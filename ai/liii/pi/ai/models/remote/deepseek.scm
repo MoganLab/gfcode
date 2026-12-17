@@ -1,11 +1,6 @@
 (define-library (liii pi ai models remote deepseek)
   (export %deepseek-decode %deepseek-url)
-  (import (scheme base)
-    (liii json)
-    (liii list)
-    (liii string)
-    (liii pi ai thinking)
-  ) ;import
+  (import (scheme base) (liii json) (liii list) (liii string))
   (begin
     (define %deepseek-url "https://api.deepseek.com/models")
     (define (nonblank? value)
@@ -16,38 +11,6 @@
         (error 'catalog-error "Invalid or incomplete DeepSeek model catalog")
       ) ;unless
     ) ;define
-    (define (optional obj key project)
-      (if (json-contains-key? obj key) (project (json-ref obj key)) '())
-    ) ;define
-    (define (limit-field name)
-      (lambda (n)
-        (require! (and (integer? n) (exact? n) (> n 0)))
-        (list (cons name n))
-      ) ;lambda
-    ) ;define
-    (define (inputs values)
-      (require!
-        (and (vector? values)
-          (every (lambda (s) (member s '("text" "image"))) (vector->list values))
-        ) ;and
-      ) ;require!
-      (list (cons "input" values))
-    ) ;define
-    (define (thinking effort)
-      (let ((levels (json-ref effort "supported_levels")))
-        (require! (and (vector? levels) (every nonblank? (vector->list levels))))
-        ;; supported_levels describes enabled thinking only. Keep the local off target.
-        (let ((supported
-                (filter (lambda (s) (member s (cdr pi-thinking-levels))) (vector->list levels))
-              ) ;supported
-             ) ;
-          `(("reasoning" . ,(if (pair? supported) 'true 'false))
-            ("thinkingLevelMap"
-             ("off" . "disabled")
-             ,@(map (lambda (s) (cons s s)) supported)))
-        ) ;let
-      ) ;let
-    ) ;define
     (define (project obj)
       (let ((id (json-ref obj "id")) (name (json-ref obj "name")))
         (require!
@@ -57,12 +20,16 @@
             (or (not (json-contains-key? obj "name")) (string? name))
           ) ;and
         ) ;require!
-        (append `(("id" . ,id) ("name" . ,(if (nonblank? name) name id)))
-          (optional obj "context_window" (limit-field "contextWindow"))
-          (optional obj "max_output_tokens" (limit-field "maxTokens"))
-          (optional obj "input_modalities" inputs)
-          (optional obj "effort" thinking)
-        ) ;append
+        `(("id" . ,id)
+          ("name" . ,(if (nonblank? name) name id))
+          ("contextWindow" . 1000000)
+          ("maxTokens" . 384000)
+          ("input" . #("text"))
+          ("reasoning" . true)
+          ("thinkingLevelMap"
+           ("off" . "disabled")
+           ("low" . "low")
+           ("high" . "high")))
       ) ;let
     ) ;define
     (define (%deepseek-decode text)
