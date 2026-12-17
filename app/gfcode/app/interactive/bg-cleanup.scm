@@ -8,7 +8,7 @@
 ;;
 ;; 语义：gfsh 的 `&` 后台以 :detached #t 派生，已通过 CREATE_BREAKAWAY_FROM_JOB
 ;; 逃出宿主 Job，会话内可跨多次 bash 工具调用存活；为避免退出后孤儿累积，
-;; 退出时读取本会话 jobs.json（GF_SESSION_DIR 注入，每会话唯一）登记的
+;; 退出时读取本对话 jobs.json（GF_SESSION_JOBS_FILE 注入，每对话唯一）登记的
 ;; pid，对仍存活的进程调 process-kill-tree 回收。有登记项时先显示
 ;; “Killing background jobs:” header 并 flush（让用户立即看到清理开始），
 ;; 再逐项处理：探测存活后才打印 `check <pid>`（死进程完全静默，避免
@@ -41,13 +41,13 @@
     ;; （gfsh 兜底到 shell 域根目录的 jobs.json 跨会话共享，退出清理
     ;; 只应处理本对话登记的进程，故无 session 上下文时不清理。）
     (define (%bg-jobs-file)
-      (let ((sfile (getenv "GF_SESSION_JOBS_FILE"))
-            (sdir (getenv "GF_SESSION_DIR"))
-           ) ;
+      (let ((sfile (getenv "GF_SESSION_JOBS_FILE")) (sdir (getenv "GF_SESSION_DIR")))
         (cond
-          ((and sfile (not (string-null? sfile))) sfile)
-          ((and sdir (not (string-null? sdir))) (path->string (path-join sdir "jobs.json")))
-          (else #f)
+         ((and sfile (not (string-null? sfile))) sfile)
+         ((and sdir (not (string-null? sdir)))
+          (path->string (path-join sdir "jobs.json"))
+         ) ;
+         (else #f)
         ) ;cond
       ) ;let
     ) ;define
