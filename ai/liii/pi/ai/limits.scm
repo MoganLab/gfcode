@@ -23,13 +23,49 @@
   (import (scheme base)
     (scheme char)
     (liii string)
+    (liii json)
     (liii pi ai providers quota)
     (liii pi ai providers registry)
   ) ;import
-  (export pi-detect-usage-limit pi-usage-limit-error?
+  (export pi-context-overflow? pi-detect-usage-limit pi-usage-limit-error?
     pi-usage-limit-error-message pi-usage-limit-kind
   ) ;export
   (begin
+
+    ;; 仅在适配器仍持有原始错误对象时分类，避免从展示文案猜测。
+    (define (pi-context-overflow? api status body)
+      (and (member status '(400 413 422))
+        (string? body)
+        (catch #t
+          (lambda ()
+            (let* ((err (json-ref (string->json body) "error"))
+                   (msg (json-ref-string err "message" ""))
+                  ) ;
+              (cond
+               ((member api '("openai-completions" "openai-responses"))
+                (or (equal? (json-ref err "code") "context_length_exceeded")
+                  (equal? (json-ref err "type") "context_length_exceeded")
+                ) ;or
+               ) ;
+               ((equal? api "anthropic-messages")
+                (and (equal? (json-ref err "type") "invalid_request_error")
+                  (string-starts? msg "prompt is too long:")
+                ) ;and
+               ) ;
+               ((equal? api "google-generative-ai")
+                (and (equal? (json-ref err "status") "INVALID_ARGUMENT")
+                  (string-starts? msg "The input token count")
+                  (string-contains? msg "exceeds the maximum number of tokens allowed")
+                ) ;and
+               ) ;
+               (else #f)
+              ) ;cond
+            ) ;let*
+          ) ;lambda
+          (lambda args #f)
+        ) ;catch
+      ) ;and
+    ) ;define
 
     ;; 从响应体识别「服务商额度耗尽」：完全委托给该 provider 注册的处理函数。
     ;;

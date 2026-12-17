@@ -17,6 +17,7 @@
     (liii pi code cli args)
     (liii pi code config)
     (liii pi code core session-manager)
+    (liii pi code core session-entry)
     (liii pi code core compaction tokens)
     (liii pi code core compaction session)
     (liii pi code core session-projection)
@@ -63,6 +64,28 @@
         ) ;lambda
         (or diag '())
       ) ;for-each
+    ) ;define
+
+    (define (%persist-compaction-context! cfg sfile state msgs)
+      (let* ((write-entry (pi-cfg-ref cfg 'extension-write #f))
+             (saved? (pi-cfg-ref cfg 'extension-saved? #f))
+             (count (vector-ref state 1))
+            ) ;
+        (if (procedure? write-entry)
+          (for-each
+            (lambda (msg)
+              (unless (and (procedure? saved?) (saved? msg))
+                (write-entry (lambda (id parent ts) (pi-session-message-entry id parent ts msg))
+                ) ;write-entry
+              ) ;unless
+            ) ;lambda
+            (drop msgs count)
+          ) ;for-each
+          (persist-new-messages! sfile (vector-ref state 0) msgs count)
+        ) ;if
+        (vector-set! state 0 msgs)
+        (vector-set! state 1 (length msgs))
+      ) ;let*
     ) ;define
 
     (define (pi-format-compaction-summary result . opt-label)
@@ -204,29 +227,99 @@
         (if (not (pi-should-compact? tokens window settings))
           msgs
           (begin
-            (persist-new-messages! sfile (vector-ref state 0) msgs (vector-ref state 1))
-            (vector-set! state 0 msgs)
-            (vector-set! state 1 (length msgs))
-            (let* ((result (pi-compact-session! cfg sfile settings timeout "auto")))
-              (%display-stderr (pi-format-compaction-summary result "Auto-compacted"))
-              ;; 上下文已重建：通知前端占比转为未知（对齐上游压缩后显示 "?"）
-              (when (procedure? emit)
-                (emit 'compaction)
-              ) ;when
-              ;; 压缩条目已落盘，上下文由投影入口统一重建（1206）
-              (let*-values (((projection _pstate diag)
-                             (pi-build-session-projection (pi-read-session-entries sfile))
-                            ) ;
-                           ) ;
-                ;; 诊断非空只告警，不中断压缩流程
-                (%warn-projection-diagnostics diag)
-                (vector-set! state 0 projection)
-                (vector-set! state 1 (length projection))
-                projection
-              ) ;let*-values
-            ) ;let*
+            (%persist-compaction-context! cfg sfile state msgs)
+            (when (procedure? emit)
+              (emit 'compaction_start
+                (string-append "Automatically compacting " (number->string tokens) " tokens")
+              ) ;emit
+            ) ;when
+            (guard
+              (condition
+                (else
+                  (when (procedure? emit)
+                    (emit 'compaction_error
+                      (if (error-object? condition)
+                        (error-object-message condition)
+                        (object->string condition)
+                      ) ;if
+                    ) ;emit
+                  ) ;when
+                  ;; 压缩失败不丢弃当前上下文，也不阻止本轮请求继续。
+                  msgs
+                ) ;else
+              ) ;condition
+              (let* ((result (pi-compact-session! cfg sfile settings timeout "auto"))
+                     (summary (pi-format-compaction-summary result "Auto-compacted"))
+                    ) ;
+                (%display-stderr summary)
+                (let*-values (((projection _pstate diag)
+                               (pi-build-session-projection (pi-read-session-entries sfile))
+                              ) ;
+                             ) ;
+                  (%warn-projection-diagnostics diag)
+                  (vector-set! state 0 projection)
+                  (vector-set! state 1 (length projection))
+                  (when (procedure? emit)
+                    ;; 已压缩，上下文占比改为未知，然后更新状态卡片。
+                    (emit 'compaction)
+                    (emit 'compaction_done summary)
+                  ) ;when
+                  projection
+                ) ;let*-values
+              ) ;let*
+            ) ;guard
           ) ;begin
         ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (%overflow-compact cfg sfile state timeout settings emit msgs)
+      (let* ((prepare (pi-cfg-ref cfg 'prepare-request #f))
+             (eff-cfg (if (procedure? prepare) (prepare cfg) cfg))
+             (total (pi-context-token-estimate-tokens (pi-context-token-estimate msgs)))
+             (line (string-append "Context limit reached; compacting "
+                     (number->string total)
+                     " tokens"
+                   ) ;string-append
+             ) ;line
+            ) ;
+        (when (procedure? emit)
+          (emit 'compaction_start line)
+        ) ;when
+        (guard
+          (condition
+            (else
+              (when (procedure? emit)
+                (emit 'compaction_error
+                  (if (error-object? condition)
+                    (error-object-message condition)
+                    (object->string condition)
+                  ) ;if
+                ) ;emit
+              ) ;when
+              (raise condition)
+            ) ;else
+          ) ;condition
+          ;; 捕获服务端溢出时，先持久化完整上下文再压缩，避免重试遗漏消息。
+          (%persist-compaction-context! cfg sfile state msgs)
+          (let* ((result (pi-compact-session! eff-cfg sfile settings timeout "context-overflow"))
+                 (summary (pi-format-compaction-summary result))
+                ) ;
+            (let-values (((projection _state diag)
+                          (pi-build-session-projection (pi-read-session-entries sfile))
+                         ) ;
+                        ) ;
+              (%warn-projection-diagnostics diag)
+              (vector-set! state 0 projection)
+              (vector-set! state 1 (length projection))
+              (when (procedure? emit)
+                (emit 'compaction)
+                (emit 'compaction_done summary)
+              ) ;when
+              projection
+            ) ;let-values
+          ) ;let*
+        ) ;guard
       ) ;let*
     ) ;define
 
@@ -241,13 +334,12 @@
              (emit (if (pair? opt-emit) (car opt-emit) #f))
             ) ;
         (and enabled
-          (list
+          (list (cons 'overflow-compactor
+                  (lambda (msgs) (%overflow-compact cfg sfile state timeout settings emit msgs))
+                ) ;cons
+            ;; 自动阈值压缩同样在每轮请求前执行。
             (cons 'compactor
               (lambda (msgs)
-                ;; 压缩在请求边界执行：同样解析最新 effective-cfg，
-                ;; 不能一直使用创建闭包时的初始模型（运行中切模后窗口/认证须同步）。
-                ;; prepare-request 排空选择通道后返回本次有效 cfg；
-                ;; 未安装钩子时直接沿用创建时的 cfg，保持非交互行为不变。
                 (let* ((prepare (pi-cfg-ref cfg 'prepare-request #f))
                        (eff-cfg (if (procedure? prepare) (prepare cfg) cfg))
                        (window (pi-resolve-compaction-window eff-cfg))

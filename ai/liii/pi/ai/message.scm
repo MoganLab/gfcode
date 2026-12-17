@@ -28,20 +28,21 @@
     pi-user-message-timestamp pi-bash-execution->user-text pi-assistant-message
     pi-assistant-message? pi-assistant-message-role pi-assistant-message-content
     pi-assistant-message-stop-reason pi-assistant-message-error-message
-    pi-assistant-message-usage pi-assistant-message-timestamp
-    pi-assistant-message-provider pi-assistant-message-model
-    pi-assistant-message-api pi-tool-result-message pi-tool-result-message?
-    pi-tool-result-message-role pi-tool-result-message-tool-call-id
-    pi-tool-result-message-tool-name pi-tool-result-message-content
-    pi-tool-result-message-is-error pi-tool-result-message-timestamp
-    pi-tool-result-message-details pi-text-block pi-text-block?
-    pi-text-block-type pi-text-block-text pi-text-block-signature
-    pi-thinking-block pi-thinking-block? pi-thinking-block-type
-    pi-thinking-block-thinking pi-thinking-block-thinking-signature
-    pi-tool-call-block pi-tool-call-block? pi-tool-call-block-type
-    pi-tool-call-block-id pi-tool-call-block-name pi-tool-call-block-arguments
-    pi-tool-call-block-thought-signature pi-image-block pi-image-block?
-    pi-image-block-type pi-image-block-data pi-image-block-mime-type
+    pi-assistant-message-error-code pi-assistant-message-usage
+    pi-assistant-message-timestamp pi-assistant-message-provider
+    pi-assistant-message-model pi-assistant-message-api pi-tool-result-message
+    pi-tool-result-message? pi-tool-result-message-role
+    pi-tool-result-message-tool-call-id pi-tool-result-message-tool-name
+    pi-tool-result-message-content pi-tool-result-message-is-error
+    pi-tool-result-message-timestamp pi-tool-result-message-details
+    pi-text-block pi-text-block? pi-text-block-type pi-text-block-text
+    pi-text-block-signature pi-thinking-block pi-thinking-block?
+    pi-thinking-block-type pi-thinking-block-thinking
+    pi-thinking-block-thinking-signature pi-tool-call-block pi-tool-call-block?
+    pi-tool-call-block-type pi-tool-call-block-id pi-tool-call-block-name
+    pi-tool-call-block-arguments pi-tool-call-block-thought-signature
+    pi-image-block pi-image-block? pi-image-block-type pi-image-block-data
+    pi-image-block-mime-type
   ) ;export
   (begin
 
@@ -102,6 +103,7 @@
         (let* ((c (%normalize-json-value (pi-assistant-message-content msg)))
                (sr (%normalize-json-value (pi-assistant-message-stop-reason msg)))
                (err (pi-assistant-message-error-message msg))
+               (err-code (pi-assistant-message-error-code msg))
                (u (pi-assistant-message-usage msg))
                (ts (pi-assistant-message-timestamp msg))
                (prov (pi-assistant-message-provider msg))
@@ -110,6 +112,9 @@
                (res (list (cons "role" "assistant") (cons "content" c) (cons "stopReason" sr)))
                (res
                  (if err (append res (list (cons "errorMessage" err))) res)
+               ) ;res
+               (res
+                 (if err-code (append res (list (cons "errorCode" err-code))) res)
                ) ;res
                (res
                  (if prov (append res (list (cons "provider" prov))) res)
@@ -170,6 +175,7 @@
            ((equal? role "assistant")
             (let ((raw-content (json-ref obj "content"))
                   (raw-err (json-ref obj "errorMessage"))
+                  (raw-err-code (json-ref obj "errorCode"))
                   (raw-usage (json-ref obj "usage"))
                   (raw-ts (json-ref obj "timestamp"))
                   (raw-prov (json-ref obj "provider"))
@@ -179,6 +185,7 @@
               (pi-assistant-message (%convert-message-content (if (null? raw-content) #() raw-content))
                 :stop-reason   (json-ref-string obj "stopReason" "stop")
                 :error-message (if (string? raw-err) raw-err #f)
+                :error-code    (if (string? raw-err-code) raw-err-code #f)
                 :usage         (if (null? raw-usage) #f raw-usage)
                 :timestamp (if (null? raw-ts) (pi-current-time-millis) raw-ts)
                 :provider  (if (string? raw-prov) raw-prov #f)

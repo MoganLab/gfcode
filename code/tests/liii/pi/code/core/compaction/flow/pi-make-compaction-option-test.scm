@@ -60,8 +60,10 @@
 (write-settings #t)
 (let ((opt (pi-make-compaction-option '() CFG "session.jsonl" STATE 600)))
   (check-true (pair? opt))
-  (check (car (car opt)) => 'compactor)
+  (check (car (car opt)) => 'overflow-compactor)
   (check-true (procedure? (cdr (car opt))))
+  (check (car (assoc 'compactor opt)) => 'compactor)
+  (check-true (procedure? (cdr (assoc 'compactor opt))))
 ) ;let
 
 ;; 3. 无会话文件时不启用

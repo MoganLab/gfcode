@@ -81,4 +81,19 @@
   ) ;let
 ) ;let*
 
+;; 4. /compact 成功后由 session_history_rebuild 事件刷新当前聊天历史
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (a m) #t)
+            ) ;make-pi-app
+       ) ;app
+       (ch (pi-app-event-chan app))
+       (fixture "tests/fixtures/pi-agent-markdown.jsonl")
+      ) ;
+  (check (pi-app-chat app) => '())
+  (chan-send! ch (list 'session_history_rebuild fixture))
+  (pi-app-poll-events! app)
+  (check-true (pair? (pi-app-chat app)))
+) ;let*
+
 (check-report)

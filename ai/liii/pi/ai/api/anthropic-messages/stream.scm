@@ -182,6 +182,7 @@
                ) ;if
              ) ;body
              (limit (pi-usage-limit-error? status body provider))
+             (overflow? (pi-context-overflow? "anthropic-messages" status body))
              (err-msg
                (cond
                 ((and limit (string? (pi-usage-limit-error-message limit provider)))
@@ -193,13 +194,14 @@
                    (string-append "Request failed: " err-text)
                  ) ;if
                 ) ;
-                ((not (string-null? acc-body)) (%extract-anthropic-err-msg acc-body status))
+                ((not (string-null? body)) (%extract-anthropic-err-msg body status))
                 (else (string-append "HTTP " (number->string status) " stream error"))
                ) ;cond
              ) ;err-msg
             ) ;
         (pi-assistant-message '()
           :stop-reason   "error"
+          :error-code    (and overflow? "context_length_exceeded")
           :usage         (anthropic-map-usage '())
           :error-message err-msg
           :provider      provider

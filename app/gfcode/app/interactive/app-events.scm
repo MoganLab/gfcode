@@ -31,6 +31,7 @@
     (gfcode app interactive app-name)
     (gfcode app interactive app-queue)
     (gfcode app interactive app-resume)
+    (gfcode app interactive app-history)
     (gfcode app interactive app-session)
     (liii pi code core session-stats)
     (liii pi code core context-usage)
@@ -42,13 +43,12 @@
   ) ;import
   (begin
 
-    ;; 以下 add-*! 系列仅做容器变更，统一由 pi-app-drain-queue! / pi-app-render! 上屏
+    ;; add-*! 仅修改容器，由 pi-app-drain-queue! / pi-app-render! 上屏
     (define (pi-app-chat app)
       (container-children (%pi-app-chat app))
     ) ;define
 
-    ;; 对话记录内容变化后，滚动视口的行数缓存失效：
-    ;; 下一次统计行数时重新渲染内容（缓存只是滚动上界的换算依据）
+    ;; 对话变化会使滚动行数缓存失效，下一次统计时重新渲染。
     (define (%pi-app-invalidate-scroll! app)
       (scroll-view-invalidate! (pi-app-scroll-view app))
     ) ;define
@@ -162,8 +162,7 @@
                   (%pi-app-close-assistant-card! app)
                   ;; 1. 出队并正式上屏为深蓝用户消息卡片
                   (pi-app-add-user-message! app msg)
-                  ;; 2. 关键：在进入后台处理前立即渲染上屏，用户按回车瞬间看到消息已发送
-                  ;;    同时复位 Working 指示器，保证任务期间从 ⠋ 帧起动画
+                  ;; 进入后台前先渲染上屏并复位 Working 指示器。
                   (working-reset! (pi-app-working app))
                   (pi-app-render! app)
                   ;; 3. 任务派发：
@@ -175,8 +174,7 @@
                       (pi-app-render! app)
                       (loop #t)
                     ) ;begin
-                    ;; 默认真实分支：通过 (liii go) 后台 worker 并发执行，主线程立即返回继续响应按键！
-                    ;; 消息携带当前 thinking level 与 provider/model，会话内切换后下一条消息生效
+                    ;; 通过后台 worker 执行，主线程立即返回；消息携带当前模型选择。
                     (begin
                       ;; 清掉上一轮未消费的信号；派发后的 Esc 都属于本轮。
                       (chan-try-recv! (pi-app-abort-chan app) #f)
@@ -193,8 +191,7 @@
     ) ;define
 
     (define (%pi-app-handle-bash-complete! app ev)
-      ;; 后台 bash 执行完成：按 id 回填卡片输出与退出码；
-      ;; 未排除的结果（! 前缀）经 record-sink 注入会话上下文
+      ;; bash 完成后按 id 回填卡片；未排除结果经 record-sink 注入会话。
       (let* ((id (cadr ev))
              (command (caddr ev))
              (text (cadddr ev))
@@ -212,8 +209,7 @@
     ) ;define
 
     (define (%pi-app-handle-branch-changed! app ev)
-      ;; (liii fs-watch) 检测到 .git/HEAD 变化：携带 git-dir 时直接读
-      ;; HEAD 文件解析（避免 CI 子进程并发退出竞态）；否则按 cwd 探测
+      ;; 分支变化优先读取 git-dir 下的 HEAD，否则按 cwd 探测。
       (let* ((git-dir (if (> (length ev) 1) (cadr ev) #f))
              (branch (if (string? git-dir) (git-branch-from-head-file git-dir) (detect-git-branch))
              ) ;branch
@@ -313,9 +309,18 @@
             ((session_name_changed session_name_error) (pi-app-handle-name-event! app ev))
             ((session_stats session_stats_error) (pi-app-handle-session-event! app ev))
             ((session_resumed session_resume_error) (pi-app-handle-resume-event! app ev))
-            ;; worker 惰性创建当前会话文件后回投路径：记录为退出统计依据，
-            ;; 避免新建/--continue 会话回退到目录最新文件
+            ;; 记录当前会话路径，供退出统计使用。
             ((session_file) (%pi-app-session-file-set! app (cadr ev)))
+            ((session_history_rebuild)
+             (unless (pi-app-rebuild-history! app (cadr ev))
+               (pi-app-add-tool-result! app
+                 "compact"
+                 '()
+                 'error
+                 "Failed to rebuild session history after compaction"
+               ) ;pi-app-add-tool-result!
+             ) ;unless
+            ) ;
             ;; 状态条目落盘失败：仅以警告卡片上屏，不影响已生效的界面状态
             ((session_state_error)
              (pi-app-add-tool-result! app "session" '() 'error (cadr ev))
@@ -347,10 +352,9 @@
             ((message_usage)
              (let* ((usage (cadr ev))
                     (footer (%pi-app-footer app))
-                    ;; 事件负载第三项为当前模型的上下文窗口（缺省 #f）
+                    ;; 事件第三项为当前模型上下文窗口，缺省为 #f。
                     (ev-window (if (> (length ev) 2) (caddr ev) #f))
-                    ;; 事件未携带窗口时回退到页脚已知的上下文窗口，
-                    ;; 避免 percent 退化为 #f 而显示成 "0.0%"
+                    ;; 缺少窗口时回退至页脚记录值。
                     (window (if (and (number? ev-window) (> ev-window 0))
                               ev-window
                               (pi-footer-context-window footer)
@@ -359,8 +363,7 @@
                     (tokens (pi-app-tokens app))
                     (latest-rate (pi-calculate-cache-hit-rate usage))
                     (context-tokens (pi-calculate-context-tokens usage))
-                    ;; 全零 usage（错误占位/异常结算）：不消耗上下文，
-                    ;; 沿用页脚当前占比描述，避免闪回 "0.0%"
+                    ;; 全零 usage 沿用当前占比，避免异常闪回 "0.0%"。
                     (context (if (> context-tokens 0)
                                (make-pi-context-usage (pi-context-percent context-tokens window) window #t)
                                #f
@@ -398,10 +401,8 @@
       ) ;case
     ) ;define
 
-    ;; 非阻塞轮询来自后台 Worker 的事件流，驱动卡片实时上屏与队列结算
     (define (pi-app-poll-events! app)
       (let ((ch (pi-app-event-chan app)) (q (pi-app-queue app)) (has-event #f))
-        ;; 结算队列并接续下一条消息；drain 已渲染时复位 has-event，避免双重渲染
         (define (settle!)
           (when (pi-app-drain-queue! app)
             (set! has-event #f)
@@ -413,8 +414,7 @@
             (when ev
               (set! has-event #t)
               (case (car ev)
-                    ;; 任务结算：aborted 时先上屏 Aborted 提示卡片（对齐上游
-                    ;; pi 的 Aborted 状态显示），再解除 busy 锁定
+                    ;; aborted 时先显示提示，再解除 busy 锁定。
                     ((agent_settled)
                      (%pi-app-close-thinking-card! app)
                      (%pi-app-close-assistant-card! app)

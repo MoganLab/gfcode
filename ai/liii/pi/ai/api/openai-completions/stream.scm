@@ -162,9 +162,9 @@
     (define (%make-stream-error status resp err-acc provider model-id)
       (let* ((resp-err (or (%resp-field resp 'reason) (%resp-field resp 'error) ""))
              (err-text (if (string? resp-err) (string-trim resp-err) ""))
-             (acc-body (vector-ref err-acc 0))
              (body (%stream-error-body resp err-acc))
              (limit (pi-usage-limit-error? status body provider))
+             (overflow? (pi-context-overflow? "openai-completions" status body))
              (err-msg
                (cond
                 ((and limit (string? (pi-usage-limit-error-message limit provider)))
@@ -176,13 +176,14 @@
                    (string-append "Request failed: " err-text)
                  ) ;if
                 ) ;
-                ((not (string-null? acc-body)) (%extract-openai-err-msg acc-body status))
+                ((not (string-null? body)) (%extract-openai-err-msg body status))
                 (else (string-append "HTTP " (number->string status) " stream error"))
                ) ;cond
              ) ;err-msg
             ) ;
         (pi-assistant-message '()
           :stop-reason   "error"
+          :error-code    (and overflow? "context_length_exceeded")
           :usage         (openai-map-usage '())
           :error-message err-msg
           :provider      provider

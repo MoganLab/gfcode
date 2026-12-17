@@ -68,4 +68,6 @@
 ;; 5. /exit 带空格（进入参数输入）不再触发命令补全菜单
 (check-false (pi-slash-command-matches "/exit "))
 
+(check-true (pair? (pi-slash-command-matches "/compact")))
+
 (check-report)

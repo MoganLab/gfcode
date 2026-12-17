@@ -13,6 +13,10 @@
     (liii json)
     (liii uuid)
     (liii pi ai time)
+    (liii pi ai abort)
+    (liii pi ai message)
+    (liii pi code config query)
+    (liii pi code core session-projection)
     (liii pi code core session-manager)
     (liii pi code core session-entry)
     (liii pi code core compaction tokens)
@@ -149,6 +153,35 @@
       ) ;count
     ) ;define
 
+    ;; 只总结当前分支、上次裁剪和上下文编辑之后仍然有效的消息。
+    (define (%active-entries config file-path)
+      (let* ((leaf ((pi-cfg-ref config 'extension-leaf (lambda () #f))))
+             (pending ((pi-cfg-ref config 'extension-pending-ids (lambda () '()))))
+            ) ;
+        (let-values (((entries state diag)
+                      (pi-build-session-context-entries (pi-read-session-entries file-path) leaf)
+                     ) ;
+                    ) ;
+          (filter
+            (lambda (e) (not (member (pi-entry-id e) pending)))
+            entries
+          ) ;filter
+        ) ;let-values
+      ) ;let*
+    ) ;define
+
+    (define (%save-summary! config file-path summary kept tokens details)
+      (let ((write-entry (pi-cfg-ref config 'extension-write)))
+        (if write-entry
+          (write-entry (lambda (id parent ts)
+                         (pi-session-compaction-entry id parent ts summary kept tokens details)
+                       ) ;lambda
+          ) ;write-entry
+          (pi-append-compaction-entry! file-path summary kept tokens details)
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define* (pi-compact-session! config
                file-path
                settings
@@ -156,14 +189,28 @@
                (reason "manual")
                (request-fn #f)
              ) ;pi-compact-session!
-      (let* ((entries (pi-read-session-entries file-path))
+      (let* ((entries (%active-entries config file-path))
              (all-msgs (%messages-from entries 0))
              (tokens-before (pi-context-token-estimate-tokens (pi-context-token-estimate all-msgs))
              ) ;tokens-before
-             (keep (pi-compaction-settings-keep-recent-tokens settings))
+             ;; 保留目标大于整个短会话时仍允许手动压缩和服务端超限恢复。
+             (size
+               (fold (lambda (m n) (+ n (pi-estimate-message-tokens m))) 0 all-msgs)
+             ) ;size
+             (keep (max 1
+                     (min (pi-compaction-settings-keep-recent-tokens settings) (quotient size 2))
+                   ) ;max
+             ) ;keep
              (cut (pi-find-cut-point entries keep))
-             (cut-index (cdr (assoc 'first-kept-index cut)))
-             (summarize-msgs (pi-messages-to-summarize entries cut-index))
+             (initial (cdr (assoc 'first-kept-index cut)))
+             (cut-index
+               (if (null? (pi-messages-to-summarize entries initial))
+                 (cdr (assoc 'first-kept-index (pi-find-cut-point entries 1)))
+                 initial
+               ) ;if
+             ) ;cut-index
+             (summarize-msgs (map pi-message->json (%messages-from (take entries cut-index) 0))
+             ) ;summarize-msgs
             ) ;
         (when (null? summarize-msgs)
           (error 'compact-error
@@ -173,7 +220,12 @@
         (let* ((entry (list-ref entries cut-index))
                (first-kept-id (%ref entry "id"))
                (previous-summary (pi-last-compaction-summary entries))
-               (gen (pi-generate-summary config summarize-msgs previous-summary timeout request-fn)
+               (gen (pi-generate-summary config
+                      summarize-msgs
+                      previous-summary
+                      timeout
+                      (or request-fn (pi-cfg-ref config 'request-fn))
+                    ) ;pi-generate-summary
                ) ;gen
                (summary (cdr (assoc 'summary gen)))
                (ops (pi-extract-file-ops summarize-msgs))
@@ -183,9 +235,12 @@
                           (cons "modifiedFiles" (pi-file-lists-modified-files lists))
                         ) ;list
                ) ;details
-               (id (pi-append-compaction-entry! file-path summary first-kept-id
-                     tokens-before details
-                   ) ;pi-append-compaction-entry!
+               (id (begin
+                     (when (pi-aborted?)
+                       (error 'compact-error "Compaction cancelled")
+                     ) ;when
+                     (%save-summary! config file-path summary first-kept-id tokens-before details)
+                   ) ;begin
                ) ;id
               ) ;
           (make-pi-compaction-result id

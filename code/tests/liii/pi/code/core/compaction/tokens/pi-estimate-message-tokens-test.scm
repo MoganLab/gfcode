@@ -45,4 +45,13 @@
   ) ;>
 ) ;check-true
 
+(check-true (> (pi-estimate-message-tokens (pi-user-message "一二三四")) 1))
+(check-true
+  (>
+    (pi-estimate-message-tokens (pi-user-message (list (pi-image-block "YWJj" "image/png")))
+    ) ;pi-estimate-message-tokens
+    0
+  ) ;>
+) ;check-true
+
 (check-report)

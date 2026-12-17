@@ -42,4 +42,17 @@
   (check (pi-should-compact? 90000 100000 s) => #t)
 ) ;let
 
+;; 与 pi agent 一致，reserveTokens 不按上下文窗口比例封顶。
+(let ((s (make-pi-compaction-settings #t 120000 20000)))
+  ;; 128000 - 120000 = 8000，只有严格超过阈值才触发。
+  (check-false (pi-should-compact? 8000 128000 s))
+  (check-true (pi-should-compact? 8001 128000 s))
+) ;let
+
+;; 小窗口应按配置中的 reserveTokens 原值判定。
+(check-false (pi-should-compact? 4096 8192 (make-pi-compaction-settings #t 4096 2000))
+) ;check-false
+(check-true (pi-should-compact? 4097 8192 (make-pi-compaction-settings #t 4096 2000))
+) ;check-true
+
 (check-report)

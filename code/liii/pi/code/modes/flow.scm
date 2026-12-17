@@ -440,18 +440,21 @@
                 (vector-set! state 0 next-msgs)
                 (vector-set! state 1 (length next-msgs))
                 (let* ((compaction (pi-make-compaction-option parsed cfg sfile state timeout emit))
-                       (res-msgs (run-agent-loop-with-timeout run-cfg
-                                   next-msgs
-                                   (%system-prompt-for cfg parsed skills)
-                                   emit
-                                   parsed
-                                   compaction
-                                   emit-initial?
-                                   #f
-                                   (pi-cfg-ref cfg 'request-fn)
-                                 ) ;run-agent-loop-with-timeout
-                       ) ;res-msgs
-                       (aborted? (%turn-aborted? res-msgs))
+                       (agent-msgs (run-agent-loop-with-timeout run-cfg
+                                     next-msgs
+                                     (%system-prompt-for cfg parsed skills)
+                                     emit
+                                     parsed
+                                     compaction
+                                     emit-initial?
+                                     #f
+                                     (pi-cfg-ref cfg 'request-fn)
+                                   ) ;run-agent-loop-with-timeout
+                       ) ;agent-msgs
+                       (aborted? (%turn-aborted? agent-msgs))
+                       ;; 与 pi 一致，在最终 assistant 响应后立即检查阈值。
+                       ;; 工具调用后的续轮已由 agent loop 的请求前 compactor 覆盖。
+                       (res-msgs (if aborted? agent-msgs (pi-maybe-compact compaction agent-msgs)))
                       ) ;
                   (%settle-turn! cfg res-msgs (vector-ref state 1) aborted?)
                   (let ((rest (if (and (not follow?) (pair? remaining)) (cdr remaining) remaining)))

@@ -167,6 +167,9 @@
              (err-text (if (string? resp-err) (string-trim resp-err) ""))
              (body (%stream-error-body resp err-acc))
              (limit (pi-usage-limit-error? status body provider))
+             (overflow? (pi-context-overflow? "openai-responses" status body))
+             (parsed-body (extract-responses-stream-error-message body))
+             (display-body (or parsed-body body))
              (err-msg
                (cond
                 ((and limit (string? (pi-usage-limit-error-message limit provider)))
@@ -178,8 +181,8 @@
                    (string-append "Request failed: " err-text)
                  ) ;if
                 ) ;
-                ((not (string-null? body))
-                 (string-append "HTTP " (number->string status) ": " body)
+                ((not (string-null? display-body))
+                 (string-append "HTTP " (number->string status) ": " display-body)
                 ) ;
                 (else (string-append "HTTP " (number->string status) " stream error"))
                ) ;cond
@@ -187,6 +190,7 @@
             ) ;
         (pi-assistant-message '()
           :stop-reason   "error"
+          :error-code    (and overflow? "context_length_exceeded")
           :usage         (responses-map-usage '())
           :error-message err-msg
           :provider      provider

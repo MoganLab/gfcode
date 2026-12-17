@@ -95,18 +95,19 @@
   ) ;for-each
 ) ;define
 
-(define (write-large-session)
+(define (write-large-session . opt-size)
   (let* ((sdir (get-session-dir AGENT_DIR PROJECT_ROOT))
          (sfile (path->string (path-join sdir "2026-10-19T00-00-00-000Z_compact-e2e.jsonl"))
          ) ;sfile
+         (size (if (pair? opt-size) (car opt-size) 100000))
         ) ;
     (path-mkdir sdir :parents #t :exist-ok #t)
     (save-session-header! sfile "compact-e2e" "2026-10-19T00:00:00.000Z"
       PROJECT_ROOT
     ) ;save-session-header!
     (let ((msgs
-            (list (pi-user-message (make-string 100000 #\a))
-              (pi-assistant-message (list (pi-text-block (make-string 100000 #\b)))
+            (list (pi-user-message (make-string size #\a))
+              (pi-assistant-message (list (pi-text-block (make-string size #\b)))
                 :stop-reason "stop"
               ) ;pi-assistant-message
               (pi-user-message "next question")
@@ -250,10 +251,12 @@
         (process-close p)
       ) ;let*
 
-      ;; 4. 阈值自动压缩：reserveTokens 大于 contextWindow 时必然触发
+      ;; 4. 阈值自动压缩：活跃上下文超过 contextWindow - reserveTokens 时触发
       (path-write-text (path-join (path AGENT_DIR) (path "settings.json"))
-        "{\"defaultProvider\":\"google\",\"defaultModel\":\"gemini-3.8-flash\",\"compaction\":{\"enabled\":true,\"reserveTokens\":2000000,\"keepRecentTokens\":20000}}"
+        "{\"defaultProvider\":\"google\",\"defaultModel\":\"gemini-3.8-flash\",\"compaction\":{\"enabled\":true,\"reserveTokens\":16384,\"keepRecentTokens\":20000}}"
       ) ;path-write-text
+      (path-unlink (path session-file))
+      (set! session-file (write-large-session 2100000))
       (let* ((p (process-spawn (list GF_BIN "pi" "-c" "-p" "auto compact please")
                   :env    test-env
                   :cwd    PROJECT_ROOT

@@ -38,6 +38,7 @@
          ((equal? stop "error")
           (string-append label " failed: " (or (%ref msg "errorMessage") "Unknown error"))
          ) ;
+         ((equal? stop "aborted") (string-append label " cancelled"))
          ((equal? stop "length")
           (string-append label
             " failed: generation hit the token cap and the summary is incomplete"
@@ -90,7 +91,7 @@
           (error 'summarization-error "Summarization attempted to call a tool")
         ) ;when
         (let ((text (extract-assistant-text resp)))
-          (when (string-null? text)
+          (when (string-null? (string-trim-both text))
             (error 'summarization-error "Summarization returned an empty summary")
           ) ;when
           (list (cons 'summary text) (cons 'usage (pi-assistant-message-usage resp)))

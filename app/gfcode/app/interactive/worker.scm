@@ -30,6 +30,8 @@
     (liii pi code config)
     (liii pi code config user-catalog)
     (liii pi code core session-manager)
+    (liii pi code core compaction session)
+    (liii pi code core compaction flow)
     (liii pi code core session-name)
     (liii pi code core session-stats)
     (liii pi code session-state)
@@ -142,6 +144,54 @@
 
     (define (%worker-cfg-with-session-id cfg id)
       (if (string? id) (%cfg-override cfg (list (cons 'session-id id))) cfg)
+    ) ;define
+
+    ;; /compact 仅作用于 worker 当前绑定的会话。压缩成功后通知主线程重建
+    ;; 可见历史，失败时保留磁盘历史并将原因显示为状态卡片。
+    (define (%worker-compact-job parsed cfg sfile-box event-chan abort-chan
+              eff-box req-sel-chan
+            ) ;%worker-compact-job
+      (pi-abort-arm-chan! abort-chan #f)
+      (let ((sfile (vector-ref sfile-box 0)))
+        (define (report! text)
+          (pi-tui-send-event! event-chan (list 'tps_report text))
+        ) ;define
+        (define (settle!)
+          (pi-tui-send-event! event-chan (list 'agent_settled #f))
+        ) ;define
+        (if (not sfile)
+          (begin
+            (report! "No active session to compact")
+            (settle!)
+          ) ;begin
+          (catch #t
+            (lambda ()
+              (let* ((base-cfg (if eff-box (pi-effective-cfg-ref eff-box) cfg))
+                     (prepare (pi-worker-make-prepare-request (or eff-box (pi-make-effective-cfg-box base-cfg))
+                                req-sel-chan
+                                parsed
+                              ) ;pi-worker-make-prepare-request
+                     ) ;prepare
+                     (compact-cfg (pi-cfg-merge base-cfg (list (cons 'prepare-request prepare))))
+                     (compact-cfg (prepare compact-cfg))
+                     (settings (pi-load-compaction-settings (pi-cfg-config-dir compact-cfg)))
+                     (timeout (pi-resolve-timeout parsed compact-cfg))
+                     (result (pi-compact-session! compact-cfg sfile settings timeout "manual"))
+                     (summary (pi-format-compaction-summary result "Compacted"))
+                    ) ;
+                (pi-tui-send-event! event-chan (list 'session_history_rebuild sfile))
+                (pi-tui-send-event! event-chan '(compaction))
+                (report! summary)
+              ) ;let*
+              (settle!)
+            ) ;lambda
+            (lambda (tag . args)
+              (report! (string-append "Compaction failed: " (object->string (cons tag args))))
+              (settle!)
+            ) ;lambda
+          ) ;catch
+        ) ;if
+      ) ;let
     ) ;define
 
     ;; 原始堆栈含局部变量和请求内容，只保留 Scheme 文件名和行号。
@@ -432,6 +482,11 @@
               ) ;pi-tui-send-event!
             ) ;lambda
           ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'compact))
+          (%worker-compact-job parsed cfg sfile-box event-chan abort-chan
+            eff-box req-sel-chan
+          ) ;%worker-compact-job
          ) ;
          ((and (pair? job) (eq? (car job) 'catalog_probe))
           (when (%catalog-ready? (cadr job) (caddr job) (cadddr job))
