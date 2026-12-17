@@ -39,9 +39,16 @@
     (liii pi code core skills)
     (liii pi code all-in-one request)
   ) ;import
-  (export prepare-system-prompt persist-initial-user-msg!
-    run-agent-loop-with-timeout emit-json-event run-session-flow
+  (export prepare-system-prompt
+    persist-initial-user-msg!
+    run-agent-loop-with-timeout
+    emit-json-event
+    run-session-flow
     run-compact-flow
+    ;; 导出仅为单测接缝：run-session-flow 内部总会 bind-extension-runtime
+    ;; （runtime 的 %bind 无条件合并 extension-write / extension-saved?），
+    ;; 无扩展运行时的回退分支在整轮流程里走不到，只能直接调用本函数覆盖。
+    %persist-runtime!
   ) ;export
   (begin
 
@@ -260,18 +267,26 @@
       ) ;for-each
     ) ;define
 
+    ;; 落盘本回合新增消息：扩展运行时提供 extension-write 时走它（维护
+    ;; leaf / 父链）；无扩展运行时（如 %settle-turn! 的只读子流程、手工
+    ;; 构造的 cfg）时两个键缺失，pi-cfg-ref 返回 #f，直接调用会 type-error
+    ;; 并丢掉本回合落盘。故对齐 compaction/flow.scm：先 procedure? 守卫，
+    ;; 缺失时退回 persist-new-messages! 写 extension-file（#f 时不写）。
     (define (%persist-runtime! cfg messages)
-      (let ((saved? (pi-cfg-ref cfg 'extension-saved?))
-            (write (pi-cfg-ref cfg 'extension-write))
+      (let ((saved? (pi-cfg-ref cfg 'extension-saved? #f))
+            (write (pi-cfg-ref cfg 'extension-write #f))
            ) ;
-        (for-each
-          (lambda (msg)
-            (unless (saved? msg)
-              (write (lambda (id parent ts) (pi-session-message-entry id parent ts msg)))
-            ) ;unless
-          ) ;lambda
-          messages
-        ) ;for-each
+        (if (procedure? write)
+          (for-each
+            (lambda (msg)
+              (unless (and (procedure? saved?) (saved? msg))
+                (write (lambda (id parent ts) (pi-session-message-entry id parent ts msg)))
+              ) ;unless
+            ) ;lambda
+            messages
+          ) ;for-each
+          (persist-new-messages! (pi-cfg-ref cfg 'extension-file #f) '() messages 0)
+        ) ;if
       ) ;let
     ) ;define
 

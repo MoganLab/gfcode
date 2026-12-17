@@ -104,4 +104,51 @@
   ) ;check
 ) ;let
 
+;; 3. 无扩展运行时（cfg 缺 extension-write / extension-saved?）：
+;; 落盘不得因直接调用 #f 而 type-error，本回合消息仍须写入会话文件。
+;; 用超时 -1 立即结算，避开真实请求。
+
+(define SFILE-NOEXT
+  (path->string (path-join (path-temp-dir) "pi-run-session-flow-noext.jsonl"))
+) ;define
+
+(when (file-exists? SFILE-NOEXT)
+  (path-unlink (path SFILE-NOEXT))
+) ;when
+
+(save-session-header! SFILE-NOEXT "session-flow-noext"
+  "2026-01-01T00:00:00.000Z" "/tmp"
+) ;save-session-header!
+
+(let* ((finished #f)
+       (on-finish (lambda (msgs) (set! finished msgs)))
+       (parsed (list (cons 'session-timeout -1)))
+      ) ;
+  (check-true (catch #t
+                (lambda () (run-session-flow parsed CFG "no-ext" #f on-finish SFILE-NOEXT) #t)
+                (lambda args #f)
+              ) ;catch
+  ) ;check-true
+  (check-true (pair? finished))
+  ;; 会话头 + 用户消息 + 错误消息：无扩展运行时也完成落盘
+  (let ((entries (pi-read-session-entries SFILE-NOEXT)))
+    (check (length entries) => 3)
+    (check (cdr (assoc "type" (cadr entries))) => "message")
+    (check
+      (cdr
+        (assoc "role" (cdr (assoc "message" (cadr entries))))
+      ) ;cdr
+      =>
+      "user"
+    ) ;check
+    (check
+      (cdr
+        (assoc "role" (cdr (assoc "message" (caddr entries))))
+      ) ;cdr
+      =>
+      "assistant"
+    ) ;check
+  ) ;let
+) ;let*
+
 (check-report)

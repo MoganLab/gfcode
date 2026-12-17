@@ -83,7 +83,8 @@
         ;; pid 预知：先无重定向 spawn 取 pid，分配日志后 terminate+close，
         ;; 再以日志重定向重新派生（短暂双启动窗口是 PR-1 的已知限制，
         ;; 待 process-spawn 支持预知 pid 后消除）。落盘不可用时降级 discard；
-        ;; 登记写 session 目录的 jobs.json，供会话退出清理与手动入口使用。
+        ;; 登记写 session 目录的 jobs.json，供会话退出清理与手动入口使用；
+        ;; 登记不依赖日志是否落盘成功（log 为 #f 时 log 列记 JSON false）。
         ;; 两次派生均 :detached #t：进程生命周期与宿主脱钩（GC 析构只释放
         ;; 句柄不连坐；Windows 不建 Job 并以 CREATE_BREAKAWAY_FROM_JOB 逃出
         ;; 外层 Job），跨多次 bash 工具调用存活；回收通道是会话退出时按
@@ -112,14 +113,15 @@
                 ) ;proc
                ) ;
             (set! *bg-processes* (cons proc *bg-processes*))
-            (when log
-              ;; 可读命令名：原始 stem 经 sh-stem->bash 逆向为 bash 文本
-              ;; （组合子不暴露 gf sh + write 序列化，rm 不暴露 worker 命令）；
-              ;; 逆向失败时降级为实际 argv 空格连接。
-              (let ((cmd-text (guard (e (#t (string-join full-cmd " "))) (sh-stem->bash cmd))))
-                (bg-register-job! (process-pid proc) full-cmd log cmd-text)
-              ) ;let
-            ) ;when
+            ;; 登记与日志落盘解耦：日志不可用（log 为 #f）时仍须登记，
+            ;; 否则进程照常 detached 派生却无人跟踪，会话退出清理与手动
+            ;; 入口都找不到它 —— 正是登记表要防止的孤儿场景。
+            ;; 可读命令名：原始 stem 经 sh-stem->bash 逆向为 bash 文本
+            ;; （组合子不暴露 gf sh + write 序列化，rm 不暴露 worker 命令）；
+            ;; 逆向失败时降级为实际 argv 空格连接。
+            (let ((cmd-text (guard (e (#t (string-join full-cmd " "))) (sh-stem->bash cmd))))
+              (bg-register-job! (process-pid proc) full-cmd log cmd-text)
+            ) ;let
             (display (string-append "[bg] pid="
                        (number->string (process-pid proc))
                        (if log (string-append " log=" log) "")

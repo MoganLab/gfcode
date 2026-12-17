@@ -13,8 +13,9 @@
 ;; 后台子进程 pid。
 ;; argv : list?
 ;; 完整命令参数表（string 列表），登记为 JSON 数组。
-;; log : string?
-;; 日志文件路径。
+;; log : string? 或 #f
+;; 日志文件路径；日志落盘不可用时传 #f，登记为 JSON false（登记与日志
+;; 落盘解耦：无日志仍须登记，否则后台进程无人跟踪）。
 ;; cmd : string?，可选
 ;; 可读命令名（bash 文本），供退出清理展示；缺省时用 argv 空格连接。
 ;;
@@ -72,6 +73,16 @@
   (check (vector-length jobs) => 2)
   (check (json-ref jobs 1 0) => 5152)
   (check (json-ref jobs 1 4) => "true")
+) ;let
+
+;; log 为 #f（日志落盘不可用）：仍登记成功，log 列记 JSON false，
+;; pid / argv / cmd 不受影响（退出清理靠 pid，不靠日志）。
+(check (bg-register-job! 5153 (list "sleep" "30") #f "sleep 30") => #t)
+(let ((jobs (string->json (path-read-text (bg-jobs-file)))))
+  (check (vector-length jobs) => 3)
+  (check (json-ref jobs 2 0) => 5153)
+  (check (json-ref jobs 2 3) => #f)
+  (check (json-ref jobs 2 4) => "sleep 30")
 ) ;let
 
 ;; 登记表不可用（无 session 注入且 root 不可用）：静默返回 #f
