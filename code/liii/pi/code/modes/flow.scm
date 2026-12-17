@@ -39,9 +39,16 @@
     (liii pi code core skills)
     (liii pi code all-in-one request)
   ) ;import
-  (export prepare-system-prompt persist-initial-user-msg!
-    run-agent-loop-with-timeout emit-json-event run-session-flow
+  (export prepare-system-prompt
+    persist-initial-user-msg!
+    run-agent-loop-with-timeout
+    emit-json-event
+    run-session-flow
     run-compact-flow
+    ;; 导出仅为单测接缝：run-session-flow 内部总会 bind-extension-runtime
+    ;; （runtime 的 %bind 无条件合并 extension-write / extension-saved?），
+    ;; 无扩展运行时的回退分支在整轮流程里走不到，只能直接调用本函数覆盖。
+    %persist-runtime!
   ) ;export
   (begin
 
