@@ -65,6 +65,7 @@ tmux has-session -t "$SESSION" 2>/dev/null && \
 
 - 首条消息追加到 `--` 之后（上例末尾的 `hello`）作为启动参数，**最可靠**：绕过 TUI 输入框，不存在 Enter 被吞。需要发首条消息时优先用启动参数；只有向**已运行**会话追加消息才用第 3 节的两次 send-keys。
 - 显式指定要运行的程序，不要假设新窗格默认运行 `gf pi`。
+- **不要给 tmux 子进程传 `--model`**：模型由外层 `gf pi -p --model ...`（代理/父进程）统一指定，子 `gf pi` 应是普通启动（仅 `--session-dir` + 可选首条消息）。子进程再加 `--model` 会覆盖或冲突外层设定。
 - `&` 仍不能保证服务端永久存活（harness/Job 偶发清理），务必配合隔离 `--session-dir` 以便 `--continue` 恢复。
 
 ### `Start-Process` 作为备选
