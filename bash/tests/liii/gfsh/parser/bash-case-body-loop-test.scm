@@ -26,7 +26,9 @@
 (check-catch 'value-error (bash->sh-stem "case x in a) fi"))
 (check-catch 'value-error (bash->sh-stem "case x in a) do"))
 (check-catch 'value-error (bash->sh-stem "case x in a) else"))
-(check-catch 'value-error (bash->sh-stem "case x in a) elif y in b) echo c;; esac"))
+(check-catch 'value-error
+  (bash->sh-stem "case x in a) elif y in b) echo c;; esac")
+) ;check-catch
 (check-catch 'value-error (bash->sh-stem "case x in a) done"))
 
 ;; 正常 case 仍可解析（回归保护）
