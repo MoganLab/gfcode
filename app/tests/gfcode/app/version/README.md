@@ -9,10 +9,11 @@
 ## 运行测试
 
 ```bash
-gf test app/tests/liii/pi/app/version/
+gf test app/tests/gfcode/app/version/
 ```
 
 ## 测试文件索引
 
 - `pi-version-test.scm` — `pi-version`：版本号取自被加载代码根
 - `pi-version-from-root-test.scm` — `pi-version-from-root`：源码仓库根、安装布局根与各类缺损输入的兜底分支
+- `pi-code-root-test.scm` — `pi-code-root`：代码根向上查找 gfproject.json，与版本号解析同源

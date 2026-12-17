@@ -19,12 +19,8 @@
   ) ;import
   (begin
 
-    ;; 库体顶层缓存本源码文件的绝对路径（运行期调用 library-file 会返回
-    ;; 调用方文件，必须在此捕获）。用于判定正式安装 / 开发者模式。
     (define %self-source-file (library-file))
 
-    ;; 正式安装布局：库位于 ~/.gf/site-lisp 之下；其余（如直接在本仓库
-    ;; ~/git/gfcode2 运行）视为开发者模式。
     (define (%dev-mode?)
       (and %self-source-file
         (catch #t
@@ -39,7 +35,6 @@
       ) ;and
     ) ;define
 
-    ;; 把绝对路径中的 home 前缀缩写成 ~，分隔符统一为 /。
     (define (%abbreviate-home dir)
       (let* ((posix (path-as-posix (path dir)))
              (home
@@ -61,21 +56,6 @@
       ) ;let*
     ) ;define
 
-    ;; 源码仓库根：.../<repo>/app/liii/pi/app/interactive/header.scm 上溯 5 级。
-    (define (%source-repo-root)
-      (and %self-source-file
-        (catch #t
-          (lambda ()
-            (let loop
-              ((p (path-parent (path %self-source-file))) (n 0))
-              (if (= n 5) (path->string p) (loop (path-parent p) (+ n 1)))
-            ) ;let
-          ) ;lambda
-          (lambda args #f)
-        ) ;catch
-      ) ;and
-    ) ;define
-
     (define (pi-header? obj)
       (and (component? obj)
         (let ((d (component-data obj)))
@@ -84,23 +64,18 @@
       ) ;and
     ) ;define
 
-    ;; 页眉配色（24-bit RGB）
     (define %c-brand '(138 190 183))
     (define %c-dim '(126 136 142))
     (define %c-mid '(157 165 169))
 
-    ;; 上色：parts 逐段拼接
     (define (%fg c . parts)
       (show #f (apply as-true-color (cons c parts)))
     ) ;define
 
-    ;; 品牌色加粗
     (define (%fg-bold c . parts)
       (show #f (as-bold (apply as-true-color (cons c parts))))
     ) ;define
 
-    ;; 页眉内容只随 version 与开发者标记变化，与宽度无关，故一次构造后复用。
-    ;; dev-suffix 为 #f（正式安装）或形如 " (~/git/gfcode2)" 的标记。
     (define (%header-lines version dev-suffix)
       (let* ((dot (%fg %c-mid " · "))
              (line1 (string-append " "
@@ -135,10 +110,9 @@
       ) ;let*
     ) ;define
 
-    ;; 开发者模式标记：显示源码仓库根（home 前缀缩写成 ~）；正式安装不显示。
     (define (%dev-suffix)
       (if (%dev-mode?)
-        (let ((root (%source-repo-root)))
+        (let ((root (pi-code-root)))
           (and root (%fg %c-dim " (" (%abbreviate-home root) ")"))
         ) ;let
         #f
