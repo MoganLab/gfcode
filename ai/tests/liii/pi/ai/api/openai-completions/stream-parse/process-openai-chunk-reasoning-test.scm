@@ -39,26 +39,32 @@
     (when (and (string? content) (not (string-null? content)))
       (set! delta-args (cons (cons "content" content) delta-args))
     ) ;when
-    (list (cons "choices"
-            (vector (list (cons "index" 0) (cons "delta" (reverse delta-args))))
-          ) ;cons
+    (list
+      (cons "choices"
+        (vector (list (cons "index" 0) (cons "delta" (reverse delta-args))))
+      ) ;cons
     ) ;list
   ) ;let
 ) ;define
 
-(define (types events) (map (lambda (ev) (cdr (assoc 'type ev))) events))
+(define (types events)
+  (map (lambda (ev) (cdr (assoc 'type ev))) events)
+) ;define
 
 ;; 同一 chunk 内 reasoning + 非空 content：reasoning 先处理、content 后处理，
 ;; 且只派发一次 thinking_start；正文开始不关闭思考块。
 (let* ((stream-state (make-openai-stream-state))
        (events '())
-       (emit (lambda (ev) (set! events (append events (list ev)))))
+       (emit
+         (lambda (ev) (set! events (append events (list ev))))
+       ) ;emit
       ) ;
   (process-openai-chunk (chunk "Sum" #f) stream-state emit)
   (process-openai-chunk (chunk "marize it." "正文") stream-state emit)
   (check (types events)
     =>
-    '("thinking_start" "thinking_delta" "thinking_delta" "text_start" "text_delta")
+    '("thinking_start" "thinking_delta" "thinking_delta" "text_start"
+      "text_delta")
   ) ;check
   ;; 两块：thinking 在前、text 在后；thinking 块文本完整拼接
   (check (length (openai-stream-state-blocks stream-state)) => 2)
@@ -66,14 +72,19 @@
     =>
     "Summarize it."
   ) ;check
-  (check (pi-text-block-text (cadr (openai-stream-state-blocks stream-state))) => "正文")
+  (check (pi-text-block-text (cadr (openai-stream-state-blocks stream-state)))
+    =>
+    "正文"
+  ) ;check
 ) ;let*
 
 ;; 跨 chunk 交错：reasoning → 正文 → 再 reasoning，全程复用同一个 thinking 块
 ;; （对齐上游：content 开始不关闭 thinking，thinking_end 仅由 finish 发出）
 (let* ((stream-state (make-openai-stream-state))
        (events '())
-       (emit (lambda (ev) (set! events (append events (list ev)))))
+       (emit
+         (lambda (ev) (set! events (append events (list ev))))
+       ) ;emit
       ) ;
   (process-openai-chunk (chunk "前半" #f) stream-state emit)
   (process-openai-chunk (chunk #f "正文") stream-state emit)
@@ -91,7 +102,9 @@
 ;; finish-openai-stream 仅在流末派发一次 thinking_end，关闭唯一 thinking 块
 (let* ((stream-state (make-openai-stream-state))
        (events '())
-       (emit (lambda (ev) (set! events (append events (list ev)))))
+       (emit
+         (lambda (ev) (set! events (append events (list ev))))
+       ) ;emit
       ) ;
   (process-openai-chunk (chunk "第一段" #f) stream-state emit)
   (process-openai-chunk (chunk #f "正文") stream-state emit)
@@ -107,7 +120,9 @@
 ;; 纯思考无正文：finish 仍派发 thinking_end 结束思考块
 (let* ((stream-state (make-openai-stream-state))
        (events '())
-       (emit (lambda (ev) (set! events (append events (list ev)))))
+       (emit
+         (lambda (ev) (set! events (append events (list ev))))
+       ) ;emit
       ) ;
   (process-openai-chunk (chunk "纯思考" #f) stream-state emit)
   (set! events '())
@@ -118,7 +133,9 @@
 ;; 无思考块时 finish 不派发 thinking_end
 (let* ((stream-state (make-openai-stream-state))
        (events '())
-       (emit (lambda (ev) (set! events (append events (list ev)))))
+       (emit
+         (lambda (ev) (set! events (append events (list ev))))
+       ) ;emit
       ) ;
   (process-openai-chunk (chunk #f "正文") stream-state emit)
   (set! events '())
