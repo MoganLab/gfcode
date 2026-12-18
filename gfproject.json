@@ -81,6 +81,14 @@
         "gfsh"
       ],
       "mode": "r7rs"
+    },
+    "plan": {
+      "root": "plan/",
+      "depends-on": [
+        "app",
+        "code"
+      ],
+      "mode": "r7rs"
     }
   },
   "tools": {

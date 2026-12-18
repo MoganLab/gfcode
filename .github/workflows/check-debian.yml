@@ -20,6 +20,7 @@ on:
       - 'tests/**'
       - 'app/**'
       - 'web-search/**'
+      - 'plan/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -39,6 +40,7 @@ on:
       - 'tests/**'
       - 'app/**'
       - 'web-search/**'
+      - 'plan/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -91,6 +93,7 @@ jobs:
           gf fmt --check review
           gf fmt --check app
           gf fmt --check web-search
+          gf fmt --check plan
           gf fmt --check tests
           gf fmt --check bash
           gf fmt --check gfsh

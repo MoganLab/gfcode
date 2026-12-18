@@ -17,6 +17,7 @@ on:
       - 'review/**'
       - 'tests/**'
       - 'web-search/**'
+      - 'plan/**'
       - 'gfproject.json'
       - '.github/workflows/test-plugins-debian.yml'
   pull_request:
@@ -30,6 +31,7 @@ on:
       - 'review/**'
       - 'tests/**'
       - 'web-search/**'
+      - 'plan/**'
       - 'gfproject.json'
       - '.github/workflows/test-plugins-debian.yml'
 
@@ -79,3 +81,6 @@ jobs:
 
       - name: Test guard plugin
         run: gf test guard/tests/gfcode
+
+      - name: Test plan plugin
+        run: gf test plan/tests/gfcode
