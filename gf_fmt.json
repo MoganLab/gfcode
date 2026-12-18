@@ -15,7 +15,8 @@
       "tests/",
       "bash/",
       "gfsh/",
-      "tools/"
+      "tools/",
+      "plan/"
     ],
     "exclude": [
       {"path": "code/tests/fixtures/gfcode/syntax-error.scm", "reason": "故意构造的语法错误 fixture（括号不闭合），用于测试错误恢复，不可格式化"}
