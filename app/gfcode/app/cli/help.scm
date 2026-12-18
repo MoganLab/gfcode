@@ -115,6 +115,7 @@
         "      --no-skills                Disable skill loading entirely\n"
         "      --no-guard                 Disable the guard plugin and all guard rules\n"
         "      --bash                     Force bash (not gfsh) to execute bash tool calls\n"
+        "      --version                  Show version and exit\n"
         "  -h, --help                     Show this help message\n"
         "\n"
         "Retry:\n"
