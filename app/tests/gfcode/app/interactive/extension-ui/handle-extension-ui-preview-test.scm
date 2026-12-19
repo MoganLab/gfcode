@@ -29,6 +29,7 @@
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
   (gfcode app interactive render)
+  (liii pi code utils shell)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -199,6 +200,69 @@
     ;; 帧不超出终端高度（dock 不会撑爆被裁掉页脚）
     (check-true (<= (length frame) 30))
   ) ;let-values
+  (component-handle-input (pi-app-active-selector app) 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; Markdown 高亮：预览正文经 markdown 解析后上色（标题/代码/列表/表格）
+(let* ((vt (make-virtual-terminal :width 80 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (md (string-join (list "# Title"
+                          "Some **bold** text with `(liii tui)` inline code."
+                          "- item one" "- item two" "" "| a | b |" "|---|---|"
+                          "| 1 | 2 |"
+                        ) ;list
+             "\n"
+           ) ;string-join
+       ) ;md
+       (lines (string-split md "\n"))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (let ((rendered (component-render (pi-app-active-selector app) 80)))
+    ;; 标题行带 Heading1 上色（%fg-warning + 加粗+下划线）
+    (check-true
+      (any (lambda (l)
+             (and (string-contains? l %fg-warning) (string-contains? l "# Title"))
+           ) ;lambda
+        rendered
+      ) ;any
+    ) ;check-true
+    ;; 行内代码带上色（%fg-accent）
+    (check-true (any (lambda (l) (string-contains? l %fg-accent)) rendered))
+    ;; 去 ANSI 后标题/列表/表格纯文本均在
+    (let ((plain (string-join (map strip-ansi rendered) "\n")))
+      (check-true (string-contains? plain "# Title"))
+      (check-true (string-contains? plain "- item one"))
+      ;; 表格表头行在首窗口内可见，含分隔符与单元格
+      (check-true
+        (any (lambda (l) (and (string-contains? l "|") (string-contains? l "a")))
+          (map strip-ansi rendered)
+        ) ;any
+      ) ;check-true
+    ) ;let
+  ) ;let
+  (component-handle-input (pi-app-active-selector app) 'enter)
+  (check (pi-app-active-selector app) => #f)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 超过 %markdown-max-bytes（16KB）的主体回退为纯文本，不注入 markdown 上色
+(let* ((vt (make-virtual-terminal :width 80 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (big (string-append "# Big\n" (make-string 17000 #\a)))
+       (lines (string-split big "\n"))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (let ((rendered (component-render (pi-app-active-selector app) 80)))
+    ;; 解析器对超长主体返回 #f，回退到 wrap-text，不出现标题上色
+    (check-false (any (lambda (l) (string-contains? l %fg-warning)) rendered))
+    ;; 纯文本内容仍可读
+    (let ((plain (string-join (map strip-ansi rendered) "\n")))
+      (check-true (string-contains? plain "# Big"))
+    ) ;let
+  ) ;let
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
