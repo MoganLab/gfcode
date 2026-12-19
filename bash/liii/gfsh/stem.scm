@@ -127,7 +127,7 @@
                        (next (and (pair? rest) (string? (car rest)) (car rest)))
                        (part (cond ((string? item) (escape-concat-literal item))
                                    ((pair? item) (format-arg-node item prev next))
-                                   (else (error "unknown concat item" item))
+                                   (else (error 'value-error "gfsh: 未知拼接片段" item))
                              ) ;cond
                        ) ;part
                       ) ;
@@ -153,7 +153,7 @@
           ) ;let
          ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
-         (else (error "unknown arg node" node))
+         (else (error 'value-error "gfsh: 未知参数节点" node))
         ) ;case
       ) ;let
     ) ;define
@@ -161,7 +161,7 @@
     (define (format-concat-item item)
       (cond ((string? item) (escape-concat-literal item))
             ((pair? item) (format-arg-node item))
-            (else (error "unknown concat item" item))
+            (else (error 'value-error "gfsh: 未知拼接片段" item))
       ) ;cond
     ) ;define
 
@@ -343,7 +343,7 @@
 
     (define (sh-stem->bash node)
       (unless (pair? node)
-        (error "invalid stem node" node)
+        (error 'value-error "gfsh: 无效 stem 节点" node)
       ) ;unless
       (let ((op (car node)) (args (cdr node)))
         (case op
