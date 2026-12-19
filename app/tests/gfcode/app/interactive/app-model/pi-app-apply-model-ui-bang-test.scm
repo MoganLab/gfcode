@@ -23,6 +23,7 @@
   (liii pi ai models remote qwen-token-plan-cn)
   (liii pi ai models list)
   (gfcode app interactive footer-model)
+  (gfcode app interactive footer)
   (gfcode app interactive app)
   (gfcode app interactive app-model)
 ) ;import
@@ -85,5 +86,42 @@
   ) ;check
   (check (select-model "minimax-cn" minimax) => "MiniMax-M4 • medium")
 ) ;let
+
+;; 3. 切换模型时同步页脚上下文窗口：从 262144 切到 1048576 后容量随之更新
+(let* ((app (make-pi-app
+              :terminal       (make-virtual-terminal :width 80 :height 24)
+              :context-window 262144
+            ) ;make-pi-app
+       ) ;app
+       (small '((provider . "kimi-coding")
+                (id . "k3")
+                (reasoning . #f)
+                (contextWindow . 262144))
+       ) ;small
+       (big '((provider . "google")
+              (id . "gemini-2.5-pro")
+              (reasoning . #t)
+              (contextWindow . 1048576))
+       ) ;big
+      ) ;
+  (pi-app-apply-model-ui! app small)
+  (check (pi-footer-context-window (pi-app-footer app)) => 262144)
+  (pi-app-apply-model-ui! app big)
+  (check (pi-footer-context-window (pi-app-footer app)) => 1048576)
+) ;let*
+
+;; 4. 模型缺少 contextWindow 时沿用页脚最近一次已知容量，不退化为 0
+(let* ((app (make-pi-app
+              :terminal       (make-virtual-terminal :width 80 :height 24)
+              :context-window 1048576
+            ) ;make-pi-app
+       ) ;app
+       (no-cw '((provider . "anthropic")
+                (id . "claude-3-5-sonnet")
+                (reasoning . #t)))
+      ) ;
+  (pi-app-apply-model-ui! app no-cw)
+  (check (pi-footer-context-window (pi-app-footer app)) => 1048576)
+) ;let*
 
 (check-report)

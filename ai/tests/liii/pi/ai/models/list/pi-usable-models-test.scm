@@ -14,7 +14,7 @@
 ;; 返回值
 ;; ----
 ;; list
-;; 条目为 (provider id name reasoning thinking-levels) alist，
+;; 条目为 (provider id name reasoning contextWindow thinking-levels) alist，
 ;; 按 provider、id 字典序排序。
 
 (import (scheme base)
@@ -37,11 +37,19 @@
      ("models"
       (("id" . "gemini-2.5-flash")
        ("name" . "Gemini 2.5 Flash")
-       ("reasoning" . #t))
-      (("id" . "gemini-2.5-pro") ("name" . "Gemini 2.5 Pro") ("reasoning" . #t))))
+       ("reasoning" . #t)
+       ("contextWindow" . 1048576))
+      (("id" . "gemini-2.5-pro")
+       ("name" . "Gemini 2.5 Pro")
+       ("reasoning" . #t)
+       ("contextWindow" . 1048576))))
     ("kimi-coding"
      ("name" . "Kimi Coding")
-     ("models" (("id" . "k3") ("name" . "Kimi K3") ("reasoning" . #f)))))
+     ("models"
+      (("id" . "k3")
+       ("name" . "Kimi K3")
+       ("reasoning" . #f)
+       ("contextWindow" . 262144)))))
 ) ;define
 
 (let* ((models (pi-usable-models fixture-store))
@@ -84,11 +92,12 @@
     '("google/gemini-2.5-flash" "google/gemini-2.5-pro")
   ) ;check
 
-  ;; 4. 条目字段完整：provider/id/name/reasoning/thinking-levels 齐备
+  ;; 4. 条目字段完整：provider/id/name/reasoning/contextWindow/thinking-levels 齐备
   (check-true (pair? gemini-pro))
   (check (cdr (assoc 'provider gemini-pro)) => "google")
   (check (cdr (assoc 'name gemini-pro)) => "Gemini 2.5 Pro")
   (check (cdr (assoc 'reasoning gemini-pro)) => #t)
+  (check (cdr (assoc 'contextWindow gemini-pro)) => 1048576)
   (check (cdr (assoc 'thinking-levels gemini-pro))
     =>
     (pi-model-thinking-levels gemini-pro)
@@ -97,6 +106,9 @@
   ;; 5. 排序：provider 字典序，同 provider 内 id 字典序
   (check (length keys) => (length (delete-duplicates keys)))
   (check keys => (list-sort string<? keys))
+
+  ;; 6. contextWindow 随条目返回：kimi-coding/k3 为 262144
+  (check (cdr (assoc 'contextWindow kimi-entry)) => 262144)
 ) ;let*
 
 (check-report)
