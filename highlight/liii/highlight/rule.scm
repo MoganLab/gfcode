@@ -131,6 +131,28 @@
       ) ;cond
     ) ;define
 
+    (define (%match-ordered-list text offset len)
+      (let loop
+        ((i offset))
+        (cond ((>= (+ i 1) len) (%no-match offset))
+              ((and (< (- i offset) 9) (char<=? #\0 (string-ref text i) #\9)) (loop (+ i 1)))
+              ((and (> i offset)
+                 (memv (string-ref text i) '(#\. #\)))
+                 (memv (string-ref text (+ i 1)) '(#\space #\tab))
+               ) ;and
+               (let* ((start (+ i 2))
+                      (pending (%match-string-detect "☐ " text start len))
+                      (done (%match-string-detect "✓ " text start len))
+                     ) ;
+                 (%matched (max start (match-result-new-offset pending) (match-result-new-offset done))
+                 ) ;%matched
+               ) ;let*
+              ) ;
+              (else (%no-match offset))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     ;; 对单条规则进行匹配，返回 match-result
     (define (match-rule r text offset text-len first-non-space)
       ;; 约束1: 指定列
@@ -163,6 +185,7 @@
                 ((hex) (%match-hex text offset text-len))
                 ((json-escape-char) (%match-json-escape-char text offset text-len))
                 ((json-escape-error) (%match-json-escape-error text offset text-len))
+                ((ordered-list) (%match-ordered-list text offset text-len))
                 ((detect-spaces) (%match-detect-spaces text offset text-len))
                 ((detect-identifier)
                  (%match-detect-identifier (rule-data r) text offset text-len)

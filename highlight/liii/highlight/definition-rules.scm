@@ -175,6 +175,9 @@
           ) ;cond
         ) ;let
        ) ;
+       ((string=? type-str "OrderedList")
+        (make-rule 'ordered-list attr ctx #f look-ahead first-non-space col)
+       ) ;
        ((string=? type-str "DetectSpaces")
         (make-rule 'detect-spaces attr ctx #t look-ahead first-non-space col)
        ) ;

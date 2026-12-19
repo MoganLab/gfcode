@@ -84,6 +84,15 @@
   =>
   '(("Plain" "Strong" "Link" "Muted" "Strong" "Plain"))
 ) ;check
+(check (roles "1. **切换到 `main` 分支**\n  12) ✓ __运行 ``gf test`` 验收__"
+       ) ;roles
+  =>
+  '(("List" "Strong" "Code" "Strong") ("Plain" "List" "Strong" "Code" "Strong"))
+) ;check
+(check (roles "3.14\n版本 1. 更新\n1234567890. 超长编号")
+  =>
+  '(("Plain") ("Plain") ("Plain"))
+) ;check
 (check (roles "```python\nreturn 42\n```")
   =>
   '(("Muted") ("Keyword" "Plain" "Number") ("Muted"))

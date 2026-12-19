@@ -315,8 +315,14 @@
        (answers (vector-ref (%pi-app-extension-ui app) 0))
        (md (string-join (list "# Title"
                           "Some **bold** text with `(liii tui)` inline code."
-                          "- item one" "- item two" "" "| a | b |" "|---|---|"
-                          "| 1 | 2 |"
+                          "1. ☐ **切换到 `main` 分支，拉取最新代码**"
+                          "2. ☐ **基于最新 `main` 创建修复分支**"
+                          "3. ☐ **补充真实计划内容的失败回归测试**"
+                          "4. ☐ **修复 Markdown 有序列表及计划状态符号高亮**"
+                          "5. ☐ **修复加粗文字及嵌套行内代码高亮**"
+                          "6. ☐ **验证 Preview 和 Assistant 渲染兼容性**"
+                          "7. ☐ **运行针对性测试并验收**"
+                          "- item one" "| a | b |" "|---|---|" "| 1 | 2 |"
                         ) ;list
              "\n"
            ) ;string-join
@@ -324,6 +330,7 @@
        (lines (string-split md "\n"))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
+  (component-handle-input (pi-app-active-selector app) 'tab)
   (let ((rendered (component-render (pi-app-active-selector app) 80)))
     ;; 标题行带 Heading1 上色（%fg-warning + 加粗+下划线）
     (check-true
@@ -335,6 +342,28 @@
     ) ;check-true
     ;; 行内代码带上色（%fg-accent）
     (check-true (any (lambda (l) (string-contains? l %fg-accent)) rendered))
+    ;; 有序列表和状态符号带列表高亮。
+    (check-true
+      (any (lambda (l) (string-contains? l (string-append %fg-accent "1. ☐")))
+        rendered
+      ) ;any
+    ) ;check-true
+    ;; 加粗文字和嵌套行内代码分别保留样式。
+    (check-true
+      (any
+        (lambda (l)
+          (and (string-contains? l %fg-warning)
+            (string-contains? (strip-ansi l) "修复 Markdown")
+          ) ;and
+        ) ;lambda
+        rendered
+      ) ;any
+    ) ;check-true
+    (check-true
+      (any (lambda (l) (string-contains? l (string-append %fg-accent "`main`")))
+        rendered
+      ) ;any
+    ) ;check-true
     ;; 去 ANSI 后标题/列表/表格纯文本均在
     (let ((plain (string-join (map strip-ansi rendered) "\n")))
       (check-true (string-contains? plain "# Title"))
