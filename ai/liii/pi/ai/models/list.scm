@@ -330,6 +330,9 @@
         (cons 'name (%dict-ref m "name" ""))
         ;; JSON 布尔为符号 true/false，必须归一化，否则 reasoning: false 被当真值
         (cons 'reasoning (pi-model-supports-reasoning? m))
+        ;; 上下文窗口（Token 数）：/model 切换后同步页脚左下角上下文占比的容量分母；
+        ;; 缺失时为 #f，由上游内置目录补齐或沿用页脚最近一次已知容量
+        (cons 'contextWindow (%dict-ref m "contextWindow" #f))
         ;; 可用思考级别（对齐上游 getSupportedThinkingLevels）：
         ;; /model 切换后按新模型的可用级别收敛当前思考等级
         (cons 'thinking-levels (pi-model-thinking-levels m))

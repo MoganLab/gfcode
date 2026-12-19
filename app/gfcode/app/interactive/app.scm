@@ -15,7 +15,7 @@
     pi-app-active-selector pi-app-slash-command-menu pi-app-handle-input!
     pi-app-default-thinking-level pi-app-tools-expanded?
     pi-app-toggle-tool-output! pi-app-bash-jobs-chan pi-app-run-bash!
-    pi-app-provider pi-app-model pi-app-models %pi-app-job-payload
+    pi-app-provider pi-app-model pi-app-models %pi-app-job-payload pi-app-footer
     pi-app-available-thinking-levels pi-app-resume-command?
     pi-app-submit-resume! pi-app-handle-resume-event! pi-app-scroll-view
     pi-app-scroll-up! pi-app-scroll-down! pi-app-scroll-top!
@@ -74,6 +74,11 @@
     ;; bash 编排（! 执行、!! 排除、结果注入上下文、Ctrl+O 展开/折叠）已拆至
     ;; (gfcode app interactive app-bash)，此处经 import 再导出保持对外接口不变
     ;; 消息卡片、队列调度与后台事件处理位于 app-events，同样经 import 再导出
+
+    ;; 页脚组件访问器（供测试断言上下文窗口等页脚状态）
+    (define (pi-app-footer app)
+      (%pi-app-footer app)
+    ) ;define
 
     ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
