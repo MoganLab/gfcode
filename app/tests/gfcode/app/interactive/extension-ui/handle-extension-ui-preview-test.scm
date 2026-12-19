@@ -12,6 +12,8 @@
 ;; 返回值
 ;; ----
 ;; #t；Enter 返回 #t，Esc/ctrl-c 返回 #f，并关闭选择器。
+;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
+;; 补丁按保留行数覆盖临时占位行，滚动保留原文空行；解析失败时以纯文本显示。
 ;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
 ;; j/k 与 ↑↓ 等价（j 下移、k 上移）；可视高度按终端行数自适应：默认半屏，
 ;; 按 Tab 切换半屏/全屏两档，PgUp/PgDn 翻页幅度跟随可视正文行数。
@@ -32,17 +34,6 @@
   (liii pi code utils shell)
 ) ;import
 (check-set-mode! 'report-failed)
-
-(define (lines->plain comp width)
-  (let ((raw (component-render comp width)))
-    (map
-      (lambda (line)
-        (apply string-append (map (lambda (s) (string-filter s char?)) (list line)))
-      ) ;lambda
-      raw
-    ) ;map
-  ) ;let
-) ;define
 
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
@@ -381,24 +372,64 @@
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
-;; 超过 %markdown-max-bytes（16KB）的主体回退为纯文本，不注入 markdown 上色
+;; 80×30 终端半屏：跳过边框和标题区，取 6 行正文，不把 UI 自身的颜色算作高亮。
+
+(define (preview-body comp)
+  (take (drop (component-render comp 80) 4) 6)
+) ;define
+
 (let* ((vt (make-virtual-terminal :width 80 :height 30))
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
-       (big (string-append "# Big\n" (make-string 17000 #\a)))
-       (lines (string-split big "\n"))
       ) ;
-  (handle-extension-ui! app 'preview "plan.md" lines)
-  (let ((rendered (component-render (pi-app-active-selector app) 80)))
-    ;; 解析器对超长主体返回 #f，回退到 wrap-text，不出现标题上色
-    (check-false (any (lambda (l) (string-contains? l %fg-warning)) rendered))
-    ;; 纯文本内容仍可读
-    (let ((plain (string-join (map strip-ansi rendered) "\n")))
-      (check-true (string-contains? plain "# Big"))
+  (define (open-preview lines)
+    (handle-extension-ui! app 'preview "plan.md" lines)
+    (pi-app-active-selector app)
+  ) ;define
+  ;; 超过 128 行，逐页匹配原文，保留开头和连续空行，不重复块末占位行。
+  (let* ((steps (map (lambda (n) (format #f "- step ~D with `code`" n)) (iota 140 1)))
+         (lines (append '("" "# Long plan" "" "") steps))
+         (comp (open-preview lines))
+        ) ;
+    (check-true (string-contains? (cadr (preview-body comp)) %fg-warning))
+    (let loop
+      ((rest lines))
+      (let ((body (preview-body comp)) (next (drop rest 6)))
+        (check (map strip-ansi body) => (take rest 6))
+        (check-true (string-contains? (last body) (string-append %fg-accent "- ")))
+        (check-true (string-contains? (last body) (string-append %fg-accent "`code`")))
+        (when (pair? next)
+          (component-handle-input comp 'page-down)
+          (loop next)
+        ) ;when
+      ) ;let
     ) ;let
-  ) ;let
-  (component-handle-input (pi-app-active-selector app) 'enter)
+    (component-handle-input comp 'enter)
+  ) ;let*
   (check (chan-try-recv! answers 'missing) => #t)
+
+  ;; 超过 16KB 的长行前后仍有标题高亮。
+  (let ((comp (open-preview (list "# Big" (make-string 17000 #\a) "## End"))))
+    (let ((body (preview-body comp)))
+      (check-true (string-contains? (car body) %fg-warning))
+      (check (strip-ansi (car body)) => "# Big")
+      (check (strip-ansi (cadr body)) => (make-string 80 #\a))
+    ) ;let
+    (component-handle-input comp 'down)
+    (component-handle-input comp 'down)
+    (let ((tail (car (preview-body comp))))
+      (check-true (string-contains? tail %fg-warning))
+      (check (strip-ansi tail) => "## End")
+    ) ;let
+    (component-handle-input comp 'enter)
+  ) ;let
+  (check (chan-try-recv! answers 'missing) => #t)
+  ;; 调用方未按行拆分时，补丁无法映射回输入行，回退纯文本仍可读、可退出。
+  (let ((comp (open-preview '("# Fallback\n- still readable"))))
+    (check (take (preview-body comp) 2) => '("# Fallback" "- still readable"))
+    (component-handle-input comp 'escape)
+  ) ;let
+  (check (chan-try-recv! answers 'missing) => #f)
 ) ;let*
 
 (check-report)
