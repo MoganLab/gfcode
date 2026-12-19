@@ -1,6 +1,7 @@
 (define-library (gfcode plan-mode lifecycle)
   (export make-plan-session)
   (import (scheme base)
+    (liii error)
     (liii list)
     (liii string)
     (only (srfi srfi-13) string-prefix?)
@@ -32,7 +33,12 @@
     ) ;define
     (define (make-plan-session ctx flag)
       (define (call key . args)
-        (apply (cdr (assq key (extension-context-extra ctx))) args)
+        (let ((entry (assq key (extension-context-extra ctx))))
+          (unless (pair? entry)
+            (value-error "plan-mode: missing extension hook" key)
+          ) ;unless
+          (apply (cdr entry) args)
+        ) ;let
       ) ;define
       (define (ui key . args)
         (apply call 'ui key args)
