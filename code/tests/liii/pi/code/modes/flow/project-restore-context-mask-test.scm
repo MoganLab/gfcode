@@ -23,45 +23,46 @@
 ;; 关联表：entry 的 id 在 pending 中时，type 替换为 custom，原 type 字段被
 ;; 移除；否则原样返回。
 
-(import (scheme base)
-  (liii check)
-  (liii list)
-  (only (liii os) putenv)
-) ;import
+(import (scheme base) (liii check) (liii list) (only (liii os) putenv))
 (check-set-mode! 'report-failed)
 
 ;; 复刻 flow.scm 内 mask 的核心：pending 命中时移除原 type 再前置 custom。
+
 (define (mask entry pending)
-  (if (member (cdr (or (assoc "id" entry) '(id . #f))) pending)
+  (if
+    (member (cdr (or (assoc "id" entry) '(id . #f))) pending)
     (cons '("type" . "custom") (remove (lambda (p) (equal? (car p) "type")) entry))
     entry
   ) ;if
 ) ;define
 
 ;; 命中：custom_message 条目被遮蔽为 custom，原 type 字段移除
-(check
-  (mask '(("id" . "m1") ("type" . "custom_message") ("customType" . "plan-complete")) '("m1"))
+(check (mask '(("id" . "m1")
+               ("type" . "custom_message")
+               ("customType" . "plan-complete"))
+         '("m1")
+       ) ;mask
   =>
   '(("type" . "custom") ("id" . "m1") ("customType" . "plan-complete"))
 ) ;check
 
 ;; 未命中：原样返回，仍为 message
-(check
-  (mask '(("id" . "m2") ("type" . "message")) '("m1"))
+(check (mask '(("id" . "m2") ("type" . "message")) '("m1"))
   =>
   '(("id" . "m2") ("type" . "message"))
 ) ;check
 
 ;; 缺 id 字段时不命中（与 flow.scm 的 (or ... '(id . #f)) 一致）
-(check
-  (mask '(("type" . "custom_message")) '("m1"))
+(check (mask '(("type" . "custom_message")) '("m1"))
   =>
   '(("type" . "custom_message"))
 ) ;check
 
 ;; remove 为 2 参数列表版：可直接用于过滤，不抛 wrong-number-of-args
-(check (remove (lambda (p) (equal? (car p) "type"))
-        '(("id" . "m1") ("type" . "custom_message")))
+(check
+  (remove (lambda (p) (equal? (car p) "type"))
+    '(("id" . "m1") ("type" . "custom_message"))
+  ) ;remove
   =>
   '(("id" . "m1"))
 ) ;check
