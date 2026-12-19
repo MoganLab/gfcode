@@ -131,6 +131,7 @@
               ) ;
           (cond ((equal? choice execute)
                  (call 'set-active-tools! (saved-tools state))
+                 (pi-plan-pop-guard-policy!)
                  (commit! (start-execution state))
                  (card!)
                  (call 'send-message!
