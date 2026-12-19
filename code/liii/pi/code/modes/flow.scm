@@ -12,7 +12,7 @@
     (liii pi ai time)
     (liii string)
     (liii list)
-    (liii os)
+    (only (liii os) putenv)
     (liii path)
     (liii pi code cli args)
     (liii pi code config)
