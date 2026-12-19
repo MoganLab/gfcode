@@ -27,9 +27,18 @@
   (with-extension-registry reg
     (lambda ()
       ;; 默认值存在
-      (check (pi-args-ref (parse-pi-args '()) 'dry-run) => #f)
+      (check (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '()) reg) 'dry-run)
+        =>
+        #f
+      ) ;check
       ;; 传入 flag 生效
-      (check (pi-args-ref (parse-pi-args '("--my-dry-run")) 'dry-run) => #t)
+      (check
+        (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '("--my-dry-run")) reg)
+          'dry-run
+        ) ;pi-args-ref
+        =>
+        #t
+      ) ;check
     ) ;lambda
   ) ;with-extension-registry
 ) ;let
@@ -48,23 +57,42 @@
   (with-extension-registry reg
     (lambda ()
       ;; 默认值
-      (check (pi-args-ref (parse-pi-args '()) 'target-arch) => "x86_64")
+      (check (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '()) reg) 'target-arch)
+        =>
+        "x86_64"
+      ) ;check
       ;; 长选项空格传参
-      (check (pi-args-ref (parse-pi-args '("--target-arch" "arm64")) 'target-arch)
+      (check
+        (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '("--target-arch"
+                                                               "arm64")) reg)
+          'target-arch
+        ) ;pi-args-ref
         =>
         "arm64"
       ) ;check
       ;; 别名传参
-      (check (pi-args-ref (parse-pi-args '("-a" "riscv64")) 'target-arch)
+      (check
+        (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '("-a" "riscv64")) reg)
+          'target-arch
+        ) ;pi-args-ref
         =>
         "riscv64"
       ) ;check
       ;; 等号传参
-      (check (pi-args-ref (parse-pi-args '("--target-arch=loongarch64")) 'target-arch)
+      (check
+        (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '("--target-arch=loongarch64")) reg)
+          'target-arch
+        ) ;pi-args-ref
         =>
         "loongarch64"
       ) ;check
-      (check (pi-args-ref (parse-pi-args '("--arch=mips")) 'target-arch) => "mips")
+      (check
+        (pi-args-ref (pi-apply-unknown-flags! (parse-pi-args '("--arch=mips")) reg)
+          'target-arch
+        ) ;pi-args-ref
+        =>
+        "mips"
+      ) ;check
     ) ;lambda
   ) ;with-extension-registry
 ) ;let
@@ -82,9 +110,16 @@
   ) ;register-validator!
   (with-extension-registry reg
     (lambda ()
-      (check (pi-validate-review-flags (parse-pi-args '("--opt-x"))) => #t)
+      (check
+        (pi-validate-review-flags (pi-apply-unknown-flags! (parse-pi-args '("--opt-x")) reg)
+        ) ;pi-validate-review-flags
+        =>
+        #t
+      ) ;check
       (check-catch 'pi-arg-error
-        (pi-validate-review-flags (parse-pi-args '("--opt-x" "--opt-y")))
+        (pi-validate-review-flags (pi-apply-unknown-flags! (parse-pi-args '("--opt-x"
+                                                                            "--opt-y")) reg)
+        ) ;pi-validate-review-flags
       ) ;check-catch
     ) ;lambda
   ) ;with-extension-registry

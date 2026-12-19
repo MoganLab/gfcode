@@ -200,6 +200,7 @@
          ((file-args) (%set-pi-cli-args-file-args! copy val))
          ((messages) (%set-pi-cli-args-messages! copy val))
          ((unknown-flags) (%set-pi-cli-args-unknown-flags! copy val))
+         ((extensions) (%set-pi-cli-args-extensions! copy val))
          (else
            (%set-pi-cli-args-extensions! copy
              (cons (cons key val)

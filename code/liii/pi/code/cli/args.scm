@@ -19,7 +19,7 @@
   ) ;import
   (export parse-pi-args pi-args-ref pi-resolve-timeout format-file-block
     process-file-arguments pi-validate-review-flags pi-normalize-session-name
-    pi-cli-args?
+    pi-cli-args? pi-apply-unknown-flags!
   ) ;export
   (begin
 
@@ -83,52 +83,7 @@
       ) ;let
     ) ;define
 
-    (define (%match-extension-flag reg arg next-arg)
-      (if (not reg)
-        (values #f #f 0)
-        (let loop
-          ((flags (extension-registry-flags reg)))
-          (if (null? flags)
-            (values #f #f 0)
-            (let* ((f (car flags))
-                   (flag-name (extension-flag-def-flag f))
-                   (aliases (extension-flag-def-aliases f))
-                   (key (extension-flag-def-key f))
-                   (takes-arg? (extension-flag-def-takes-arg? f))
-                   (handler (extension-flag-def-handler f))
-                   (matches? (or (string=? arg flag-name) (member arg aliases)))
-                  ) ;
-              (cond
-               ((and matches? (procedure? handler))
-                (let-values (((v consumed) (handler arg next-arg)))
-                  (values key v consumed)
-                ) ;let-values
-               ) ;
-               ((and takes-arg? (%match-prefix-flag arg flag-name))
-                =>
-                (lambda (val) (values key val 1))
-               ) ;
-               ((and takes-arg?
-                  (find (lambda (val) val)
-                    (map (lambda (name) (%match-prefix-flag arg name)) aliases)
-                  ) ;find
-                ) ;and
-                =>
-                (lambda (val) (values key val 1))
-               ) ;
-               ((and takes-arg? matches?)
-                (if next-arg (values key next-arg 2) (values key #t 1))
-               ) ;
-               (matches? (values key #t 1))
-               (else (loop (cdr flags)))
-              ) ;cond
-            ) ;let*
-          ) ;if
-        ) ;let
-      ) ;if
-    ) ;define
-
-    (define (handle-flag-or-opt arg next-arg reg)
+    (define (handle-flag-or-opt arg next-arg)
       (cond ((or (string=? arg "-h") (string=? arg "--help")) (values 'help #t 1))
             ((or (string=? arg "-p") (string=? arg "--print")) (values 'print #t 1))
             ((or (string=? arg "-c") (string=? arg "--continue")) (values 'continue #t 1))
@@ -211,13 +166,40 @@
             ((string=? arg "--no-skills") (values 'no-skills #t 1))
             ((string=? arg "--no-guard") (values 'no-guard #t 1))
             ((string=? arg "--bash") (values 'gfsh #f 1))
-            (else (%match-extension-flag reg arg next-arg))
+            (else (values #f #f 0))
       ) ;cond
     ) ;define
 
-    (define (apply-flag-or-opt args res reg)
+    ;; 未知 - 开头参数捕获：后随非 - / 非 @ token 视作取值并消费，
+    ;; 否则 value 记 #t；返回 (next-args . updated-res)。
+    (define (%capture-unknown-flag args arg cur-unknown res)
+      (let ((takes-next?
+              (and (pair? (cdr args))
+                (let ((nxt (cadr args)))
+                  (and (not (string-starts? nxt "-")) (not (string-starts? nxt "@")))
+                ) ;let
+                (not (string=? arg "--"))
+              ) ;and
+            ) ;takes-next?
+           ) ;
+
+        (if takes-next?
+          (values (cddr args)
+            (pi-args-set res
+              'unknown-flags
+              (append cur-unknown (list (cons arg (cadr args))))
+            ) ;pi-args-set
+          ) ;values
+          (values (cdr args)
+            (pi-args-set res 'unknown-flags (append cur-unknown (list (cons arg #t))))
+          ) ;values
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (apply-flag-or-opt args res)
       (let* ((arg (car args)) (next (if (pair? (cdr args)) (cadr args) #f)))
-        (let-values (((key val consumed) (handle-flag-or-opt arg next reg)))
+        (let-values (((key val consumed) (handle-flag-or-opt arg next)))
           (cond
            ((eq? key 'append-system-prompt)
             (let ((cur (pi-args-ref res 'append-system-prompt '())))
@@ -240,12 +222,109 @@
            ((and key (= consumed 2)) (values (cddr args) (pi-args-set res key val)))
            (else
              (let ((cur-unknown (pi-args-ref res 'unknown-flags '())))
-               (values (cdr args) (pi-args-set res 'unknown-flags (cons arg cur-unknown)))
+               (%capture-unknown-flag args arg cur-unknown res)
              ) ;let
            ) ;else
           ) ;cond
         ) ;let-values
       ) ;let*
+    ) ;define
+
+    ;; 覆盖式更新 ext alist：移除同 key 旧项后前置新 (key . val)。
+    (define (%ext-set ext key val)
+      (cons (cons key val) (filter (lambda (p) (not (eq? (car p) key))) ext))
+    ) ;define
+
+    ;; 回填 unknown-flags：扩展加载后，把 parse-pi-args 透传的 (flag . value)
+    ;; 对按 registry 的 flag 定义解析为 extensions 键值，并合并扩展默认值。
+    ;; unknown-flags 元素为 (flag-string . value) ，value 为 #t（无取值）或
+    ;; 后随 token（取值）；--key=val 形式从 flag 串里就地切出。
+    ;; 返回值
+    ;; ----
+    ;; <pi-cli-args>
+    ;; 回填后的解析结果；未匹配任何扩展 flag 的 token 保留在 unknown-flags。
+    (define (pi-apply-unknown-flags! parsed reg)
+      (let* ((flags (extension-registry-flags reg))
+             (ext-defaults
+               (map (lambda (f) (cons (extension-flag-def-key f) (extension-flag-def-default f)))
+                 flags
+               ) ;map
+             ) ;ext-defaults
+             (unknown (pi-args-ref parsed 'unknown-flags '()))
+            ) ;
+        (let loop
+          ((rest unknown) (ext '()) (leftover '()))
+          (if (null? rest)
+            ;; 覆盖优先：用户传入的 ext 置前，未覆盖的默认值补后
+            (let ((merged
+                    (append ext (filter (lambda (d) (not (assq (car d) ext))) ext-defaults))
+                  ) ;merged
+                 ) ;
+              (pi-args-set (pi-args-set parsed 'extensions merged)
+                'unknown-flags
+                (reverse leftover)
+              ) ;pi-args-set
+            ) ;let
+            (let* ((entry (car rest)) (flag-str (car entry)) (raw-val (cdr entry)))
+              (let-values (((key val matched?)
+                            (%resolve-unknown-flag reg flag-str (if (eq? raw-val #t) #f raw-val))
+                           ) ;
+                          ) ;
+                (if matched?
+                  (loop (cdr rest) (%ext-set ext key val) leftover)
+                  (loop (cdr rest) ext (cons entry leftover))
+                ) ;if
+              ) ;let-values
+            ) ;let*
+          ) ;if
+        ) ;let
+      ) ;let*
+    ) ;define
+
+    ;; 对单个 flag-def 判定是否匹配 flag-str，命中则返回 (values key val #t)。
+    (define (%try-flag-match f flag-str maybe-next)
+      (let* ((flag-name (extension-flag-def-flag f))
+             (aliases (extension-flag-def-aliases f))
+             (key (extension-flag-def-key f))
+             (takes-arg? (extension-flag-def-takes-arg? f))
+             (handler (extension-flag-def-handler f))
+             (matches? (or (string=? flag-str flag-name) (member flag-str aliases)))
+            ) ;
+        (cond
+         ((and matches? (procedure? handler))
+          (let-values (((v consumed) (handler flag-str maybe-next)))
+            (values key v #t)
+          ) ;let-values
+         ) ;
+         ((and takes-arg? (%match-prefix-flag flag-str flag-name))
+          =>
+          (lambda (val) (values key val #t))
+         ) ;
+         ((and takes-arg?
+            (find (lambda (x) x)
+              (map (lambda (nm) (%match-prefix-flag flag-str nm)) aliases)
+            ) ;find
+          ) ;and
+          =>
+          (lambda (val) (values key val #t))
+         ) ;
+         ((and takes-arg? matches?) (values key (or maybe-next #t) #t))
+         (matches? (values key #t #t))
+         (else (values #f #f #f))
+        ) ;cond
+      ) ;let*
+    ) ;define
+
+    (define (%resolve-unknown-flag reg flag-str maybe-next)
+      (let loop
+        ((flags (extension-registry-flags reg)))
+        (if (null? flags)
+          (values #f #f #f)
+          (let-values (((key val matched?) (%try-flag-match (car flags) flag-str maybe-next)))
+            (if matched? (values key val #t) (loop (cdr flags)))
+          ) ;let-values
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (pi-validate-review-flags parsed)
@@ -259,48 +338,37 @@
     ) ;define
 
     (define (parse-pi-args argv)
-      (let* ((reg (or (current-extension-registry) (default-extension-registry)))
-             (_ (ensure-extensions-loaded! reg))
-             (ext-flags (extension-registry-flags reg))
-             (ext-defaults
-               (map (lambda (f) (cons (extension-flag-def-key f) (extension-flag-def-default f)))
-                 ext-flags
-               ) ;map
-             ) ;ext-defaults
-             (initial-res (make-pi-cli-args :extensions ext-defaults))
-            ) ;
-        (let loop
-          ((args argv) (res initial-res) (file-args '()) (messages '()))
-          (cond
-           ((null? args)
-            (pi-args-set (pi-args-set res 'file-args (reverse file-args))
-              'messages
-              (reverse messages)
-            ) ;pi-args-set
-           ) ;
-           ((string=? (car args) "--")
-            (let-values (((f-args m-args) (parse-positionals (cdr args) file-args messages)))
-              (pi-args-set (pi-args-set res 'file-args f-args) 'messages m-args)
-            ) ;let-values
-           ) ;
-           ((string-starts? (car args) "@")
-            (let ((arg (car args)))
-              (loop (cdr args)
-                res
-                (cons (substring arg 1 (string-length arg)) file-args)
-                messages
-              ) ;loop
-            ) ;let
-           ) ;
-           ((string-starts? (car args) "-")
-            (let-values (((next-args next-res) (apply-flag-or-opt args res reg)))
-              (loop next-args next-res file-args messages)
-            ) ;let-values
-           ) ;
-           (else (loop (cdr args) res file-args (cons (car args) messages)))
-          ) ;cond
-        ) ;let
-      ) ;let*
+      (let loop
+        ((args argv) (res (make-pi-cli-args)) (file-args '()) (messages '()))
+        (cond
+         ((null? args)
+          (pi-args-set (pi-args-set res 'file-args (reverse file-args))
+            'messages
+            (reverse messages)
+          ) ;pi-args-set
+         ) ;
+         ((string=? (car args) "--")
+          (let-values (((f-args m-args) (parse-positionals (cdr args) file-args messages)))
+            (pi-args-set (pi-args-set res 'file-args f-args) 'messages m-args)
+          ) ;let-values
+         ) ;
+         ((string-starts? (car args) "@")
+          (let ((arg (car args)))
+            (loop (cdr args)
+              res
+              (cons (substring arg 1 (string-length arg)) file-args)
+              messages
+            ) ;loop
+          ) ;let
+         ) ;
+         ((string-starts? (car args) "-")
+          (let-values (((next-args next-res) (apply-flag-or-opt args res)))
+            (loop next-args next-res file-args messages)
+          ) ;let-values
+         ) ;
+         (else (loop (cdr args) res file-args (cons (car args) messages)))
+        ) ;cond
+      ) ;let
     ) ;define
 
   ) ;begin

@@ -19,19 +19,29 @@
   (append (list "../review" "../web-search" "review" "web-search") *load-path*)
 ) ;set!
 
-(import (liii check) (liii pi code cli args))
+(import (liii check) (liii pi code cli args) (liii pi code core extensions))
 
 (check-set-mode! 'report-failed)
 
+;; 扩展加载（review/web-search 经 discovery 仲裁）后回填 unknown-flags，
+;; 使 review 扩展注册的 flag 参与解析。
+
+(define (parse-and-apply argv)
+  (let ((reg (default-extension-registry)))
+    (pi-apply-unknown-flags! (parse-pi-args argv) reg)
+  ) ;let
+) ;define
+
 ;; pi-parse-args：code-review 相关开关
-(let ((p (parse-pi-args '("--code-review"))))
+(let ((p (parse-and-apply '("--code-review"))))
   (check (pi-args-ref p 'code-review) => #t)
   (check (pi-args-ref p 'staged) => #f)
   (check (pi-args-ref p 'review-ref) => #f)
 ) ;let
 
-(let ((p (parse-pi-args '("--code-review" "--staged" "--ref=main" "src/a.ts"
-                          "src/b.py"))
+(let ((p (parse-and-apply '("--code-review" "--staged" "--ref=main" "src/a.ts"
+                            "src/b.py")
+         ) ;parse-and-apply
       ) ;p
      ) ;
   (check (pi-args-ref p 'code-review) => #t)
@@ -41,19 +51,19 @@
 ) ;let
 
 ;; 分离形式 --ref main
-(let ((p (parse-pi-args '("--code-review" "--ref" "v1"))))
+(let ((p (parse-and-apply '("--code-review" "--ref" "v1"))))
   (check (pi-args-ref p 'review-ref) => "v1")
   (check (pi-args-ref p 'messages) => '())
 ) ;let
 
 ;; 自动审查默认启用；--auto-review 已移除，作为未知选项处理
 (let ((p (parse-pi-args '("--auto-review"))))
-  (check (pi-args-ref p 'unknown-flags) => '("--auto-review"))
+  (check (pi-args-ref p 'unknown-flags) => '(("--auto-review" . #t)))
 ) ;let
 
 ;; 未知选项仍进入 unknown-flags
 (let ((p (parse-pi-args '("--refactor"))))
-  (check (pi-args-ref p 'unknown-flags) => '("--refactor"))
+  (check (pi-args-ref p 'unknown-flags) => '(("--refactor" . #t)))
 ) ;let
 
 (check-report)

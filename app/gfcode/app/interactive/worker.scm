@@ -596,8 +596,10 @@
                (display-jobs #f)
                (ui-answers #f)
              ) ;pi-tui-agent-worker
-      (default-extension-registry)
-      (let* ((parsed (parse-pi-args (cdr (command-line))))
+      (let* ((reg (default-extension-registry))
+             (parsed
+               (pi-apply-unknown-flags! (parse-pi-args (cdr (command-line))) reg)
+             ) ;parsed
              (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
                     parsed
                   ) ;augment-pi-config

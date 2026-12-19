@@ -266,7 +266,13 @@
                       ) ;build-initial-prompt
                      ) ;
                     ) ;
-          (let ((reg (or (current-extension-registry) (default-extension-registry))))
+          (let* ((reg
+                   (pi-startup-phase "load-extensions"
+                     (lambda () (or (current-extension-registry) (default-extension-registry)))
+                   ) ;pi-startup-phase
+                 ) ;reg
+                 (parsed (pi-apply-unknown-flags! parsed reg))
+                ) ;
             (%validate-parsed-args reg parsed initial-msg rest-msgs)
             (cond ((pi-args-ref parsed 'help) (display-pi-help) 0)
                   ((pi-args-ref parsed 'list-models) (%handle-list-models parsed))
@@ -313,7 +319,7 @@
                     ) ;let
                   ) ;else
             ) ;cond
-          ) ;let
+          ) ;let*
         ) ;let-values
       ) ;if
     ) ;define
@@ -323,14 +329,6 @@
         (display-stderr (if (%cli-color? stderr-tty?) (string-append "\x1b;[31m" text "\x1b;[39m") text)
         ) ;display-stderr
       ) ;let
-    ) ;define
-
-    (define (%ensure-extensions-loaded!)
-      ;; 全部扩展层（内置 + gf 配置 + agent + 项目）由 default-extension-registry
-      ;; 的 initializer（ensure-extensions-loaded!）按 discovery 仲裁一次性加载，
-      ;; 同名只加载胜出副本；此处不可再补加载用户层，否则 append 型注册
-      ;; （listeners / prompt-injectors / validators / augmenters）会重复挂载。
-      (default-extension-registry)
     ) ;define
 
     (define (%parse-extension-subcmd-args args subcmd param-desc usage-syntax allow-force?)
@@ -415,7 +413,8 @@
       (with-pi-startup-report
         (lambda (report)
           (let ((finish (pi-startup-timer "time-to-first-frame")))
-            (pi-startup-phase "load-extensions" %ensure-extensions-loaded!)
+            ;; 扩展加载延后到 %run-pi-main 内 parse 之后，与 time-to-first-frame
+            ;; 关键路径解耦：parse 不再触发扩展 discover/load。
             (%run-pi-main (parse-pi-args args)
               (and finish (lambda () (finish) (and report (report))))
             ) ;%run-pi-main
