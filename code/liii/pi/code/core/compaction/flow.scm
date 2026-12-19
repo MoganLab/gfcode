@@ -21,6 +21,7 @@
     (liii pi code core compaction tokens)
     (liii pi code core compaction session)
     (liii pi code core session-projection)
+    (liii pi code core extension-notify)
     (liii pi code all-in-one types)
     (liii pi code all-in-one defaults)
     (liii pi code all-in-one loader)
@@ -251,7 +252,9 @@
               (let* ((result (pi-compact-session! cfg sfile settings timeout "auto"))
                      (summary (pi-format-compaction-summary result "Auto-compacted"))
                     ) ;
-                (%display-stderr summary)
+                (unless (pi-extension-notify?)
+                  (%display-stderr summary)
+                ) ;unless
                 (let*-values (((projection _pstate diag)
                                (pi-build-session-projection (pi-read-session-entries sfile))
                               ) ;
