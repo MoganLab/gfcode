@@ -69,24 +69,28 @@
       ) ;case
     ) ;define
 
-    (define (preview-offset key index size)
+    (define (preview-target rows mode)
+      (max 6 (if (eq? mode 'half) (quotient rows 2) (- rows 3)))
+    ) ;define
+    (define (preview-offset key index size step)
       (case key
        ((up) (max 0 (- index 1)))
        ((down) (min (- size 1) (+ index 1)))
-       ((page-up) (max 0 (- index 10)))
-       ((page-down) (min (- size 1) (+ index 10)))
+       ((page-up) (max 0 (- index (max 1 step))))
+       ((page-down) (min (- size 1) (+ index (max 1 step))))
        (else index)
       ) ;case
     ) ;define
 
-    (define (preview-lines title lines offset width)
+    (define (preview-lines title lines offset width body-count)
       (let* ((w (max 1 width))
              (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+             (rows (max 1 body-count))
              (total (length lines))
              (last (max 0 (- total 1)))
              (start (max 0 (min offset last)))
              (body
-               (take (drop lines start) (min 10 (max 0 (- total start))))
+               (take (drop lines start) (min rows (max 0 (- total start))))
              ) ;body
             ) ;
         (define (styled color text)
@@ -103,7 +107,9 @@
             '()
           ) ;if
           '("")
-          (styled %fg-output " ↑↓ scroll  PgUp/PgDn page  Enter continue  Esc back")
+          (styled %fg-output
+            " ↑↓ scroll  PgUp/PgDn page  Tab size  Enter continue  Esc back"
+          ) ;styled
           (list "" border)
         ) ;append
       ) ;let*
@@ -131,15 +137,28 @@
            (let* ((select? (eq? key 'select))
                   (preview? (eq? key 'preview))
                   (index 0)
+                  (height-mode 'half)
+                  (last-body 10)
                   (ed (and (not select?)
                         (not preview?)
                         (make-text-input value :multiline #t :focused #t)
                       ) ;and
                   ) ;ed
                  ) ;
+             (define (preview-body-count width)
+               (set! last-body
+                 (max 1
+                   (-
+                     (preview-target (cadr (terminal-size (pi-app-term app))) height-mode)
+                     9
+                   ) ;-
+                 ) ;max
+               ) ;set!
+               last-body
+             ) ;define
              (define (render comp width)
                (cond (select? (choice-lines title value index width))
-                     (preview? (preview-lines title value index width))
+                     (preview? (preview-lines title value index width (preview-body-count width)))
                      (else (cons title (component-render ed width)))
                ) ;cond
              ) ;define
@@ -154,10 +173,16 @@
                    ) ;cond
                  ) ;finish
                 ) ;
+                ((tab)
+                 (when preview?
+                   (set! height-mode (if (eq? height-mode 'half) 'full 'half))
+                 ) ;when
+                 #t
+                ) ;
                 (else
                   (cond
                     (select? (set! index (move-index k index (length value))))
-                    (preview? (set! index (preview-offset k index (length value))))
+                    (preview? (set! index (preview-offset k index (length value) last-body)))
                     (else (component-handle-input ed k))
                   ) ;cond
                   #t

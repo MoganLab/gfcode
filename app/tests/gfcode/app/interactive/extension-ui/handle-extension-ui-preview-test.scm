@@ -13,6 +13,8 @@
 ;; ----
 ;; #t；Enter 返回 #t，Esc/ctrl-c 返回 #f，并关闭选择器。
 ;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
+;; 可视高度按终端行数自适应：默认半屏，按 Tab 切换半屏/全屏两档，
+;; PgUp/PgDn 翻页幅度跟随可视正文行数。
 
 (import (scheme base)
   (liii check)
@@ -92,6 +94,55 @@
   (check (chan-try-recv! answers 'missing) => #f)
   ;; 仍保留最初的选择器
   (check-true (component? (pi-app-active-selector app)))
+) ;let*
+
+;; 自适应高度与 Tab 两档切换：半屏 body 较少，全屏 body 较多
+;; height 30：半屏 target=max(6,15)=15 → body=6；全屏 target=max(6,27)=27 → body=18
+
+(define (visible-count comp width)
+  (let ((rendered (component-render comp width)))
+    (length (filter (lambda (l) (string-contains? l "of the plan")) rendered))
+  ) ;let
+) ;define
+
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  ;; 半屏默认：可见正文行数等于半屏 body
+  (check (visible-count (pi-app-active-selector app) 60) => 6)
+  (check-true (any (lambda (l) (string-contains? l "1-6/40"))
+                (component-render (pi-app-active-selector app) 60)
+              ) ;any
+  ) ;check-true
+  ;; Tab 切到全屏：body 增至 18
+  (component-handle-input (pi-app-active-selector app) 'tab)
+  (check (visible-count (pi-app-active-selector app) 60) => 18)
+  (check-true (any (lambda (l) (string-contains? l "1-18/40"))
+                (component-render (pi-app-active-selector app) 60)
+              ) ;any
+  ) ;check-true
+  ;; 再 Tab 切回半屏
+  (component-handle-input (pi-app-active-selector app) 'tab)
+  (check (visible-count (pi-app-active-selector app) 60) => 6)
+  ;; Tab 不影响 Enter 继续返回 #t
+  (component-handle-input (pi-app-active-selector app) 'enter)
+  (check (pi-app-active-selector app) => #f)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 小终端下半屏 body 不低于 1 行（target 保底 6 → body=max(1,-3)=1 实际负，保底 1）
+(let* ((vt (make-virtual-terminal :width 60 :height 8))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 20 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (check (visible-count (pi-app-active-selector app) 60) => 1)
+  (component-handle-input (pi-app-active-selector app) 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
 (check-report)
