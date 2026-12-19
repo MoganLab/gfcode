@@ -106,8 +106,10 @@
             (cons 'config-dir (path-temp-dir))
             (cons 'request-fn request)
             (cons 'extension-ui
-              (cons (cons 'select (lambda (title options) (list-ref options choice)))
-                (make-extension-ui events #f)
+              (cons (cons 'preview (lambda args #t))
+                (cons (cons 'select (lambda (title options) (list-ref options choice)))
+                  (make-extension-ui events #f)
+                ) ;cons
               ) ;cons
             ) ;cons
           ) ;list
@@ -117,7 +119,7 @@
         ) ;pi-tui-run-worker
         (pi-app-poll-events! app)
         (check (visible? "Working") => #f)
-        (cond ((= choice 1) (check calls => 1) (check (cards) => '()))
+        (cond ((= choice 2) (check calls => 1) (check (cards) => '()))
               ((equal? stop-reason "aborted")
                (check calls => 2)
                (check (cards) => '("plan-todo-list" "plan-mode-execute"))
@@ -139,6 +141,7 @@
 ) ;define
 (check-plan-ui 0 "stop")
 (check-plan-ui 0 "aborted")
-(check-plan-ui 1 "stop")
+;; Stay in plan mode（新菜单第 3 项，索引 2）：不执行，保留计划
+(check-plan-ui 2 "stop")
 
 (check-report)

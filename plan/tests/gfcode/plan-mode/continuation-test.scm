@@ -40,7 +40,15 @@
              (cons 'set-active-tools! (lambda args #t))
              (cons 'append-state! (lambda args #t))
              (cons 'send-message! record!)
-             (cons 'ui (lambda (key . args) (and (eq? key 'select) (caadr args))))
+             (cons 'ui
+               (lambda (key . args)
+                 (case key
+                  ((preview) #t)
+                  ((select) (caadr args))
+                  (else #f)
+                 ) ;case
+               ) ;lambda
+             ) ;cons
            ) ;list
          ) ;extra
          (handler (make-plan-session (make-extension-context :extra extra) #t))
