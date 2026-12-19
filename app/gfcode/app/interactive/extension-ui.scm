@@ -21,6 +21,7 @@
       ) ;define
       (list (cons 'select (dispatch 'select #t))
         (cons 'editor (dispatch 'editor #t))
+        (cons 'preview (dispatch 'preview #t))
         (cons 'status (dispatch 'status #f))
         (cons 'widget (dispatch 'widget #f))
       ) ;list
@@ -68,6 +69,46 @@
       ) ;case
     ) ;define
 
+    (define (preview-offset key index size)
+      (case key
+       ((up) (max 0 (- index 1)))
+       ((down) (min (- size 1) (+ index 1)))
+       ((page-up) (max 0 (- index 10)))
+       ((page-down) (min (- size 1) (+ index 10)))
+       (else index)
+      ) ;case
+    ) ;define
+
+    (define (preview-lines title lines offset width)
+      (let* ((w (max 1 width))
+             (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+             (total (length lines))
+             (last (max 0 (- total 1)))
+             (start (max 0 (min offset last)))
+             (body
+               (take (drop lines start) (min 10 (max 0 (- total start))))
+             ) ;body
+            ) ;
+        (define (styled color text)
+          (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
+        ) ;define
+        (append (list border "")
+          (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
+          '("")
+          (apply append (map (lambda (line) (wrap-text line w)) body))
+          (if (> total (length body))
+            (styled %fg-dim
+              (format #f "  (~D-~D/~D lines)" (+ start 1) (+ start (length body)) total)
+            ) ;styled
+            '()
+          ) ;if
+          '("")
+          (styled %fg-output " ↑↓ scroll  PgUp/PgDn page  Enter continue  Esc back")
+          (list "" border)
+        ) ;append
+      ) ;let*
+    ) ;define
+
     (define (handle-extension-ui! app key title value)
       (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
         (define (finish result)
@@ -88,27 +129,37 @@
          ((pi-app-active-selector app) (chan-send! answers #f 1000))
          (else
            (let* ((select? (eq? key 'select))
+                  (preview? (eq? key 'preview))
                   (index 0)
-                  (ed (and (not select?) (make-text-input value :multiline #t :focused #t)))
+                  (ed (and (not select?)
+                        (not preview?)
+                        (make-text-input value :multiline #t :focused #t)
+                      ) ;and
+                  ) ;ed
                  ) ;
              (define (render comp width)
-               (if select?
-                 (choice-lines title value index width)
-                 (cons title (component-render ed width))
-               ) ;if
+               (cond (select? (choice-lines title value index width))
+                     (preview? (preview-lines title value index width))
+                     (else (cons title (component-render ed width)))
+               ) ;cond
              ) ;define
              (define (input comp k)
                (case k
                 ((escape ctrl-c) (finish #f))
                 ((enter)
-                 (finish (if select? (and (pair? value) (list-ref value index)) (editor-text ed))
+                 (finish
+                   (cond (select? (and (pair? value) (list-ref value index)))
+                         (preview? #t)
+                         (else (editor-text ed))
+                   ) ;cond
                  ) ;finish
                 ) ;
                 (else
-                  (if select?
-                    (set! index (move-index k index (length value)))
-                    (component-handle-input ed k)
-                  ) ;if
+                  (cond
+                    (select? (set! index (move-index k index (length value))))
+                    (preview? (set! index (preview-offset k index (length value))))
+                    (else (component-handle-input ed k))
+                  ) ;cond
                   #t
                 ) ;else
                ) ;case

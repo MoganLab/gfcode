@@ -41,7 +41,10 @@
           (lambda (event) (pi-on! api event (lambda (p ctx) ((session ctx) event p))))
           '(before_agent_start agent_start tool_call turn_end agent_end)
         ) ;for-each
-        (command "plan" "Toggle planning mode" 'toggle)
+        (command "plan"
+          "Toggle planning mode; preview and execute an accepted plan"
+          'toggle
+        ) ;command
         (command "todos" "Show plan steps" 'todos)
         "plan-mode-loaded"
       ) ;let

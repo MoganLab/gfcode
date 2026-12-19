@@ -68,14 +68,23 @@
       ) ;define
       (define (toggle!)
         (set! completed-at-start #f)
+        (cond ((not (planning? state)) (toggle!-enter))
+              ((pair? (todos state)) (decide!))
+              (else (toggle!-exit))
+        ) ;cond
+      ) ;define
+      (define (toggle!-enter)
         (let ((next (toggle-plan state (tools))))
-          (call 'set-active-tools!
-            (if (planning? next) (planning-tools (saved-tools next)) (saved-tools state))
-          ) ;call
-          (cond
-           ((and (planning? next) (not (planning? state))) (pi-plan-push-guard-policy!))
-           ((and (not (planning? next)) (planning? state)) (pi-plan-pop-guard-policy!))
-          ) ;cond
+          (call 'set-active-tools! (planning-tools (saved-tools next)))
+          (pi-plan-push-guard-policy!)
+          (commit! next)
+          #t
+        ) ;let
+      ) ;define
+      (define (toggle!-exit)
+        (let ((next (toggle-plan state (tools))))
+          (call 'set-active-tools! (saved-tools state))
+          (pi-plan-pop-guard-policy!)
           (commit! next)
           #t
         ) ;let
@@ -122,37 +131,61 @@
           #f
         ) ;call
       ) ;define
-      (define (choose! lines)
-        (commit! (accept-plan state lines))
-        (let* ((execute "Execute the plan (track progress)")
-               (refine "Refine the plan")
-               (choice (ui 'select "Plan mode - what next?" (list execute "Stay in plan mode" refine))
-               ) ;choice
-              ) ;
-          (cond ((equal? choice execute)
-                 (call 'set-active-tools! (saved-tools state))
-                 (pi-plan-pop-guard-policy!)
-                 (commit! (start-execution state))
-                 (card!)
-                 (call 'send-message!
-                   "plan-mode-execute"
-                   "Execute the listed steps. Report [DONE:n] after completing each step."
-                   #t
-                   'follow-up
-                   #t
-                 ) ;call
-                ) ;
-                ((equal? choice refine)
-                 (let ((text (ui 'editor "Refine the plan:" "")))
-                   (when
-                     (and (string? text) (not (string-null? (string-trim-both text))))
-                     (card!)
-                     (call 'send-user-message! (string-trim-both text) 'follow-up #t)
-                   ) ;when
-                 ) ;let
-                ) ;
-          ) ;cond
-        ) ;let*
+      (define (execute-plan!)
+        (call 'set-active-tools! (saved-tools state))
+        (pi-plan-pop-guard-policy!)
+        (commit! (start-execution state))
+        (card!)
+        (call 'send-message!
+          "plan-mode-execute"
+          "Execute the listed steps. Report [DONE:n] after completing each step."
+          #t
+          'follow-up
+          #t
+        ) ;call
+      ) ;define
+      (define (exit-plan!)
+        (call 'set-active-tools! (saved-tools state))
+        (pi-plan-pop-guard-policy!)
+        (commit! initial-state)
+      ) ;define
+      (define (refine-plan!)
+        (let ((text (ui 'editor "Refine the plan:" "")))
+          (when
+            (and (string? text) (not (string-null? (string-trim-both text))))
+            (card!)
+            (call 'send-user-message! (string-trim-both text) 'follow-up #t)
+          ) ;when
+        ) ;let
+      ) ;define
+      (define (preview-lines-from-markdown)
+        (if (string-null? (plan-markdown state))
+          (todo-lines state)
+          (string-split (plan-markdown state) "\n")
+        ) ;if
+      ) ;define
+      (define (decide!)
+        (let ((continue? (ui 'preview "plan.md" (preview-lines-from-markdown))))
+          (when continue?
+            (let* ((execute "Execute the plan (track progress)")
+                   (refine "Refine the plan")
+                   (choice (ui 'select
+                             "Plan mode - what next?"
+                             (list execute "Exit plan mode without executing" "Stay in plan mode" refine)
+                           ) ;ui
+                   ) ;choice
+                  ) ;
+              (cond ((equal? choice execute) (execute-plan!))
+                    ((equal? choice "Exit plan mode without executing") (exit-plan!))
+                    ((equal? choice refine) (refine-plan!))
+              ) ;cond
+            ) ;let*
+          ) ;when
+        ) ;let
+      ) ;define
+      (define (choose! lines markdown)
+        (commit! (accept-plan state lines markdown))
+        (decide!)
       ) ;define
       (define (progress! text final?)
         (let ((next (mark-progress state text final?)))
@@ -236,11 +269,11 @@
           (let* ((msgs (cdr (assq 'messages payload))) (msg (and (pair? msgs) (last msgs))))
             (cond
              ((planning? state)
-              (let ((lines (plan-lines (assistant-text msg))))
+              (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                 (when (pair? lines)
-                  (choose! lines)
+                  (choose! lines text)
                 ) ;when
-              ) ;let
+              ) ;let*
              ) ;
              ((executing? state) (finish-execution-run! msg))
             ) ;cond

@@ -5,20 +5,24 @@
 ## 函数分类索引
 
 ### 状态构造
+
 - `initial-state` - 常规态初始状态
 - `toggle-plan` - 在常规态与规划态之间切换
-- `accept-plan` - 在规划态记录已确认的计划步骤
+- `accept-plan` - 在规划态记录已确认的计划步骤及全文
 - `start-execution` - 将规划态转为执行态
 
 ### 状态查询
+
 - `planning?` - 是否处于规划态
 - `executing?` - 是否处于执行态
 - `todos` - 读取待办清单
 - `saved-tools` - 读取进入规划态前保存的工具
 - `finished?` - 执行态下是否全部完成
 - `todo-lines` - 将待办渲染为带勾选符号的展示行
+- `plan-markdown` - 读取规划态保存的完整计划 Markdown 全文
 
 ### 进度与持久化
+
 - `mark-progress` - 依据助手输出标记步骤完成
 - `snapshot` - 将状态序列化为可持久化数据
 - `restore-state` - 从分支条目恢复状态

@@ -1,7 +1,7 @@
 (define-library (gfcode plan-mode state)
   (export initial-state planning? executing? todos saved-tools toggle-plan
     accept-plan start-execution mark-progress finished? snapshot restore-state
-    assistant-text todo-lines
+    assistant-text todo-lines plan-markdown
   ) ;export
   (import (scheme base)
     (liii string)
@@ -15,13 +15,14 @@
       (filter (lambda (x) x) (map proc xs))
     ) ;define
     (define-record-type <plan-state>
-      (make-state mode tools todos)
+      (make-state mode tools todos markdown)
       plan-state?
       (mode state-mode)
       (tools saved-tools)
       (todos todos)
+      (markdown plan-markdown)
     ) ;define-record-type
-    (define initial-state (make-state 'normal '() '()))
+    (define initial-state (make-state 'normal '() '() ""))
     (define (planning? s)
       (eq? (state-mode s) 'planning)
     ) ;define
@@ -29,13 +30,17 @@
       (eq? (state-mode s) 'executing)
     ) ;define
     (define (toggle-plan s tools)
-      (if (planning? s) initial-state (make-state 'planning tools '()))
+      (if (planning? s) initial-state (make-state 'planning tools '() ""))
     ) ;define
-    (define (accept-plan s lines)
-      (make-state 'planning (saved-tools s) (map (lambda (v) (cons v #f)) lines))
-    ) ;define
+    (define* (accept-plan s lines (markdown #f))
+      (make-state 'planning
+        (saved-tools s)
+        (map (lambda (v) (cons v #f)) lines)
+        (if (string? markdown) markdown "")
+      ) ;make-state
+    ) ;define*
     (define (start-execution s)
-      (make-state 'executing (saved-tools s) (todos s))
+      (make-state 'executing (saved-tools s) (todos s) (plan-markdown s))
     ) ;define
     (define (mark-progress s text final?)
       (let ((all? (and final? (plan-complete? text))))
@@ -46,6 +51,7 @@
             (todos s)
             (iota (length (todos s)) 1)
           ) ;map
+          (plan-markdown s)
         ) ;make-state
       ) ;let
     ) ;define
@@ -65,21 +71,29 @@
       (if b 'true 'false)
     ) ;define
     (define (snapshot s)
-      (list (cons "enabled" (bool (planning? s)))
-        (cons "executing" (bool (executing? s)))
-        (cons "toolsBeforePlanMode" (list->vector (saved-tools s)))
-        (cons "todos"
-          (list->vector
-            (map
-              (lambda (i n)
-                (list (cons "step" n) (cons "text" (car i)) (cons "completed" (bool (cdr i))))
-              ) ;lambda
-              (todos s)
-              (iota (length (todos s)) 1)
-            ) ;map
-          ) ;list->vector
-        ) ;cons
-      ) ;list
+      (let ((base
+              (list (cons "enabled" (bool (planning? s)))
+                (cons "executing" (bool (executing? s)))
+                (cons "toolsBeforePlanMode" (list->vector (saved-tools s)))
+                (cons "todos"
+                  (list->vector
+                    (map
+                      (lambda (i n)
+                        (list (cons "step" n) (cons "text" (car i)) (cons "completed" (bool (cdr i))))
+                      ) ;lambda
+                      (todos s)
+                      (iota (length (todos s)) 1)
+                    ) ;map
+                  ) ;list->vector
+                ) ;cons
+              ) ;list
+            ) ;base
+           ) ;
+        (if (string-null? (plan-markdown s))
+          base
+          (append base (list (cons "planMarkdown" (plan-markdown s))))
+        ) ;if
+      ) ;let
     ) ;define
     (define* (assistant-text msg (visible-only? #f))
       (let* ((obj (if (pi-assistant-message? msg) (pi-message->json msg) msg))
@@ -141,8 +155,9 @@
                  '()
                ) ;if
              ) ;steps
+             (markdown (json-ref-string data "planMarkdown" ""))
             ) ;
-        (if (eq? mode 'normal) initial-state (make-state mode saved steps))
+        (if (eq? mode 'normal) initial-state (make-state mode saved steps markdown))
       ) ;let*
     ) ;define
     (define (restore-state entries tools flag)
