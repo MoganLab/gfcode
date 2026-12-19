@@ -208,8 +208,14 @@
                  ) ;let*
                ) ;ed-lines
                (dock-lines (append pending-lines ed-lines menu-lines footer-lines))
-               ;; 对话记录视口占据剩余空间，至少 1 行
-               (transcript-height (max 1 (- rows (length dock-lines))))
+               ;; 对话记录视口占据剩余空间；overlay（选择器）接管屏幕时允许为 0，
+               ;; 使全屏预览可顶到屏幕顶部不留空行；其余场景至少保留 1 行对话
+               (transcript-height
+                 (if active-selector
+                   (max 0 (- rows (length dock-lines)))
+                   (max 1 (- rows (length dock-lines)))
+                 ) ;if
+               ) ;transcript-height
                (transcript-lines
                  (let* ((visible (scroll-view-render-lines (pi-app-scroll-view app) w transcript-height)
                         ) ;visible

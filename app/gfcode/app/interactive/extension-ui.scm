@@ -73,13 +73,14 @@
       (max 6 (if (eq? mode 'half) (quotient rows 2) (- rows 3)))
     ) ;define
     (define (preview-offset key index size step)
-      (case key
-       ((up) (max 0 (- index 1)))
-       ((down) (min (- size 1) (+ index 1)))
-       ((page-up) (max 0 (- index (max 1 step))))
-       ((page-down) (min (- size 1) (+ index (max 1 step))))
-       (else index)
-      ) ;case
+      (let ((k (cond ((char? key) (string key)) (else key))))
+        (cond ((or (eq? k 'up) (equal? k "k")) (max 0 (- index 1)))
+              ((or (eq? k 'down) (equal? k "j")) (min (- size 1) (+ index 1)))
+              ((eq? k 'page-up) (max 0 (- index (max 1 step))))
+              ((eq? k 'page-down) (min (- size 1) (+ index (max 1 step))))
+              (else index)
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (preview-lines title lines offset width body-count)
@@ -108,7 +109,7 @@
           ) ;if
           '("")
           (styled %fg-output
-            " ↑↓ scroll  PgUp/PgDn page  Tab size  Enter continue  Esc back"
+            " j/k or ↑↓ scroll  PgUp/PgDn page  Tab size  Enter continue  Esc back"
           ) ;styled
           (list "" border)
         ) ;append
