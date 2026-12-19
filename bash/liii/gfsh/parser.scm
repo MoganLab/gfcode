@@ -157,6 +157,17 @@
                  ) ;let*
                 ) ;
                 ((and (char=? (string-ref str pos) #\$)
+                   (< (+ pos 1) len)
+                   (char=? (string-ref str (+ pos 1)) #\{)
+                   (let ((end-p (find-braced-expansion-end str (+ pos 2) len)))
+                     (and (> end-p (+ pos 2)) (= (find-var-end str (+ pos 2) end-p) end-p))
+                   ) ;let
+                 ) ;and
+                 (let ((end-p (find-braced-expansion-end str (+ pos 2) len)))
+                   (loop (+ end-p 1) (cons (list 'sh-ref (substring str (+ pos 2) end-p)) acc))
+                 ) ;let
+                ) ;
+                ((and (char=? (string-ref str pos) #\$)
                    (default-value-expansion? str (+ pos 1) len)
                  ) ;and
                  (unsupported-default-value-error! str (+ pos 1) len)
@@ -221,29 +232,51 @@
       ) ;let
     ) ;define
 
-    (define (parse-word-or-string tok)
-      (let ((type (token-type tok)) (val (token-val tok)))
-        (case type
-         ((BACKTICK) (list 'sh-cmd (bash->sh-stem val)))
-         ;; 进程替换 <(...) 产出 PROCSUB_IN，内部为完整命令文本，
-         ;; 递归解析为 sh-proc-in 节点，执行层还原为 <( ... )。
-         ((PROCSUB_IN) (list 'sh-proc-in (bash->sh-stem val)))
-         ;; WORD 允许波浪号展开，STRING（双引号）抑制（与 bash 一致）
-         ((WORD WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
-          (elems->arg (parse-word-elements val #t))
-         ) ;
-         ((STRING)
-          (let ((arg (elems->arg (parse-word-elements val #f))))
-            (if (and (pair? arg) (eq? (car arg) 'sh-cmd)) (list 'sh-concat arg) arg)
-          ) ;let
-         ) ;
-         ;; 单引号内哨兵是原生控制字符，还原为字面量（issue #242）
-         ((SQUOTE) (restore-literal val))
-         ;; 参数位的 BANG：`[ ! -z x ]`、`test ! -f y` 等中 `!` 是
-         ;; test 的否定运算符而非命令否定，按字面量 "!" 处理。
-         ((BANG) "!")
-         (else (error "expected word or string token" tok))
+    (define (word-parts tok)
+      (if (eq? (token-type tok) 'WORD_PARTS) (token-val tok) (list tok))
+    ) ;define
+
+    (define (part-elements tok tilde?)
+      (let ((val (token-val tok)))
+        (case (token-type tok)
+              ((WORD) (parse-word-elements val tilde?))
+              ((STRING) (parse-word-elements val #f))
+              ((SQUOTE) (list (restore-literal val)))
+              ((BACKTICK) (list (list 'sh-cmd (bash->sh-stem val))))
+              ((PROCSUB_IN) (list (list 'sh-proc-in (bash->sh-stem val))))
+              ((WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC) (list val))
+              ((BANG) (list "!"))
+              (else (error "expected word or string token" tok))
         ) ;case
+      ) ;let
+    ) ;define
+
+    (define (parts->arg parts)
+      (let* ((head (car parts))
+             (tail (cdr parts))
+             (tilde?
+               (or (null? tail) (not (equal? (token-val head) "~")))
+             ) ;tilde?
+             (first (part-elements head tilde?))
+            ) ;
+        (elems->arg
+          (if (null? tail)
+            first
+            (append first (apply append (map (lambda (part) (part-elements part #f)) tail)))
+          ) ;if
+        ) ;elems->arg
+      ) ;let*
+    ) ;define
+
+    (define (parse-word-or-string tok)
+      (let ((arg (parts->arg (word-parts tok))))
+        (if (and (memq (token-type tok) '(STRING WORD_PARTS))
+              (pair? arg)
+              (eq? (car arg) 'sh-cmd)
+            ) ;and
+          (list 'sh-concat arg)
+          arg
+        ) ;if
       ) ;let
     ) ;define
 
@@ -548,8 +581,8 @@
     ;; 故模式整体成单个 WORD（含引号拼接），无需额外合并。
     (define (case-pattern-word? type)
       (memq type
-        '(WORD STRING SQUOTE CASE ESAC WHILE IF THEN ELIF ELSE FI FOR IN DO DONE
-           EXPORT BANG)
+        '(WORD WORD_PARTS STRING SQUOTE CASE ESAC WHILE IF THEN ELIF ELSE FI FOR
+           IN DO DONE EXPORT BANG)
       ) ;memq
     ) ;define
 
@@ -755,7 +788,11 @@
 
     (define (assignment-str? str)
       (let ((eq-idx (string-index str #\=)))
-        (and eq-idx (> eq-idx 0))
+        (and eq-idx
+          (> eq-idx 0)
+          (not (char-numeric? (string-ref str 0)))
+          (= (find-var-end str 0 eq-idx) eq-idx)
+        ) ;and
       ) ;let
     ) ;define
 
@@ -769,7 +806,7 @@
         ) ;error
       ) ;when
       (let ((tok (cadr cur)))
-        (unless (memq (token-type tok) '(WORD STRING SQUOTE))
+        (unless (memq (token-type tok) '(WORD WORD_PARTS STRING SQUOTE))
           (error 'value-error
             (string-append "gfsh: '" op-str "' 后必须是文件名")
             tok
@@ -909,53 +946,27 @@
       ) ;if
     ) ;define
 
-    ;; 赋值前缀：bash 中 MSG="hello world" 是一个词，lexer 却拆成
-    ;; WORD("MSG=") + STRING("hello world")，按紧邻引号串合并为值。
-    ;; 值部分经 parse-word-elements 展开（issue #242：FOO=\$x 存字面
-    ;; "$x"，FOO=$BAR 仍展开），sh-set 的值允许是字符串或展开节点。
-    (define (assignment-value-elems head rest)
-      (let* ((quoted
-               (and (not (null? rest)) (memq (token-type (car rest)) '(STRING SQUOTE)))
-             ) ;quoted
-             (val-str
-               (if quoted
-                 (string-append (substring head 0 (- (string-length head) 1))
-                   (token-val (car rest))
-                 ) ;string-append
-                 (substring head (+ (string-index head #\=) 1) (string-length head))
-               ) ;if
-             ) ;val-str
-             (rest2 (if quoted (cdr rest) rest))
+    (define (parse-assignment tok)
+      (let* ((parts (word-parts tok))
+             (head (car parts))
+             (text (and (eq? (token-type head) 'WORD) (token-val head)))
+             (idx (and text (string-index text #\=)))
             ) ;
-        ;; 双引号值抑制波浪号展开（与 parse-word-or-string 的 STRING 一致）
-        (values
-          (parse-word-elements val-str
-            (not
-              (and quoted (eq? (token-type (car rest)) 'STRING))
-            ) ;not
-          ) ;parse-word-elements
-          rest2
-        ) ;values
+        (and idx
+          (assignment-str? text)
+          (let ((value (substring text (+ idx 1) (string-length text))))
+            (cons (substring text 0 idx) (parts->arg (cons (list 'WORD value) (cdr parts))))
+          ) ;let
+        ) ;and
       ) ;let*
     ) ;define
 
-    ;; 把 WORD 前缀赋值 token 解析为 (var . value-arg)，value-arg 是
-    ;; 字符串或展开节点；返回赋值列表与剩余 tokens。
     (define (collect-assignments tokens)
       (let loop
         ((cur tokens) (acc '()))
-        (if
-          (and (not (null? cur))
-            (eq? (token-type (car cur)) 'WORD)
-            (assignment-str? (token-val (car cur)))
-          ) ;and
-          (let* ((head (token-val (car cur))) (var (substring head 0 (string-index head #\=))))
-            (let-values (((elems rest) (assignment-value-elems head (cdr cur))))
-              (loop rest (cons (cons var (elems->arg elems)) acc))
-            ) ;let-values
-          ) ;let*
-          (values (reverse acc) cur)
-        ) ;if
+        (let ((assign (and (pair? cur) (parse-assignment (car cur)))))
+          (if assign (loop (cdr cur) (cons assign acc)) (values (reverse acc) cur))
+        ) ;let
       ) ;let
     ) ;define
 
@@ -970,97 +981,41 @@
       ) ;if
     ) ;define
 
-    ;; 前缀赋值的值可能是展开节点，env 节点同样携带节点（执行层
-    ;; 统一经 sh-expand-arg 展开后再拆 KEY=VAL）。
     (define (assign->env-arg pair)
       (let ((var (car pair)) (val (cdr pair)))
         (if (string? val) (string-append var "=" val) (list 'sh-concat var "=" val))
       ) ;let
     ) ;define
 
-    (define (build-assigns-or-env words)
-      (let-values (((assigns rest) (collect-assignments words)))
-        (if (null? rest)
-          (assigns->stem assigns)
-          (cons 'env
-            (append (map assign->env-arg assigns) (map parse-word-or-string rest))
-          ) ;cons
-        ) ;if
-      ) ;let-values
-    ) ;define
-
-    ;; 合并以 = 结尾的 WORD 与其紧邻的 STRING/SQUOTE：bash 中
-    ;; --pretty="%H%n%s" 是一个词，lexer 因 " 是 special-char 在 = 处
-    ;; 断词拆成 WORD("--pretty=") + STRING("...")，此处还原为单个
-    ;; WORD，使参数位（含赋值前缀）与 bash 分词语义一致。
-    ;; $()/`...` 在词内已被 lexer 消费为单个 WORD，不进此合并。
-    ;; 连续多个引号串（--a="x""y"）与引号后跟字面（--a=""y）无法
-    ;; 与有空格的写法区分（lexer 不保留空白信息），仅合并首个紧邻引号串，
-    ;; 覆盖 --opt="value" 这一常见用法。
-    ;; 裸 "="/"!="（test 的比较运算符，如 [ "$x" = "a" ]、
-    ;; [ "$x" != "a" ]）不合并：它们不含前缀，合并会把三个参数
-    ;; 吞成 "=a"/"!=a" 破坏 test 语义。
-    (define (merge-eq-quoted-words words)
-      (let loop
-        ((cur words) (acc '()))
-        (if (null? cur)
-          (reverse acc)
-          (let ((tok (car cur)))
-            (if
-              (and (eq? (token-type tok) 'WORD)
-                (let ((val (token-val tok)))
-                  (and (> (string-length val) 1)
-                    (char=? (string-ref val (- (string-length val) 1)) #\=)
-                    (not (string=? val "!="))
-                  ) ;and
-                ) ;let
-                (not (null? (cdr cur)))
-                (memq (token-type (cadr cur)) '(STRING SQUOTE))
-              ) ;and
-              (loop (cddr cur)
-                (cons
-                  (list 'WORD (string-append (token-val tok) (token-val (cadr cur))))
-                  acc
-                ) ;cons
-              ) ;loop
-              (loop (cdr cur) (cons tok acc))
-            ) ;if
-          ) ;let
-        ) ;if
-      ) ;let
-    ) ;define
-
     (define (build-command-ast words)
-      (if (null? words)
-        '(noop)
-        (let* ((merged (merge-eq-quoted-words words)) (first-tok (car merged)))
-          (cond
-           ((eq? (token-type first-tok) 'EXPORT)
-            (let-values (((assigns rest) (collect-assignments (cdr merged))))
-              (unless (and (not (null? assigns)) (null? rest))
-                (error 'value-error "gfsh: export 后必须是 KEY=VALUE 赋值" merged)
-              ) ;unless
-              (assigns->stem assigns)
-            ) ;let-values
-           ) ;
-           ((and (eq? (token-type first-tok) 'WORD) (assignment-str? (token-val first-tok)))
-            (build-assigns-or-env merged)
-           ) ;
-           ((and (eq? (token-type first-tok) 'WORD) (string=? (token-val first-tok) "env"))
-            (cons 'env (map parse-word-or-string (cdr merged)))
-           ) ;
-           (else
-             (let ((cmd-head (parse-word-or-string first-tok))
-                   (args (map parse-word-or-string (cdr merged)))
-                  ) ;
-               ;; 命令名位的 $()/`...` 命令替换同样展开为 sh-cmd 节点；
-               ;; 纯字面词仍转成 symbol，保持 (echo ...) 的既有 AST 约定。
-               (cons (if (string? cmd-head) (string->symbol cmd-head) cmd-head) args)
-             ) ;let
-           ) ;else
-          ) ;cond
-        ) ;let*
-      ) ;if
+      (cond ((null? words) '(noop))
+            ((eq? (token-type (car words)) 'EXPORT)
+             (let-values (((assigns rest) (collect-assignments (cdr words))))
+               (unless (and (pair? assigns) (null? rest))
+                 (error 'value-error "gfsh: export 后必须是 KEY=VALUE 赋值" words)
+               ) ;unless
+               (assigns->stem assigns)
+             ) ;let-values
+            ) ;
+            (else
+              (let-values (((assigns rest) (collect-assignments words)))
+                (cond ((null? rest) (assigns->stem assigns))
+                      ((pair? assigns)
+                       (cons 'env
+                         (append (map assign->env-arg assigns) (map parse-word-or-string rest))
+                       ) ;cons
+                      ) ;
+                      (else
+                        (let ((head (parse-word-or-string (car rest))))
+                          (cons (if (string? head) (string->symbol head) head)
+                            (map parse-word-or-string (cdr rest))
+                          ) ;cons
+                        ) ;let
+                      ) ;else
+                ) ;cond
+              ) ;let-values
+            ) ;else
+      ) ;cond
     ) ;define
 
     (define (bash->sh-stem text)

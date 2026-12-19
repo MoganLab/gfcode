@@ -61,12 +61,15 @@ bash/
 
 最基础的单条命令调用：
 
-| Bash                             | stem                                   | 说明                             |
-| -------------------------------- | -------------------------------------- | -------------------------------- |
-| `git status`                     | `(git "status")`                       | 单个子命令参数                   |
-| `echo hello world`               | `(echo "hello" "world")`               | 多个字面量参数                   |
-| `git commit -m "commit message"` | `(git "commit" "-m" "commit message")` | 带空格的双引号字符串作为单一参数 |
-| `ls -l`                          | `(ls "-l")`                            | 选项参数同样作为 string          |
+| Bash                              | stem                                   | 说明                                     |
+| --------------------------------- | -------------------------------------- | ---------------------------------------- |
+| `git status`                      | `(git "status")`                       | 单个子命令参数                           |
+| `echo hello world`                | `(echo "hello" "world")`               | 多个字面量参数                           |
+| `git commit -m "commit message"`  | `(git "commit" "-m" "commit message")` | 带空格的双引号字符串作为单一参数         |
+| `ls -l`                           | `(ls "-l")`                            | 选项参数同样作为 string                  |
+| `git log --pretty=format:'%h %s'` | `(git "log" "--pretty=format:%h %s")`  | 相邻裸词与引号片段属同一参数，字面量合并 |
+
+**复合词约定**：无空白相邻的裸词、单引号串、双引号串属于同一个 shell word（与 bash 分词一致）。字面片段合并为单个 string；含变量/命令替换的片段组成 `sh-concat`。单引号片段保持字面（不展开），双引号片段允许 `$VAR`/`$(...)` 展开。词首 `~` 仍做波浪号展开，引号内的 `~` 不展开。
 
 ---
 
@@ -196,13 +199,14 @@ Bash 的 `export` 赋值、裸赋值与变量/命令展开映射为 `sh-set`、`
 
 #### 2\.6.2 展开与拼接
 
-- `sh-ref`：引用变量；
+- `sh-ref`：引用变量（支持裸 `$VAR` 与花括号 `${VAR}`，后者用于变量名与相邻字面量需明确边界时）；
 - `sh-concat`：将多个静态文本或变量引用拼接为一个字符串；
 - `sh-cmd`：执行命令并将其 stdout 按空白分词，返回值列表（对应未引用的 `$(cmd)` 与 `` `cmd` ``）。
 
 | Bash                      | stem                                                    |
 | ------------------------- | ------------------------------------------------------- |
 | `echo $HOME`              | `(echo (sh-ref "HOME"))`                                |
+| `echo ${X}suffix`         | `(echo (sh-concat (sh-ref "X") "suffix"))`              |
 | `ls $DIR`                 | `(ls (sh-ref "DIR"))`                                   |
 | `ls $DIR/$SUB`            | `(ls (sh-concat (sh-ref "DIR") "/" (sh-ref "SUB")))`    |
 | `echo $A-$B`              | `(echo (sh-concat (sh-ref "A") "-" (sh-ref "B")))`      |
@@ -215,12 +219,13 @@ Bash 的 `export` 赋值、裸赋值与变量/命令展开映射为 `sh-set`、`
 - `sh-concat` 的操作数按顺序拼接，仅允许 string 字面量、`sh-ref` 或嵌套的 `sh-concat`；
 - `sh-cmd` 对应 Bash 未引用的命令替换，返回分词列表；
 - `sh-ref`、`sh-concat`、`sh-cmd` 只能出现在命令的参数位置或 `sh-list` 内，不能作为命令名或顶层操作符。
+- 逆向生成时，`sh-concat` 中 `sh-ref` 与相邻字面量若会粘连成更长的变量名，则还原为 `${VAR}` 花括号形式（如 `(sh-concat (sh-ref "X") "suffix")` 还原为 `echo ${X}suffix`），保证 `bash → stem → bash → stem` 往返语义不变；`$?` 等单字符特殊参数不加花括号。
 
 #### 2\.6.3 不覆盖的复杂展开
 
 以下展开属于复杂 Bash 语法，解析器判定为不可解析：
 
-- `${VAR:-default}` 等带参数修饰符的参数展开；
+- `${VAR:-default}` 等带参数修饰符的参数展开（裸 `${VAR}` 已支持）；
 - `"$(cmd)"` 引号包裹的命令替换（不分词整串语义）；
 - `$((expr))` 算术展开；
 - `$1` / `$@` / `$#` 等脚本位置与特殊参数。
@@ -290,7 +295,7 @@ Bash 的子shell `( A; B )` 映射为 `(gf "sh" ...)`。
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `case $x in a) echo A ;; esac`                           | `(sh-case (sh-ref "x") ((sh-list "a") (echo "A")))`                                         |
 | `case $f in *.scm) echo scheme ;; *) echo other ;; esac` | `(sh-case (sh-ref "f") ((sh-list "*.scm") (echo "scheme")) ((sh-list "*") (echo "other")))` |
-| `case $x in a\\|b) echo AB ;; (c) echo C ;; esac`        | `(sh-case (sh-ref "x") ((sh-list "a" "b") (echo "AB")) ((sh-list "c") (echo "C")))`         |
+| \`case \$x in a\\                                        | b) echo AB ;; (c) echo C ;; esac\`                                                          |
 
 约定：
 

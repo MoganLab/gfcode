@@ -19,6 +19,10 @@
         "reason": "bash 递归下降解析器核心"
       },
       {
+        "path": "bash/liii/gfsh/stem.scm",
+        "reason": "stem 逆向生成核心，复合词花括号边界处理"
+      },
+      {
         "path": "code/liii/pi/code/modes/flow.scm",
         "reason": "会话流核心，原已贴近行数上限"
       },
