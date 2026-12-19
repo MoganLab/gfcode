@@ -3,14 +3,39 @@
   (import (scheme base)
     (liii go)
     (liii list)
+    (liii string)
     (liii tui)
     (liii tui component)
     (liii unicode)
+    (liii highlight definition)
     (only (liii tui text-width) wrap-text)
     (gfcode app interactive views theme)
+    (gfcode app interactive views markdown)
+    (gfcode app interactive views ansi-lines)
     (gfcode app interactive state)
   ) ;import
   (begin
+    (define %preview-markdown-parser #f)
+    (define (preview-markdown-parser)
+      (unless %preview-markdown-parser
+        (set! %preview-markdown-parser
+          (%make-markdown-parser (lambda () (load-syntax-definition "markdown")))
+        ) ;set!
+      ) ;unless
+      %preview-markdown-parser
+    ) ;define
+    (define (parse-preview-markdown lines)
+      (and (pair? lines)
+        (catch #t
+          (lambda ()
+            (let* ((parse (preview-markdown-parser)) (rows (parse (string-join lines "\n"))))
+              (and rows (%markdown-rows? rows) rows)
+            ) ;let*
+          ) ;lambda
+          (lambda args #f)
+        ) ;catch
+      ) ;and
+    ) ;define
     (define (make-extension-ui events answers)
       (define (dispatch key wait?)
         (lambda args
@@ -83,7 +108,7 @@
       ) ;let
     ) ;define
 
-    (define (preview-lines title lines offset width body-count)
+    (define (preview-lines title lines offset width body-count md?)
       (let* ((w (max 1 width))
              (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
              (rows (max 1 body-count))
@@ -100,7 +125,10 @@
         (append (list border "")
           (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
           '("")
-          (apply append (map (lambda (line) (wrap-text line w)) body))
+          (if md?
+            (%markdown-visual-lines body w)
+            (apply append (map (lambda (line) (wrap-text line w)) body))
+          ) ;if
           (if (> total (length body))
             (styled %fg-dim
               (format #f "  (~D-~D/~D lines)" (+ start 1) (+ start (length body)) total)
@@ -137,6 +165,9 @@
          (else
            (let* ((select? (eq? key 'select))
                   (preview? (eq? key 'preview))
+                  (md-rows (and preview? (parse-preview-markdown value)))
+                  (display-lines (or md-rows value))
+                  (md? (and md-rows #t))
                   (index 0)
                   (height-mode 'half)
                   (last-body 10)
@@ -159,7 +190,8 @@
              ) ;define
              (define (render comp width)
                (cond (select? (choice-lines title value index width))
-                     (preview? (preview-lines title value index width (preview-body-count width)))
+                     (preview? (preview-lines title display-lines index width (preview-body-count width) md?)
+                     ) ;preview?
                      (else (cons title (component-render ed width)))
                ) ;cond
              ) ;define
@@ -183,7 +215,8 @@
                 (else
                   (cond
                     (select? (set! index (move-index k index (length value))))
-                    (preview? (set! index (preview-offset k index (length value) last-body)))
+                    (preview? (set! index (preview-offset k index (length display-lines) last-body))
+                    ) ;preview?
                     (else (component-handle-input ed k))
                   ) ;cond
                   #t
