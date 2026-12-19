@@ -43,7 +43,7 @@
   (liii check)
   (liii string)
   (liii subprocess)
-  (liii os)
+  (rename (liii os) (remove os-remove))
   (liii path)
   (liii tempfile)
   (liii pi ai message)
@@ -155,7 +155,7 @@
 ) ;define
 
 (define (with-stub logfile body proc)
-  (catch #t (lambda () (remove logfile)) (lambda args #f))
+  (catch #t (lambda () (os-remove logfile)) (lambda args #f))
   (let* ((child (process-spawn (list "python3" (find-stub-server) body logfile) :stdout 'pipe)
          ) ;child
          (port (parse-port-line (process-read-line child)))
@@ -360,10 +360,10 @@
   ) ;check-true
 ) ;let*
 
-(catch #t (lambda () (remove weekly-log)) (lambda args #f))
-(catch #t (lambda () (remove five-hour-log)) (lambda args #f))
-(catch #t (lambda () (remove permission-stream-log)) (lambda args #f))
-(catch #t (lambda () (remove permission-log)) (lambda args #f))
+(catch #t (lambda () (os-remove weekly-log)) (lambda args #f))
+(catch #t (lambda () (os-remove five-hour-log)) (lambda args #f))
+(catch #t (lambda () (os-remove permission-stream-log)) (lambda args #f))
+(catch #t (lambda () (os-remove permission-log)) (lambda args #f))
 
 ;; 清理日志临时目录
 (pi-log-reset!)

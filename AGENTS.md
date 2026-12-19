@@ -9,18 +9,36 @@ gf doc ORG/LIB              # library overview and function index
 gf doc ORG/LIB "FUNC"       # documentation and examples for one function
 gf doc "FUNC"               # fuzzy search across libraries
 gf doc --build-json         # rebuild the index after test files change
+gf source ORG/LIB           # print the full source of a library
 ```
 
 Documentation comes from `tests/`. Keep syntax, parameters, return values, and
 error behavior documented at the top of each test file.
+
+### 排查跨库同名导出冲突
+
+多个库可能导出同名标识符（例如 `(liii list)` 与 `(liii os)` 都导出 `remove`，
+前者是 2 参数的列表过滤 `(remove pred list)`，后者是 1 参数的删文件
+`(remove path)`）。同一文件同时 import 这类库时，后导入者的绑定会覆盖前者，
+运行时按错误的 arity 调用会抛 `wrong-number-of-args`，且静态检查难以发现。
+
+排查手段：
+
+- `gf doc "FUNC"` 会列出该函数在各库中的实现与签名，据此判断是否同名歧义。
+- `gf source ORG/LIB` 打印某库完整源码，可核对其 `(export ...)` 与各
+  `(define (func ...) ...)` 的实际 arity。
+- 确认冲突后，用 `(only (liii os) putenv)` 收窄 import，或在 import 端用
+  `(rename (liii os) (remove os-remove))` 改名引入，根除运行时覆盖。
+
+### gf check 的静态规则
 
 `gf check` 的 `unit-test` 规则按报错提示修复，**不要去看 `gf check` 的实现**：
 
 - 测试文件顶部文档只认可 `语法`、`参数`、`返回值` 三个小节标题（后跟 `;; ----`
   下划线行）；出现 `错误行为` 等其他小节标题会报 `未知的小节标题【...】`，
   把错误行为说明并入 `返回值` 描述或写成普通 `;;` 正文（不带下划线分隔）。
-- `max-tree-depth` 超限（默认 <= 15）时按报错提示的文件/行号降低该处嵌套层数
-  （提取 let* 中间量、拆辅助函数等），不要改宽全局阈值。
+- `max-tree-depth` 超限（默认 \<= 15）时按报错提示的文件/行号降低该处嵌套层数
+  （提取 let\* 中间量、拆辅助函数等），不要改宽全局阈值。
 - 其他规则（如 `缺少导出函数 ... 的单元测试`）按提示补对应测试文件或修正归
   属，不要修改 `gf check` 本身。
 
@@ -58,4 +76,3 @@ Scheme (`.scm`/`.sld`), C++, and stem sources are supported.
 - **保持 `cond` 的可读性优势**：`cond` 擅长平铺分支规则、状态机/循环基线分流以及按参数个数重载分流，结构直观类似决策表。**不要为了缩减代码行数而机械地将清晰的 `cond` 改写为复杂的布尔表达式（`and`/`or`）或增加嵌套 `if`/`let`**。
 - **小 PR 原则**：重构 PR 尽量聚焦单文件或单一职责，保证改动自包含且独立可验证，避免跨文件大范围混杂改动。
 - **源码不加注释**：实现代码（`.scm`/`.sld` 等）中不要写说明性注释，API 文档与设计说明一律放在对应的单元测试文件（顶部文档小节）和 `README.md` 里。文件顶部的版权声明头（`Copyright ... License ...`）保留，不在此列。
-
