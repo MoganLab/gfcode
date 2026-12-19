@@ -311,4 +311,9 @@
      ((sh-list "*") (echo "other")))
 ) ;check
 
+(for-each
+  (lambda (src) (check (sh-stem->bash (bash->sh-stem src)) => src))
+  '("echo \"$(cat <<EOF\n$X\nEOF\n)\"" "echo \"$(cat <<'EOF'\n$X\nEOF\n)\"")
+) ;for-each
+
 (check-report)

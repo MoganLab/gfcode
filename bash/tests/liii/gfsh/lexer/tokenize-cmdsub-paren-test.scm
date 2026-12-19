@@ -47,4 +47,9 @@
   '((WORD "echo") (STRING "$(grep \"(x\" f)") (WORD "y"))
 ) ;check
 
+(check (tokenize-bash "printf \"$(cat <<'EOF'\n) \"\nEOF\n)\" tail")
+  =>
+  '((WORD "printf") (STRING "$(cat <<'EOF'\n) \"\nEOF\n)") (WORD "tail"))
+) ;check
+
 (check-report)

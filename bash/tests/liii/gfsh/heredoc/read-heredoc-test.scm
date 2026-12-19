@@ -19,7 +19,8 @@
 ;; (values token next-pos)
 ;; token 为 (HEREDOC body)：body 是 marker 后换行起、到独占一行
 ;; marker 为止的正文（不含 marker 行）；next-pos 是 marker 行之后
-;; 的下标。未找到 marker 时正文收至文本末尾。
+;; 的下标。未找到 marker 时正文收至文本末尾。引号包裹的 marker 去掉引号匹配，
+;; 正文保持字面量；无引号且正文含 $ 时返回 (HEREDOC body expand)。
 
 (import (scheme base) (liii check) (liii gfsh heredoc))
 
@@ -41,5 +42,19 @@
   (check tok => '(HEREDOC "x"))
   (check next-p => 11)
 ) ;let-values
+
+(let ((src "<<\"END\"\n  $X ' )\n\nEND\n)"))
+  (let-values (((tok next) (read-heredoc src 0 (string-length src))))
+    (check tok => '(HEREDOC "  $X ' )\n\n"))
+    (check (string-ref src next) => #\))
+  ) ;let-values
+) ;let
+
+(let ((src "<<END\n$X\nEND"))
+  (let-values (((tok next) (read-heredoc src 0 (string-length src))))
+    (check tok => '(HEREDOC "$X\n" expand))
+    (check next => (string-length src))
+  ) ;let-values
+) ;let
 
 (check-report)

@@ -17,7 +17,7 @@
 ;; heredoc <<MARKER 的正文读取：从 marker 后的换行起逐行收集，
 ;; 直到独占一行的 marker（或文本末尾）。正文整体消费，不经分词。
 (define-library (liii gfsh heredoc)
-  (import (scheme base) (scheme char))
+  (import (scheme base) (scheme char) (liii string))
   (export read-heredoc)
   (begin
 
@@ -58,12 +58,22 @@
       ) ;let
     ) ;define
 
+    (define (quoted-marker? raw)
+      (let ((n (string-length raw)))
+        (and (>= n 2)
+          (memv (string-ref raw 0) '(#\' #\"))
+          (char=? (string-ref raw 0) (string-ref raw (- n 1)))
+        ) ;and
+      ) ;let
+    ) ;define
+
     (define (read-heredoc text pos len)
       (let* ((p (+ pos 2))
              (p2
                (let skip-sp
                  ((cur p))
-                 (if (and (< cur len) (char=? (string-ref text cur) #\space))
+                 (if (and (< cur len) (memv (string-ref text cur) '(#\space
+                                                                    #\tab)))
                    (skip-sp (+ cur 1))
                    cur
                  ) ;if
@@ -78,10 +88,21 @@
                  ) ;if
                ) ;let
              ) ;p-end
-             (marker (substring text p2 p-end))
+             (raw (substring text p2 p-end))
+             (quoted? (quoted-marker? raw))
+             (marker
+               (if quoted? (substring raw 1 (- (string-length raw) 1)) raw)
+             ) ;marker
              (res (read-heredoc-content text p-end marker))
             ) ;
-        (values (list 'HEREDOC (car res)) (cdr res))
+        (values
+          (if
+            (or quoted? (not (string-contains? (car res) "$")))
+            (list 'HEREDOC (car res))
+            (list 'HEREDOC (car res) 'expand)
+          ) ;if
+          (cdr res)
+        ) ;values
       ) ;let*
     ) ;define
 

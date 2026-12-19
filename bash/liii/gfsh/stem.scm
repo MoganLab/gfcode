@@ -83,8 +83,31 @@
         (case op
          ((sh-ref) (string-append "$" (car args)))
          ((sh-tilde) "~")
-         ((sh-concat) (apply string-append (map format-concat-item args)))
-         ((sh-cmd) (string-append "$(" (sh-stem->bash (car args)) ")"))
+         ((sh-concat)
+          (if (and (pair? args)
+                (null? (cdr args))
+                (pair? (car args))
+                (eq? (caar args) 'sh-cmd)
+              ) ;and
+            (string-append "\"" (format-arg-node (car args)) "\"")
+            (apply string-append (map format-concat-item args))
+          ) ;if
+         ) ;
+         ((sh-cmd)
+          (let ((cmd (car args)))
+            (string-append "$("
+              (sh-stem->bash cmd)
+              (if (and (pair? cmd)
+                    (eq? (car cmd) 'sh-in)
+                    (pair? (cadr cmd))
+                    (eq? (caadr cmd) 'sh-heredoc)
+                  ) ;and
+                "\n)"
+                ")"
+              ) ;if
+            ) ;string-append
+          ) ;let
+         ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
          (else (error "unknown arg node" node))
         ) ;case
@@ -176,8 +199,24 @@
 
     ;; heredoc 生成：确保内容以换行结尾（否则结束标记粘连、bash
     ;; 无法终止）；内容含 EOF 行时换用不冲突的 marker。
-    (define (format-heredoc cmd-text content)
-      (let* ((text
+    (define (heredoc-text node)
+      (cond
+       ((string? node)
+        (string-replace (string-replace (string-replace node "\\" "\\\\") "$" "\\$")
+          "`"
+          "\\`"
+        ) ;string-replace
+       ) ;
+       ((eq? (car node) 'sh-concat)
+        (apply string-append (map heredoc-text (cdr node)))
+       ) ;
+       (else (format-arg-node node))
+      ) ;cond
+    ) ;define
+
+    (define (format-heredoc cmd-text body)
+      (let* ((content (if (string? body) body (heredoc-text body)))
+             (text
                (if
                  (and (> (string-length content) 0)
                    (char=? (string-ref content (- (string-length content) 1)) #\newline)
@@ -199,7 +238,18 @@
                ) ;let
              ) ;marker
             ) ;
-        (string-append cmd-text " <<" marker "\n" text marker)
+        (string-append cmd-text
+          " <<"
+          (if (and (string? body)
+                (or (string-contains? body "$") (string-contains? body "`"))
+              ) ;and
+            (string-append "'" marker "'")
+            marker
+          ) ;if
+          "\n"
+          text
+          marker
+        ) ;string-append
       ) ;let*
     ) ;define
 

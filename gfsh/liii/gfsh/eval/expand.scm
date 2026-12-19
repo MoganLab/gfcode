@@ -32,6 +32,7 @@
     (liii gfsh builtin command)
     (liii gfsh builtin)
     (liii gfsh opts)
+    (liii gfsh eval redirect)
   ) ;import
   (export eval-cmd-for-output expand-arg-list)
   (begin
@@ -91,41 +92,48 @@
       ) ;let-values
     ) ;define
 
+    (define (capture-external cmd ev opts)
+      (let* ((head (if (pair? cmd) (car cmd) cmd))
+             (args (if (pair? cmd) (expand-arg-list (cdr cmd) ev) '()))
+             (full-cmd (cons (sh-resolve-command-head (head->string head)) args))
+             (res (apply run-either full-cmd :stdout 'capture :timeout (default-timeout) opts)
+             ) ;res
+            ) ;
+        (if (either-right? res)
+          (to-right res)
+          (let ((err (to-left res)))
+            (display (process-error-stderr err) *stderr*)
+            (process-error-stdout err)
+          ) ;let
+        ) ;if
+      ) ;let*
+    ) ;define
+
     (define (eval-cmd-for-output cmd ev)
-      ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
-      (string-trim-right
-        (cond
-         ((and (pair? cmd) (eq? (car cmd) 'command)) (eval-command-for-output cmd ev))
-         ((or (eq? cmd 'rm)
-            (and (pair? cmd) (memq (car cmd) '(rm cd echo type true false noop
-                                                exit)))
-          ) ;or
-          (with-output-to-string (lambda () (ev cmd)))
-         ) ;
-         (else
-           (let* ((full-cmd
-                    (if (pair? cmd)
-                      (cons (sh-resolve-command-head (head->string (car cmd)))
-                        (expand-arg-list (cdr cmd) ev)
-                      ) ;cons
-                      (list (sh-resolve-command-head (head->string cmd)))
-                    ) ;if
-                  ) ;full-cmd
-                  (res (run-either full-cmd :stdout 'capture :timeout (default-timeout)))
-                 ) ;
-             (if (either-right? res)
-               (to-right res)
-               ;; 失败时与 bash 一致：取已产生的 stdout，stderr 回显
-               (let ((err (to-left res)))
-                 (display (process-error-stderr err) *stderr*)
-                 (process-error-stdout err)
-               ) ;let
-             ) ;if
-           ) ;let*
-         ) ;else
-        ) ;cond
-        char-whitespace?
-      ) ;string-trim-right
+      (let* ((input? (and (redirect-node? cmd) (eq? (car cmd) 'sh-in)))
+             (opts
+               (if input?
+                 (redirect-opts 'sh-in (cadr cmd) (lambda (c) (eval-cmd-for-output c ev)))
+                 '()
+               ) ;if
+             ) ;opts
+             (cmd (if input? (caddr cmd) cmd))
+            ) ;
+        ;; bash 语义：命令替换结果剔除尾部换行（含 Windows 的 \r\n）
+        (string-trim-right
+          (cond
+           ((and (pair? cmd) (eq? (car cmd) 'command)) (eval-command-for-output cmd ev))
+           ((or (eq? cmd 'rm)
+              (and (pair? cmd) (memq (car cmd) '(rm cd echo type true false noop
+                                                  exit)))
+            ) ;or
+            (with-output-to-string (lambda () (ev cmd)))
+           ) ;
+           (else (capture-external cmd ev opts))
+          ) ;cond
+          (lambda (c) (memv c '(#\return #\newline)))
+        ) ;string-trim-right
+      ) ;let*
     ) ;define
 
     (define (eval-and-split-output cmd ev)

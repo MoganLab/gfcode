@@ -1,5 +1,5 @@
 ;; eval-cmd-for-output
-;; 命令替换：求值命令并返回其标准输出（剔除尾部空白）。
+;; 命令替换：求值命令并返回其标准输出（剔除尾部换行）。
 ;;
 ;; 语法
 ;; ----
@@ -16,11 +16,12 @@
 ;; 返回值
 ;; -----
 ;; string?
-;; 命令的标准输出文本，尾部空白（含换行）被剔除。
+;; 命令的标准输出文本，尾部换行被剔除，空格保留。
 
 (import (scheme base)
   (liii check)
   (liii string)
+  (liii gfsh parser)
   (liii gfsh eval)
   (liii gfsh eval expand)
   (liii gfsh state)
@@ -48,5 +49,40 @@
 (check-catch 'wrong-number-of-args
   (eval-cmd-for-output '(echo "x") sh-stem-eval #f)
 ) ;check-catch
+
+(check (eval-cmd-for-output '(sh-in (sh-heredoc "fix(compaction): 中文\n\n(%display-stderr summary)\n")
+                               (cat))
+         sh-stem-eval
+       ) ;eval-cmd-for-output
+  =>
+  "fix(compaction): 中文\n\n(%display-stderr summary)"
+) ;check
+
+(define (expanded-args src)
+  (expand-arg-list (cdr (bash->sh-stem src)) sh-stem-eval)
+) ;define
+
+(check (expanded-args "printf '%s' \"$(cat <<'EOF'\n  中文 ) ' \" $X $(echo literal)\n\n结尾  \n\nEOF\n)\" tail"
+       ) ;expanded-args
+  =>
+  '("%s" "  中文 ) ' \" $X $(echo literal)\n\n结尾  " "tail")
+) ;check
+
+(sh-var-set! "GFSH_HD_VAR" "a b")
+(check (expanded-args "printf \"$(cat <<END\n$GFSH_HD_VAR $(echo nested)\nEND\n)\"")
+  =>
+  '("a b nested")
+) ;check
+(check (expanded-args "printf \"$(printf '%s' \"$(cat <<'END'\n( inner\nEND\n)\")\"")
+  =>
+  '("( inner")
+) ;check
+(check (expanded-args "printf \"$(cat <<END\nEND\n)\" tail") => '("" "tail"))
+(check (expanded-args "printf $(cat <<END\na b\nEND\n)") => '("a" "b"))
+
+(check (expanded-args "printf \"$(cat <<END\n\\$GFSH_HD_VAR $GFSH_HD_VAR\nEND\n)\"")
+  =>
+  '("$GFSH_HD_VAR a b")
+) ;check
 
 (check-report)
