@@ -86,7 +86,8 @@
       "root": "plan/",
       "depends-on": [
         "app",
-        "code"
+        "code",
+        "guard"
       ],
       "mode": "r7rs"
     }
