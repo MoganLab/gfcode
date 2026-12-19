@@ -5,6 +5,10 @@
 
     ;; bash 元字符：含任意一个即需引号，否则生成的文本会触发
     ;; glob/命令替换/注释等意外语义（反引号尤其构成注入）。
+    (define (var-char? c)
+      (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_))
+    ) ;define
+
     (define (needs-quote? str)
       (or (string=? str "")
         (let loop
@@ -78,10 +82,34 @@
       ) ;let
     ) ;define
 
-    (define (format-arg-node node)
+    (define (needs-brace? name)
+      (and (pair? name) (string=? (string (string-ref name 0)) "?"))
+    ) ;define
+
+    (define (format-sh-ref name . ctx)
+      (let* ((prev (and (pair? ctx) (car ctx)))
+             (next (and (pair? ctx) (pair? (cdr ctx)) (cadr ctx)))
+             (brace?
+               (or (needs-brace? name)
+                 (and (string? prev)
+                   (> (string-length prev) 0)
+                   (var-char? (string-ref prev (- (string-length prev) 1)))
+                 ) ;and
+                 (and (string? next)
+                   (> (string-length next) 0)
+                   (or (var-char? (string-ref next 0)) (char=? (string-ref next 0) #\())
+                 ) ;and
+               ) ;or
+             ) ;brace?
+            ) ;
+        (string-append "$" (if brace? "{" "") name (if brace? "}" ""))
+      ) ;let*
+    ) ;define
+
+    (define (format-arg-node node . ctx)
       (let ((op (car node)) (args (cdr node)))
         (case op
-         ((sh-ref) (string-append "$" (car args)))
+         ((sh-ref) (apply format-sh-ref (cons (car args) ctx)))
          ((sh-tilde) "~")
          ((sh-concat)
           (if (and (pair? args)
@@ -90,7 +118,23 @@
                 (eq? (caar args) 'sh-cmd)
               ) ;and
             (string-append "\"" (format-arg-node (car args)) "\"")
-            (apply string-append (map format-concat-item args))
+            (let loop
+              ((rem args) (acc '()) (prev #f))
+              (if (null? rem)
+                (apply string-append (reverse acc))
+                (let* ((item (car rem))
+                       (rest (cdr rem))
+                       (next (and (pair? rest) (string? (car rest)) (car rest)))
+                       (part (cond ((string? item) (escape-concat-literal item))
+                                   ((pair? item) (format-arg-node item prev next))
+                                   (else (error 'value-error "gfsh: 未知拼接片段" item))
+                             ) ;cond
+                       ) ;part
+                      ) ;
+                  (loop rest (cons part acc) (if (string? item) item prev))
+                ) ;let*
+              ) ;if
+            ) ;let
           ) ;if
          ) ;
          ((sh-cmd)
@@ -109,7 +153,7 @@
           ) ;let
          ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
-         (else (error "unknown arg node" node))
+         (else (error 'value-error "gfsh: 未知参数节点" node))
         ) ;case
       ) ;let
     ) ;define
@@ -117,7 +161,7 @@
     (define (format-concat-item item)
       (cond ((string? item) (escape-concat-literal item))
             ((pair? item) (format-arg-node item))
-            (else (error "unknown concat item" item))
+            (else (error 'value-error "gfsh: 未知拼接片段" item))
       ) ;cond
     ) ;define
 
@@ -299,7 +343,7 @@
 
     (define (sh-stem->bash node)
       (unless (pair? node)
-        (error "invalid stem node" node)
+        (error 'value-error "gfsh: 无效 stem 节点" node)
       ) ;unless
       (let ((op (car node)) (args (cdr node)))
         (case op

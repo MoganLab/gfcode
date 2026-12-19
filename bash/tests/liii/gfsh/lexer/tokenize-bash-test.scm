@@ -13,7 +13,8 @@
 ;; 返回值
 ;; -----
 ;; list?
-;; token 列表，每个 token 为 (list type value)。
+;; token 列表。相邻片段组成 (WORD_PARTS (part ...))，各片段保留引号类型；
+;; 单片段保持原 token 类型。引号未闭合时抛异常。
 
 (import (scheme base) (liii check) (liii gfsh lexer))
 
@@ -31,6 +32,44 @@
 (check (tokenize-bash "echo 'hello world'")
   =>
   '((WORD "echo") (SQUOTE "hello world"))
+) ;check
+
+(check (tokenize-bash "git log --pretty=format:'%h %s' HEAD")
+  =>
+  '((WORD "git")
+    (WORD "log")
+    (WORD_PARTS ((WORD "--pretty=format:") (SQUOTE "%h %s")))
+    (WORD "HEAD"))
+) ;check
+(check (tokenize-bash "--a=\"x\"'y'z --a= \"x\"")
+  =>
+  '((WORD_PARTS ((WORD "--a=") (STRING "x") (SQUOTE "y") (WORD "z")))
+    (WORD "--a=")
+    (STRING "x"))
+) ;check
+(check (tokenize-bash "'a'bc\"\" ''\t\"\"")
+  =>
+  '((WORD_PARTS ((SQUOTE "a") (WORD "bc") (STRING ""))) (SQUOTE "") (STRING ""))
+) ;check
+(check (tokenize-bash "if'x'|!\"y\";\"a\"2>out\n'hi'#tag # comment")
+  =>
+  '((WORD_PARTS ((WORD "if") (SQUOTE "x")))
+    (PIPE "|")
+    (WORD_PARTS ((WORD "!") (STRING "y")))
+    (SEMI ";")
+    (WORD_PARTS ((STRING "a") (WORD "2")))
+    (GT ">")
+    (WORD "out")
+    (NEWLINE "\n")
+    (WORD_PARTS ((SQUOTE "hi") (WORD "#tag"))))
+) ;check
+(check (tokenize-bash "a\\ b'$X'\"$Y\"`date`$(echo z)")
+  =>
+  '((WORD_PARTS ((WORD "a b")
+                 (SQUOTE "$X")
+                 (STRING "$Y")
+                 (BACKTICK "date")
+                 (WORD "$(echo z)"))))
 ) ;check
 
 ;; 双引号内反斜杠：bash 仅在 $ ` " \ 换行 前吃掉反斜杠，
@@ -92,6 +131,27 @@
 (check (tokenize-bash "echo a\\|b") => '((WORD "echo") (WORD "a|b")))
 ;; 反斜杠+换行是续行符：拼接下一行（不引入分词）
 (check (tokenize-bash "echo a\\\nb") => '((WORD "echo") (WORD "ab")))
+(check (tokenize-bash "a\\\n'b' a\\\n 'b' \"a\\\nb\"")
+  =>
+  '((WORD_PARTS ((WORD "a") (SQUOTE "b")))
+    (WORD "a")
+    (SQUOTE "b")
+    (STRING "ab"))
+) ;check
+(check
+  (guard (e (#t (error-object-message e)))
+    (tokenize-bash "echo foo'bar")
+  ) ;guard
+  =>
+  "unterminated single quote"
+) ;check
+(check
+  (guard (e (#t (error-object-message e)))
+    (tokenize-bash "echo 'ok'\"foo")
+  ) ;guard
+  =>
+  "unterminated double quote"
+) ;check
 ;; 词尾悬空反斜杠：吃掉后正常结束，不产出空词
 (check (tokenize-bash "echo a\\") => '((WORD "echo") (WORD "a")))
 ;; 含转义的词不做保留字分类：\if 是普通命令名而非 IF 关键字

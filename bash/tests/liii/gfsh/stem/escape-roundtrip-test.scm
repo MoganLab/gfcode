@@ -54,4 +54,47 @@
 ) ;check
 (check (sh-stem->bash '(env "FOO=$x" "cmd")) => "FOO=\"\\$x\" cmd")
 
+;; 复合词中变量引用与字面量相邻：必须加花括号，
+;; 否则 echo "$X"suffix 会还原成 $Xsuffix 并在二次解析时变量名变长
+(check
+  (sh-stem->bash '(echo (sh-concat (sh-ref "X") "suffix")))
+  =>
+  "echo ${X}suffix"
+) ;check
+(check
+  (sh-stem->bash '(echo (sh-concat (sh-ref "X") "suf" (sh-ref "Y") "end")))
+  =>
+  "echo ${X}suf${Y}end"
+) ;check
+(check
+  (sh-stem->bash '(sh-set "B" (sh-concat "pre" (sh-ref "X") "end")))
+  =>
+  "export B=pre${X}end"
+) ;check
+;; 相邻均为变量引用（$X$Y）不加花括号，往返不变
+(check
+  (sh-stem->bash '(echo (sh-concat (sh-ref "X") (sh-ref "Y"))))
+  =>
+  "echo $X$Y"
+) ;check
+(check (sh-stem->bash '(echo (sh-ref "HOME"))) => "echo $HOME")
+;; $? 不加花括号（单字符名且 next 为空）
+(check
+  (sh-stem->bash '(echo (sh-concat "code=" (sh-ref "?"))))
+  =>
+  "echo code=$?"
+) ;check
+
+;; 复合词往返：bash->sh-stem -> sh-stem->bash -> bash->sh-stem 语义不变
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("echo --pretty=format:'%h %s' HEAD" "echo \"$X\"suffix \"$X\"suf\"$Y\"end"
+    "echo pre'$X'\"$Y\"suffix\\$Z" "A=x'y'z echo ok"
+    "export A='~'/x B=pre\"$X\"end" "echo $X$Y \"$X\"suffix")
+) ;for-each
+
 (check-report)

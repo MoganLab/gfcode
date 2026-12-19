@@ -143,4 +143,34 @@
   ) ;check-true
 ) ;let
 
+;; 复合词参数边界：引号包裹的 git 格式串不得被拆成独立参数
+(let-values (((out is-err)
+              (pi-execute-bash (list (cons "command" "printf '<%s>\\n' --pretty=format:'%h %s' END"))
+                :gfsh? #t
+              ) ;pi-execute-bash
+             ) ;
+            ) ;
+  (check is-err => #f)
+  (check-true (string-contains? out "<--pretty=format:%h %s>"))
+  (check-true (string-contains? out "<END>"))
+) ;let-values
+
+;; 单引号包裹的变量不展开：--a='$X' 传字面量 $X
+(let-values (((out is-err)
+              (pi-execute-bash (list (cons "command" "printf '<%s>\\n' --a='$X'")) :gfsh? #t)
+             ) ;
+            ) ;
+  (check is-err => #f)
+  (check-true (string-contains? out "<--a=$X>"))
+) ;let-values
+
+;; 前缀赋值与紧邻引号值不吞后续命令名
+(let-values (((out is-err)
+              (pi-execute-bash (list (cons "command" "A=x 'printf' '<%s>\\n' ok")) :gfsh? #t)
+             ) ;
+            ) ;
+  (check is-err => #f)
+  (check-true (string-contains? out "<ok>"))
+) ;let-values
+
 (check-report)

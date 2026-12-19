@@ -19,13 +19,8 @@
   (export tokenize-bash)
   (begin
 
-    (define (special-char? c)
-      (or (char-whitespace? c)
-        ;; '[' ']' 仅在 case 模式上下文（由 read-pattern 处理）断词，
-        ;; 普通词中的 [ ] 仍是字面字符（如 test 的 [、git 的 HEAD@[1]），
-        ;; 避免破坏既有分词。'*' '?' 同样留在词内。
-        (memv c '(#\& #\| #\; #\> #\< #\( #\) #\{ #\} #\" #\' #\`))
-      ) ;or
+    (define (word-boundary? c)
+      (or (char-whitespace? c) (memv c '(#\& #\| #\; #\> #\< #\( #\))))
     ) ;define
 
     ;; 配对括号跳读：从 pos 处的 '('/'<' 后起算，跳过嵌套括号，
@@ -113,8 +108,9 @@
                  (< (+ p 1) len)
                  (double-quote-escapable? (string-ref text (+ p 1)))
                ) ;and
-               ;; 双引号内 \$ 同样以哨兵保留转义信息（issue #242）
-               (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc))
+               (let ((next (string-ref text (+ p 1))))
+                 (loop (+ p 2) (if (char=? next #\newline) acc (cons (escape-literal next) acc)))
+               ) ;let
               ) ;
               ((char=? (string-ref text p) #\")
                (values (list 'STRING (apply string-append (reverse acc))) (+ p 1))
@@ -146,95 +142,86 @@
       ) ;let
     ) ;define
 
-    (define (read-single-quote text pos len)
-      (read-delimited text pos len #\' 'SQUOTE "unterminated single quote")
+    (define (read-quoted-part text pos len)
+      (case (string-ref text pos)
+            ((#\") (read-double-quote text pos len))
+            ((#\') (read-delimited text pos len #\' 'SQUOTE "unterminated single quote"))
+            ((#\`) (read-delimited text pos len #\` 'BACKTICK "unterminated backtick"))
+      ) ;case
     ) ;define
 
-    (define (read-backtick text pos len)
-      (read-delimited text pos len #\` 'BACKTICK "unterminated backtick")
+    (define (standalone? text pos len)
+      (or (= (+ pos 1) len) (word-boundary? (string-ref text (+ pos 1))))
     ) ;define
 
-    ;; 词中的 { / } 是普通字面字符（bash 不对非 $ 引导的花括号做配对，
-    ;; 如 git 的 @{u}、HEAD@{1}）；词首 { 的分组判定由 scan-token 负责。
-    ;; 例外：紧跟 $ 后的 { 属于 ${...} 展开文本，留在词内交跳读分支。
-    (define (brace-in-word? text p pos)
-      (and (> p pos)
-        (memv (string-ref text p) '(#\{ #\}))
-        (not (char=? (string-ref text (- p 1)) #\$))
-      ) ;and
+    (define (add-bare-part acc parts)
+      (if (null? acc)
+        parts
+        (cons (list 'WORD (apply string-append (reverse acc))) parts)
+      ) ;if
     ) ;define
 
-    (define (line-continuation-end text p len)
-      (let loop
-        ((cur (+ p 1)))
-        (if (and (< cur len) (char-whitespace? (string-ref text cur)))
-          (loop (+ cur 1))
-          cur
-        ) ;if
-      ) ;let
-    ) ;define
-
-    ;; bash 的 { 是保留字而非元字符：仅在词首且后跟空白/分隔符
-    ;; （; & | ( ) < > 换行或行尾）时才构成命令分组，否则是普通词
-    ;; （find -exec 的 {}、{a,b} 花括号展开、{echo x;} 紧凑形式均
-    ;; 按字面处理，与 bash 一致）。单独的 } 仍是分组结束元字符。
-    (define (brace-group-open? text pos len)
-      (or (= (+ pos 1) len)
-        (let ((next (string-ref text (+ pos 1))))
-          (or (char-whitespace? next) (memv next '(#\; #\& #\| #\( #\) #\< #\>)))
-        ) ;let
-      ) ;or
-    ) ;define
-
-    (define (word-result acc escaped? p)
-      (values (classify-word (apply string-append (reverse acc)) escaped?) p)
+    (define (word-result acc parts escaped? p)
+      (cond
+       ((null? parts)
+        (values
+          (and (pair? acc) (classify-word (apply string-append (reverse acc)) escaped?))
+          p
+        ) ;values
+       ) ;
+       ((and (null? acc) (null? (cdr parts))) (values (car parts) p))
+       (else
+         (values (list 'WORD_PARTS (reverse (add-bare-part acc parts))) p)
+       ) ;else
+      ) ;cond
     ) ;define
 
     (define (read-word text pos len)
       (let loop
-        ((p pos) (acc '()) (escaped? #f))
-        (cond ((>= p len) (word-result acc escaped? p))
-              ((char=? (string-ref text p) #\\)
-               (cond ((>= (+ p 1) len) (word-result acc escaped? len))
-                     ((char=? (string-ref text (+ p 1)) #\newline)
-                      (loop (line-continuation-end text p len) acc escaped?)
-                     ) ;
-                     ;; \$ 需哨兵保护；\$(cmd)、\${x} 的展开文本整体
-                     ;; 留在词内（issue #242）。
-                     ((char=? (string-ref text (+ p 1)) #\$)
-                      (let ((piece (escape-dollar-piece text p len)))
-                        (loop (cdr piece) (cons (car piece) acc) #t)
-                      ) ;let
-                     ) ;
-                     (else
-                       (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc) #t)
-                     ) ;else
-               ) ;cond
-              ) ;
-              ;; 词内 $() / ${} 整体跳读，不在 ( / { 处断词
-              ((and (char=? (string-ref text p) #\$)
-                 (< (+ p 1) len)
-                 (memv (string-ref text (+ p 1)) '(#\( #\{))
-               ) ;and
-               (let* ((skip
-                        (if (char=? (string-ref text (+ p 1)) #\()
-                          skip-subshell-in-word
-                          skip-braced-expansion-in-word
-                        ) ;if
-                      ) ;skip
-                      (end-p (skip text p len))
-                     ) ;
-                 (loop end-p (cons (substring text p end-p) acc) escaped?)
-               ) ;let*
-              ) ;
-              ((or (brace-in-word? text p pos)
-                 ;; 词首 { 已由 scan-token 判定为非分组，按字面字符合入词中
-                 (and (= p pos) (char=? (string-ref text p) #\{))
-               ) ;or
-               (loop (+ p 1) (cons (string (string-ref text p)) acc) escaped?)
-              ) ;
-              ((special-char? (string-ref text p)) (word-result acc escaped? p))
-              (else (loop (+ p 1) (cons (raw-control-piece text p) acc) escaped?))
+        ((p pos) (acc '()) (parts '()) (escaped? #f))
+        (cond
+         ((or (>= p len) (word-boundary? (string-ref text p)))
+          (word-result acc parts escaped? p)
+         ) ;
+         ((memv (string-ref text p) '(#\" #\' #\`))
+          (let-values (((part end) (read-quoted-part text p len)))
+            (loop end '() (cons part (add-bare-part acc parts)) escaped?)
+          ) ;let-values
+         ) ;
+         ((char=? (string-ref text p) #\\)
+          (cond ((>= (+ p 1) len) (word-result acc parts escaped? len))
+                ((char=? (string-ref text (+ p 1)) #\newline)
+                 (if (= p pos) (values #f (+ p 2)) (loop (+ p 2) acc parts escaped?))
+                ) ;
+                ;; \$ 需哨兵保护；\$(cmd)、\${x} 的展开文本整体
+                ;; 留在词内（issue #242）。
+                ((char=? (string-ref text (+ p 1)) #\$)
+                 (let ((piece (escape-dollar-piece text p len)))
+                   (loop (cdr piece) (cons (car piece) acc) parts #t)
+                 ) ;let
+                ) ;
+                (else
+                  (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc) parts #t)
+                ) ;else
+          ) ;cond
+         ) ;
+         ;; 词内 $() / ${} 整体跳读，不在 ( / { 处断词
+         ((and (char=? (string-ref text p) #\$)
+            (< (+ p 1) len)
+            (memv (string-ref text (+ p 1)) '(#\( #\{))
+          ) ;and
+          (let* ((skip
+                   (if (char=? (string-ref text (+ p 1)) #\()
+                     skip-subshell-in-word
+                     skip-braced-expansion-in-word
+                   ) ;if
+                 ) ;skip
+                 (end-p (skip text p len))
+                ) ;
+            (loop end-p (cons (substring text p end-p) acc) parts escaped?)
+          ) ;let*
+         ) ;
+         (else (loop (+ p 1) (cons (raw-control-piece text p) acc) parts escaped?))
         ) ;cond
       ) ;let
     ) ;define
@@ -254,18 +241,15 @@
               ) ;let
             ) ;p2
            ) ;
-        (when (>= p2 len)
-          (error 'value-error "gfsh: '<<<' 后缺少内容")
-        ) ;when
-        (let-values (((tok next-p)
-                      (case (string-ref text p2)
-                            ((#\") (read-double-quote text p2 len))
-                            ((#\') (read-single-quote text p2 len))
-                            (else (read-word text p2 len))
-                      ) ;case
-                     ) ;
-                    ) ;
-          (values (list 'HEREDOC (string-append (cadr tok) "\n")) next-p)
+        (let-values (((tok next-p) (read-word text p2 len)))
+          (unless tok
+            (error 'value-error "gfsh: '<<<' 后缺少内容")
+          ) ;unless
+          (let* ((parts (if (eq? (car tok) 'WORD_PARTS) (cadr tok) (list tok)))
+                 (body (restore-literal (apply string-append (map cadr parts))))
+                ) ;
+            (values (list 'HEREDOC (string-append body "\n")) next-p)
+          ) ;let*
         ) ;let-values
       ) ;let
     ) ;define
@@ -319,20 +303,16 @@
           ) ;
           ((#\() (values (list 'LPAREN "(") (+ pos 1)))
           ((#\)) (values (list 'RPAREN ")") (+ pos 1)))
-          ((#\{)
-           (if (brace-group-open? text pos len)
-             (values (list 'LBRACE "{") (+ pos 1))
+          ((#\{ #\} #\!)
+           (if (standalone? text pos len)
+             (values (case c
+                      ((#\{) '(LBRACE "{"))
+                      ((#\}) '(RBRACE "}"))
+                      (else '(BANG "!"))
+                     ) ;case
+               (+ pos 1)
+             ) ;values
              (read-word text pos len)
-           ) ;if
-          ) ;
-          ((#\}) (values (list 'RBRACE "}") (+ pos 1)))
-          ((#\!)
-           ;; `!` 仅在词首且独立（后跟空白/元字符）时是命令否定（BANG）；
-           ;; `!=`、`!foo` 等词首 `!` 紧跟普通字符时是普通字面量，并入 WORD。
-           (if
-             (and (< (+ pos 1) len) (not (special-char? (string-ref text (+ pos 1)))))
-             (read-word text pos len)
-             (values (list 'BANG "!") (+ pos 1))
            ) ;if
           ) ;
           ((#\>)
@@ -363,9 +343,6 @@
             (else (values (list 'LT "<") (+ pos 1)))
            ) ;cond
           ) ;
-          ((#\") (read-double-quote text pos len))
-          ((#\') (read-single-quote text pos len))
-          ((#\`) (read-backtick text pos len))
           ((#\2)
            (if
              (and (< (+ pos 1) len) (char=? (string-ref text (+ pos 1)) #\>))

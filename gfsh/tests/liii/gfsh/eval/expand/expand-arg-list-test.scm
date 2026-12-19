@@ -60,6 +60,26 @@
   '("head" "a" "b")
 ) ;check
 
+;; 复合词展开：含变量引用的 sh-concat 展开为单个参数，不分词
+(sh-var-set! "GFSH_PARTS_VAR" "hello")
+(check
+  (expand-arg-list (list (list 'sh-concat "--pretty=" '(sh-ref "GFSH_PARTS_VAR") "!"))
+    sh-stem-eval
+  ) ;expand-arg-list
+  =>
+
+  '("--pretty=hello!")
+) ;check
+;; 复合词中相邻变量与字面量不串接成更长变量名
+(check
+  (expand-arg-list (list (list 'sh-concat '(sh-ref "GFSH_PARTS_VAR") "suffix"))
+    sh-stem-eval
+  ) ;expand-arg-list
+  =>
+
+  '("hellosuffix")
+) ;check
+
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (expand-arg-list '()))
 (check-catch 'wrong-number-of-args (expand-arg-list '("a") sh-stem-eval #f))
