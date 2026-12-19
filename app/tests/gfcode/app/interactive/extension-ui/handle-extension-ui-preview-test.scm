@@ -108,6 +108,10 @@
   ) ;let
 ) ;define
 
+(define (total-lines comp width)
+  (length (component-render comp width))
+) ;define
+
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
@@ -133,6 +137,107 @@
   ;; Tab 不影响 Enter 继续返回 #t
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (pi-app-active-selector app) => #f)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 半屏滚动到接近底部：渲染总行数与首屏一致，高度不随 j/↓ 变化
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (define comp (pi-app-active-selector app))
+  (define base-total (total-lines comp 60))
+  ;; 连续 page-down 与 down 滚到接近底部（最后一行可见）
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'down)
+  (component-handle-input comp 'down)
+  (check (total-lines comp 60) => base-total)
+  ;; 末尾内容可见，indicator 占位行显示合计
+  (let ((rendered (component-render comp 60)))
+    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
+    ) ;check-true
+    (check-true (any (lambda (l) (string-contains? l "40/40 lines")) rendered))
+  ) ;let
+  (component-handle-input comp 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 全屏滚动到接近底部：渲染总行数与首屏一致
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (component-handle-input (pi-app-active-selector app) 'tab)
+  (define comp (pi-app-active-selector app))
+  (define base-total (total-lines comp 60))
+  (check (visible-count comp 60) => 18)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'down)
+  (component-handle-input comp 'down)
+  ;; 接近底部：正文内容不足 18 行，但 body 区域用空行填满，总行数恒定
+  (check (total-lines comp 60) => base-total)
+  (let ((rendered (component-render comp 60)))
+    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
+    ) ;check-true
+    (check-true (any (lambda (l) (string-contains? l "40/40 lines")) rendered))
+  ) ;let
+  (component-handle-input comp 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 短内容首屏即全部可见：indicator 占位行仍在，滚动后高度不变
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines '("only one" "two" "three"))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (define comp (pi-app-active-selector app))
+  (define base-total (total-lines comp 60))
+  ;; 全部内容可见时 indicator 显示合计占位，而非滚动范围
+  (check-true (any (lambda (l) (string-contains? l "3/3 lines")) (component-render comp 60))
+  ) ;check-true
+  (component-handle-input comp 'down)
+  (component-handle-input comp 'down)
+  (check (total-lines comp 60) => base-total)
+  (component-handle-input comp 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; Tab 切换半屏/全屏后再滚动：两档高度各自恒定
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" lines)
+  (define comp (pi-app-active-selector app))
+  (define half-total (total-lines comp 60))
+  (component-handle-input comp 'tab)
+  (define full-total (total-lines comp 60))
+  (check-true (> full-total half-total))
+  ;; 全屏滚动到底部，总行数不变
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'down)
+  (check (total-lines comp 60) => full-total)
+  ;; 切回半屏，总行数回到半屏基线
+  (component-handle-input comp 'tab)
+  (check (total-lines comp 60) => half-total)
+  (component-handle-input comp 'down)
+  (component-handle-input comp 'down)
+  (check (total-lines comp 60) => half-total)
+  (component-handle-input comp 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 

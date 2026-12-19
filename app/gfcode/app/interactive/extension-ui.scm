@@ -115,26 +115,50 @@
              (total (length lines))
              (last (max 0 (- total 1)))
              (start (max 0 (min offset last)))
-             (body
-               (take (drop lines start) (min rows (max 0 (- total start))))
-             ) ;body
+             (available (max 0 (- total start)))
+             (body (take (drop lines start) (min rows available)))
             ) ;
         (define (styled color text)
           (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
         ) ;define
+        (define body-visual
+          (let ((raw
+                  (if md?
+                    (%markdown-visual-lines body w)
+                    (apply append (map (lambda (line) (wrap-text line w)) body))
+                  ) ;if
+                ) ;raw
+               ) ;
+            (let loop
+              ((acc raw) (n rows))
+              (cond
+               ((null? acc) (if (<= n 0) '() (cons "" (loop '() (- n 1)))))
+               ((<= n 0) '())
+               (else (cons (car acc) (loop (cdr acc) (- n 1))))
+              ) ;cond
+            ) ;let
+          ) ;let
+        ) ;define
+        (define indicator
+          (if (< (+ start (min rows available)) total)
+            (car
+              (styled %fg-dim
+                (format #f
+                  "  (~D-~D/~D lines)"
+                  (+ start 1)
+                  (+ start (min rows available))
+                  total
+                ) ;format
+              ) ;styled
+            ) ;car
+            (car (styled %fg-dim (format #f "  (~D/~D lines)" total total)))
+          ) ;if
+        ) ;define
         (append (list border "")
           (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
           '("")
-          (if md?
-            (%markdown-visual-lines body w)
-            (apply append (map (lambda (line) (wrap-text line w)) body))
-          ) ;if
-          (if (> total (length body))
-            (styled %fg-dim
-              (format #f "  (~D-~D/~D lines)" (+ start 1) (+ start (length body)) total)
-            ) ;styled
-            '()
-          ) ;if
+          body-visual
+          (list indicator)
           '("")
           (styled %fg-output
             " j/k or ↑↓ scroll  PgUp/PgDn page  Tab size  Enter continue  Esc back"
