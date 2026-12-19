@@ -68,8 +68,8 @@
 ;; 位置消息与未知标志
 (let ((res (parse-pi-args '("hello" "--unknown-flag"))))
   (check (pi-args-ref res 'messages) => '("hello"))
-  (check-true (pair? (member "--unknown-flag" (pi-args-ref res 'unknown-flags '())))
-  ) ;check-true
+  ;; unknown-flags 元素为 (flag . value)，无取值时 value 为 #t
+  (check (pi-args-ref res 'unknown-flags '()) => '(("--unknown-flag" . #t)))
 ) ;let
 
 (check-report)

@@ -19,45 +19,58 @@
   (append (list "../review" "../web-search" "review" "web-search") *load-path*)
 ) ;set!
 
-(import (liii check) (liii pi code cli args) (liii pi code cli args query))
+(import (liii check)
+  (liii pi code cli args)
+  (liii pi code cli args query)
+  (liii pi code core extensions)
+) ;import
 
 (check-set-mode! 'report-failed)
 
+;; 扩展加载后回填 unknown-flags，使 review flag 参与解析与校验
+
+(define (parse-and-apply argv)
+  (let ((reg (default-extension-registry)))
+    (pi-apply-unknown-flags! (parse-pi-args argv) reg)
+  ) ;let
+) ;define
+
 ;; code-review 组合
-(check (pi-validate-review-flags (parse-pi-args '("--code-review"))) => #t)
-(check (pi-validate-review-flags (parse-pi-args '())) => #t)
-(check (pi-validate-review-flags (parse-pi-args '("--code-review" "--staged")))
+(check (pi-validate-review-flags (parse-and-apply '("--code-review"))) => #t)
+(check (pi-validate-review-flags (parse-and-apply '())) => #t)
+(check (pi-validate-review-flags (parse-and-apply '("--code-review" "--staged")))
   =>
   #t
 ) ;check
-(check (pi-validate-review-flags (parse-pi-args '("--code-review" "--ref=main")))
+(check (pi-validate-review-flags (parse-and-apply '("--code-review"
+                                                    "--ref=main")))
   =>
   #t
 ) ;check
 
 ;; 依赖缺失报可读错误；自动审查默认启用，--auto-review 已移除（进入 unknown-flags）
 (check-catch 'pi-arg-error
-  (pi-validate-review-flags (parse-pi-args '("--staged")))
+  (pi-validate-review-flags (parse-and-apply '("--staged")))
 ) ;check-catch
 (check-catch 'pi-arg-error
-  (pi-validate-review-flags (parse-pi-args '("--ref=main")))
+  (pi-validate-review-flags (parse-and-apply '("--ref=main")))
 ) ;check-catch
 
 ;; simplify 互斥与组合
 (check
-  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--ref=main")) 'simplify #t)
+  (pi-validate-review-flags (pi-args-set (parse-and-apply '("--ref=main")) 'simplify #t)
   ) ;pi-validate-review-flags
   =>
   #t
 ) ;check
 (check
-  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--staged")) 'simplify #t)
+  (pi-validate-review-flags (pi-args-set (parse-and-apply '("--staged")) 'simplify #t)
   ) ;pi-validate-review-flags
   =>
   #t
 ) ;check
 (check-catch 'pi-arg-error
-  (pi-validate-review-flags (pi-args-set (parse-pi-args '("--code-review")) 'simplify #t)
+  (pi-validate-review-flags (pi-args-set (parse-and-apply '("--code-review")) 'simplify #t)
   ) ;pi-validate-review-flags
 ) ;check-catch
 

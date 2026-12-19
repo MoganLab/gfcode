@@ -48,7 +48,7 @@
   (register-flow! reg flow)
   (with-extension-registry reg
     (lambda ()
-      (let ((parsed (parse-pi-args '("--my-local-cmd"))))
+      (let ((parsed (pi-apply-unknown-flags! (parse-pi-args '("--my-local-cmd")) reg)))
         ;; local flow 在没有任何 provider API key 的情况下也能成功执行并返回退出码 123
         (check (dispatch-pi parsed 'print "" '()) => 123)
         (check local-executed => #t)
@@ -76,7 +76,10 @@
   (register-flow! reg flow)
   (with-extension-registry reg
     (lambda ()
-      (let ((parsed (parse-pi-args '("--custom-agent" "hello"))))
+      (let ((parsed (pi-apply-unknown-flags! (parse-pi-args '("--custom-agent"
+                                                              "hello")) reg)
+            ) ;parsed
+           ) ;
         (check (dispatch-pi parsed 'print "hello" '()) => 456)
         (check session-executed => #t)
       ) ;let

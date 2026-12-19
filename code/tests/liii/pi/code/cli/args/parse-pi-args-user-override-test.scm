@@ -79,10 +79,13 @@
   (unsetenv "PI_CODING_AGENT_DIR")
   (unsetenv "GF_CONFIG_DIR")
 
-  ;; 1. parse-pi-args 首次触发默认注册表初始化：用户副本的 flag 生效
-  (let ((parsed (parse-pi-args '("--probe-mark" "x"))))
+  ;; 1. default-extension-registry 触发仲裁加载（用户副本胜出），
+  ;;    再回填 unknown-flags 使 probe-mark flag 生效
+  (let* ((reg (default-extension-registry))
+         (parsed (pi-apply-unknown-flags! (parse-pi-args '("--probe-mark" "x")) reg))
+        ) ;
     (check (pi-args-ref parsed 'probe-mark) => "x")
-  ) ;let
+  ) ;let*
 
   ;; 2. agent_end listener 只挂 1 个，且为用户副本（返回 'user）
   (let* ((reg (default-extension-registry))
