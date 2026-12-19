@@ -232,7 +232,11 @@
          ((WORD WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC)
           (elems->arg (parse-word-elements val #t))
          ) ;
-         ((STRING) (elems->arg (parse-word-elements val #f)))
+         ((STRING)
+          (let ((arg (elems->arg (parse-word-elements val #f))))
+            (if (and (pair? arg) (eq? (car arg) 'sh-cmd)) (list 'sh-concat arg) arg)
+          ) ;let
+         ) ;
          ;; 单引号内哨兵是原生控制字符，还原为字面量（issue #242）
          ((SQUOTE) (restore-literal val))
          ;; 参数位的 BANG：`[ ! -z x ]`、`test ! -f y` 等中 `!` 是
@@ -775,10 +779,45 @@
       ) ;let
     ) ;define
 
+    (define (heredoc-elements body)
+      (let ((len (string-length body)))
+        (let loop
+          ((p 0) (acc '()))
+          (cond
+           ((>= p len) (parse-word-elements (apply string-append (reverse acc)) #f))
+           ((and (char=? (string-ref body p) #\\)
+              (< (+ p 1) len)
+              (memv (string-ref body (+ p 1)) '(#\$ #\\ #\` #\newline))
+            ) ;and
+            (let ((next (string-ref body (+ p 1))))
+              (loop (+ p 2) (if (char=? next #\newline) acc (cons (escape-literal next) acc)))
+            ) ;let
+           ) ;
+           ((and (char=? (string-ref body p) #\$)
+              (< (+ p 1) len)
+              (char=? (string-ref body (+ p 1)) #\()
+            ) ;and
+            (let ((end (+ 1 (find-subshell-paren body (+ p 2) len))))
+              (loop end (cons (substring body p end) acc))
+            ) ;let
+           ) ;
+           (else (loop (+ p 1) (cons (raw-control-piece body p) acc)))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (heredoc-target tok)
+      (let ((body (token-val tok)))
+        (list 'sh-heredoc
+          (if (null? (cddr tok)) body (elems->arg (heredoc-elements body)))
+        ) ;list
+      ) ;let
+    ) ;define
+
     ;; 重定向目标与普通参数走同一展开路径（parse-word-or-string），
     ;; 使 > $OUT / > "$OUT/file" 里的变量/命令替换展开为 sh-ref/sh-concat
     ;; 节点，执行层再展开为实际路径；否则 $OUT 会被当字面文件名落盘。
-    ;; HEREDOC 目标是 here-document 正文，不作变量展开，保持原样。
     (define (redirect-op-and-target cur)
       (case (token-type (car cur))
             ((GT) (list 'sh-out (parse-word-or-string (redirect-target-tok cur ">")) 2))
@@ -790,7 +829,7 @@
             ) ;
             ((ERR_STDOUT) (list 'sh-err ''stdout 1))
             ((LT) (list 'sh-in (parse-word-or-string (redirect-target-tok cur "<")) 2))
-            ((HEREDOC) (list 'sh-in (list 'sh-heredoc (token-val (car cur))) 1))
+            ((HEREDOC) (list 'sh-in (heredoc-target (car cur)) 1))
             (else #f)
       ) ;case
     ) ;define
@@ -851,13 +890,7 @@
                  ) ;let
                 ) ;
                 ((HEREDOC)
-                 (loop (cdr cur)
-                   words
-                   (cons
-                     (list 'sh-in (list 'sh-heredoc (token-val (car cur))))
-                     redirs
-                   ) ;cons
-                 ) ;loop
+                 (loop (cdr cur) words (cons (list 'sh-in (heredoc-target (car cur))) redirs))
                 ) ;
                 (else (loop (cdr cur) (cons (car cur) words) redirs))
           ) ;case

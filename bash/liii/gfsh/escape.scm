@@ -19,7 +19,7 @@
 ;; lexer 用 U+0001/U+0002 哨兵标记「此字符来自转义」，parser 据此
 ;; 还原为字面片段。哨兵是词文本的内部表示，不得泄漏到 AST/输出。
 (define-library (liii gfsh escape)
-  (import (scheme base) (scheme char))
+  (import (scheme base) (scheme char) (liii gfsh heredoc))
   (export escaped-dollar escaped-tilde sentinel-char? escape-literal
     restore-literal raw-control-piece skip-subshell-span
   ) ;export
@@ -108,6 +108,18 @@
               ) ;
               ((and word-start? (char=? (string-ref text i) #\#))
                (loop (skip-comment-span text i len) depth #t)
+              ) ;
+              ((and (< (+ i 1) len)
+                 (char=? (string-ref text i) #\<)
+                 (char=? (string-ref text (+ i 1)) #\<)
+               ) ;and
+               (if
+                 (and (< (+ i 2) len) (char=? (string-ref text (+ i 2)) #\<))
+                 (loop (+ i 3) depth #t)
+                 (let-values (((tok next) (read-heredoc text i len)))
+                   (loop next depth #t)
+                 ) ;let-values
+               ) ;if
               ) ;
               ((char=? (string-ref text i) #\() (loop (+ i 1) (+ depth 1) #t))
               ((char=? (string-ref text i) #\))

@@ -111,7 +111,7 @@
           ) ;
           ((sh-in)
            (if (and (pair? target) (eq? (car target) 'sh-heredoc))
-             (list :input (cadr target))
+             (list :input (sh-expand-arg (cadr target) cmd-subst))
              (stream-opt :stdin target)
            ) ;if
           ) ;

@@ -40,7 +40,7 @@
 ;; 双引号内嵌套 $()：内部按完整 shell 语法递归配对
 (check (bash->sh-stem "echo \"$(grep \"(x\" f)\"")
   =>
-  '(echo (sh-cmd (grep "(x" "f")))
+  '(echo (sh-concat (sh-cmd (grep "(x" "f"))))
 ) ;check
 ;; \) 转义的 ) 不闭合外层 $()
 (check (bash->sh-stem "echo $(echo a\\)b)") => '(echo (sh-cmd (echo "a)b"))))
@@ -58,6 +58,20 @@
 (check (bash->sh-stem "echo $(echo $(grep \"(\" f))")
   =>
   '(echo (sh-cmd (echo (sh-cmd (grep "(" "f")))))
+) ;check
+
+(check (bash->sh-stem "printf '%s' \"$(cat <<'EOF'\nfix(compaction): 中文\n\n(%display-stderr summary)\nEOF\n)\""
+       ) ;bash->sh-stem
+  =>
+  '(printf "%s"
+     (sh-concat (sh-cmd (sh-in (sh-heredoc "fix(compaction): 中文\n\n(%display-stderr summary)\n")
+                          (cat)))))
+) ;check
+
+(check-catch 'value-error (bash->sh-stem "echo $(cat <<'END'\n)\n)"))
+(check (bash->sh-stem "echo $(cat <<< 'x')")
+  =>
+  '(echo (sh-cmd (sh-in (sh-heredoc "x\n") (cat))))
 ) ;check
 
 (check-report)
