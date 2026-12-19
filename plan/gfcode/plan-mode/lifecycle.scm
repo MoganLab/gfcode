@@ -1,6 +1,7 @@
 (define-library (gfcode plan-mode lifecycle)
   (export make-plan-session)
   (import (scheme base)
+    (liii error)
     (liii list)
     (liii string)
     (only (srfi srfi-13) string-prefix?)
@@ -10,6 +11,7 @@
     (liii pi code core extensions)
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
+    (gfcode plan-mode policy)
   ) ;import
   (begin
     (define (waiting? text)
@@ -31,7 +33,12 @@
     ) ;define
     (define (make-plan-session ctx flag)
       (define (call key . args)
-        (apply (cdr (assq key (extension-context-extra ctx))) args)
+        (let ((entry (assq key (extension-context-extra ctx))))
+          (unless (pair? entry)
+            (value-error "plan-mode: missing extension hook" key)
+          ) ;unless
+          (apply (cdr entry) args)
+        ) ;let
       ) ;define
       (define (ui key . args)
         (apply call 'ui key args)
@@ -65,6 +72,10 @@
           (call 'set-active-tools!
             (if (planning? next) (planning-tools (saved-tools next)) (saved-tools state))
           ) ;call
+          (cond
+           ((and (planning? next) (not (planning? state))) (pi-plan-push-guard-policy!))
+           ((and (not (planning? next)) (planning? state)) (pi-plan-pop-guard-policy!))
+          ) ;cond
           (commit! next)
           #t
         ) ;let
@@ -182,6 +193,9 @@
       ) ;define
       (when (planning? state)
         (call 'set-active-tools! (planning-tools (saved-tools state)))
+        ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
+        ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
+        (pi-plan-push-guard-policy!)
       ) ;when
       (when
         (and flag
@@ -208,17 +222,6 @@
           (list
             (cons 'system-prompt (prompt (cdr (assq 'system-prompt payload))))
           ) ;list
-         ) ;
-         ((tool_call)
-          (and (planning? state)
-            (equal? "bash" (cdr (assq 'name payload)))
-            (not
-              (let ((input (cdr (or (assq 'input payload) '(input)))))
-                (and (json-object? input) (safe-command? (json-ref input "command")))
-              ) ;let
-            ) ;not
-            '(block "Plan mode: command is not read-only")
-          ) ;and
          ) ;
          ((agent_start)
           (set! completed-at-start (and (executing? state) (count cdr (todos state))))
