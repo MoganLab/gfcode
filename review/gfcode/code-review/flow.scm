@@ -19,6 +19,7 @@
     (liii pi code modes verbose)
     (gfcode code-review request)
     (gfcode code-review response)
+    (gfcode code-review format)
     (gfcode code-review policy)
     (gfcode code-review prompt)
     (gfcode code-review result)
@@ -26,20 +27,13 @@
   (export run-code-review-flow)
   (begin
 
-    (define (%print-review-result res-msgs)
-      (let ((result (pi-code-review-response res-msgs)))
-        (if (review-error? result)
-          (begin
-            (display-stderr (review-error-message result))
-            1
-          ) ;begin
-          (begin
-            (display (review-ok-report result))
-            (newline)
-            0
-          ) ;begin
-        ) ;if
-      ) ;let
+    (define (%print-review-result result)
+      (cond ((review-error? result) (display-stderr (review-error-message result)) 1)
+            (else (display (pi-format-review-findings (review-ok-findings result)))
+              (newline)
+              0
+            ) ;else
+      ) ;cond
     ) ;define
 
     (define (%run-fallback review-parsed rcfg request result)
@@ -53,7 +47,7 @@
                               rcfg
                               (pi-build-fallback-prompt (review-session-request-records request))
                               #f
-                              identity
+                              pi-code-review-response
                             ) ;run-session-flow
       ) ;%print-review-result
     ) ;define
@@ -67,11 +61,7 @@
             ) ;
         (if (review-error? result)
           (%run-fallback review-parsed rcfg request result)
-          (begin
-            (display (review-ok-report result))
-            (newline)
-            0
-          ) ;begin
+          (%print-review-result result)
         ) ;if
       ) ;let*
     ) ;define

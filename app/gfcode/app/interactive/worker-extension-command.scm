@@ -134,6 +134,9 @@
                    (list 'extension_command_error (review-error-message final))
                  ) ;pi-tui-send-event!
                 ) ;
+                ((and (review-ok? final) (review-ok-present final))
+                 ((review-ok-present final) (review-ok-findings final))
+                ) ;
                 ((review-ok? final)
                  (let ((report (review-ok-report final)))
                    ;; 主会话只保留最终报告；审查提示词和工具调用不进入后续修复的上下文。

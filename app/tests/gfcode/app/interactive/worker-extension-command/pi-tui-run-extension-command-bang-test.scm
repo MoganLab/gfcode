@@ -193,6 +193,8 @@
 (let* ((chan (make-chan 32))
        (enter-count 0)
        (exit-count 0)
+       (presented #f)
+       (present (lambda (items) (set! presented (list exit-count items))))
        (command
          (make-extension-command-def "/isolated"
            "isolated"
@@ -204,7 +206,7 @@
                  (cons 'config-dir (path->string (path-temp-dir)))
                ) ;list
                "review this"
-               (lambda (msgs) (make-review-ok "isolated-report"))
+               (lambda (msgs) (make-review-ok '(finding) present))
                (lambda (thunk)
                  (dynamic-wind (lambda () (set! enter-count (+ enter-count 1)))
                    thunk
@@ -224,6 +226,8 @@
     ;; 隔离窗口进入/退出各恰好一次
     (check enter-count => 1)
     (check exit-count => 1)
+    (check presented => '(1 (finding)))
+    (check (assq 'extension_command_report events) => #f)
     (check (car (car (reverse events))) => 'agent_settled)
   ) ;let
 ) ;let*
