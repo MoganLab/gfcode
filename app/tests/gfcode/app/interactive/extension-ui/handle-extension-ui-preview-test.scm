@@ -161,7 +161,8 @@
   (check (total-lines comp 60) => base-total)
   ;; 末尾内容可见，indicator 占位行显示合计
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered))
+    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
+    ) ;check-true
     (check-true (any (lambda (l) (string-contains? l "40/40 lines")) rendered))
   ) ;let
   (component-handle-input comp 'enter)
@@ -186,7 +187,8 @@
   ;; 接近底部：正文内容不足 18 行，但 body 区域用空行填满，总行数恒定
   (check (total-lines comp 60) => base-total)
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered))
+    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
+    ) ;check-true
     (check-true (any (lambda (l) (string-contains? l "40/40 lines")) rendered))
   ) ;let
   (component-handle-input comp 'enter)
@@ -203,8 +205,8 @@
   (define comp (pi-app-active-selector app))
   (define base-total (total-lines comp 60))
   ;; 全部内容可见时 indicator 显示合计占位，而非滚动范围
-  (check-true (any (lambda (l) (string-contains? l "3/3 lines"))
-                (component-render comp 60)))
+  (check-true (any (lambda (l) (string-contains? l "3/3 lines")) (component-render comp 60))
+  ) ;check-true
   (component-handle-input comp 'down)
   (component-handle-input comp 'down)
   (check (total-lines comp 60) => base-total)
