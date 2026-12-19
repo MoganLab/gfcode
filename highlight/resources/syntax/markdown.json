@@ -78,6 +78,7 @@
         { "type": "StringDetect", "attribute": "Header H2", "context": "header-2", "String": "##", "first-non-space": true, "event": "heading-2-open" },
         { "type": "StringDetect", "attribute": "Header H1", "context": "header-1", "String": "#", "first-non-space": true, "event": "heading-1-open" },
         { "type": "DetectChar", "attribute": "Blockquote", "context": "blockquote", "char": ">", "first-non-space": true },
+        { "type": "OrderedList", "attribute": "List", "context": "#stay", "first-non-space": true },
         { "type": "StringDetect", "attribute": "List", "context": "#stay", "String": "- [ ] ", "first-non-space": true },
         { "type": "StringDetect", "attribute": "List", "context": "#stay", "String": "- [x] ", "first-non-space": true },
         { "type": "StringDetect", "attribute": "List", "context": "#stay", "String": "- [X] ", "first-non-space": true },
@@ -205,6 +206,8 @@
       "line-end-context": "#pop",
       "rules": [
         { "type": "DetectChar", "attribute": "Link", "context": "link-text", "char": "[" },
+        { "type": "StringDetect", "attribute": "Code", "context": "inline-code-double", "String": "``" },
+        { "type": "DetectChar", "attribute": "Code", "context": "inline-code-single", "char": "`" },
         { "type": "StringDetect", "attribute": "Strong Text", "context": "#pop", "String": "**" }
       ]
     },
@@ -213,6 +216,8 @@
       "line-end-context": "#pop",
       "rules": [
         { "type": "DetectChar", "attribute": "Link", "context": "link-text", "char": "[" },
+        { "type": "StringDetect", "attribute": "Code", "context": "inline-code-double", "String": "``" },
+        { "type": "DetectChar", "attribute": "Code", "context": "inline-code-single", "char": "`" },
         { "type": "StringDetect", "attribute": "Strong Text", "context": "#pop", "String": "__" }
       ]
     },

@@ -24,7 +24,7 @@
     ;; Resolved truecolor tokens from pi-coding-agent 1.4.0, dark.json.
     (define markdown-palette
       (append (list (cons "Plain" "")
-                (cons "Strong" "\x1b;[1m")
+                (cons "Strong" (string-append %fg-warning "\x1b;[1m"))
                 (cons "Emphasis" %italic)
                 (cons "Strike" "\x1b;[9m")
                 (cons "StrongEmphasis" "\x1b;[1m\x1b;[3m")
