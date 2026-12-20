@@ -23,7 +23,10 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(define footer (make-pi-footer :provider "stub" :model "A" :thinking-level "high"))
+(define footer
+  (make-pi-footer :provider "stub" :model "A" :thinking-level "high")
+) ;define
+
 (define (shows? text)
   (string-contains? (cadr (component-render footer 120)) text)
 ) ;define

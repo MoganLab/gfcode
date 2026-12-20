@@ -185,27 +185,17 @@
         (set! completed-at-start #f)
         (let ((text (and (string? args) (string-trim-both args))))
           (cond ((equal? text plan-replan-arg) (replan!))
-                ((and text (not (string-null? text)) (not (planning? state)))
-                 (toggle!-enter)
-                 (call 'send-user-message! text 'follow-up #t)
-                 #t
-                ) ;
                 ((and text (not (string-null? text)))
+                 (unless (planning? state)
+                   (toggle!-enter)
+                 ) ;unless
                  (call 'send-user-message! text 'follow-up #t)
                  #t
                 ) ;
                 ((not (planning? state)) (toggle!-enter))
                 ((pair? (todos state)) (decide!))
-                (else (toggle!-exit))
+                (else (exit-plan!) #t)
           ) ;cond
-        ) ;let
-      ) ;define
-      (define (toggle!-exit)
-        (let ((next (toggle-plan state (tools))))
-          (call 'set-active-tools! (saved-tools state))
-          (pi-plan-pop-guard-policy!)
-          (commit! next)
-          #t
         ) ;let
       ) ;define
       (define (prompt base)
@@ -360,10 +350,6 @@
           ) ;when
         ) ;let
       ) ;define
-      (define (choose! lines markdown)
-        (commit! (accept-plan state lines markdown))
-        (decide!)
-      ) ;define
       (define (progress! text final?)
         (let ((next (mark-progress state text final?)))
           (cond
@@ -445,7 +431,8 @@
              ((planning? state)
               (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                 (when (pair? lines)
-                  (choose! lines text)
+                  (commit! (accept-plan state lines text))
+                  (decide!)
                 ) ;when
               ) ;let*
              ) ;

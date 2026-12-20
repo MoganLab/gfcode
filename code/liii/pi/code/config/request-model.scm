@@ -58,7 +58,8 @@
                ) ;pi-sync-oauth-refresh-hook
              ) ;next
             ) ;
-        (if (and parsed (not (equal? provider (pi-cfg-ref cfg 'provider))))
+        (if
+          (and parsed (not (equal? provider (pi-cfg-ref cfg 'provider))))
           (augment-pi-config next parsed)
           next
         ) ;if

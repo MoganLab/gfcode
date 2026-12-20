@@ -29,26 +29,29 @@
 (check-set-mode! 'report-failed)
 
 (define dir (make-temp-dir "pi-request-model-" ""))
+
 (define base
   (list (cons 'config-dir dir)
     '(provider . "google")
     '(model-id . "B")
     '(api-key . "B-key")
     '(headers ("x-test" . "B"))
-    '(models-store ("stub" ("api" . "openai-completions")
+    '(models-store ("stub"
+                    ("api" . "openai-completions")
                     ("httpProxy" . "http://localhost:9999")
                     ("models" (("id" . "A") ("api" . "anthropic-messages")))))
   ) ;list
 ) ;define
-(dynamic-wind
-  (lambda ()
-    (path-write-text (path-join dir "auth.json")
-      "{\"stub\":{\"type\":\"api_key\",\"key\":\"A-key\"}}"
-    ) ;path-write-text
-  ) ;lambda
+(dynamic-wind (lambda ()
+                (path-write-text (path-join dir "auth.json")
+                  "{\"stub\":{\"type\":\"api_key\",\"key\":\"A-key\"}}"
+                ) ;path-write-text
+              ) ;lambda
   (lambda ()
     (let ((api (make-extension-api)))
-      (register-config-augmenter! api (lambda (cfg parsed) (pi-cfg-set cfg 'augmented parsed)))
+      (register-config-augmenter! api
+        (lambda (cfg parsed) (pi-cfg-set cfg 'augmented parsed))
+      ) ;register-config-augmenter!
       (with-extension-registry api
         (lambda ()
           (let ((cfg (pi-derive-request-model base "stub" "A" '((plan . #t)))))
