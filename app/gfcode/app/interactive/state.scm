@@ -130,6 +130,10 @@
     %pi-app-prompt-history-seeded?-set!
     pi-app-session-file
     %pi-app-session-file-set!
+    %pi-app-plan-snapshot
+    %pi-app-plan-snapshot-set!
+    %pi-app-plan-pause-pending?
+    %pi-app-plan-pause-pending?-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -217,7 +221,7 @@
         skills enable-skill-commands scroll-hint-rect thinking-level-explicit
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
-        prompt-history-seeded? session-file
+        prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -358,6 +362,15 @@
       ;; 新建/--continue 启动时为 #f，worker 首次处理消息后惰性创建并回投
       ;; session_file 事件设置。未发消息即退出时保持 #f，不打印退出摘要。
       (session-file pi-app-session-file %pi-app-session-file-set!)
+      ;; plan-mode 计划快照：执行中 /plan 回看用，由扩展 widget 事件同步的
+      ;; 完整计划行列表（#f 表示无可回看的计划）。前台非阻塞阅读直接取此缓存，
+      ;; 不向 worker 发请求，避免与运行中的执行任务争用 worker goroutine
+      (plan-snapshot %pi-app-plan-snapshot %pi-app-plan-snapshot-set!)
+      ;; 暂停重新规划意图：用户在执行回看菜单选择“暂停”后置位，
+      ;; agent_settled（原任务停止）后据此提交重新规划任务
+      (plan-pause-pending? %pi-app-plan-pause-pending?
+        %pi-app-plan-pause-pending?-set!
+      ) ;plan-pause-pending?
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

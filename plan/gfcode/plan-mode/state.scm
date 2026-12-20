@@ -1,13 +1,14 @@
 (define-library (gfcode plan-mode state)
   (export initial-state planning? executing? todos saved-tools toggle-plan
-    accept-plan start-execution mark-progress finished? snapshot restore-state
-    assistant-text todo-lines plan-markdown
+    accept-plan start-execution pause-execution mark-progress finished? snapshot
+    restore-state assistant-text todo-lines plan-markdown plan-replan-arg
   ) ;export
   (import (scheme base)
     (liii string)
     (liii list)
     (liii json)
     (liii pi ai message)
+    (gfcode app interactive plan-constants)
     (gfcode plan-mode rules)
   ) ;import
   (begin
@@ -41,6 +42,12 @@
     ) ;define*
     (define (start-execution s)
       (make-state 'executing (saved-tools s) (todos s) (plan-markdown s))
+    ) ;define
+    (define (pause-execution s)
+      (if (executing? s)
+        (make-state 'planning (saved-tools s) (todos s) (plan-markdown s))
+        s
+      ) ;if
     ) ;define
     (define (mark-progress s text final?)
       (let ((all? (and final? (plan-complete? text))))

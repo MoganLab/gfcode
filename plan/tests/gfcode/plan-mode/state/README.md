@@ -10,6 +10,7 @@
 - `toggle-plan` - 在常规态与规划态之间切换
 - `accept-plan` - 在规划态记录已确认的计划步骤及全文
 - `start-execution` - 将规划态转为执行态
+- `pause-execution` - 暂停执行，保留原计划、工具和步骤进度，返回规划态
 
 ### 状态查询
 

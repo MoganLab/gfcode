@@ -378,6 +378,8 @@
                     session-dir
                     #f
                     session-file
+                    #f
+                    #f
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))

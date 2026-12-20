@@ -28,6 +28,7 @@
     (gfcode app interactive app-mouse)
     (gfcode app interactive app-events)
     (gfcode app interactive app-thinking)
+    (gfcode app interactive plan-constants)
     (gfcode app interactive session-selector)
     (gfcode app interactive app-completion)
     (gfcode app interactive common)
@@ -189,6 +190,12 @@
               (pi-worker-spawn-poll-errors!)
               ;; 优先轮询来自后台 Worker 的事件流上屏；随后检测终端缩放
               (pi-app-poll-events! app)
+              ;; 执行回看“暂停”后，原任务停止（agent_settled 已结算）时提交
+              ;; 哨兵参数触发重新规划；此时队列空闲，常规 /plan 派发可用
+              (when (and (%pi-app-plan-pause-pending? app) (pi-queue-idle? (pi-app-queue app)))
+                (%pi-app-plan-pause-pending?-set! app #f)
+                (pi-app-submit! app (string-append "/plan " plan-replan-arg))
+              ) ;when
               (when (completion-poll! app)
                 (pi-app-render! app)
               ) ;when
