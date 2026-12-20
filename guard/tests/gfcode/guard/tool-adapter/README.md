@@ -27,7 +27,7 @@
 
 先加载 cwd 对应的策略快照，再返回接收 tool\_call payload 的监听器：
 
-- `bash`：从 `input` 中读取 symbol 或字符串键 `command`，检查并返回 `'continue` 或 `(block reason)`；
+- `bash`：从 `input` 中读取 symbol 或字符串键 `command`，解析 sh-stem 并提取重定向写目标（`>` / `>>` / `2>`），交给同一套路径策略匹配；检查并返回 `'continue` 或 `(block reason)`；
 - `edit` / `write`：从 `input` 中读取 `path`，合成 `tool` / `write-target` invocation 交给同一套策略匹配；拿不到 `path` 时 fail-closed 返回 block；
 - 其他工具：返回 `'continue`；
 - 返回 block 后，统一工具执行管线不会调用真实执行器。
@@ -48,6 +48,6 @@
 
 - Guard 不调用 `select`，不创建审批或授权记忆。
 - 解析失败、非法输入、配置错误和分析失败均 block，不能由普通 allow 豁免。
-- `edit` / `write` 的路径越界判断以监听器持有的 cwd 为工作区；bash 内部的写命令（如 `>` 重定向、`sed -i`）仍不检查。
+- `edit` / `write` 的路径越界判断以监听器持有的 cwd 为工作区；bash 重定向（`>` / `>>` / `2>`）写目标同样按 cwd 解析并受路径规则约束；`tee`、`cp`、`mv`、`sed -i` 等命令自身的文件写入语义仍不在本次范围内。
 - cwd 只作为分析上下文传递，不用于执行命令或读取 shell 环境。
 - 插件入口仍须保证监听器自身异常不会经 `pi-emit!` 的异常隔离而变成静默放行。

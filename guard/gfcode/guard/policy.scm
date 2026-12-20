@@ -198,7 +198,14 @@
 
     (define (prepare-invocation invocation cwd)
       (let ((target (invocation-field invocation 'write-target)))
-        (cons invocation (if (string? target) (physical-path target cwd) %no-target))
+        ;; write-target 语义：#f 表示无写操作（普通命令、/dev/null、2>&1），
+        ;; 路径字符串表示已确定的写目标，'unknown-write-target 表示无法静态确定。
+        ;; 无写操作 -> %no-target（路径规则不命中）；无法确定 -> #f（fail-closed：
+        ;; block 命中、allow 不命中，与符号链接落点不可解析一致）。
+        (cond ((eq? target 'unknown-write-target) (cons invocation #f))
+              ((not (string? target)) (cons invocation %no-target))
+              (else (cons invocation (physical-path target cwd)))
+        ) ;cond
       ) ;let
     ) ;define
 

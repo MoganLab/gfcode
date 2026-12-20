@@ -5,8 +5,10 @@
       "rules": [
         "block.edit.outside-workspace",
         "block.write.outside-workspace",
+        "block.bash.outside-workspace",
         "allow.edit.tmpdir",
-        "allow.write.tmpdir"
+        "allow.write.tmpdir",
+        "allow.bash.tmpdir"
       ]
     }
   },

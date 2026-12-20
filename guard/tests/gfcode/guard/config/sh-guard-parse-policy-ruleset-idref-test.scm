@@ -37,11 +37,12 @@
        (rules (sh-guard-policy-rules policy))
       ) ;
   (check-false (sh-guard-policy-config-error policy))
-  (check (length rules) => 4)
+  (check (length rules) => 6)
   (check (map sh-guard-rule-id rules)
     =>
     '("block.edit.outside-workspace" "block.write.outside-workspace"
-      "allow.edit.tmpdir" "allow.write.tmpdir")
+      "block.bash.outside-workspace" "allow.edit.tmpdir" "allow.write.tmpdir"
+      "allow.bash.tmpdir")
   ) ;check
   (check (sh-guard-rule-command (car rules)) => #f)
   (check (sh-guard-rule-tool (car rules)) => "edit")
@@ -49,14 +50,26 @@
   (check (sh-guard-rule-path-prefix-negate (car rules)) => #t)
   (check (sh-guard-rule-command (cadr rules)) => #f)
   (check (sh-guard-rule-tool (cadr rules)) => "write")
-  (check (sh-guard-rule-effect (list-ref rules 2)) => 'allow)
-  (check (sh-guard-rule-tool (list-ref rules 2)) => "edit")
-  (check (sh-guard-rule-path-prefix (list-ref rules 2)) => "@tmpdir")
-  (check (sh-guard-rule-priority (list-ref rules 2)) => 30)
+  ;; bash 工作区外写保护规则：与 edit/write 同形，tool 为 bash。
+  (check (sh-guard-rule-command (list-ref rules 2)) => #f)
+  (check (sh-guard-rule-tool (list-ref rules 2)) => "bash")
+  (check (sh-guard-rule-effect (list-ref rules 2)) => 'block)
+  (check (sh-guard-rule-priority (list-ref rules 2)) => 20)
+  (check (sh-guard-rule-path-prefix (list-ref rules 2)) => ".")
+  (check (sh-guard-rule-path-prefix-negate (list-ref rules 2)) => #t)
   (check (sh-guard-rule-effect (list-ref rules 3)) => 'allow)
-  (check (sh-guard-rule-tool (list-ref rules 3)) => "write")
+  (check (sh-guard-rule-tool (list-ref rules 3)) => "edit")
   (check (sh-guard-rule-path-prefix (list-ref rules 3)) => "@tmpdir")
   (check (sh-guard-rule-priority (list-ref rules 3)) => 30)
+  (check (sh-guard-rule-effect (list-ref rules 4)) => 'allow)
+  (check (sh-guard-rule-tool (list-ref rules 4)) => "write")
+  (check (sh-guard-rule-path-prefix (list-ref rules 4)) => "@tmpdir")
+  (check (sh-guard-rule-priority (list-ref rules 4)) => 30)
+  ;; bash 临时目录放行规则：与 edit/write 同形，tool 为 bash。
+  (check (sh-guard-rule-effect (list-ref rules 5)) => 'allow)
+  (check (sh-guard-rule-tool (list-ref rules 5)) => "bash")
+  (check (sh-guard-rule-path-prefix (list-ref rules 5)) => "@tmpdir")
+  (check (sh-guard-rule-priority (list-ref rules 5)) => 30)
 ) ;let*
 
 ;; 引用不存在的 rule-id 视为配置错误（fail-closed）。

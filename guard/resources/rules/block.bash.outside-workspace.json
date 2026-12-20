@@ -1,0 +1,9 @@
+{
+  "id": "block.bash.outside-workspace",
+  "effect": "block",
+  "priority": 20,
+  "tool": "bash",
+  "pathPrefix": ".",
+  "pathPrefixNegate": true,
+  "reason": "禁止通过 Bash 向工作区之外的文件写入"
+}

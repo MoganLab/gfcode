@@ -5,7 +5,15 @@
 ;;
 
 (define-library (gfcode guard walker)
-  (import (scheme base) (scheme char) (liii error) (liii list) (srfi srfi-13))
+  (import (scheme base)
+    (scheme char)
+    (liii error)
+    (liii list)
+    (liii os)
+    (liii path)
+    (srfi srfi-13)
+    (gfcode guard walk-ctx)
+  ) ;import
   (export sh-guard-walk)
   (begin
 
@@ -20,66 +28,6 @@
       ) ;unless
     ) ;define
 
-    (define (walk-word word)
-      (cond ((or (string? word) (symbol? word)) '())
-            ((pair? word)
-             (case (car word)
-                   ((sh-ref sh-tilde) '())
-                   ((sh-cmd)
-                    (unless (= (length word) 2)
-                      (analysis-error "invalid sh-cmd node")
-                    ) ;unless
-                    (walk-node (cadr word))
-                   ) ;
-                   ;; 进程替换 <(...) 内部是完整命令，需递归安全分析；
-                   ;; 其展开值是 /dev/fd/NN 这类动态路径，归为动态词。
-                   ((sh-proc-in)
-                    (unless (= (length word) 2)
-                      (analysis-error "invalid sh-proc-in node")
-                    ) ;unless
-                    (walk-node (cadr word))
-                   ) ;
-                   ((sh-concat) (append-map walk-word (cdr word)))
-                   (else (analysis-error "invalid dynamic word"))
-             ) ;case
-            ) ;
-            (else (analysis-error "invalid command word"))
-      ) ;cond
-    ) ;define
-
-    ;; 命令头波浪号展开（~/bin/tool、~）：~ 只展开为当前用户 home 目录，
-    ;; 不执行命令、不依赖会话变量。取词面路径（~ 原样保留）作为命令名，
-    ;; 策略按 basename 匹配（sh-guard-canonical-command）仍精确生效，
-    ;; 避免对 ~/... 形式的命令整体 fail-closed。其余动态头（$VAR、$(...)）
-    ;; 无法静态得知命令身份，仍拒绝分析。
-    (define (tilde-head-text word)
-      (cond ((eq? (car word) 'sh-tilde) "~")
-            ((eq? (car word) 'sh-concat)
-             (let ((parts (map tilde-head-part (cdr word))))
-               (and (every string? parts) (apply string-append parts))
-             ) ;let
-            ) ;
-            (else #f)
-      ) ;cond
-    ) ;define
-
-    (define (tilde-head-part word)
-      (cond ((string? word) word)
-            ((symbol? word) (symbol->string word))
-            ((and (pair? word) (memq (car word) '(sh-tilde sh-concat)))
-             (tilde-head-text word)
-            ) ;
-            (else #f)
-      ) ;cond
-    ) ;define
-
-    (define (tilde-command-name head)
-      (and (pair? head)
-        (memq (car head) '(sh-tilde sh-concat))
-        (tilde-head-text head)
-      ) ;and
-    ) ;define
-
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
             ((memq (car word) '(sh-ref sh-tilde sh-cmd sh-proc-in)) #t)
@@ -88,126 +36,161 @@
       ) ;cond
     ) ;define
 
-    (define (static-word word)
+    ;; 收集词内命令替换/进程替换的嵌套调用（安全分析），不展开值。
+    ;; 命令替换与进程替换在子 shell 中执行：cwd/变量变更不外泄，故快照恢复。
+    (define (walk-word word ctx)
+      (cond ((or (string? word) (symbol? word)) '())
+            ((pair? word)
+             (case (car word)
+                   ((sh-ref sh-tilde) '())
+                   ((sh-cmd)
+                    (unless (= (length word) 2)
+                      (analysis-error "invalid sh-cmd node")
+                    ) ;unless
+                    (let ((snap (ctx-snapshot ctx)))
+                      (let ((r (walk-node (cadr word) ctx)))
+                        (ctx-restore! ctx snap)
+                        r
+                      ) ;let
+                    ) ;let
+                   ) ;
+                   ;; 进程替换 <(...) 内部是完整命令，需递归安全分析；
+                   ;; 其展开值是 /dev/fd/NN 这类动态路径，归为动态词。
+                   ((sh-proc-in)
+                    (unless (= (length word) 2)
+                      (analysis-error "invalid sh-proc-in node")
+                    ) ;unless
+                    (let ((snap (ctx-snapshot ctx)))
+                      (let ((r (walk-node (cadr word) ctx)))
+                        (ctx-restore! ctx snap)
+                        r
+                      ) ;let
+                    ) ;let
+                   ) ;
+                   ((sh-concat) (append-map (lambda (w) (walk-word w ctx)) (cdr word)))
+                   (else (analysis-error "invalid dynamic word"))
+             ) ;case
+            ) ;
+            (else (analysis-error "invalid command word"))
+      ) ;cond
+    ) ;define
+
+    (define (static-word word ctx)
       (if (or (string? word) (symbol? word))
         (if (symbol? word) (symbol->string word) word)
         (begin
-          (walk-word word)
+          (walk-word word ctx)
           #f
         ) ;begin
       ) ;if
     ) ;define
 
-    (define (make-invocation head args)
-      (let ((command (or (static-word head) (tilde-command-name head))))
+    (define (invocation-field inv key)
+      (let ((e (assq key inv)))
+        (if e (cdr e) #f)
+      ) ;let
+    ) ;define
+
+    ;; 替换 write-target 字段（保留其余字段顺序）。
+    (define (set-write-target inv target)
+      (let loop
+        ((rest inv) (acc '()))
+        (cond
+         ((null? rest) (reverse (cons (cons 'write-target target) acc)))
+         ((eq? (car (car rest)) 'write-target)
+          (append (reverse acc) (list (cons 'write-target target)) (cdr rest))
+         ) ;
+         (else (loop (cdr rest) (cons (car rest) acc)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 把一个写目标加到 invocation 的写目标列表前（多重重定向累积）。
+    (define (prepend-write-target inv target)
+      (set-write-target inv
+        (cons target (or (invocation-field inv 'write-target) '()))
+      ) ;set-write-target
+    ) ;define
+
+    (define (make-invocation head args ctx)
+      (let ((command (or (static-word head ctx) (tilde-command-name head))))
         (unless (and command (not (string-prefix? "$" command)))
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
-        (let ((nested (append-map walk-word args)))
-          (cons (list (cons 'tool "bash")
-                  (cons 'command command)
-                  (cons 'args (map static-word args))
-                  (cons 'dynamic-command? #f)
-                  (cons 'dynamic-args? (any dynamic-word? args))
-                  (cons 'write-target #f)
-                ) ;list
+        (let ((nested (append-map (lambda (w) (walk-word w ctx)) args)))
+          (cons
+            (list (cons 'tool "bash")
+              (cons 'command command)
+              (cons 'args (map (lambda (w) (static-word w ctx)) args))
+              (cons 'dynamic-command? #f)
+              (cons 'dynamic-args? (any dynamic-word? args))
+              (cons 'write-target '())
+            ) ;list
             nested
           ) ;cons
         ) ;let
       ) ;let
     ) ;define
 
-    (define (assignment-word? word)
-      (and (string? word)
-        (let loop
-          ((chars (string->list word)) (first? #t))
-          (cond ((null? chars) #f)
-                ((char=? (car chars) #\=) (not first?))
-                ((or (char-alphabetic? (car chars))
-                   (and first? (char=? (car chars) #\_))
-                   (and (not first?) (char-numeric? (car chars)))
-                   (and (not first?) (char=? (car chars) #\_))
-                 ) ;or
-                 (loop (cdr chars) #f)
-                ) ;
-                (else #f)
-          ) ;cond
-        ) ;let
-      ) ;and
-    ) ;define
-
-    (define (env-command-args args)
-      (let loop
-        ((rest args))
-        (cond ((null? rest) '())
-              ((assignment-word? (car rest)) (loop (cdr rest)))
-              ;; 终止性选项：env 打印版本/帮助后直接退出，不执行子命令，
-              ;; 因此对 guard 无副作用，返回空调用列表即可。只认 --version/--help
-              ;; 这两种跨实现（GNU/uutils）通用的长形式，短形式 -V/-h 跨实现不一致。
-              ((member (car rest) '("--version" "--help")) '())
-              ((and (string? (car rest)) (string=? (car rest) "--")) (cdr rest))
-              ((member (car rest) '("-i" "--ignore-environment")) (loop (cdr rest)))
-              ((member (car rest) '("-u" "--unset"))
-               (if (pair? (cdr rest))
-                 (loop (cddr rest))
-                 (analysis-error "env -u requires a name")
-               ) ;if
-              ) ;
-              ((and (string? (car rest)) (string-prefix? "--unset=" (car rest)))
-               (loop (cdr rest))
-              ) ;
-              ((and (string? (car rest)) (string-prefix? "-" (car rest)))
-               (analysis-error "unsupported env option")
-              ) ;
-              (else rest)
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    (define (walk-simple ast)
+    (define (walk-simple ast ctx)
       (let ((words (if (eq? (car ast) 'env) (env-command-args (cdr ast)) ast)))
-        (if (null? words) '() (make-invocation (car words) (cdr words)))
+        (if (null? words)
+          '()
+          (let ((invs (make-invocation (car words) (cdr words) ctx)))
+            (when
+              (and (pair? invs)
+                (string? (invocation-field (car invs) 'command))
+                (string=? (invocation-field (car invs) 'command) "cd")
+              ) ;and
+              (apply-cd! ctx (cdr words))
+            ) ;when
+            invs
+          ) ;let
+        ) ;if
       ) ;let
     ) ;define
 
-    (define (walk-words words)
-      (append-map walk-word words)
+    (define (walk-words words ctx)
+      (append-map (lambda (w) (walk-word w ctx)) words)
     ) ;define
 
-    (define (walk-body-nodes nodes)
-      (append-map walk-node nodes)
+    (define (walk-body-nodes nodes ctx)
+      (append-map (lambda (n) (walk-node n ctx)) nodes)
     ) ;define
 
-    (define (walk-unary nodes)
-      (unless (= (length nodes) 1)
-        (analysis-error "invalid unary sh-stem node")
-      ) ;unless
-      (walk-node (car nodes))
-    ) ;define
-
-    (define (redirect-target-stdout? target)
-      (or (eq? target 'stdout) (equal? target ''stdout))
-    ) ;define
-
-    (define (walk-redirect nodes)
+    (define (walk-redirect op nodes ctx)
       (unless (= (length nodes) 2)
         (analysis-error "invalid redirect sh-stem node")
       ) ;unless
-      (let ((target-calls
-              (if
-                (or (redirect-target-stdout? (car nodes))
-                  (and (pair? (car nodes)) (eq? (caar nodes) 'sh-heredoc))
-                ) ;or
-                '()
-                (walk-word (car nodes))
-              ) ;if
-            ) ;target-calls
-           ) ;
-        (append target-calls (walk-node (cadr nodes)))
+      (let ((target (car nodes)) (inner (cadr nodes)))
+        ;; 目标内的命令替换需递归安全分析；'stdout / heredoc 目标无嵌套命令。
+        (let ((target-calls
+                (if
+                  (or (redirect-target-stdout? target)
+                    (and (pair? target) (eq? (car target) 'sh-heredoc))
+                  ) ;or
+                  '()
+                  (walk-word target ctx)
+                ) ;if
+              ) ;target-calls
+              (write-target (redirect-write-target op target ctx))
+             ) ;
+          (let ((inner-invs (walk-node inner ctx)))
+            (let ((attached
+                    (if write-target
+                      (map (lambda (inv) (prepend-write-target inv write-target)) inner-invs)
+                      inner-invs
+                    ) ;if
+                  ) ;attached
+                 ) ;
+              (append target-calls attached)
+            ) ;let
+          ) ;let
+        ) ;let
       ) ;let
     ) ;define
 
-    (define (walk-for nodes)
+    (define (walk-for nodes ctx)
       (unless (and (= (length nodes) 3) (string? (car nodes)))
         (analysis-error "invalid sh-for node")
       ) ;unless
@@ -215,21 +198,36 @@
         (unless (and (pair? words) (eq? (car words) 'sh-list))
           (analysis-error "invalid sh-for word list")
         ) ;unless
-        (append (walk-words (cdr words)) (walk-node (caddr nodes)))
+        (let ((snap (ctx-snapshot ctx)))
+          (let ((r (append (walk-words (cdr words) ctx) (walk-node (caddr nodes) ctx))))
+            (ctx-restore! ctx snap)
+            r
+          ) ;let
+        ) ;let
       ) ;let
     ) ;define
 
     ;; (sh-case word ((sh-list pat ...) body) ...)：逐分支检查模式中的
     ;; 动态词（如 $(...) 命令替换）与分支体命令；执行层不支持 case
-    ;; 是 gfsh 的职责，guard 仍需静态分析其中的命令。
-    (define (walk-case nodes)
+    ;; 是 gfsh 的职责，guard 仍需静态分析其中的命令。分支体不传播 cwd/变量。
+    (define (walk-case nodes ctx)
       (when (null? nodes)
         (analysis-error "invalid sh-case node")
       ) ;when
-      (append (walk-word (car nodes)) (append-map walk-case-clause (cdr nodes)))
+      (let ((snap (ctx-snapshot ctx)))
+        (let ((r
+                (append (walk-word (car nodes) ctx)
+                  (append-map (lambda (c) (walk-case-clause c ctx)) (cdr nodes))
+                ) ;append
+              ) ;r
+             ) ;
+          (ctx-restore! ctx snap)
+          r
+        ) ;let
+      ) ;let
     ) ;define
 
-    (define (walk-case-clause clause)
+    (define (walk-case-clause clause ctx)
       (unless (and (pair? clause)
                 (= (length clause) 2)
                 (pair? (car clause))
@@ -237,55 +235,137 @@
               ) ;and
         (analysis-error "invalid sh-case clause")
       ) ;unless
-      (append (walk-words (cdar clause)) (walk-node (cadr clause)))
+      (let ((snap (ctx-snapshot ctx)))
+        (let ((r (append (walk-words (cdar clause) ctx) (walk-node (cadr clause) ctx))))
+          (ctx-restore! ctx snap)
+          r
+        ) ;let
+      ) ;let
     ) ;define
 
-    (define (walk-set nodes)
+    (define (walk-set nodes ctx)
       (unless (and (= (length nodes) 2) (string? (car nodes)))
         (analysis-error "invalid sh-set node")
       ) ;unless
-      (walk-word (cadr nodes))
+      (let ((calls (walk-word (cadr nodes) ctx)))
+        ;; 跟踪可静态确定的赋值；动态值不记录，后续引用回退到 getenv。
+        (let ((v (expand-word-to-string (cadr nodes) ctx)))
+          (when (string? v)
+            (ctx-put-var! ctx (car nodes) v)
+          ) ;when
+        ) ;let
+        calls
+      ) ;let
     ) ;define
 
-    (define (walk-node ast)
+    (define (walk-node ast ctx)
       (require-node ast)
       ;; 命令头是展开节点（(sh-concat (sh-tilde) ...) 等）：case 的
       ;; datum 匹配对 list key 会按成员语义误入 sh-tilde 等 word 分支，
       ;; 先按 pair 分流交给 walk-simple 做命令名分析。
-      (if (pair? (car ast)) (walk-simple ast) (walk-node-symbol ast))
+      (if (pair? (car ast)) (walk-simple ast ctx) (walk-node-symbol ast ctx))
     ) ;define
 
-    (define (walk-node-symbol ast)
+    (define (walk-node-symbol ast ctx)
       (case (car ast)
             ((noop) '())
-            ((sh-and sh-or sh-seq sh-pipe gfsh sh-group) (walk-body-nodes (cdr ast)))
-            ((sh-not sh-bg) (walk-unary (cdr ast)))
+            ((sh-and sh-or sh-seq sh-group) (walk-body-nodes (cdr ast) ctx))
+            ((sh-pipe)
+             (let ((snap (ctx-snapshot ctx)))
+               (let ((r
+                       (append-map
+                         (lambda (n) (let ((r (walk-node n ctx))) (ctx-restore! ctx snap) r))
+                         (cdr ast)
+                       ) ;append-map
+                     ) ;r
+                    ) ;
+                 (ctx-restore! ctx snap)
+                 r
+               ) ;let
+             ) ;let
+            ) ;
+            ((sh-not sh-bg)
+             (unless (= (length (cdr ast)) 1)
+               (analysis-error "invalid unary sh-stem node")
+             ) ;unless
+             (let ((snap (ctx-snapshot ctx)))
+               (let ((r (walk-node (car (cdr ast)) ctx)))
+                 (ctx-restore! ctx snap)
+                 r
+               ) ;let
+             ) ;let
+            ) ;
             ((sh-if)
              (unless (= (length (cdr ast)) 3)
                (analysis-error "invalid sh-if node")
              ) ;unless
-             (walk-body-nodes (cdr ast))
+             (let ((parts (cdr ast)) (snap (ctx-snapshot ctx)))
+               (let ((c (walk-node (car parts) ctx)))
+                 (ctx-restore! ctx snap)
+                 (let ((t (walk-node (cadr parts) ctx)))
+                   (ctx-restore! ctx snap)
+                   (let ((e (walk-node (caddr parts) ctx)))
+                     (ctx-restore! ctx snap)
+                     (append c (append t e))
+                   ) ;let
+                 ) ;let
+               ) ;let
+             ) ;let
             ) ;
             ((sh-while)
              (unless (= (length (cdr ast)) 2)
                (analysis-error "invalid sh-while node")
              ) ;unless
-             (walk-body-nodes (cdr ast))
+             (let ((parts (cdr ast)) (snap (ctx-snapshot ctx)))
+               (let ((c (walk-node (car parts) ctx)))
+                 (ctx-restore! ctx snap)
+                 (let ((b (walk-node (cadr parts) ctx)))
+                   (ctx-restore! ctx snap)
+                   (append c b)
+                 ) ;let
+               ) ;let
+             ) ;let
             ) ;
-            ((sh-case) (walk-case (cdr ast)))
-            ((sh-out sh-append sh-err sh-in) (walk-redirect (cdr ast)))
-            ((sh-for) (walk-for (cdr ast)))
-            ((sh-set) (walk-set (cdr ast)))
+            ((sh-case) (walk-case (cdr ast) ctx))
+            ((sh-out sh-append sh-err sh-in) (walk-redirect (car ast) (cdr ast) ctx))
+            ((sh-for) (walk-for (cdr ast) ctx))
+            ((sh-set) (walk-set (cdr ast) ctx))
+            ((gfsh)
+             (let ((snap (ctx-snapshot ctx)))
+               (let ((r (walk-body-nodes (cdr ast) ctx)))
+                 (ctx-restore! ctx snap)
+                 r
+               ) ;let
+             ) ;let
+            ) ;
             ((sh-cmd sh-ref sh-tilde sh-concat sh-list sh-heredoc)
              (analysis-error "word node used as a command")
             ) ;
-            (else (walk-simple ast))
+            (else (walk-simple ast ctx))
       ) ;case
     ) ;define
 
-    (define (sh-guard-walk ast)
-      (walk-node ast)
+    ;; 把单个 invocation 的写目标列表展平为多条 invocation（每个写目标一条），
+    ;; 无写目标的命令保留一条 write-target=#f。每个写目标独立参与路径裁决。
+    (define (expand-write-targets invs)
+      (append-map
+        (lambda (inv)
+          (let ((targets (invocation-field inv 'write-target)))
+            (cond
+             ((or (not (pair? targets)) (null? targets)) (list (set-write-target inv #f)))
+             (else (map (lambda (t) (set-write-target inv t)) targets))
+            ) ;cond
+          ) ;let
+        ) ;lambda
+        invs
+      ) ;append-map
     ) ;define
+
+    (define* (sh-guard-walk ast (cwd "."))
+      (let ((ctx (make-ctx cwd)))
+        (expand-write-targets (walk-node ast ctx))
+      ) ;let
+    ) ;define*
 
   ) ;begin
 ) ;define-library

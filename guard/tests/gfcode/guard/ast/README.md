@@ -11,7 +11,7 @@
 参数：
 
 - `ast`：`bash->sh-stem` 产生的 sh-stem；
-- `cwd`：分析上下文工作目录；PR 2 的纯命令规则不使用它，为 PR 3 路径分析保留；
+- `cwd`：分析上下文工作目录，用于解析重定向写目标与 `cd` 跟踪（见 `../walker/README.md`）；
 - `policy`：已加载的 `sh-guard-policy`。
 
 处理过程：
