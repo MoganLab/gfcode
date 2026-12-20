@@ -1,20 +1,23 @@
 ;; make-diff-preview
-;; 将完整的统一 diff 渲染为可滚动、可翻页的只读高亮组件。
+;; 将统一 diff 渲染为分区只读组件：上方显示选中文件的 diff，下方固定最多 5
+;; 行文件列表（带全局编号）和总统计。方向键切换文件，j/k 滚动正文，v 查看选中
+;; .md 文件的工作区全文。
 ;;
 ;; 语法
 ;; ----
-;; (make-diff-preview term title lines on-finish [:height mode] [:standalone? flag])
+;; (make-diff-preview term title lines on-finish [:height mode] [:standalone? flag] [:toplevel dir])
 ;;
 ;; 参数
 ;; ----
 ;; term：提供尺寸的终端；title：标题；lines：原始 diff 行列表。
-;; on-finish：按 Enter 时收到 #t，Esc 或 Ctrl+C 时收到 #f。
-;; height：默认 half，也可选 full 或 auto；Tab 切换高度。
-;; standalone?：默认 #f；开启时使用紧凑标题和页脚，q 也可退出并回调 #f。
+;; on-finish：按 Enter 收到 #t，Esc 或 Ctrl+C 收到 #f。
+;; height：保留参数，默认 full。
+;; standalone?：默认 #t；q 也可退出并回调 #f。
+;; toplevel：仓库根目录，传入时 v 才能读取工作区文件全文。
 ;;
 ;; 返回值
 ;; ----
-;; 只读 TUI 组件，不修改输入，不折叠内容。高亮失败时使用清理过的纯文本。
+;; TUI 组件。正文独占文件列表和统计之外的全部空间。列表最多 5 行并自动跟随滚动。
 
 (import (scheme base)
   (liii check)
@@ -23,106 +26,238 @@
   (liii tui component)
   (liii tui terminal)
   (liii tui text-width)
+  (liii path)
+  (liii tempfile)
+  (liii subprocess run)
   (gfcode view preview)
+  (gfcode view git)
   (gfcode view theme)
 ) ;import
 (check-set-mode! 'report-failed)
 
-(define lines
+(define (plain comp width)
+  (map strip-ansi (component-render comp width))
+) ;define
+
+(define (tail-n lst n)
+  (list-tail lst (- (length lst) n))
+) ;define
+
+(define diff-lines
   '("diff --git a/a b/a" "--- a/a" "+++ b/a" "@@ -1 +1 @@" "-old" "+新" ""
     "diff --git a/b b/b" "--- a/b" "+++ b/b" "@@ -1,2 +1,2 @@" " same" "-before"
     "+after")
 ) ;define
 
-(let* ((term (make-virtual-terminal 80 6))
+(let* ((term (make-virtual-terminal 80 30))
        (result 'pending)
        (comp (make-diff-preview term
                "Git Diff: main"
-               lines
+               diff-lines
                (lambda (v) (set! result v))
-               :height      'full
-               :standalone? #t
              ) ;make-diff-preview
        ) ;comp
+       (page (plain comp 80))
       ) ;
-  (define (body)
-    (map strip-ansi (take (cdr (component-render comp 80)) 4))
-  ) ;define
   (check-true (component? comp))
-  (check (body) => (take lines 4))
-  (component-handle-input comp "j")
-  (check (body) => (take (cdr lines) 4))
-  (component-handle-input comp 'up)
-  (check (body) => (take lines 4))
-  (component-handle-input comp 'page-down)
-  (check (body) => (take (drop lines 4) 4))
-  (let ((page (component-render comp 80)))
-    (check-true (string-contains? (cadr page) %fg-removed))
-    (check-true (string-contains? (caddr page) %fg-added))
+  (check-true (string-contains? (car page) "1/2"))
+  (check-true (string-contains? (car page) "Git Diff: main"))
+  (check-true (string-contains? (car page) "a"))
+  (check (list-ref page 2) => "diff --git a/a b/a")
+  (let ((rows (tail-n page 3)))
+    (check-true (string-contains? (car rows) "❯"))
+    (check-true (string-contains? (car rows) "1"))
+    (check-true (string-contains? (cadr rows) "2"))
+    (check-false (string-contains? (cadr rows) "❯"))
+    (check-true (string-contains? (list-ref rows 2) "2 files changed"))
+    (check-true (string-contains? (list-ref rows 2) "2 insertions"))
+    (check-true (string-contains? (list-ref rows 2) "2 deletions"))
   ) ;let
-  (component-handle-input comp 'space)
-  (check (body) => (take (drop lines 8) 4))
-  (component-handle-input comp #\space)
+  (let* ((term2 (make-virtual-terminal 80 12))
+         (comp2 (make-diff-preview term2 "Git Diff: main" diff-lines (lambda (v) #t)))
+         (q0 (plain comp2 80))
+        ) ;
+    (check (list-ref q0 2) => "diff --git a/a b/a")
+    (component-handle-input comp2 "j")
+    (let ((q1 (plain comp2 80)))
+      (check (list-ref q1 2) => "--- a/a")
+    ) ;let
+  ) ;let*
+  (let ((p2 (plain comp 80)))
+    (check-true
+      (string-contains? (list-ref p2 (- (length p2) 1)) "2 files changed")
+    ) ;check-true
+  ) ;let
   (component-handle-input comp 'down)
-  (check (body) => (drop lines 10))
-  (component-handle-input comp 'page-up)
-  (check (body) => (take (drop lines 6) 4))
-  (component-handle-input comp 'tab)
-  (check (length (component-render comp 80)) => 3)
+  (let ((p3 (plain comp 80)))
+    (check-true (string-contains? (car p3) "2/2"))
+    (check (list-ref p3 2) => "diff --git a/b b/b")
+    (let ((rows (tail-n p3 3)))
+      (check-false (string-contains? (car rows) "❯"))
+      (check-true (string-contains? (cadr rows) "❯"))
+    ) ;let
+  ) ;let
+  (component-handle-input comp 'up)
+  (let ((p4 (plain comp 80)))
+    (check-true (string-contains? (car p4) "1/2"))
+    (check (list-ref p4 2) => "diff --git a/a b/a")
+  ) ;let
   (check result => 'pending)
   (component-handle-input comp "q")
   (check result => #f)
 ) ;let*
 
-(let* ((term (make-virtual-terminal 6 8))
-       (comp (make-diff-preview term
-               "\x1b;[2Jtitle"
-               '("+中文\x1b;[2J0123456789" "-end")
-               (lambda (v) #t)
-               :height      'full
-               :standalone? #t
-             ) ;make-diff-preview
+(with-temp-dir
+  (lambda (dir)
+    (define (git . args)
+      (check (run (cons "git" args) :cwd dir :stdin 'null :stdout 'discard) => 0)
+    ) ;define
+    (define (write name text)
+      (path-write-text (path->string (path-join dir name)) text)
+    ) ;define
+    (git "init" "-b" "main")
+    (git "config" "core.autocrlf" "false")
+    (git "config" "user.name" "T")
+    (git "config" "user.email" "t@e.org")
+    (git "config" "commit.gpgSign" "false")
+    (write "notes.md" "# Title\nold line\n")
+    (git "add" "notes.md")
+    (git "commit" "-m" "base")
+    (write "notes.md" "# Title\nold line\nnew line\n")
+    (let-values (((text err) (read-git-diff "HEAD" :cwd dir)))
+      (check err => #f)
+      (check-true (string-contains? text "+new line"))
+      (let* ((term (make-virtual-terminal 80 7))
+             (result 'pending)
+             (lines (string-split (string-remove-suffix text "\n") "\n"))
+             (comp (make-diff-preview term
+                     "Git Diff: HEAD"
+                     lines
+                     (lambda (v) (set! result v))
+                     :toplevel dir
+                   ) ;make-diff-preview
+             ) ;comp
+             (p1 (plain comp 80))
+            ) ;
+        (check-true (string-contains? (car p1) "notes.md"))
+        (component-handle-input comp "v")
+        (let ((p2 (plain comp 80)))
+          (check-true (string-contains? (car p2) "File:"))
+          (check-true (string-contains? (car p2) "notes.md"))
+          (check (list-ref p2 2) => "# Title")
+        ) ;let
+        (component-handle-input comp "j")
+        (let ((p3 (plain comp 80)))
+          (check (list-ref p3 2) => "old line")
+        ) ;let
+        (component-handle-input comp "v")
+        (let ((p4 (plain comp 80)))
+          (check-true (string-contains? (list-ref p4 2) "diff --git"))
+        ) ;let
+        (component-handle-input comp "q")
+        (check result => #f)
+      ) ;let*
+    ) ;let-values
+  ) ;lambda
+) ;with-temp-dir
+
+(define (make-n-file-diff n)
+  (let loop
+    ((i 0) (acc '()))
+    (if (= i n)
+      acc
+      (let* ((f (string-append "f" (number->string i)))
+             (block (list (string-append "diff --git a/" f " b/" f)
+                      (string-append "--- a/" f)
+                      (string-append "+++ b/" f)
+                      "@@ -1 +1 @@"
+                      "-x"
+                      "+y"
+                    ) ;list
+             ) ;block
+            ) ;
+        (loop (+ i 1) (append acc block))
+      ) ;let*
+    ) ;if
+  ) ;let
+) ;define
+
+(let* ((term (make-virtual-terminal 80 30))
+       (result 'pending)
+       (comp (make-diff-preview term "D" (make-n-file-diff 8) (lambda (v) (set! result v)))
        ) ;comp
-       (narrow (component-render comp 6))
-       (body (drop-right (cdr narrow) 1))
       ) ;
-  (check-true
-    (every (lambda (line) (<= (display-width line) 6)) narrow)
-  ) ;check-true
-  (check-false (string-contains? (string-join narrow "") "\x1b;[2J"))
-  (check (string-join (map strip-ansi body) "") => "+中文0123456789-end")
-  (check-true (string-contains? (cadr body) %fg-added))
-  (virtual-terminal-resize! term 80 8)
-  (check (take (map strip-ansi (component-render comp 80)) 3)
-    =>
-    '(" title" "+中文0123456789" "-end")
-  ) ;check
+  (let ((p (plain comp 80)))
+    (check (length (tail-n p 1)) => 1)
+    (check-true (string-contains? (list-ref (tail-n p 6) 0) "❯"))
+    (check-true (string-contains? (list-ref (tail-n p 6) 0) "f0"))
+  ) ;let
+  (for-each (lambda (_) (component-handle-input comp 'down)) (list 1 2 3 4 5))
+  (let* ((p (plain comp 80)) (rows (tail-n p 6)))
+    (check-true (string-contains? (list-ref rows 2) "❯"))
+    (check-true (string-contains? (list-ref rows 2) "f5"))
+    (check (length (take rows 5)) => 5)
+  ) ;let*
+  (component-handle-input comp "q")
+  (check result => #f)
 ) ;let*
 
-(for-each
-  (lambda (key)
-    (let* ((term (make-virtual-terminal 80 30))
-           (result 'pending)
-           (comp (make-diff-preview term
-                   "Preview"
-                   lines
-                   (lambda (v) (set! result v))
-                   :height 'auto
-                 ) ;make-diff-preview
-           ) ;comp
+(let* ((term (make-virtual-terminal 80 24))
+       (result 'pending)
+       (comp (make-diff-preview term
+               "D"
+               '("diff --git a/only.md b/only.md" "--- a/only.md"
+                 "+++ b/only.md" "@@ -1 +1 @@" "-a" "+b")
+               (lambda (v) (set! result v))
+             ) ;make-diff-preview
+       ) ;comp
+       (p (plain comp 80))
+      ) ;
+  (check-true (string-contains? (car p) "only.md"))
+  (check-true (string-contains? (car p) "1/1"))
+  (let ((rows (tail-n p 2)))
+    (check-true (string-contains? (car rows) "❯"))
+    (check-true (string-contains? (cadr rows) "1 file changed"))
+  ) ;let
+  (component-handle-input comp "q")
+  (check result => #f)
+) ;let*
+
+(let* ((term (make-virtual-terminal 80 24))
+       (comp (make-diff-preview term "D" diff-lines (lambda (v) #t)))
+      ) ;
+  (component-render comp 80)
+  (virtual-terminal-resize! term 60 16)
+  (let ((p (plain comp 60)))
+    (check-true (<= (display-width (car p)) 60))
+    (check-true (string-contains? (car p) "1/2"))
+    (check-true
+      (string-contains? (list-ref p (- (length p) 1)) "2 files changed")
+    ) ;check-true
+  ) ;let
+  (virtual-terminal-resize! term 40 40)
+  (let ((p (plain comp 40)))
+    (check-true (<= (display-width (car p)) 40))
+    (check (list-ref p 2) => "diff --git a/a b/a")
+  ) ;let
+) ;let*
+
+(with-temp-dir
+  (lambda (dir)
+    (path-write-text (path->string (path-join dir "code.scm")) "(a)\n(b)\n")
+    (let* ((term (make-virtual-terminal 80 24))
+           (lines '("diff --git a/code.scm b/code.scm" "--- a/code.scm"
+                    "+++ b/code.scm" "@@ -1 +1 @@" "-(a)" "+(c)")
+           ) ;lines
+           (comp (make-diff-preview term "D" lines (lambda (v) #t) :toplevel dir))
           ) ;
-      (check
-        (take (drop (map strip-ansi (component-render comp 80)) 4) (length lines))
-        =>
-        lines
-      ) ;check
-      (component-handle-input comp "q")
-      (check result => 'pending)
-      (component-handle-input comp key)
-      (check result => (eq? key 'enter))
+      (component-handle-input comp "v")
+      (let ((p (plain comp 80)))
+        (check-false (string-contains? (car p) "File:"))
+        (check (list-ref p 2) => "diff --git a/code.scm b/code.scm")
+      ) ;let
     ) ;let*
   ) ;lambda
-  '(escape ctrl-c enter)
-) ;for-each
+) ;with-temp-dir
 
 (check-report)

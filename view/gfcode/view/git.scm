@@ -1,5 +1,6 @@
+;; Copyright (C) 2026 The Goldfish Scheme Authors. MIT License.
 (define-library (gfcode view git)
-  (export read-git-diff)
+  (export read-git-diff git-toplevel)
   (import (scheme base)
     (only (liii string) string-trim-right)
     (only (liii subprocess run) %run-values)
@@ -25,6 +26,15 @@
                 ) ;values
               ) ;else
         ) ;cond
+      ) ;let-values
+    ) ;define*
+
+    (define* (git-toplevel (cwd #f))
+      (let-values (((out err status)
+                    (%run-values (list "git" "rev-parse" "--show-toplevel") :cwd cwd :stdin 'null)
+                   ) ;
+                  ) ;
+        (if (zero? status) (string-trim-right out) #f)
       ) ;let-values
     ) ;define*
   ) ;begin

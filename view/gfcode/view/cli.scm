@@ -23,17 +23,17 @@
   (begin
     (define usage "Usage: gf view <file.md>\n       gf view --ref <ref>\n")
 
-    (define (show-document term make-preview title text)
+    (define (show-document term make-preview title text . extra-args)
       (let* ((screen (make-alt-screen term))
              (done? #f)
              (lines (string-split (string-remove-suffix text "\n") "\n"))
-             (preview (make-preview term
-                        title
-                        lines
-                        (lambda (result) (set! done? #t))
-                        :height      'full
-                        :standalone? #t
-                      ) ;make-preview
+             (preview
+               (apply make-preview
+                 (append (list term title lines (lambda (result) (set! done? #t)))
+                   (list :height 'full :standalone? #t)
+                   extra-args
+                 ) ;append
+               ) ;apply
              ) ;preview
             ) ;
         (define (render!)
@@ -87,8 +87,15 @@
       (let-values (((text err) (read-git-diff ref)))
         (cond (err (fail err 1))
               ((string=? text "") (display "No diff.\n") 0)
-              (else (view-document term make-diff-preview (string-append "Git Diff: " ref) text)
-              ) ;else
+              (term (show-document term
+                      make-diff-preview
+                      (string-append "Git Diff: " ref)
+                      text
+                      :toplevel (git-toplevel)
+                    ) ;show-document
+                0
+              ) ;term
+              (else (display (sanitize-display-text text)) 0)
         ) ;cond
       ) ;let-values
     ) ;define
@@ -117,7 +124,7 @@
         (display "               If unchanged, print 'No diff.' and exit without opening the reader.\n"
         ) ;display
         (display "Non-terminal input or output: print plain text.\n")
-        (display "j/k or arrows scroll, Space/PgDn/PgUp page, Tab resizes, q/Esc/Enter quits.\n"
+        (display "In the diff viewer: ↑/↓ switch files, j/k scroll, v view file, q/Esc quit.\n"
         ) ;display
         0
        ) ;
