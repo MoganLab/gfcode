@@ -7,7 +7,8 @@
     (liii tui)
     (liii tui component)
     (liii unicode)
-    (liii highlight definition)
+    (only (liii highlight block-match) %blank-line?)
+    (only (liii pi code utils shell) sanitize-display-text)
     (only (liii tui text-width) wrap-text)
     (gfcode app interactive views theme)
     (gfcode app interactive views markdown)
@@ -15,21 +16,48 @@
     (gfcode app interactive state)
   ) ;import
   (begin
-    (define %preview-markdown-parser #f)
-    (define (preview-markdown-parser)
-      (unless %preview-markdown-parser
-        (set! %preview-markdown-parser
-          (%make-markdown-parser (lambda () (load-syntax-definition "markdown")))
-        ) ;set!
-      ) ;unless
-      %preview-markdown-parser
+    (define preview-worker (%worker-markdown-parser))
+    (define (preview-skipped-blank line row)
+      (and
+        (not (and row (string=? line (car row))))
+        (let ((text (string-trim-right (sanitize-display-text line) #\return)))
+          (cond
+           ((and row (string=? text (car row))) #f)
+           ((string-null? text) '(""))
+           ((%blank-line? text) (list text (list 0 (string-length text) "Plain")))
+           (else #f)
+          ) ;cond
+        ) ;let
+      ) ;and
+    ) ;define
+    (define (preview-patch-rows lines patches)
+      (let ((rows (make-vector (+ 1 (length lines)) #f)))
+        (for-each
+          (lambda (patch) (vector-copy! rows (caddr patch) (list->vector (cadr patch))))
+          patches
+        ) ;for-each
+        (let loop
+          ((ls lines) (i 0) (out '()))
+          (if (null? ls)
+            (reverse out)
+            (let* ((row (vector-ref rows i)) (blank (preview-skipped-blank (car ls) row)))
+              (if blank
+                (loop (cdr ls) i (cons blank out))
+                (loop (cdr ls) (+ i 1) (cons row out))
+              ) ;if
+            ) ;let*
+          ) ;if
+        ) ;let
+      ) ;let
     ) ;define
     (define (parse-preview-markdown lines)
       (and (pair? lines)
         (catch #t
           (lambda ()
-            (let* ((parse (preview-markdown-parser)) (rows (parse (string-join lines "\n"))))
-              (and rows (%markdown-rows? rows) rows)
+            (let* ((patches (preview-worker (string-join lines "\n" 'suffix) 0 #t))
+                   (rows (and (pair? patches) (preview-patch-rows lines patches)))
+                  ) ;
+              (and (%markdown-rows? rows) rows)
             ) ;let*
           ) ;lambda
           (lambda args #f)
