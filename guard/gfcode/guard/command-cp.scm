@@ -5,9 +5,7 @@
 ;;
 
 (define-library (gfcode guard command-cp)
-  (import (scheme base)
-    (srfi srfi-13)
-  ) ;import
+  (import (scheme base) (srfi srfi-13))
   (export parse-cp cp-permissions)
   (begin
 
@@ -35,69 +33,51 @@
     (define (finish target-directory no-target? sources)
       (list (cons 'target-directory target-directory)
         (cons 'no-target? no-target?)
-        (cons 'sources (reverse sources)))
+        (cons 'sources (reverse sources))
+      ) ;list
     ) ;define
 
     (define (parse-loop args target-directory no-target? sources)
-      (cond
-       ((null? args)
-        (finish target-directory no-target? sources)
-       ) ;
-       ;; 动态参数（#f）：作操作数（源），不当作选项。
-       ((not (string? (car args)))
-        (parse-loop (cdr args)
-          target-directory
-          no-target?
-          (cons (car args) sources))
-       ) ;
-       ;; -- 后全为操作数（源），与前向累积的 sources 合并后交 finish 反转。
-       ((string=? (car args) "--")
-        (finish target-directory
-          no-target?
-          (append sources (reverse (cdr args))))
-       ) ;
-       ;; -t DIR / --target-directory=DIR：指定目标目录。
-       ((option=? (car args) "-t")
-        (if (pair? (cdr args))
-          (parse-loop (cddr args)
-            (cadr args)
-            no-target?
-            sources)
-          (finish (car sources) no-target? sources)
-        ) ;if
-       ) ;
-       ((starts-with? (car args) "--target-directory=")
-        (parse-loop (cdr args)
-          (substring (car args) (string-length "--target-directory="))
-          no-target?
-          sources)
-       ) ;
-       ;; -T / --no-target-directory：末参数是普通文件而非目录。
-       ((or (string=? (car args) "-T")
-          (string=? (car args) "--no-target-directory")
-          (and (starts-with? (car args) "-")
-            (not (starts-with? (car args) "--"))
-            (string-contains (substring (car args) 1) "T"))
-        ) ;or
-        (parse-loop (cdr args)
-          target-directory
-          #t
-          sources)
-       ) ;
-       ;; 其余以 - 开头的词当作不关心的通用选项跳过（如 -r/-a/-v/-f）。
-       ((starts-with? (car args) "-")
-        (parse-loop (cdr args)
-          target-directory
-          no-target?
-          sources)
-       ) ;
-       ;; 非选项词：作源文件。
-       (else
-        (parse-loop (cdr args)
-          target-directory
-          no-target?
-          (cons (car args) sources))
-       ) ;
+      (cond ((null? args) (finish target-directory no-target? sources))
+            ;; 动态参数（#f）：作操作数（源），不当作选项。
+            ((not (string? (car args)))
+             (parse-loop (cdr args) target-directory no-target? (cons (car args) sources))
+            ) ;
+            ;; -- 后全为操作数（源），与前向累积的 sources 合并后交 finish 反转。
+            ((string=? (car args) "--")
+             (finish target-directory no-target? (append sources (reverse (cdr args))))
+            ) ;
+            ;; -t DIR / --target-directory=DIR：指定目标目录。
+            ((option=? (car args) "-t")
+             (if (pair? (cdr args))
+               (parse-loop (cddr args) (cadr args) no-target? sources)
+               (finish (car sources) no-target? sources)
+             ) ;if
+            ) ;
+            ((starts-with? (car args) "--target-directory=")
+             (parse-loop (cdr args)
+               (substring (car args) (string-length "--target-directory="))
+               no-target?
+               sources
+             ) ;parse-loop
+            ) ;
+            ;; -T / --no-target-directory：末参数是普通文件而非目录。
+            ((or (string=? (car args) "-T")
+               (string=? (car args) "--no-target-directory")
+               (and (starts-with? (car args) "-")
+                 (not (starts-with? (car args) "--"))
+                 (string-contains (substring (car args) 1) "T")
+               ) ;and
+             ) ;or
+             (parse-loop (cdr args) target-directory #t sources)
+            ) ;
+            ;; 其余以 - 开头的词当作不关心的通用选项跳过（如 -r/-a/-v/-f）。
+            ((starts-with? (car args) "-")
+             (parse-loop (cdr args) target-directory no-target? sources)
+            ) ;
+            ;; 非选项词：作源文件。
+            (else (parse-loop (cdr args) target-directory no-target? (cons (car args) sources))
+            ) ;else
       ) ;cond
     ) ;define
 
@@ -138,26 +118,19 @@
       (let ((target-dir (cp-target-directory parsed))
             (no-target? (cp-no-target? parsed))
             (sources (cp-sources parsed))
-           ) ;let
+           ) ;
         (cond
-         ;; -t 指定目录：写目标为该目录。
-         ((string? target-dir)
-          (list (write-permission target-dir))
-         ) ;
-         ((null? sources)
-          (list (write-permission 'unknown-write-target))
-         ) ;
-         ;; 只有一个源、无 -t、无 -T：cp SRC 形式缺目的地（错误用法），不可定。
-         ((null? (cdr sources))
-          (list (write-permission 'unknown-write-target))
-         ) ;
-         ;; 多源：末参数是目的地（目录或 -T 指定的普通文件）。
-         (else
-          (let ((dest (car (reverse sources))))
-            (list (write-permission
-                    (if (string? dest) dest 'unknown-write-target)))
-          ) ;let
-         ) ;
+          ;; -t 指定目录：写目标为该目录。
+          ((string? target-dir) (list (write-permission target-dir)))
+          ((null? sources) (list (write-permission 'unknown-write-target)))
+          ;; 只有一个源、无 -t、无 -T：cp SRC 形式缺目的地（错误用法），不可定。
+          ((null? (cdr sources)) (list (write-permission 'unknown-write-target)))
+          ;; 多源：末参数是目的地（目录或 -T 指定的普通文件）。
+          (else
+            (let ((dest (car (reverse sources))))
+              (list (write-permission (if (string? dest) dest 'unknown-write-target)))
+            ) ;let
+          ) ;else
         ) ;cond
       ) ;let
     ) ;define

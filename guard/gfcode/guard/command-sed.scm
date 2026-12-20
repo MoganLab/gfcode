@@ -5,10 +5,7 @@
 ;;
 
 (define-library (gfcode guard command-sed)
-  (import (scheme base)
-    (liii list)
-    (srfi srfi-13)
-  ) ;import
+  (import (scheme base) (liii list) (srfi srfi-13))
   (export parse-sed sed-permissions)
   (begin
 
@@ -41,35 +38,25 @@
     ;; 合并短选项集群中的 i 也算就地（如 -ni 视为 -n -i），
     ;; 此时该集群词整体消费，后续按无后缀就地处理。
     (define (try-in-place arg rest)
-      (cond
-       ((string=? arg "-i")
-        (cons 'in-place rest)
-       ) ;
-       ((starts-with? arg "-i")
-        (let* ((after (substring arg 2))
-               (clean (if (string-prefix? "=" after)
-                         (substring after 1)
-                         after))
-              ) ;let*
-          (if (string-null? clean)
-            (cons 'in-place rest)
-            (cons clean rest)
-          ) ;if
-        ) ;let*
-       ) ;
-       ((string=? arg "--in-place")
-        (cons 'in-place rest)
-       ) ;
-       ((starts-with? arg "--in-place=")
-        (cons (substring arg (string-length "--in-place=")) rest)
-       ) ;
-       ((and (starts-with? arg "-")
-          (not (starts-with? arg "--"))
-          (string-contains (substring arg 1) "i")
-        ) ;and
-        (cons 'in-place rest)
-       ) ;
-       (else #f)
+      (cond ((string=? arg "-i") (cons 'in-place rest))
+            ((starts-with? arg "-i")
+             (let* ((after (substring arg 2))
+                    (clean (if (string-prefix? "=" after) (substring after 1) after))
+                   ) ;
+               (if (string-null? clean) (cons 'in-place rest) (cons clean rest))
+             ) ;let*
+            ) ;
+            ((string=? arg "--in-place") (cons 'in-place rest))
+            ((starts-with? arg "--in-place=")
+             (cons (substring arg (string-length "--in-place=")) rest)
+            ) ;
+            ((and (starts-with? arg "-")
+               (not (starts-with? arg "--"))
+               (string-contains (substring arg 1) "i")
+             ) ;and
+             (cons 'in-place rest)
+            ) ;
+            (else #f)
       ) ;cond
     ) ;define
 
@@ -80,170 +67,120 @@
       (list (cons 'in-place? in-place?)
         (cons 'backup-suffix backup-suffix)
         (cons 'scripts scripts)
-        (cons 'files files))
+        (cons 'files files)
+      ) ;list
     ) ;define
 
     (define (parse-loop args in-place? backup-suffix scripts files)
-      (cond
-       ((null? args)
-        (finish in-place? backup-suffix (reverse scripts) (reverse files))
-       ) ;
-       ;; 动态参数（#f）：当作操作数（脚本或文件），不当作选项解析。
-       ((not (string? (car args)))
-        (if (null? scripts)
-          (parse-loop (cdr args)
-            in-place?
-            backup-suffix
-            (cons (car args) scripts)
-            files
-          ) ;parse-loop
-          (parse-loop (cdr args)
-            in-place?
-            backup-suffix
-            scripts
-            (cons (car args) files)
-          ) ;parse-loop
-        ) ;if
-       ) ;
-       ;; -- 之后全为操作数：第一个（若仍无脚本）作脚本，其余作文件，
-       ;; 与已收集的文件合并。files 在循环中为前向累积（最新在前），
-       ;; -- 后的操作数为自然顺序，故先反转已收集的文件再追加操作数，
-       ;; 得到自然顺序的最终文件列表，直接构造关联列表（不再反转）。
-       ((string=? (car args) "--")
-        (let ((operands (cdr args))
-              (prior-files (reverse files))
+      (cond ((null? args)
+             (finish in-place? backup-suffix (reverse scripts) (reverse files))
+            ) ;
+            ;; 动态参数（#f）：当作操作数（脚本或文件），不当作选项解析。
+            ((not (string? (car args)))
+             (if (null? scripts)
+               (parse-loop (cdr args) in-place? backup-suffix (cons (car args) scripts) files)
+               (parse-loop (cdr args) in-place? backup-suffix scripts (cons (car args) files))
+             ) ;if
+            ) ;
+            ;; -- 之后全为操作数：第一个（若仍无脚本）作脚本，其余作文件，
+            ;; 与已收集的文件合并。files 在循环中为前向累积（最新在前），
+            ;; -- 后的操作数为自然顺序，故先反转已收集的文件再追加操作数，
+            ;; 得到自然顺序的最终文件列表，直接构造关联列表（不再反转）。
+            ((string=? (car args) "--")
+             (let ((operands (cdr args)) (prior-files (reverse files)))
+               (if (null? operands)
+                 (finish in-place? backup-suffix (reverse scripts) prior-files)
+                 (if (null? scripts)
+                   (finish in-place?
+                     backup-suffix
+                     (append (reverse scripts) (list (car operands)))
+                     (append prior-files (cdr operands))
+                   ) ;finish
+                   (finish in-place? backup-suffix (reverse scripts) (append prior-files operands))
+                 ) ;if
+               ) ;if
              ) ;let
-          (if (null? operands)
-            (finish in-place? backup-suffix (reverse scripts) prior-files)
-            (if (null? scripts)
-              (finish in-place?
-                backup-suffix
-                (append (reverse scripts) (list (car operands)))
-                (append prior-files (cdr operands)))
-              (finish in-place?
-                backup-suffix
-                (reverse scripts)
-                (append prior-files operands))
-            ) ;if
-          ) ;if
-        ) ;let
-       ) ;
-       ((option=? (car args) "-e")
-        (if (pair? (cdr args))
-          (parse-loop (cddr args)
-            in-place?
-            backup-suffix
-            (cons (cadr args) scripts)
-            files
-          ) ;parse-loop
-          (finish in-place? backup-suffix (reverse scripts) (reverse files))
-        ) ;if
-       ) ;
-       ((option=? (car args) "-f")
-        (if (pair? (cdr args))
-          (parse-loop (cddr args)
-            in-place?
-            backup-suffix
-            (cons (cadr args) scripts)
-            files
-          ) ;parse-loop
-          (finish in-place? backup-suffix (reverse scripts) (reverse files))
-        ) ;if
-       ) ;
-       ((starts-with? (car args) "-e")
-        (parse-loop (cdr args)
-          in-place?
-          backup-suffix
-          (cons (substring (car args) 2) scripts)
-          files
-        ) ;parse-loop
-       ) ;
-       ((starts-with? (car args) "-f")
-        (parse-loop (cdr args)
-          in-place?
-          backup-suffix
-          (cons (substring (car args) 2) scripts)
-          files
-        ) ;parse-loop
-       ) ;
-       ((starts-with? (car args) "--expression=")
-        (parse-loop (cdr args)
-          in-place?
-          backup-suffix
-          (cons (substring (car args) (string-length "--expression=")) scripts)
-          files
-        ) ;parse-loop
-       ) ;
-       ((starts-with? (car args) "--file=")
-        (parse-loop (cdr args)
-          in-place?
-          backup-suffix
-          (cons (substring (car args) (string-length "--file=")) scripts)
-          files
-        ) ;parse-loop
-       ) ;
-       (else
-        (let ((ip (try-in-place (car args) (cdr args))))
-          (cond
-           (ip
-            (let ((suffix (car ip)))
-              (cond
-               ((eq? suffix 'in-place)
-                (parse-loop (cdr ip)
-                  #t
-                  (if in-place? backup-suffix #f)
-                  scripts
-                  files
-                ) ;parse-loop
-               ) ;
-               ((string? suffix)
-                (parse-loop (cdr ip)
-                  #t
-                  suffix
-                  scripts
-                  files
-                ) ;parse-loop
-               ) ;
-               (else
-                (parse-loop (cdr ip)
-                  in-place?
-                  backup-suffix
-                  scripts
-                  files
-                ) ;parse-loop
-               ) ;
-              ) ;cond
-            ) ;let
-           ) ;
-           ;; 以 - 开头的其余词当作不关心的通用选项跳过（如 -n/-s/-z），
-           ;; 不作脚本也不作文件；其余非选项词为脚本或文件。
-           ((string-prefix? "-" (car args))
-            (parse-loop (cdr args)
-              in-place?
-              backup-suffix
-              scripts
-              files
-            ) ;parse-loop
-           ) ;
-           ((null? scripts)
-            (parse-loop (cdr args)
-              in-place?
-              backup-suffix
-              (cons (car args) scripts)
-              files
-            ) ;parse-loop
-           ) ;
-           (else
-            (parse-loop (cdr args)
-              in-place?
-              backup-suffix
-              scripts
-              (cons (car args) files)
-            ) ;parse-loop
-           ) ;
-          ) ;cond
-        ) ;let
-       ) ;
+            ) ;
+            ((option=? (car args) "-e")
+             (if (pair? (cdr args))
+               (parse-loop (cddr args)
+                 in-place?
+                 backup-suffix
+                 (cons (cadr args) scripts)
+                 files
+               ) ;parse-loop
+               (finish in-place? backup-suffix (reverse scripts) (reverse files))
+             ) ;if
+            ) ;
+            ((option=? (car args) "-f")
+             (if (pair? (cdr args))
+               (parse-loop (cddr args)
+                 in-place?
+                 backup-suffix
+                 (cons (cadr args) scripts)
+                 files
+               ) ;parse-loop
+               (finish in-place? backup-suffix (reverse scripts) (reverse files))
+             ) ;if
+            ) ;
+            ((starts-with? (car args) "-e")
+             (parse-loop (cdr args)
+               in-place?
+               backup-suffix
+               (cons (substring (car args) 2) scripts)
+               files
+             ) ;parse-loop
+            ) ;
+            ((starts-with? (car args) "-f")
+             (parse-loop (cdr args)
+               in-place?
+               backup-suffix
+               (cons (substring (car args) 2) scripts)
+               files
+             ) ;parse-loop
+            ) ;
+            ((starts-with? (car args) "--expression=")
+             (parse-loop (cdr args)
+               in-place?
+               backup-suffix
+               (cons (substring (car args) (string-length "--expression=")) scripts)
+               files
+             ) ;parse-loop
+            ) ;
+            ((starts-with? (car args) "--file=")
+             (parse-loop (cdr args)
+               in-place?
+               backup-suffix
+               (cons (substring (car args) (string-length "--file=")) scripts)
+               files
+             ) ;parse-loop
+            ) ;
+            (else
+              (let ((ip (try-in-place (car args) (cdr args))))
+                (cond
+                  (ip
+                    (let ((suffix (car ip)))
+                      (cond ((eq? suffix 'in-place)
+                             (parse-loop (cdr ip) #t (if in-place? backup-suffix #f) scripts files)
+                            ) ;
+                            ((string? suffix) (parse-loop (cdr ip) #t suffix scripts files))
+                            (else (parse-loop (cdr ip) in-place? backup-suffix scripts files))
+                      ) ;cond
+                    ) ;let
+                  ) ;ip
+                  ;; 以 - 开头的其余词当作不关心的通用选项跳过（如 -n/-s/-z），
+                  ;; 不作脚本也不作文件；其余非选项词为脚本或文件。
+                  ((string-prefix? "-" (car args))
+                   (parse-loop (cdr args) in-place? backup-suffix scripts files)
+                  ) ;
+                  ((null? scripts)
+                   (parse-loop (cdr args) in-place? backup-suffix (cons (car args) scripts) files)
+                  ) ;
+                  (else (parse-loop (cdr args) in-place? backup-suffix scripts (cons (car args) files))
+                  ) ;else
+                ) ;cond
+              ) ;let
+            ) ;else
       ) ;cond
     ) ;define
 
@@ -282,9 +219,7 @@
     (define (sed-permissions parsed)
       (if (not (sed-in-place? parsed))
         '()
-        (let ((files (sed-files parsed))
-              (suffix (sed-backup parsed))
-             ) ;
+        (let ((files (sed-files parsed)) (suffix (sed-backup parsed)))
           (if (null? files)
             (list (write-permission 'unknown-write-target))
             (append-map
@@ -292,8 +227,7 @@
                 (let ((target (if (string? f) f 'unknown-write-target)))
                   (if (string? suffix)
                     (list (write-permission target)
-                      (write-permission
-                        (if (string? f) (string-append f suffix) 'unknown-write-target)
+                      (write-permission (if (string? f) (string-append f suffix) 'unknown-write-target)
                       ) ;write-permission
                     ) ;list
                     (list (write-permission target))

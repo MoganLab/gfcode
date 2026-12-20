@@ -16,10 +16,7 @@
 ;; 普通读取返回空列表；就地修改返回 (write PATH) 请求，带备份后缀时
 ;; 额外包含备份文件；动态输入文件标记为 unknown-write-target。
 
-(import (scheme base)
-  (liii check)
-  (gfcode guard command-sed)
-) ;import
+(import (scheme base) (liii check) (gfcode guard command-sed))
 (check-set-mode! 'report-failed)
 
 ;; 普通读取：无写操作。
@@ -64,9 +61,6 @@
 ) ;check
 
 ;; 裸 -i 无任何参数：unknown-write-target。
-(check (sed-permissions (parse-sed '("-i")))
-  =>
-  '((write unknown-write-target))
-) ;check
+(check (sed-permissions (parse-sed '("-i"))) => '((write unknown-write-target)))
 
 (check-report)

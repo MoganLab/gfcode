@@ -78,7 +78,10 @@
 (let ((calls (sh-guard-walk (bash->sh-stem "sed -i s/a/b/ ../outside.txt") "/ws")))
   (check (length calls) => 1)
   (check (target-name (car calls)) => "outside.txt")
-  (check (target-parent-name (car calls)) => (path-name (path-parent (path "/ws"))))
+  (check (target-parent-name (car calls))
+    =>
+    (path-name (path-parent (path "/ws")))
+  ) ;check
 ) ;let
 
 ;; sed 动态输入文件：unknown-write-target。
@@ -104,7 +107,10 @@
 (let ((calls (sh-guard-walk (bash->sh-stem "cp a.txt ../b.txt") "/ws")))
   (check (length calls) => 1)
   (check (target-name (car calls)) => "b.txt")
-  (check (target-parent-name (car calls)) => (path-name (path-parent (path "/ws"))))
+  (check (target-parent-name (car calls))
+    =>
+    (path-name (path-parent (path "/ws")))
+  ) ;check
 ) ;let
 
 ;; cp -t 指定目标目录。

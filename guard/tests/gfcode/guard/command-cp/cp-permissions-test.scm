@@ -16,10 +16,7 @@
 ;; 写目标为 -t 指定目录或末参数（多源）或 -T 文件目的地；
 ;; 动态目的地标记为 unknown-write-target；缺目的地时标记 unknown-write-target。
 
-(import (scheme base)
-  (liii check)
-  (gfcode guard command-cp)
-) ;import
+(import (scheme base) (liii check) (gfcode guard command-cp))
 (check-set-mode! 'report-failed)
 
 ;; 工作区内单源复制：写目标为目的地。
@@ -29,16 +26,25 @@
 (check (cp-permissions (parse-cp '("../a.txt" "b.txt"))) => '((write "b.txt")))
 
 ;; 写入工作区外：写目标为 ../b.txt。
-(check (cp-permissions (parse-cp '("a.txt" "../b.txt"))) => '((write "../b.txt")))
+(check (cp-permissions (parse-cp '("a.txt" "../b.txt")))
+  =>
+  '((write "../b.txt"))
+) ;check
 
 ;; -r 目录复制到工作区外。
-(check (cp-permissions (parse-cp '("-r" "src" "../dest"))) => '((write "../dest")))
+(check (cp-permissions (parse-cp '("-r" "src" "../dest")))
+  =>
+  '((write "../dest"))
+) ;check
 
 ;; 多源复制到工作区外。
 (check (cp-permissions (parse-cp '("a" "b" "../dest"))) => '((write "../dest")))
 
 ;; -t 指定目标目录。
-(check (cp-permissions (parse-cp '("-t" "../dest" "a" "b"))) => '((write "../dest")))
+(check (cp-permissions (parse-cp '("-t" "../dest" "a" "b")))
+  =>
+  '((write "../dest"))
+) ;check
 
 ;; --target-directory= 长形式。
 (check (cp-permissions (parse-cp '("--target-directory=../dest" "a")))

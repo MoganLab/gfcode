@@ -14,10 +14,7 @@
 ;; ----
 ;; 关联列表，含 in-place?、backup-suffix、scripts、files 四个键。
 
-(import (scheme base)
-  (liii check)
-  (gfcode guard command-sed)
-) ;import
+(import (scheme base) (liii check) (gfcode guard command-sed))
 (check-set-mode! 'report-failed)
 
 (define (ref parsed key)

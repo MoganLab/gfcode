@@ -49,6 +49,7 @@
 ) ;define
 
 ;; Windows 反斜杠在 bash 中是转义符，路径用正斜杠形式拼接。
+
 (define (bash-path p)
   (if (os-windows?)
     (let loop
@@ -65,6 +66,7 @@
 ) ;define
 
 ;; 内置默认策略：edit/write/bash 工作区外写保护 + 临时目录放行。
+
 (define default-policy
   (sh-guard-parse-policy
     (string->json (path-read-text (path (sh-guard-default-policy-path))))
@@ -101,7 +103,10 @@
 ) ;check
 
 ;; 普通读取不受约束。
-(check (effect (check-bash "sed -n 1p ../outside.txt" ws default-policy)) => 'allow)
+(check (effect (check-bash "sed -n 1p ../outside.txt" ws default-policy))
+  =>
+  'allow
+) ;check
 (check (effect (check-bash "sed s/a/b/ ../outside.txt" ws default-policy))
   =>
   'allow
@@ -160,6 +165,7 @@
 ;; ---- 系统临时目录放行 ----
 
 (define saved-tmpdir (getenv "TMPDIR"))
+
 (define tmpdir-probe-root
   (path->string (path-join (path (path-temp-dir)) "gf-guard-bash-command-probe"))
 ) ;define
@@ -181,10 +187,7 @@
 ;; 临时目录内 cp 写入：放行。
 (let ((tmp-file (path->string (path-join (path tmpdir-probe-root) "dest.txt"))))
   (check
-    (effect (check-bash (string-append "cp a " (bash-path tmp-file))
-              ws
-              default-policy
-            ) ;check-bash
+    (effect (check-bash (string-append "cp a " (bash-path tmp-file)) ws default-policy)
     ) ;effect
     =>
     'allow
