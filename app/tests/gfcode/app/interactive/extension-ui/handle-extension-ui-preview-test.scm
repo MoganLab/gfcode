@@ -15,8 +15,14 @@
 ;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
 ;; 补丁按保留行数覆盖临时占位行，滚动保留原文空行；解析失败时以纯文本显示。
 ;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
-;; j/k 与 ↑↓ 等价（j 下移、k 上移）；可视高度按终端行数自适应：默认半屏，
-;; 按 Tab 切换半屏/全屏两档，PgUp/PgDn 翻页幅度跟随可视正文行数。
+;; j/k 与 ↑↓ 等价（j 下移、k 上移）；可视高度按终端行数自适应。
+;; 高度档位分三态：
+;;   - plan.md 预览默认 auto：半屏放得下（含折行后的视觉行）时用半屏，
+;;     放不下时自动用全屏；终端尺寸变化时重新判断。
+;;   - 按 Tab 切到另一档后转为手动：渲染锁定用户选择的半屏或全屏，
+;;     后续 Tab 在两档间切换，不再自动重判。关闭预览重新打开恢复 auto。
+;;   - 其它预览（如 Code Review）仍默认半屏，按 Tab 在半屏/全屏两档切换。
+;; PgUp/PgDn 翻页幅度跟随可视正文行数。
 ;; 全屏时 overlay 接管屏幕，transcript-height 可为 0，预览顶到屏幕顶部不留空行。
 
 (import (scheme base)
@@ -90,7 +96,6 @@
   (check-true (component? (pi-app-active-selector app)))
 ) ;let*
 
-;; 自适应高度与 Tab 两档切换：半屏 body 较少，全屏 body 较多
 ;; height 30：半屏 target=max(6,15)=15 → body=6；全屏 target=max(6,27)=27 → body=18
 
 (define (visible-count comp width)
@@ -102,55 +107,22 @@
 (define (total-lines comp width)
   (length (component-render comp width))
 ) ;define
-
+;; 全屏滚动到接近底部：渲染总行数与首屏一致
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  ;; 半屏默认：可见正文行数等于半屏 body
-  (check (visible-count (pi-app-active-selector app) 60) => 6)
-  (check-true (any (lambda (l) (string-contains? l "1-6/40"))
-                (component-render (pi-app-active-selector app) 60)
-              ) ;any
-  ) ;check-true
-  ;; Tab 切到全屏：body 增至 18（rows 30，target=27，body=target-9=18）
-  (component-handle-input (pi-app-active-selector app) 'tab)
   (check (visible-count (pi-app-active-selector app) 60) => 18)
-  (check-true (any (lambda (l) (string-contains? l "1-18/40"))
-                (component-render (pi-app-active-selector app) 60)
-              ) ;any
-  ) ;check-true
-  ;; 再 Tab 切回半屏
-  (component-handle-input (pi-app-active-selector app) 'tab)
-  (check (visible-count (pi-app-active-selector app) 60) => 6)
-  ;; Tab 不影响 Enter 继续返回 #t
-  (component-handle-input (pi-app-active-selector app) 'enter)
-  (check (pi-app-active-selector app) => #f)
-  (check (chan-try-recv! answers 'missing) => #t)
-) ;let*
-
-;; 半屏滚动到接近底部：渲染总行数与首屏一致，高度不随 j/↓ 变化
-(let* ((vt (make-virtual-terminal :width 60 :height 30))
-       (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
-       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
-      ) ;
-  (handle-extension-ui! app 'preview "plan.md" lines)
   (define comp (pi-app-active-selector app))
   (define base-total (total-lines comp 60))
-  ;; 连续 page-down 与 down 滚到接近底部（最后一行可见）
-  (component-handle-input comp 'page-down)
-  (component-handle-input comp 'page-down)
-  (component-handle-input comp 'page-down)
-  (component-handle-input comp 'page-down)
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'down)
   (component-handle-input comp 'down)
+  ;; 接近底部：正文内容不足 18 行，但 body 区域用空行填满，总行数恒定
   (check (total-lines comp 60) => base-total)
-  ;; 末尾内容可见，indicator 占位行显示合计
   (let ((rendered (component-render comp 60)))
     (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
     ) ;check-true
@@ -160,7 +132,7 @@
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
-;; 全屏滚动到接近底部：渲染总行数与首屏一致
+;; 半屏滚动到接近底部（手动切到半屏）：渲染总行数与首屏一致，高度不随 j/↓ 变化
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
@@ -169,14 +141,19 @@
   (handle-extension-ui! app 'preview "plan.md" lines)
   (component-handle-input (pi-app-active-selector app) 'tab)
   (define comp (pi-app-active-selector app))
+  (check (visible-count comp 60) => 6)
   (define base-total (total-lines comp 60))
-  (check (visible-count comp 60) => 18)
+  ;; 连续 page-down 与 down 滚到接近底部（最后一行可见）
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
+  (component-handle-input comp 'page-down)
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'down)
-  (component-handle-input comp 'down)
-  ;; 接近底部：正文内容不足 18 行，但 body 区域用空行填满，总行数恒定
   (check (total-lines comp 60) => base-total)
+  ;; 末尾内容可见，indicator 占位行显示合计
   (let ((rendered (component-render comp 60)))
     (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
     ) ;check-true
@@ -213,21 +190,25 @@
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
   (define comp (pi-app-active-selector app))
-  (define half-total (total-lines comp 60))
-  (component-handle-input comp 'tab)
+  ;; auto 默认全屏（40 行），记录全屏基线
+  (check (visible-count comp 60) => 18)
   (define full-total (total-lines comp 60))
+  ;; Tab 切到半屏，记录半屏基线
+  (component-handle-input comp 'tab)
+  (check (visible-count comp 60) => 6)
+  (define half-total (total-lines comp 60))
   (check-true (> full-total half-total))
-  ;; 全屏滚动到底部，总行数不变
+  ;; 半屏滚动到底部，总行数不变
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'page-down)
+  (component-handle-input comp 'down)
+  (check (total-lines comp 60) => half-total)
+  ;; 切回全屏，总行数回到全屏基线
+  (component-handle-input comp 'tab)
+  (check (total-lines comp 60) => full-total)
+  (component-handle-input comp 'down)
   (component-handle-input comp 'down)
   (check (total-lines comp 60) => full-total)
-  ;; 切回半屏，总行数回到半屏基线
-  (component-handle-input comp 'tab)
-  (check (total-lines comp 60) => half-total)
-  (component-handle-input comp 'down)
-  (component-handle-input comp 'down)
-  (check (total-lines comp 60) => half-total)
   (component-handle-input comp 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
@@ -251,6 +232,8 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
+  ;; 40 行自动全屏，body=18
+  (check (visible-count (pi-app-active-selector app) 60) => 18)
   ;; j 下移两次后首行不再可见、第三行可见
   (component-handle-input (pi-app-active-selector app) "j")
   (component-handle-input (pi-app-active-selector app) "j")
@@ -289,13 +272,31 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  (component-handle-input (pi-app-active-selector app) 'tab)
+  ;; 40 行自动全屏
+  (check (visible-count (pi-app-active-selector app) 60) => 18)
   (let-values (((frame cur-pos) (pi-app-frame-lines app)))
     ;; 帧首行为预览上边框（含 ─ 边框字符），其上无空行
     (check-true (string-contains? (car frame) "───"))
     ;; 帧不超出终端高度（dock 不会撑爆被裁掉页脚）
     (check-true (<= (length frame) 30))
   ) ;let-values
+  (component-handle-input (pi-app-active-selector app) 'enter)
+  (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+;; 非 plan.md 预览（如 Code Review）保持默认半屏，Tab 在半屏/全屏两档切换
+(let* ((vt (make-virtual-terminal :width 60 :height 30))
+       (app (make-pi-app :terminal vt))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+      ) ;
+  (handle-extension-ui! app 'preview "Code Review" lines)
+  ;; 40 行但非 plan.md，默认半屏
+  (check (visible-count (pi-app-active-selector app) 60) => 6)
+  (component-handle-input (pi-app-active-selector app) 'tab)
+  (check (visible-count (pi-app-active-selector app) 60) => 18)
+  (component-handle-input (pi-app-active-selector app) 'tab)
+  (check (visible-count (pi-app-active-selector app) 60) => 6)
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
@@ -321,7 +322,7 @@
        (lines (string-split md "\n"))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  (component-handle-input (pi-app-active-selector app) 'tab)
+  ;; 14 行超过半屏 body 6，plan.md 自动选全屏，body=18 足以容纳全部内容
   (let ((rendered (component-render (pi-app-active-selector app) 80)))
     ;; 标题行带 Heading1 上色（%fg-warning + 加粗+下划线）
     (check-true
@@ -373,6 +374,7 @@
 ) ;let*
 
 ;; 80×30 终端半屏：跳过边框和标题区，取 6 行正文，不把 UI 自身的颜色算作高亮。
+;; 140 步超过半屏 body 6，plan.md 自动全屏；手动 Tab 切到半屏以匹配 6 行断言。
 
 (define (preview-body comp)
   (take (drop (component-render comp 80) 4) 6)
@@ -391,6 +393,8 @@
          (lines (append '("" "# Long plan" "" "") steps))
          (comp (open-preview lines))
         ) ;
+    ;; 144 行远超半屏 body 6，自动全屏；切到半屏后 body=6 与原文页面对齐
+    (component-handle-input comp 'tab)
     (check-true (string-contains? (cadr (preview-body comp)) %fg-warning))
     (let loop
       ((rest lines))
@@ -410,6 +414,7 @@
 
   ;; 超过 16KB 的长行前后仍有标题高亮。
   (let ((comp (open-preview (list "# Big" (make-string 17000 #\a) "## End"))))
+    ;; 3 行短计划，但含 17KB 长行；auto 半屏 body=6 足够，首屏含标题与长行起始
     (let ((body (preview-body comp)))
       (check-true (string-contains? (car body) %fg-warning))
       (check (strip-ansi (car body)) => "# Big")
@@ -426,6 +431,7 @@
   (check (chan-try-recv! answers 'missing) => #t)
   ;; 调用方未按行拆分时，补丁无法映射回输入行，回退纯文本仍可读、可退出。
   (let ((comp (open-preview '("# Fallback\n- still readable"))))
+    ;; 1 行回退纯文本，auto 半屏
     (check (take (preview-body comp) 2) => '("# Fallback" "- still readable"))
     (component-handle-input comp 'escape)
   ) ;let
