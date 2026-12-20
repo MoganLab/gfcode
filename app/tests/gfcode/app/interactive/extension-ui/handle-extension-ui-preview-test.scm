@@ -15,13 +15,15 @@
 ;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
 ;; 补丁按保留行数覆盖临时占位行，滚动保留原文空行；解析失败时以纯文本显示。
 ;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
-;; j/k 与 ↑↓ 等价（j 下移、k 上移）；可视高度按终端行数自适应。
+;; j/k 与 ↑↓ 等价（j 下移、k 上移）；空格与 PgDn 等价向下翻一屏。
+;; 可视高度按终端行数自适应。
 ;; 高度档位分三态：
 ;;   - plan.md 预览默认 auto：半屏放得下（含折行后的视觉行）时用半屏，
 ;;     放不下时自动用全屏；终端尺寸变化时重新判断。
 ;;   - 按 Tab 切到另一档后转为手动：渲染锁定用户选择的半屏或全屏，
 ;;     后续 Tab 在两档间切换，不再自动重判。关闭预览重新打开恢复 auto。
 ;;   - 其它预览（如 Code Review）仍默认半屏，按 Tab 在半屏/全屏两档切换。
+;; 滚动按视觉行计量、停在末页、底部不补空白（详见 preview-scroll）。
 ;; PgUp/PgDn 翻页幅度跟随可视正文行数。
 ;; 全屏时 overlay 接管屏幕，transcript-height 可为 0，预览顶到屏幕顶部不留空行。
 
@@ -413,18 +415,25 @@
   (check (chan-try-recv! answers 'missing) => #t)
 
   ;; 超过 16KB 的长行前后仍有标题高亮。
+  ;; 17KB 行在 80 列下折成约 213 视觉行；切到半屏（body=6）翻页到末页，末行为 ## End 且高亮。
   (let ((comp (open-preview (list "# Big" (make-string 17000 #\a) "## End"))))
-    ;; 3 行短计划，但含 17KB 长行；auto 半屏 body=6 足够，首屏含标题与长行起始
     (let ((body (preview-body comp)))
       (check-true (string-contains? (car body) %fg-warning))
       (check (strip-ansi (car body)) => "# Big")
       (check (strip-ansi (cadr body)) => (make-string 80 #\a))
     ) ;let
-    (component-handle-input comp 'down)
-    (component-handle-input comp 'down)
-    (let ((tail (car (preview-body comp))))
-      (check-true (string-contains? tail %fg-warning))
-      (check (strip-ansi tail) => "## End")
+    (component-handle-input comp 'tab)
+    ;; 半屏 body=6，约 215 视觉行，max-off=209；翻页 36 次后定在末页
+    (let loop
+      ((n 36))
+      (when (> n 0)
+        (component-handle-input comp 'page-down)
+        (loop (- n 1))
+      ) ;when
+    ) ;let
+    (let ((body (preview-body comp)))
+      (check-true (string-contains? (last body) %fg-warning))
+      (check (strip-ansi (last body)) => "## End")
     ) ;let
     (component-handle-input comp 'enter)
   ) ;let

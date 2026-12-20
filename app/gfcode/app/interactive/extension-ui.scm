@@ -146,58 +146,45 @@
       ) ;if
     ) ;define
     (define (preview-offset key index size step)
-      (let ((k (cond ((char? key) (string key)) (else key))))
+      (let ((k (cond ((char? key) (string key)) (else key)))
+            (max-off (max 0 (- size step)))
+           ) ;
         (cond ((or (eq? k 'up) (equal? k "k")) (max 0 (- index 1)))
-              ((or (eq? k 'down) (equal? k "j")) (min (- size 1) (+ index 1)))
+              ((or (eq? k 'down) (equal? k "j")) (min max-off (+ index 1)))
               ((eq? k 'page-up) (max 0 (- index (max 1 step))))
-              ((eq? k 'page-down) (min (- size 1) (+ index (max 1 step))))
+              ((or (eq? k 'page-down) (equal? k " ") (eq? k 'space))
+               (min max-off (+ index (max 1 step)))
+              ) ;
               (else index)
         ) ;cond
       ) ;let
     ) ;define
 
-    (define (preview-lines title lines offset width body-count md?)
+    (define (preview-visual-lines-for display-lines md? width)
+      (if md?
+        (%markdown-visual-lines display-lines width)
+        (apply append (map (lambda (line) (wrap-text line width)) display-lines))
+      ) ;if
+    ) ;define
+
+    (define (preview-lines title visual-lines offset width body-count)
       (let* ((w (max 1 width))
              (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
              (rows (max 1 body-count))
-             (total (length lines))
-             (last (max 0 (- total 1)))
-             (start (max 0 (min offset last)))
-             (available (max 0 (- total start)))
-             (body (take (drop lines start) (min rows available)))
+             (total (length visual-lines))
+             (max-start (max 0 (- total rows)))
+             (start (max 0 (min offset max-start)))
+             (shown (min rows (max 0 (- total start))))
+             (body (take (drop visual-lines start) shown))
             ) ;
         (define (styled color text)
           (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
         ) ;define
-        (define body-visual
-          (let ((raw
-                  (if md?
-                    (%markdown-visual-lines body w)
-                    (apply append (map (lambda (line) (wrap-text line w)) body))
-                  ) ;if
-                ) ;raw
-               ) ;
-            (let loop
-              ((acc raw) (n rows))
-              (cond
-               ((null? acc) (if (<= n 0) '() (cons "" (loop '() (- n 1)))))
-               ((<= n 0) '())
-               (else (cons (car acc) (loop (cdr acc) (- n 1))))
-              ) ;cond
-            ) ;let
-          ) ;let
-        ) ;define
         (define indicator
-          (if (< (+ start (min rows available)) total)
-            (car
-              (styled %fg-dim
-                (format #f
-                  "  (~D-~D/~D lines)"
-                  (+ start 1)
-                  (+ start (min rows available))
-                  total
-                ) ;format
-              ) ;styled
+          (if (< (+ start shown) total)
+            (car (styled %fg-dim
+                   (format #f "  (~D-~D/~D lines)" (+ start 1) (+ start shown) total)
+                 ) ;styled
             ) ;car
             (car (styled %fg-dim (format #f "  (~D/~D lines)" total total)))
           ) ;if
@@ -205,11 +192,11 @@
         (append (list border "")
           (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
           '("")
-          body-visual
+          body
           (list indicator)
           '("")
           (styled %fg-output
-            " j/k or ↑↓ scroll  PgUp/PgDn page  Tab size  Enter continue  Esc back"
+            " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
           ) ;styled
           (list "" border)
         ) ;append
@@ -229,6 +216,9 @@
              (auto-rows #f)
              (auto-resolved 'half)
              (last-body 10)
+             (last-width 80)
+             (visual-cache-width #f)
+             (visual-cache-lines '())
              (ed (and (not select?)
                    (not preview?)
                    (make-text-input value :multiline #t :focused #t)
@@ -257,11 +247,22 @@
             ) ;let
           ) ;or
         ) ;define
+        (define (preview-visual-lines-for-width width)
+          (if (and visual-cache-width (= visual-cache-width width))
+            visual-cache-lines
+            (let ((vis (preview-visual-lines-for display-lines md? width)))
+              (set! visual-cache-width width)
+              (set! visual-cache-lines vis)
+              vis
+            ) ;let
+          ) ;if
+        ) ;define
         (define (preview-body-count width)
           (let* ((term-rows (cadr (terminal-size (pi-app-term app))))
                  (mode (if (eq? height-mode 'auto) (preview-current-mode width term-rows) height-mode)
                  ) ;mode
                 ) ;
+            (set! last-width width)
             (set! last-mode mode)
             (set! last-body (max 1 (- (preview-target term-rows mode) 9)))
             last-body
@@ -269,7 +270,16 @@
         ) ;define
         (define (render comp width)
           (cond (select? (choice-lines title value index width))
-                (preview? (preview-lines title display-lines index width (preview-body-count width) md?)
+                (preview?
+                  (let* ((vis (preview-visual-lines-for-width width))
+                         (body (preview-body-count width))
+                         (max-off (max 0 (- (length vis) body)))
+                        ) ;
+                    (when (> index max-off)
+                      (set! index max-off)
+                    ) ;when
+                    (preview-lines title vis index width body)
+                  ) ;let*
                 ) ;preview?
                 (else (cons title (component-render ed width)))
           ) ;cond
@@ -288,13 +298,14 @@
            ((tab)
             (when preview?
               (let* ((size (terminal-size (pi-app-term app)))
-                     (current (if (eq? height-mode 'auto)
-                                (preview-current-mode (car size) (cadr size))
-                                height-mode
-                              ) ;if
+                     (w (car size))
+                     (term-rows (cadr size))
+                     (current (if (eq? height-mode 'auto) (preview-current-mode w term-rows) height-mode)
                      ) ;current
+                     (next (if (eq? current 'half) 'full 'half))
                     ) ;
-                (set! height-mode (if (eq? current 'half) 'full 'half))
+                (set! height-mode next)
+                (set! last-body (max 1 (- (preview-target term-rows next) 9)))
               ) ;let*
             ) ;when
             #t
@@ -302,7 +313,14 @@
            (else
              (cond
                (select? (set! index (move-index k index (length value))))
-               (preview? (set! index (preview-offset k index (length display-lines) last-body))
+               (preview?
+                 (set! index
+                   (preview-offset k
+                     index
+                     (length (preview-visual-lines-for-width last-width))
+                     last-body
+                   ) ;preview-offset
+                 ) ;set!
                ) ;preview?
                (else (component-handle-input ed k))
              ) ;cond
