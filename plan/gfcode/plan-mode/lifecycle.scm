@@ -3,7 +3,18 @@
   (import (scheme base)
     (liii error)
     (liii list)
-    (only (liii path) path-join path-file? path-read-text)
+    (only (liii path)
+      path-join
+      path-file?
+      path-read-text
+      path-write-text
+      path-temp-dir
+      path-dir?
+      path-mkdir
+      path-unlink
+      path-rmdir
+    ) ;only
+    (only (liii uuid) uuid4)
     (liii string)
     (only (srfi srfi-13) string-prefix?)
     (liii json)
@@ -17,6 +28,12 @@
     (gfcode plan-mode policy)
   ) ;import
   (begin
+    (define (make-plan-dir)
+      (let ((dir (path-join (path-temp-dir) (string-append "gfcode-plan-" (uuid4)))))
+        (path-mkdir dir)
+        dir
+      ) ;let
+    ) ;define
     (define (read-plan-template dir)
       (catch #t
         (lambda ()
@@ -80,6 +97,25 @@
       (define entries (call 'branch-entries))
       (define state (restore-state entries (tools) flag))
       (define completed-at-start #f)
+      (define plan-dir #f)
+      (define (plan-file)
+        (and plan-dir (path-join plan-dir "plan.md"))
+      ) ;define
+      (define (ensure-plan-file!)
+        (unless (and plan-dir (path-dir? plan-dir))
+          (set! plan-dir (make-plan-dir))
+        ) ;unless
+        (plan-file)
+      ) ;define
+      (define (cleanup-plan-file!)
+        (when plan-dir
+          (catch #t
+            (lambda () (path-unlink (plan-file) #t) (path-rmdir plan-dir))
+            (lambda args #f)
+          ) ;catch
+          (set! plan-dir #f)
+        ) ;when
+      ) ;define
       (define (sync-model!)
         (let* ((extra (extension-context-extra ctx))
                (setter (assq 'set-request-chain! extra))
@@ -103,6 +139,9 @@
         (ui 'widget "plan-mode" (and (executing? state) (todo-lines state)))
       ) ;define
       (define (commit! next)
+        (when (or (eq? next initial-state) (and (executing? state) (planning? next)))
+          (cleanup-plan-file!)
+        ) ;when
         (set! state next)
         (sync-model!)
         (call 'append-state! "plan-mode" (snapshot state))
@@ -219,11 +258,37 @@
           (call 'send-user-message! (string-trim-both text) 'follow-up #t)
         ) ;when
       ) ;define
-      (define (preview-lines-from-markdown)
-        (if (string-null? (plan-markdown state))
-          (todo-lines state)
-          (string-split (plan-markdown state) "\n")
-        ) ;if
+      (define (read-plan-file! markdown)
+        (catch #t
+          (lambda ()
+            (let* ((file (ensure-plan-file!))
+                   (text (and (path-file? file) (path-read-text file)))
+                  ) ;
+              (if (equal? text markdown)
+                text
+                (begin
+                  (when text
+                    (path-unlink file)
+                  ) ;when
+                  (path-write-text file markdown)
+                  (path-read-text file)
+                ) ;begin
+              ) ;if
+            ) ;let*
+          ) ;lambda
+          (lambda args
+            (ui 'notify "Cannot access temporary plan.md; showing the saved plan.")
+            markdown
+          ) ;lambda
+        ) ;catch
+      ) ;define
+      (define (preview-lines-from-file)
+        (let ((markdown (plan-markdown state)))
+          (if (string-null? markdown)
+            (todo-lines state)
+            (string-split (read-plan-file! markdown) "\n")
+          ) ;if
+        ) ;let
       ) ;define
       (define (decide-question)
         (vector `(("id" . "decision")
@@ -239,7 +304,7 @@
         ) ;vector
       ) ;define
       (define (decide!)
-        (let ((continue? (ui 'preview "plan.md" (preview-lines-from-markdown))))
+        (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
           (when continue?
             (let ((answers (ui 'questionnaire (decide-question))))
               (when (vector? answers)
@@ -317,6 +382,7 @@
       ) ;when
       (lambda (event payload)
         (case event
+         ((plan-file) (plan-file))
          ((toggle) (toggle! payload))
          ((todos)
           (ui 'notify
