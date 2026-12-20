@@ -46,119 +46,146 @@
       ) ;let
     ) ;define
 
+    (define (%choice-row box option i w)
+      (let ((label (string-append "  " (cdr (assoc "label" option)))))
+        (map
+          (lambda (part)
+            (string-append (if (= i (vector-ref box 1)) %fg-accent %fg-user)
+              part
+              %ansi-reset
+            ) ;string-append
+          ) ;lambda
+          (wrap-text label w)
+        ) ;map
+      ) ;let
+    ) ;define
+
+    (define (%preview-viewport box)
+      (let* ((display-lines (vector-ref box 0))
+             (body (vector-ref box 3))
+             (total (length display-lines))
+            ) ;
+        (let* ((max-start (max 0 (- total (max 1 body))))
+               (start (max 0 (min (vector-ref box 1) max-start)))
+               (shown (min (max 1 body) (max 0 (- total start))))
+              ) ;
+          (list display-lines start shown total)
+        ) ;let*
+      ) ;let*
+    ) ;define
+
+    (define (%choice-lines box width)
+      (let* ((w (max 1 width))
+             (opts (vector->list %plan-review-options))
+             (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+            ) ;
+        (append (list border "")
+          (list (string-append %fg-accent "\x1b;[1m Plan execution - what next?\x1b;[0m"))
+          '("")
+          (apply append
+            (map (lambda (opt i) (%choice-row box opt i w)) opts (iota (length opts)))
+          ) ;apply
+          '("")
+          (list (string-append %fg-output
+                  " ↑↓ navigate  Enter select  Esc back"
+                  %ansi-reset
+                ) ;string-append
+          ) ;list
+          (list "" border)
+        ) ;append
+      ) ;let*
+    ) ;define
+
+    (define (%preview-lines box width)
+      (let* ((w (max 1 width))
+             (vp (%preview-viewport box))
+             (display-lines (car vp))
+             (start (cadr vp))
+             (shown (caddr vp))
+             (total (cadddr vp))
+             (body-lines (take (drop display-lines start) shown))
+            ) ;
+        (append (list (string-append %fg-border (utf8-make-string w #\─) %ansi-reset) "")
+          (list (string-append %fg-accent "\x1b;[1m plan.md\x1b;[0m"))
+          '("")
+          body-lines
+          (list (string-append %fg-dim (format #f "  (~D/~D lines)" total total) %ansi-reset)
+          ) ;list
+          '("")
+          (list (string-append %fg-output
+                  " j/k ↑↓ scroll  Enter continue  Esc back"
+                  %ansi-reset
+                ) ;string-append
+          ) ;list
+          (list "" (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+        ) ;append
+      ) ;let*
+    ) ;define
+
+    (define (%review-render app box comp width)
+      (vector-set! box 3 (max 6 (- (cadr (terminal-size (pi-app-term app))) 12)))
+      (if (vector-ref box 2) (%choice-lines box width) (%preview-lines box width))
+    ) ;define
+
+    (define (%review-finish app on-choice result)
+      (%pi-app-active-selector-set! app #f)
+      (on-choice result)
+      #t
+    ) ;define
+
+    (define (%review-handle-nav box k)
+      (if (vector-ref box 2)
+        (case k
+         ((up) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
+         ((down)
+          (vector-set! box
+            1
+            (min (- (vector-length %plan-review-options) 1) (+ (vector-ref box 1) 1))
+          ) ;vector-set!
+         ) ;
+         (else #f)
+        ) ;case
+        (case k
+         ((up k) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
+         ((down j)
+          (let ((max-start (max 0 (- (length (vector-ref box 0)) (vector-ref box 3)))))
+            (vector-set! box 1 (min max-start (+ (vector-ref box 1) 1)))
+          ) ;let
+         ) ;
+         (else #f)
+        ) ;case
+      ) ;if
+    ) ;define
+
+    (define (%review-input app box on-choice comp k)
+      (case k
+       ((escape ctrl-c) (%review-finish app on-choice #f))
+       ((enter)
+        (if (vector-ref box 2)
+          (%review-finish app
+            on-choice
+            (list-ref (vector->list %plan-review-options) (vector-ref box 1))
+          ) ;%review-finish
+          (begin
+            (vector-set! box 2 #t)
+            (vector-set! box 1 0)
+            #t
+          ) ;begin
+        ) ;if
+       ) ;
+       (else (%review-handle-nav box k) #t)
+      ) ;case
+    ) ;define
+
     (define (pi-app-open-plan-review! app lines on-choice)
       (let ((box (vector lines 0 #f 10)))
-        (define (finish result)
-          (%pi-app-active-selector-set! app #f)
-          (on-choice result)
-          #t
-        ) ;define
-        (define (choice-lines width)
-          (let* ((w (max 1 width))
-                 (opts (vector->list %plan-review-options))
-                 (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
-                ) ;
-            (define (row option i)
-              (let ((label (string-append "  " (cdr (assoc "label" option)))))
-                (map
-                  (lambda (part)
-                    (string-append (if (= i (vector-ref box 1)) %fg-accent %fg-user)
-                      part
-                      %ansi-reset
-                    ) ;string-append
-                  ) ;lambda
-                  (wrap-text label w)
-                ) ;map
-              ) ;let
-            ) ;define
-            (append (list border "")
-              (list (string-append %fg-accent "\x1b;[1m Plan execution - what next?\x1b;[0m"))
-              '("")
-              (apply append (map row opts (iota (length opts))))
-              '("")
-              (list (string-append %fg-output
-                      " ↑↓ navigate  Enter select  Esc back"
-                      %ansi-reset
-                    ) ;string-append
-              ) ;list
-              (list "" border)
-            ) ;append
-          ) ;let*
-        ) ;define
-        (define (preview-lines width)
-          (let* ((w (max 1 width))
-                 (display-lines (vector-ref box 0))
-                 (body (vector-ref box 3))
-                 (total (length display-lines))
-                 (max-start (max 0 (- total (max 1 body))))
-                 (start (max 0 (min (vector-ref box 1) max-start)))
-                 (shown (min (max 1 body) (max 0 (- total start))))
-                 (body-lines (take (drop display-lines start) shown))
-                ) ;
-            (append (list (string-append %fg-border (utf8-make-string w #\─) %ansi-reset) "")
-              (list (string-append %fg-accent "\x1b;[1m plan.md\x1b;[0m"))
-              '("")
-              body-lines
-              (list (string-append %fg-dim (format #f "  (~D/~D lines)" total total) %ansi-reset)
-              ) ;list
-              '("")
-              (list (string-append %fg-output
-                      " j/k ↑↓ scroll  Enter continue  Esc back"
-                      %ansi-reset
-                    ) ;string-append
-              ) ;list
-              (list "" (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
-            ) ;append
-          ) ;let*
-        ) ;define
-        (define (render comp width)
-          (vector-set! box 3 (max 6 (- (cadr (terminal-size (pi-app-term app))) 12)))
-          (if (vector-ref box 2) (choice-lines width) (preview-lines width))
-        ) ;define
-        (define (input comp k)
-          (case k
-           ((escape ctrl-c) (finish #f))
-           ((enter)
-            (if (vector-ref box 2)
-              (finish (list-ref (vector->list %plan-review-options) (vector-ref box 1)))
-              (begin
-                (vector-set! box 2 #t)
-                (vector-set! box 1 0)
-                #t
-              ) ;begin
-            ) ;if
-           ) ;
-           (else
-             (if (vector-ref box 2)
-               (case k
-                ((up) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
-                ((down)
-                 (vector-set! box
-                   1
-                   (min (- (vector-length %plan-review-options) 1) (+ (vector-ref box 1) 1))
-                 ) ;vector-set!
-                ) ;
-                (else #f)
-               ) ;case
-               (case k
-                ((up k) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
-                ((down j)
-                 (vector-set! box
-                   1
-                   (min
-                     (max 0 (- (length (vector-ref box 0)) (vector-ref box 3)))
-                     (+ (vector-ref box 1) 1)
-                   ) ;min
-                 ) ;vector-set!
-                ) ;
-                (else #f)
-               ) ;case
-             ) ;if
-             #t
-           ) ;else
-          ) ;case
-        ) ;define
-        (let ((comp (make-component :render render :handle-input input)))
+        (let ((comp (make-component
+                      :render (lambda (c w) (%review-render app box c w))
+                      :handle-input
+                      (lambda (c k) (%review-input app box on-choice c k))
+                    ) ;make-component
+              ) ;comp
+             ) ;
           (component-data-set! comp (list 'plan-review on-choice))
           (%pi-app-active-selector-set! app comp)
         ) ;let
