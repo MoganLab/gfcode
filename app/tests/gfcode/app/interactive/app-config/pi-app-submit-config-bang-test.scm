@@ -17,6 +17,7 @@
 (import (scheme base)
   (srfi srfi-1)
   (liii check)
+  (liii string)
   (liii os)
   (liii path)
   (liii sys)

@@ -349,7 +349,7 @@
       (vt (make-virtual-terminal :width 120 :height 24))
      ) ;
   (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
-    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}}"
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
   ) ;path-write-text
   (for-each (lambda (k) (virtual-terminal-push-key! vt k)) (list 'tab 'tab 'q))
   (check (pi-config-run dir :terminal vt :env '()) => 'chat)
@@ -365,7 +365,7 @@
       (vt (make-virtual-terminal :width 120 :height 24))
      ) ;
   (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
-    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[]}]}}"
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[]}]}"
   ) ;path-write-text
   (for-each (lambda (k) (virtual-terminal-push-key! vt k)) (list 'tab 'q))
   (check (pi-config-run dir :terminal vt :env '()) => 'chat)
