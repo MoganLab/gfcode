@@ -137,6 +137,15 @@
           ) ;cond
         ) ;ui
         (ui 'widget "plan-mode" (and (executing? state) (todo-lines state)))
+        (ui 'widget
+          "plan-mode-preview"
+          (and (executing? state)
+            (if (string-null? (plan-markdown state))
+              (todo-lines state)
+              (string-split (plan-markdown state) "\n")
+            ) ;if
+          ) ;and
+        ) ;ui
       ) ;define
       (define (commit! next)
         (when (or (eq? next initial-state) (and (executing? state) (planning? next)))
@@ -147,30 +156,22 @@
         (call 'append-state! "plan-mode" (snapshot state))
         (render!)
       ) ;define
-      (define (toggle!-enter)
-        (let ((next (toggle-plan state (tools))))
-          (call 'set-active-tools! (planning-tools (saved-tools next)))
-          (pi-plan-push-guard-policy!)
-          (commit! next)
-          #t
-        ) ;let
-      ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
         (let ((text (and (string? args) (string-trim-both args))))
-          (cond
-           ((and text (not (string-null? text)) (not (planning? state)))
-            (toggle!-enter)
-            (call 'send-user-message! text 'follow-up #t)
-            #t
-           ) ;
-           ((and text (not (string-null? text)))
-            (call 'send-user-message! text 'follow-up #t)
-            #t
-           ) ;
-           ((not (planning? state)) (toggle!-enter))
-           ((pair? (todos state)) (decide!))
-           (else (toggle!-exit))
+          (cond ((equal? text plan-replan-arg) (replan!))
+                ((and text (not (string-null? text)) (not (planning? state)))
+                 (toggle!-enter)
+                 (call 'send-user-message! text 'follow-up #t)
+                 #t
+                ) ;
+                ((and text (not (string-null? text)))
+                 (call 'send-user-message! text 'follow-up #t)
+                 #t
+                ) ;
+                ((not (planning? state)) (toggle!-enter))
+                ((pair? (todos state)) (decide!))
+                (else (toggle!-exit))
           ) ;cond
         ) ;let
       ) ;define
@@ -250,6 +251,29 @@
         (call 'set-active-tools! (saved-tools state))
         (pi-plan-pop-guard-policy!)
         (commit! initial-state)
+      ) ;define
+      (define (replan!)
+        (when (executing? state)
+          (let ((next (pause-execution state)))
+            (call 'set-active-tools! (planning-tools (saved-tools next)))
+            (pi-plan-push-guard-policy!)
+            (commit! next)
+            (card!)
+            (call 'send-message!
+              "plan-mode-replan"
+              (string-append "Execution was paused. Review the current workspace changes "
+                "(git status, git diff, untracked files) and the remaining plan steps below. "
+                "Summarize what is done, in progress, and not started. Then use the questionnaire "
+                "tool to ask the user how to adjust the plan. After the user answers, refine the "
+                "plan and finish with Plan: on its own line and numbered steps.\n"
+                (string-join (todo-lines state) "\n")
+              ) ;string-append
+              #t
+              'follow-up
+              #t
+            ) ;call
+          ) ;let
+        ) ;when
       ) ;define
       (define (refine-plan! text)
         (when

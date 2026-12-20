@@ -358,6 +358,9 @@
             ) ;if
           ) ;let
          ) ;
+         ((and (eq? key 'widget) (equal? title "plan-mode-preview"))
+          (%pi-app-plan-snapshot-set! app value)
+         ) ;
          ((memq key '(status widget))
           (let* ((id (cons key title))
                  (items

@@ -27,6 +27,7 @@
     (gfcode app interactive app-config)
     (gfcode app interactive app-login)
     (gfcode app interactive app-exit)
+    (gfcode app interactive app-plan-review)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
     (gfcode app interactive render)
@@ -152,7 +153,9 @@
                           ) ;command
                          ) ;
                      (and command
-                       (pi-app-submit-extension-command! app command (cdr parsed-command))
+                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                         (pi-app-submit-extension-command! app command (cdr parsed-command))
+                       ) ;or
                      ) ;and
                    ) ;let*
                  ) ;and

@@ -1,0 +1,7 @@
+# (gfcode app interactive app-plan-review)
+
+执行态 `/plan` 的非阻塞回看与暂停重新规划。
+
+- `pi-app-try-plan-review!` 在执行态、队列忙碌且有缓存的计划快照时接管无参数 `/plan`，由前台直接渲染预览，不派发到 worker；其余情况返回 `#f` 交常规扩展命令路径。
+- `pi-app-open-plan-review!` 安装只读预览组件，阅读后 Enter 进入两选项菜单；返回对话与 Esc 不中止后台任务，暂停才中止。
+- `pi-app-plan-review-pause!` 置位暂停意图并发出中止信号；主循环在 `agent_settled` 后据此提交哨兵参数 `/plan __plan-mode:replan__`，由 plan-mode lifecycle 触发重新规划。
