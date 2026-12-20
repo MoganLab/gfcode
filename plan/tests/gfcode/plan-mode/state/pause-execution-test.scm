@@ -18,9 +18,15 @@
 (check-set-mode! 'report-failed)
 
 (define tools '("read" "edit" "questionnaire"))
+
 (define markdown "# 路线\nPlan:\n1. 检查\n2. 验证")
-(define plan (accept-plan (toggle-plan initial-state tools) '("检查" "验证") markdown))
+
+(define plan
+  (accept-plan (toggle-plan initial-state tools) '("检查" "验证") markdown)
+) ;define
+
 (define running (mark-progress (start-execution plan) "[DONE:1]" #f))
+
 (define paused (pause-execution running))
 (check (planning? paused) => #t)
 (check (executing? paused) => #f)
@@ -29,9 +35,14 @@
 (check (todo-lines paused) => '("1. ✓ 检查" "2. ☐ 验证"))
 (check (pause-execution initial-state) => initial-state)
 (check (pause-execution paused) => paused)
-(let* ((entry `(("type" . "custom") ("customType" . "plan-mode") ("data" . ,(snapshot paused))))
-       (restored (restore-state (list entry) tools #f)))
+(let* ((entry `(("type" . "custom")
+                ("customType" . "plan-mode")
+                ("data" . ,(snapshot paused)))
+       ) ;entry
+       (restored (restore-state (list entry) tools #f))
+      ) ;
   (check (planning? restored) => #t)
-  (check (snapshot (start-execution restored)) => (snapshot running)))
+  (check (snapshot (start-execution restored)) => (snapshot running))
+) ;let*
 
 (check-report)
