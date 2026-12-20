@@ -23,20 +23,30 @@
 
 (import (scheme base)
   (liii check)
+  (liii os)
+  (liii path)
+  (liii shutil)
   (gfcode app config state)
   (gfcode app config app-aio)
 ) ;import
 
 (check-set-mode! 'report-failed)
 
-(define FIXTURE
-  (if (file-exists? "tools/pi/tests/fixtures/user-config")
-    "tools/pi/tests/fixtures/user-config"
-    "tests/fixtures/user-config"
-  ) ;if
+(define TMP-DIR
+  (path-join (path-temp-dir)
+    (string-append "pi-cfg-aio-action-" (number->string (getpid)))
+  ) ;path-join
 ) ;define
 
-(define st (pi-config-state (string-append FIXTURE "/config-tui") :env '()))
+(when (file-exists? (path->string TMP-DIR))
+  (rmtree (path->string TMP-DIR))
+) ;when
+(path-mkdir TMP-DIR :parents #t :exist-ok #t)
+(path-write-text (path->string (path-join TMP-DIR (path "all-in-one.json")))
+  "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"deepseek\",\"model\":\"deepseek-v4-pro\",\"thinkingLevel\":\"high\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+) ;path-write-text
+
+(define st (pi-config-state (path->string TMP-DIR) :env '()))
 
 ;; 1. 左列按 a 触发 new-chain；在 + new chain... 处按 enter 触发 new-chain
 (check (pi-config-aio-action st '((tab . 1) (chain . 0) (node . 0)) 0 "a")
@@ -82,5 +92,7 @@
   =>
   '(promote-slot "fast" 1)
 ) ;check
+
+(rmtree (path->string TMP-DIR))
 
 (check-report)

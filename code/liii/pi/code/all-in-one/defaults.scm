@@ -18,22 +18,9 @@
 
     (define all-in-one-default-config-name "高可用长程推进总线")
 
-    ;; 默认双链：快速推进链 google -> minimax-cn -> deepseek，
-    ;; 高质攻坚链 kimi-coding -> zai-coding-cn。
     (define (all-in-one-default-chains)
-      (list (make-chain-def "fast"
-              "快速"
-              (list (make-chain-node "google" "gemini-3.8-flash" "medium")
-                (make-chain-node "minimax-cn" "MiniMax-M3.1-Flash" "medium")
-                (make-chain-node "deepseek" "deepseek-v4-pro" "high")
-              ) ;list
-            ) ;make-chain-def
-        (make-chain-def "best"
-          "高质量"
-          (list (make-chain-node "kimi-coding" "k3.1-pro" "high")
-            (make-chain-node "zai-coding-cn" "glm-5.3" "high")
-          ) ;list
-        ) ;make-chain-def
+      (list (make-chain-def "fast" "快速" '())
+        (make-chain-def "best" "高质量" '())
       ) ;list
     ) ;define
 

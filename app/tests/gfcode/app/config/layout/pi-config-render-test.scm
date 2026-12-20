@@ -31,6 +31,9 @@
   (liii check)
   (liii string)
   (liii list)
+  (liii os)
+  (liii path)
+  (liii shutil)
   (liii tui)
   (gfcode app config state)
   (gfcode app config layout)
@@ -52,6 +55,26 @@
 (define DIR (string-append FIXTURE "/config-tui"))
 
 (define st (pi-config-state DIR :env '()))
+
+;; all-in-one 子标签页渲染用状态：内置默认链不含预置节点，
+;; 这里写入显式节点的 all-in-one.json 以覆盖节点列渲染。
+
+(define AIO-DIR
+  (path->string
+    (path-join (path-temp-dir)
+      (string-append "pi-cfg-render-aio-" (number->string (getpid)))
+    ) ;path-join
+  ) ;path->string
+) ;define
+(when (file-exists? AIO-DIR)
+  (rmtree AIO-DIR #t)
+) ;when
+(path-mkdir (path AIO-DIR) :parents #t :exist-ok #t)
+(path-write-text (path->string (path-join (path AIO-DIR) (path "all-in-one.json")))
+  "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"deepseek\",\"model\":\"deepseek-v4-pro\",\"thinkingLevel\":\"high\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+) ;path-write-text
+
+(define st-aio (pi-config-state AIO-DIR :env '()))
 
 (define (plain s)
   (strip-ansi s)
@@ -194,7 +217,9 @@
         (plain (string-join (pi-config-render st (pi-config-cursor 0 0) 0 120 20) "\n"))
       ) ;text-p
       (text-a
-        (plain (string-join (pi-config-render st (pi-config-cursor 0 0 1 0 0) 0 120 20) "\n")
+        (plain (string-join (pi-config-render st-aio (pi-config-cursor 0 0 1 0 0) 0 120 20)
+                 "\n"
+               ) ;string-join
         ) ;plain
       ) ;text-a
      ) ;
@@ -239,5 +264,9 @@
     #t
   ) ;check
 ) ;let*
+
+(when (file-exists? AIO-DIR)
+  (rmtree AIO-DIR #t)
+) ;when
 
 (check-report)

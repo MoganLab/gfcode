@@ -316,6 +316,9 @@
 
 ;; 14. all-in-one 子标签页：按 2 切换显示设置链条，→ 进入节点列，v 查看 all-in-one.json，1 切回 providers
 (let ((dir (make-dir "aio-tab")) (vt (make-virtual-terminal :width 120 :height 24)))
+  (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"deepseek\",\"model\":\"deepseek-v4-pro\",\"thinkingLevel\":\"high\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+  ) ;path-write-text
   (for-each (lambda (k) (virtual-terminal-push-key! vt k)) (list "2" 'q))
   (check (pi-config-run dir :terminal vt :env '()) => 'chat)
   (let ((screen (string-join (virtual-terminal-screen vt) "\n")))

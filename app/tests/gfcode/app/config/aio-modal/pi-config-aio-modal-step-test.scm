@@ -45,6 +45,9 @@
 (path-write-text (path-join TMP-DIR "models" "google.json")
   "{\"models\":[\"gemini-3.8-flash\"]}"
 ) ;path-write-text
+(path-write-text (path->string (path-join TMP-DIR (path "all-in-one.json")))
+  "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+) ;path-write-text
 
 (define st (pi-config-state (path->string TMP-DIR) :env '()))
 

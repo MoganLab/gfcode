@@ -51,9 +51,13 @@
   (check (pi-resolve-compaction-window cfg) => 1048576)
 ) ;let*
 
-;; 2. all-in-one 默认链（fast: google(1M) -> minimax(1M) -> deepseek(1M)）
+;; 2. all-in-one 配置链 fast: google(1M) -> minimax(1M) -> deepseek(1M)
 ;; 无粘性节点时：返回整条链的保守窗口 1000000
+(path-write-text (path->string (path-join (path TMP-DIR) (path "all-in-one.json")))
+  "{\n  \"provider\": \"all-in-one\",\n  \"chains\": [\n    {\n      \"id\": \"fast\",\n      \"name\": \"快速\",\n      \"nodes\": [\n        {\"provider\": \"google\", \"model\": \"gemini-3.8-flash\", \"thinkingLevel\": \"medium\"},\n        {\"provider\": \"minimax-cn\", \"model\": \"MiniMax-M3.1-Flash\", \"thinkingLevel\": \"medium\"},\n        {\"provider\": \"deepseek\", \"model\": \"deepseek-v4-pro\", \"thinkingLevel\": \"high\"}\n      ]\n    }\n  ]\n}"
+) ;path-write-text
 (pi-chain-clear-sticky-node! "fast")
+(pi-chain-reset-cooldown-state!)
 (let ((cfg (list (cons 'provider "all-in-one")
              (cons 'model-id "fast")
              (cons 'config-dir TMP-DIR)
