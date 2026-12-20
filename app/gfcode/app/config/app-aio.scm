@@ -107,7 +107,6 @@
           ) ;if
          ) ;
          ((or (eq? key 'left) (equal? c "h")) (list cursor (max (- active 1) 0) #f))
-         ((eq? key 'tab) (list cursor (modulo (+ active 1) %columns) #f))
          ((equal? c "g")
           (list (if (= active 0)
                   (%set-aio-cursor cursor 1 0 0)

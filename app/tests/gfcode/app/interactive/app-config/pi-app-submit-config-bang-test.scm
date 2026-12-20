@@ -109,4 +109,24 @@
   ) ;lambda
 ) ;with-config-dir
 
+;; 3. /config 嵌套的配置 TUI 内 Tab 切换标签页：从 providers 切到 all-in-one
+;;    再切回，最终退出后仍可正常返回聊天界面。
+(with-config-dir FIXTURE-DIR
+  (lambda ()
+    (let* ((vterm (make-virtual-terminal :width 120 :height 24))
+           (app (make-pi-app :terminal vterm :handler (lambda (a msg) #t)))
+          ) ;
+      (editor-set-text! (pi-app-editor app) "/config")
+      ;; Tab 切页两次后再 q 退出
+      (for-each (lambda (k) (virtual-terminal-push-key! vterm k)) (list 'tab 'tab 'q))
+      (pi-app-submit-config! app)
+      (let ((screen (string-join (virtual-terminal-screen vterm) "\n")))
+        ;; Tab 切走又切回后停在 providers 页，且提示含 Tab 切页说明
+        (check (string-contains screen "[providers]") => #t)
+        (check (string-contains screen "Tab/1/2 switch") => #t)
+      ) ;let
+    ) ;let*
+  ) ;lambda
+) ;with-config-dir
+
 (check-report)

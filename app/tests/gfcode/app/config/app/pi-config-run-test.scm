@@ -343,4 +343,69 @@
   ) ;let
 ) ;let
 
+;; 15. Tab 端到端切换标签页（gf pi config 入口）：providers -> all-in-one -> providers
+;;     修复前 Tab 与右方向键一样在列间循环，不会切页；修复后 Tab 切页且焦点归第一列。
+(let ((dir (make-dir "aio-tab-via-tab"))
+      (vt (make-virtual-terminal :width 120 :height 24))
+     ) ;
+  (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}}"
+  ) ;path-write-text
+  (for-each (lambda (k) (virtual-terminal-push-key! vt k)) (list 'tab 'tab 'q))
+  (check (pi-config-run dir :terminal vt :env '()) => 'chat)
+  (let ((screen (string-join (virtual-terminal-screen vt) "\n")))
+    ;; Tab 切到 all-in-one 后再 Tab 切回 providers，最终停在 providers 页
+    (check (string-contains screen "[providers]") => #t)
+    (check (string-contains screen "Tab/1/2 switch") => #t)
+  ) ;let
+) ;let
+
+;; 16. Tab 切到 all-in-one 后渲染链条列表，焦点落在链条列第一列（active=0）
+(let ((dir (make-dir "aio-tab-focus"))
+      (vt (make-virtual-terminal :width 120 :height 24))
+     ) ;
+  (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[]}]}}"
+  ) ;path-write-text
+  (for-each (lambda (k) (virtual-terminal-push-key! vt k)) (list 'tab 'q))
+  (check (pi-config-run dir :terminal vt :env '()) => 'chat)
+  (let ((screen (string-join (virtual-terminal-screen vt) "\n")))
+    (check (string-contains screen "[all-in-one]") => #t)
+    (check (string-contains screen "chains · 1") => #t)
+    ;; all-in-one 页的提示也含 Tab 切页说明
+    (check (string-contains screen "Tab/1/2 switch") => #t)
+  ) ;let
+) ;let
+
+;; 17. Tab 切页保留 providers 选中行：先下移再 Tab 切走又切回，仍选中下移后的 provider
+(let* ((dir (make-dir "aio-tab-preserve"))
+       (vt (make-virtual-terminal :width 120 :height 24))
+       (st (pi-config-state dir :env '()))
+       (default-idx (or (list-index pi-config-provider-default? (pi-config-state-providers st)) 0)
+       ) ;default-idx
+      ) ;
+  (for-each (lambda (k) (virtual-terminal-push-key! vt k))
+    (list 'down 'tab 'tab 'q)
+  ) ;for-each
+  (check (pi-config-run dir :terminal vt :env '()) => 'chat)
+  (let ((screen (string-join (virtual-terminal-screen vt) "\n")))
+    ;; 下移后选中 default+1 的 provider，切走又切回应仍显示该 provider 的 models 列
+    (let ((providers (pi-config-state-providers st))
+          (target-idx
+            (min (+ default-idx 1) (- (length (pi-config-state-providers st)) 1))
+          ) ;target-idx
+         ) ;
+      (check
+        (string-contains screen
+          (string-append "models · "
+            (pi-config-provider-id (list-ref providers target-idx))
+          ) ;string-append
+        ) ;string-contains
+        =>
+        #t
+      ) ;check
+    ) ;let
+  ) ;let
+) ;let*
+
 (check-report)

@@ -364,8 +364,8 @@
                (%fit (if (not (string=? message ""))
                        (string-append " " message)
                        (if aio?
-                         " ↑↓/jk move · → nodes · a new · d del · t thinking · space first · 1/2 tab · q chat"
-                         " ↑↓/jk move · → enter · Enter default · space toggle · v view · 1/2 tab · q chat"
+                         " Tab/1/2 switch · ↑↓/jk move · → nodes · a new · d del · t thinking · space first · q chat"
+                         " Tab/1/2 switch · ↑↓/jk move · → enter · Enter default · space toggle · v view · q chat"
                        ) ;if
                      ) ;if
                  width

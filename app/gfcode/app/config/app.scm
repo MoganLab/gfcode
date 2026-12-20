@@ -107,10 +107,9 @@
         (cond
           ;; 退出：仅 q 与 escape
           ((or (eq? key 'escape) (equal? c "q")) (list cursor active #t))
-          ;; 子标签页切换：1 = providers，2 = all-in-one，shift-tab / [ / ] = 循环切换
           ((equal? c "1") (list (%set-tab-cursor cursor 0) 0 #f))
           ((equal? c "2") (list (%set-tab-cursor cursor 1) 0 #f))
-          ((or (eq? key 'shift-tab) (equal? c "[") (equal? c "]"))
+          ((or (eq? key 'tab) (eq? key 'shift-tab) (equal? c "[") (equal? c "]"))
            (list (%set-tab-cursor cursor (if (%aio-tab? cursor) 0 1)) 0 #f)
           ) ;
           ((%aio-tab? cursor) (pi-config-aio-key-handler st cursor active key))
@@ -143,7 +142,6 @@
            ) ;list
           ) ;
           ((or (eq? key 'left) (equal? c "h")) (list cursor (max (- active 1) 0) #f))
-          ((eq? key 'tab) (list cursor (modulo (+ active 1) %columns) #f))
           ((equal? c "g")
            (list (if (= active 0) (%set-cursor cursor 0 m-index) (%set-cursor cursor p-index 0))
              active

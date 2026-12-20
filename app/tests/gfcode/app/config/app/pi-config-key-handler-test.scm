@@ -91,4 +91,46 @@
   (check (cdr (assoc 'tab (car r4))) => 0)
 ) ;let*
 
+;; 4. Tab 循环切换标签页：providers -> all-in-one -> providers，焦点重置为第一列
+(let* ((c0 (pi-config-cursor 2 1))
+       (r1 (pi-config-key-handler st c0 2 'tab))
+       (r2 (pi-config-key-handler st (car r1) (cadr r1) 'tab))
+       (r3 (pi-config-key-handler st (car r2) (cadr r2) 'tab))
+      ) ;
+  ;; providers(tab 0) -> all-in-one(tab 1)
+  (check (cdr (assoc 'tab (car r1))) => 1)
+  (check (cadr r1) => 0)
+  ;; all-in-one -> providers
+  (check (cdr (assoc 'tab (car r2))) => 0)
+  (check (cadr r2) => 0)
+  ;; providers -> all-in-one
+  (check (cdr (assoc 'tab (car r3))) => 1)
+  (check (cadr r3) => 0)
+) ;let*
+
+;; 5. Tab 切页保留各页选中的行：providers 下移后切到 all-in-one 再切回，
+;;    provider/model 下标不变，仅 active 归 0
+(let* ((c0 (pi-config-cursor 1 1))
+       (down (pi-config-key-handler st c0 0 'down))
+       (p-after (cdr (assoc 'provider (car down))))
+       (m-after (cdr (assoc 'model (car down))))
+       (to-aio (pi-config-key-handler st (car down) (cadr down) 'tab))
+       (back (pi-config-key-handler st (car to-aio) (cadr to-aio) 'tab))
+      ) ;
+  (check (cdr (assoc 'tab (car to-aio))) => 1)
+  (check (cadr to-aio) => 0)
+  ;; 切回 providers 后选中行保留
+  (check (cdr (assoc 'tab (car back))) => 0)
+  (check (cdr (assoc 'provider (car back))) => p-after)
+  (check (cdr (assoc 'model (car back))) => m-after)
+  (check (cadr back) => 0)
+) ;let*
+
+;; 6. Tab 不再切列：active=2 时按 Tab 应切到 all-in-one 并归 0，
+;;    而非原地循环 active 0->1->2->0
+(let* ((c0 (pi-config-cursor 0 0)) (r0 (pi-config-key-handler st c0 0 'tab)))
+  (check (cdr (assoc 'tab (car r0))) => 1)
+  (check (cadr r0) => 0)
+) ;let*
+
 (check-report)
