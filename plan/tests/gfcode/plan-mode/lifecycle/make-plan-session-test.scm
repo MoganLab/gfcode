@@ -28,6 +28,14 @@
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
+  (only (liii path)
+    path-parent
+    path->string
+    path-dir?
+    path-read-text
+    path-unlink
+    path-write-text
+  ) ;only
   (liii pi ai message)
   (liii pi code core extensions)
   (gfcode plan-mode lifecycle)
@@ -280,5 +288,91 @@
   (check user-sends => '("细化第一步"))
   (check-true (equal? active '("read")))
 ) ;let*
+
+(define decision 2)
+
+(define last-preview #f)
+
+(define saved #f)
+
+(define (file-session entries)
+  (define extra
+    (list (cons 'branch-entries (lambda () entries))
+      (cons 'get-active-tools (lambda () '("read" "edit")))
+      (cons 'set-active-tools! (lambda args #t))
+      (cons 'send-message! (lambda args #t))
+      (cons 'append-state! (lambda (key data) (set! saved data)))
+      (cons 'ui
+        (lambda (key . args)
+          (case key
+           ((preview) (set! last-preview args) #t)
+           ((questionnaire) (vector decision))
+           (else #f)
+          ) ;case
+        ) ;lambda
+      ) ;cons
+    ) ;list
+  ) ;define
+  (make-plan-session (make-extension-context :extra extra) #t)
+) ;define
+
+(define (finish-turn handler text)
+  (let ((msg (pi-assistant-message (list (pi-text-block text)) :stop-reason "stop")))
+    (handler 'agent_end (list (cons 'messages (list msg))))
+  ) ;let
+) ;define
+
+(let ((a (file-session '())) (b (file-session '())))
+  (finish-turn a "Still investigating")
+  (check (a 'plan-file #f) => #f)
+  (finish-turn a "# 计划\n\nPlan:\n1. Inspect")
+  (check last-preview => '("plan.md" ("# 计划" "" "Plan:" "1. Inspect")))
+  (finish-turn b "Plan:\n1. Other")
+  (let* ((fa (a 'plan-file #f))
+         (fb (b 'plan-file #f))
+         (da (path-parent fa))
+         (db (path-parent fb))
+        ) ;
+    (check (path-dir? da) => #t)
+    (check (equal? (path->string da) (path->string db)) => #f)
+    (check (path-read-text fa) => "# 计划\n\nPlan:\n1. Inspect")
+    (finish-turn a "Plan:\n1. Refined")
+    (check (path->string (a 'plan-file #f)) => (path->string fa))
+    (check (path-read-text fa) => "Plan:\n1. Refined")
+    (check (path-read-text fb) => "Plan:\n1. Other")
+    (path-unlink fa)
+    (a 'toggle "")
+    (check (path-read-text fa) => "Plan:\n1. Refined")
+    (path-write-text fa "outdated")
+    (a 'toggle "")
+    (check (path-read-text fa) => "Plan:\n1. Refined")
+    (let ((entries (list (list '("type" . "custom") '("customType"
+                                                      . "plan-mode") (cons "data" saved))
+                   ) ;list
+          ) ;entries
+         ) ;
+      (set! decision 1)
+      (a 'toggle "")
+      (check (a 'plan-file #f) => #f)
+      (check (path-dir? da) => #f)
+      (check (path-dir? db) => #t)
+      (let ((restored (file-session entries)))
+        (check (restored 'plan-file #f) => #f)
+        (set! decision 2)
+        (restored 'toggle "")
+        (check (path-read-text (restored 'plan-file #f)) => "Plan:\n1. Refined")
+        (set! decision 1)
+        (restored 'toggle "")
+      ) ;let
+    ) ;let
+    (set! decision 0)
+    (b 'toggle "")
+    (check (path-dir? db) => #t)
+    (b 'agent_start '())
+    (finish-turn b "[DONE:1]")
+    (check (b 'plan-file #f) => #f)
+    (check (path-dir? db) => #f)
+  ) ;let*
+) ;let
 
 (check-report)
