@@ -38,9 +38,13 @@ Verify:
 gf help | grep pi
 ```
 
-## Read Markdown in the terminal
+## Read Markdown and Git diffs in the terminal
 
-Run `gf view README.md` to read a single `.md` file without starting the agent. Scroll with `j` / `k` or the arrow keys, page down with Space or `PgDn`, and page up with `PgUp`. Press `Tab` to switch between half and full height, or `q`, `Esc`, or `Enter` to quit. If either stdin or stdout is not a terminal, the command prints the Markdown source with terminal control sequences removed.
+`gf view README.md` opens a Markdown file in a read-only viewer without starting the agent.
+
+`gf view --ref main` shows a highlighted diff against `main`. Like `git diff main`, it includes committed, staged, and unstaged changes but not untracked files. Use `--ref HEAD` to see just the tracked changes since the latest commit. If there are no differences, the command prints `No diff.` and exits successfully without opening the viewer.
+
+Scroll with `j` / `k` or the arrow keys, page down with Space or `PgDn`, and page up with `PgUp`. Press `Tab` to switch between half and full height, or `q`, `Esc`, or `Enter` to quit. If either stdin or stdout is not a terminal, the command prints the Markdown source or diff as plain text with terminal control sequences removed.
 
 ## Paths in the interactive editor
 

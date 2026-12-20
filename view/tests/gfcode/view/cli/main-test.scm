@@ -32,8 +32,8 @@
   ) ;find
 ) ;define
 
-(define (invoke arg)
-  (%run-values (list (executable) "view" arg)
+(define (invoke . args)
+  (%run-values (append (list (executable) "view") args)
     :cwd     (path->string root)
     :stdin   'null
     :timeout 30
@@ -43,6 +43,7 @@
 (let-values (((out err status) (invoke "--help")))
   (check status => 0)
   (check-true (string-contains? out "gf view <file.md>"))
+  (check-true (string-contains? out "gf view --ref <ref>"))
 ) ;let-values
 (let-values (((out err status) (invoke "README.md")))
   (check status => 0)
@@ -52,6 +53,17 @@
 (let-values (((out err status) (invoke "gfproject.json")))
   (check status => 2)
   (check-true (string-contains? err ".md"))
+) ;let-values
+
+(let-values (((out err status) (invoke "--ref")))
+  (check status => 2)
+  (check out => "")
+  (check-true (string-contains? err "--ref"))
+) ;let-values
+(let-values (((out err status) (invoke "--ref" "gf-view-no-such-ref")))
+  (check status => 1)
+  (check out => "")
+  (check-true (string-contains? err "git diff"))
 ) ;let-values
 
 (check-report)
