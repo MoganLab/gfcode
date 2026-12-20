@@ -14,13 +14,9 @@
     (liii go)
     (liii list)
     (liii string)
-    (liii pi ai auth oauth resolve)
-    (liii pi ai auth oauth store)
-    (liii pi ai config credential)
     (liii pi ai config model-metadata)
-    (liii pi ai models meta)
-    (liii pi ai models route)
     (liii pi code config)
+    (liii pi code config request-model)
   ) ;import
   (export %cfg-context-window
     %worker-assert-cred!
@@ -75,7 +71,6 @@
              (model-id (cadr selection))
              (tl (caddr selection))
              (explicit? (if (>= (length selection) 4) (cadddr selection) #f))
-             (old-provider (pi-cfg-ref base-cfg 'provider))
              ;; 先应用 thinking（同 provider 内切换不触发 augment）
              (cfg-tl
                (pi-cfg-merge base-cfg
@@ -84,64 +79,13 @@
                  ) ;list
                ) ;pi-cfg-merge
              ) ;cfg-tl
-             (cfg-model (pi-worker-merge-model cfg-tl provider model-id))
             ) ;
-        (if (equal? provider old-provider)
-          cfg-model
-          (augment-pi-config cfg-model parsed)
-        ) ;if
+        (pi-derive-request-model cfg-tl provider model-id parsed)
       ) ;let*
     ) ;define
 
-    ;; 普通切模共享 store，登录变化时重新装配请求钩子。
-    (define (matching-store cfg provider auth)
-      (let* ((store (pi-cfg-ref cfg 'oauth-store #f))
-             (old (and store (pi-oauth-store-ref store provider)))
-             (disk (pi-find-oauth-credential provider auth))
-            ) ;
-        (cond ((and (not old) (not disk)) store)
-              ((or (not old) (not disk)) #f)
-              ((and (equal? (pi-credential-refresh old) (pi-credential-refresh disk))
-                 (equal? (pi-credential-region old) (pi-credential-region disk))
-               ) ;and
-               store
-              ) ;
-              (else #f)
-        ) ;cond
-      ) ;let*
-    ) ;define
-
-    ;; 覆盖 cfg 的模型相关项（会话内 /model 切换后立即生效，对齐上游 setModel）
     (define (pi-worker-merge-model cfg provider model-id)
-      (let* ((config-dir (pi-cfg-config-dir cfg))
-             (models-store (pi-cfg-ref cfg 'models-store '()))
-             (auth (pi-load-auth config-dir))
-             (api-key (pi-resolve-provider-key provider auth '() config-dir))
-             (raw-meta (pi-resolve-model-metadata provider model-id models-store))
-             (meta (pi-ensure-catalog-meta raw-meta provider model-id models-store))
-             (supports (pi-model-supports-thinking? models-store provider model-id))
-            ) ;
-        ;; 1404：切模（含同 provider）后按新 provider 重同步 oauth 401
-        ;; 刷新钩子：切到 oauth provider 时注入，切走时清除残留钩子。
-        ;; 否则同 provider 切模不走 augment，会话中途 /login 后钩子缺失，
-        ;; 401 无法强制刷新重试。
-        (pi-sync-oauth-refresh-hook
-          (pi-cfg-merge cfg
-            (list (cons 'oauth-store (matching-store cfg provider auth))
-              (cons 'provider provider)
-              (cons 'provider-api (pi-cfg-provider-api cfg provider model-id))
-              (cons 'headers
-                (pi-resolve-request-headers models-store provider model-id api-key)
-              ) ;cons
-              (cons 'model-id model-id)
-              (cons 'model-meta meta)
-              (cons 'api-key api-key)
-              (cons 'supports-thinking supports)
-              (cons 'proxy-url (pi-cfg-provider-proxy cfg provider))
-            ) ;list
-          ) ;pi-cfg-merge
-        ) ;pi-sync-oauth-refresh-hook
-      ) ;let*
+      (pi-derive-request-model cfg provider model-id)
     ) ;define
 
     ;; 排空 request-selection-chan，返回最后一项选择快照；通道为空返回 #f。

@@ -347,16 +347,22 @@
       (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
         (cond
          ((eq? key 'model-override)
-          (let ((footer (%pi-app-footer app)))
-            (if value
-              (pi-footer-set-model! footer title value #t)
-              (pi-footer-set-model! footer
-                (pi-app-provider app)
-                (pi-app-model app)
-                (pi-app-supports-thinking? app)
-              ) ;pi-footer-set-model!
-            ) ;if
-          ) ;let
+          (let* ((model
+                   (and value
+                     (find
+                       (lambda (m) (and (member (cons 'provider title) m) (member (cons 'id value) m)))
+                       (pi-app-models app)
+                     ) ;find
+                   ) ;and
+                 ) ;model
+                 (reasoning (and model (assq 'reasoning model)))
+                ) ;
+            (pi-footer-set-model-override! (%pi-app-footer app)
+              title
+              value
+              (if reasoning (cdr reasoning) (pi-app-supports-thinking? app))
+            ) ;pi-footer-set-model-override!
+          ) ;let*
          ) ;
          ((and (eq? key 'widget) (equal? title "plan-mode-preview"))
           (%pi-app-plan-snapshot-set! app value)

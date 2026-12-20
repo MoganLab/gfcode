@@ -18,6 +18,7 @@
 - `executing?` - 是否处于执行态
 - `todos` - 读取待办清单
 - `saved-tools` - 读取进入规划态前保存的工具
+- `saved-model` - 读取进入规划态前的逻辑模型 `(provider . model-id)`，无快照返回 `#f`
 - `finished?` - 执行态下是否全部完成
 - `todo-lines` - 将待办渲染为带勾选符号的展示行
 - `plan-markdown` - 读取规划态保存的完整计划 Markdown 全文

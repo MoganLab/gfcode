@@ -94,8 +94,23 @@
       (define (tools)
         (call 'get-active-tools)
       ) ;define
+      (define extra (extension-context-extra ctx))
+      (define (ordinary-model)
+        (let ((getter (assq 'get-request-model extra)))
+          (and getter ((cdr getter)))
+        ) ;let
+      ) ;define
       (define entries (call 'branch-entries))
-      (define state (restore-state entries (tools) flag))
+      (define new-plan?
+        (and flag
+          (not
+            (any (lambda (e) (equal? (json-ref e "customType") "plan-mode")) entries)
+          ) ;not
+        ) ;and
+      ) ;define
+      (define state
+        (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
+      ) ;define
       (define completed-at-start #f)
       (define plan-dir #f)
       (define (plan-file)
@@ -117,13 +132,15 @@
         ) ;when
       ) ;define
       (define (sync-model!)
-        (let* ((extra (extension-context-extra ctx))
-               (setter (assq 'set-request-chain! extra))
+        (let* ((set-chain (assq 'set-request-chain! extra))
+               (set-model (assq 'set-request-model! extra))
                (dir (assq 'config-dir extra))
+               (chain (plan-model-chain state (and dir (cdr dir))))
               ) ;
-          (when setter
-            ((cdr setter) (plan-model-chain state (and dir (cdr dir))))
-          ) ;when
+          (cond ((and chain set-chain) ((cdr set-chain) chain))
+                (set-model ((cdr set-model) (and (executing? state) (saved-model state))))
+                (set-chain ((cdr set-chain) #f))
+          ) ;cond
         ) ;let*
       ) ;define
       (define (render!)
@@ -156,6 +173,14 @@
         (call 'append-state! "plan-mode" (snapshot state))
         (render!)
       ) ;define
+      (define (toggle!-enter)
+        (let ((next (toggle-plan state (tools) (ordinary-model))))
+          (call 'set-active-tools! (planning-tools (saved-tools next)))
+          (pi-plan-push-guard-policy!)
+          (commit! next)
+          #t
+        ) ;let
+      ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
         (let ((text (and (string? args) (string-trim-both args))))
@@ -173,14 +198,6 @@
                 ((pair? (todos state)) (decide!))
                 (else (toggle!-exit))
           ) ;cond
-        ) ;let
-      ) ;define
-      (define (toggle!-enter)
-        (let ((next (toggle-plan state (tools))))
-          (call 'set-active-tools! (planning-tools (saved-tools next)))
-          (pi-plan-push-guard-policy!)
-          (commit! next)
-          #t
         ) ;let
       ) ;define
       (define (toggle!-exit)
@@ -392,13 +409,7 @@
         ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
         (pi-plan-push-guard-policy!)
       ) ;when
-      (when
-        (and flag
-          (planning? state)
-          (not
-            (any (lambda (e) (equal? (json-ref e "customType") "plan-mode")) entries)
-          ) ;not
-        ) ;and
+      (when (and new-plan? (planning? state))
         (call 'append-state! "plan-mode" (snapshot state))
       ) ;when
       (when (or flag (planning? state) (executing? state))

@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (restore-state entries tools flag)
+;; (restore-state entries tools flag [model])
 ;;
 ;; 参数
 ;; ----
@@ -12,11 +12,13 @@
 ;; tools : list 当前可用工具名列表。
 ;;
 ;; flag : boolean 是否以规划态启动。
+;; model : 可选的 (provider . model-id)，仅用于新建规划态，不覆盖分支上的快照。
 ;;
 ;; 返回值
 ;; ----
 ;; plan-state
 ;; 最近规划状态；执行边界之前的完成标记不影响新清单。
+;; 旧快照中缺少模型字段或模型字段无效时，saved-model 返回 #f。
 
 (set! *load-path* (append '("../ai") *load-path*))
 (import (scheme base) (liii check) (liii json) (gfcode plan-mode state))

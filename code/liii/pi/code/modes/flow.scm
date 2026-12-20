@@ -217,7 +217,9 @@
     ;; 同时返回投影状态（1201-12），供恢复时合并会话记录的模型与思考等级
     (define* (%project-restore-context sfile (cfg '()))
       (let* ((pending ((pi-cfg-ref cfg 'extension-pending-ids (lambda () '()))))
-             (leaf ((pi-cfg-ref cfg 'extension-leaf (lambda () #f))))
+             (leaf
+              ((pi-cfg-ref cfg 'extension-leaf (lambda () (pi-cfg-ref cfg 'active-leaf))))
+             ) ;leaf
              (entries (pi-read-session-entries sfile))
             ) ;
         ;; Keep parent links but suppress pending messages until delivery.
@@ -373,17 +375,16 @@
       ) ;let
     ) ;define
 
-    (define (%with-request-chain cfg)
+    (define (%with-request-model cfg parsed)
       (let ((prepare (pi-cfg-ref cfg 'prepare-request))
-            (apply-chain (pi-cfg-ref cfg 'extension-apply-chain))
+            (apply-model (pi-cfg-ref cfg 'extension-apply-chain))
            ) ;
-        (if (procedure? apply-chain)
-          (pi-cfg-set cfg
-            'prepare-request
-            (lambda (base) (apply-chain (if (procedure? prepare) (prepare base) base)))
-          ) ;pi-cfg-set
-          cfg
-        ) ;if
+        (pi-cfg-set cfg
+          'prepare-request
+          (lambda (base)
+            (apply-model (if (procedure? prepare) (prepare base) base) parsed)
+          ) ;lambda
+        ) ;pi-cfg-set
       ) ;let
     ) ;define
 
@@ -436,11 +437,11 @@
                        (if sfile (read-session-id sfile) (or (pi-cfg-ref cfg 'session-id) (uuid7)))
                      ) ;pi-cfg-set
                     ) ;
-                    ((cfg) (bind-extension-runtime cfg sfile (pi-args-ref parsed 'add-dirs '())))
                     ((context session-state) (%session-context parsed sfile sdir session-file cfg))
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
-                    ((cfg) (%with-request-chain cfg))
+                    ((cfg) (bind-extension-runtime cfg sfile (pi-args-ref parsed 'add-dirs '())))
+                    ((cfg) (%with-request-model cfg parsed))
                    ) ;
         ;; 把会话级 jobs 文件路径注入环境，供 gfsh sh-bg 将后台任务登记到
         ;; ~/.gf/agent/jobs/<date>_<session-id>/jobs.json（每个对话唯一，

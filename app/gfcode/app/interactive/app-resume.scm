@@ -253,6 +253,7 @@
                ) ;when
                ;; 未命名会话也要清空旧名称，避免 footer 显示陈旧会话名
                (%pi-app-session-name-set! app name)
+               (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
                (pi-footer-set-session-name! (%pi-app-footer app) name)
                ;; 记录当前会话文件路径：退出统计据此读取会话，避免回退到
                ;; session-dir 内最新的文件（/resume 可能切到更旧的会话）

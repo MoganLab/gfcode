@@ -29,6 +29,7 @@
     (liii pi code cli args)
     (liii pi code config)
     (liii pi code config user-catalog)
+    (only (liii pi code core session-entry) pi-session-state-entry)
     (liii pi code core session-manager)
     (liii pi code core compaction session)
     (liii pi code core compaction flow)
@@ -354,18 +355,35 @@
              ) ;pi-worker-handle-job
       (let* ((trigger? #f)
              (cfg (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan))
+             (message? (and (pair? job) (string? (car job))))
              (runtime-job?
-               (and (pair? job) (or (string? (car job)) (eq? (car job) 'extension_command)))
+               (or message? (and (pair? job) (eq? (car job) 'extension_command)))
              ) ;runtime-job?
-             ;; 预绑定必须带上 add-dirs：guard 等扩展从 ctx extra 读取额外工作区，
-             ;; 漏传会让 TUI 会话整体退化为"只有主工作区"。
+             (cfg (if message? (%worker-job-cfg cfg job parsed) cfg))
+             (eff-local (or eff-box (pi-make-effective-cfg-box cfg)))
              (cfg (if runtime-job?
-                    (bind-extension-runtime cfg
-                      (pi-worker-ensure-session-file! parsed cfg sfile-box)
-                      (pi-args-ref parsed 'add-dirs '())
-                    ) ;bind-extension-runtime
+                    (pi-cfg-set cfg
+                      'prepare-request
+                      (pi-worker-make-prepare-request eff-local req-sel-chan parsed)
+                    ) ;pi-cfg-set
                     cfg
                   ) ;if
+             ) ;cfg
+             ;; 预绑定必须带上 add-dirs：guard 等扩展从 ctx extra 读取额外工作区，
+             ;; 漏传会让 TUI 会话整体退化为"只有主工作区"。
+             (cfg
+               (if runtime-job?
+                 (begin
+                   (when message?
+                     (pi-effective-cfg-set! eff-local cfg)
+                   ) ;when
+                   (bind-extension-runtime cfg
+                     (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                     (pi-args-ref parsed 'add-dirs '())
+                   ) ;bind-extension-runtime
+                 ) ;begin
+                 cfg
+               ) ;if
              ) ;cfg
              (effective-cfg cfg)
             ) ;
@@ -430,10 +448,17 @@
          ((and (pair? job) (eq? (car job) 'session_state))
           (catch #t
             (lambda ()
-              (append-session-state-entry! (pi-worker-ensure-session-file! parsed cfg sfile-box)
-                (cadr job)
-                (caddr job)
-              ) ;append-session-state-entry!
+              (let* ((file (pi-worker-ensure-session-file! parsed cfg sfile-box))
+                     (write-entry (pi-cfg-ref cfg 'extension-write))
+                     (type (cadr job))
+                     (fields (caddr job))
+                    ) ;
+                (if (and write-entry (equal? file (pi-cfg-ref cfg 'extension-file)))
+                  (write-entry (lambda (id parent ts) (pi-session-state-entry type id parent ts fields))
+                  ) ;write-entry
+                  (append-session-state-entry! file type fields)
+                ) ;if
+              ) ;let*
             ) ;lambda
             (lambda (tag . args)
               (pi-tui-send-event! event-chan
@@ -528,59 +553,37 @@
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
-          (let* ((prepare (pi-worker-make-prepare-request (or eff-box (pi-make-effective-cfg-box cfg))
-                            req-sel-chan
-                            parsed
-                          ) ;pi-worker-make-prepare-request
-                 ) ;prepare
-                 ;; /review 等扩展命令复用会话内当前模型：每次请求前
-                 ;; 从 eff-box / req-sel-chan 读取最新模型，不回退到默认模型
-                 (cfg (pi-cfg-merge cfg (list (cons 'prepare-request prepare))))
-                ) ;
-            (pi-worker-run-extension-command-job! job
-              parsed
-              cfg
-              sfile-box
-              event-chan
-              (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
-            ) ;pi-worker-run-extension-command-job!
-            ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
-            (when trigger?
-              (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
-            ) ;when
-          ) ;let*
+          (pi-worker-run-extension-command-job! job
+            parsed
+            cfg
+            sfile-box
+            event-chan
+            (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
+          ) ;pi-worker-run-extension-command-job!
+          ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
+          (when trigger?
+            (pi-tui-run-worker parsed cfg "" event-chan (vector-ref sfile-box 0))
+          ) ;when
          ) ;
-         (else (pi-abort-arm-chan! abort-chan #f)
-           (let* ((job-cfg (%worker-job-cfg cfg job parsed))
-                  ;; /model 或 /thinking 变更由 prepare-request 在请求前读取。
-                  (eff-local (or eff-box (pi-make-effective-cfg-box job-cfg)))
-                 ) ;
-             (when eff-box
-               (pi-effective-cfg-set! eff-box job-cfg)
+         (message? (pi-abort-arm-chan! abort-chan #f)
+           (let ((window-getter (lambda () (%cfg-context-window (pi-effective-cfg-ref eff-local)))
+                 ) ;window-getter
+                 (sfile (vector-ref sfile-box 0))
+                ) ;
+             (when (string? sfile)
+               (pi-tui-send-event! event-chan (list 'session_file sfile))
              ) ;when
-             (let* ((prepare (pi-worker-make-prepare-request eff-local req-sel-chan parsed))
-                    (cfg-with-prepare (pi-cfg-merge job-cfg (list (cons 'prepare-request prepare))))
-                    ;; 优先使用 all-in-one 节点窗口，否则使用 effective-cfg。
-                    (window-getter (lambda () (%cfg-context-window (pi-effective-cfg-ref eff-local)))
-                    ) ;window-getter
-                    (sfile (pi-worker-ensure-session-file! parsed cfg sfile-box))
-                   ) ;
-               (set! effective-cfg job-cfg)
-               ;; 首次惰性创建会话文件后回投 session_file，供 app 记录退出统计依据
-               (when (string? sfile)
-                 (pi-tui-send-event! event-chan (list 'session_file sfile))
-               ) ;when
-               (pi-tui-run-worker parsed
-                 cfg-with-prepare
-                 (car job)
-                 event-chan
-                 sfile
-                 window-getter
-                 (and display-jobs (%pi-make-diff-capture run-id display-jobs event-chan))
-               ) ;pi-tui-run-worker
-             ) ;let*
-           ) ;let*
-         ) ;else
+             (pi-tui-run-worker parsed
+               cfg
+               (car job)
+               event-chan
+               sfile
+               window-getter
+               (and display-jobs (%pi-make-diff-capture run-id display-jobs event-chan))
+             ) ;pi-tui-run-worker
+           ) ;let
+         ) ;message?
+         (else (error 'value-error "Invalid worker job"))
         ) ;cond
         effective-cfg
       ) ;let*

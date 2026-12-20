@@ -6,6 +6,7 @@
     (liii path)
     (liii pi ai config runtime)
     (liii pi ai message)
+    (liii pi code config request-model)
     (liii pi code core extensions)
     (liii pi code core extension-notify)
     (liii pi code core session-entry)
@@ -43,7 +44,7 @@
     (define* (%bind cfg file (add-dirs '()))
       (let* ((original (pi-cfg-ref cfg 'tools '()))
              (active original)
-             (chain #f)
+             (model-override #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
              (pending '())
              (delivered '())
@@ -111,7 +112,7 @@
             (let* ((e (build id parent ts))
                    (msg (and (pi-session-message-entry? e) (pi-session-message-entry-message e)))
                   ) ;
-              (if (and chain (pi-assistant-message? msg))
+              (if (and model-override (pi-assistant-message? msg))
                 (pi-session-message-entry id parent ts msg #t)
                 e
               ) ;if
@@ -176,32 +177,59 @@
             (and p (apply (cdr p) args))
           ) ;let
         ) ;define
-        (define (set-chain! id)
-          (unless (equal? chain id)
-            (set! chain id)
-            (call-ui 'model-override "all-in-one" id)
+        (define (request-model)
+          (let* ((prepare (pi-cfg-ref cfg 'prepare-request))
+                 (base (if (procedure? prepare) (prepare cfg) cfg))
+                 (provider (pi-cfg-ref base 'provider))
+                 (id (pi-cfg-ref base 'model-id))
+                ) ;
+            (and (string? provider)
+              (positive? (string-length provider))
+              (string? id)
+              (positive? (string-length id))
+              (cons provider id)
+            ) ;and
+          ) ;let*
+        ) ;define
+        (define (set-model! model)
+          (unless (equal? model-override model)
+            (set! model-override model)
+            (call-ui 'model-override (and model (car model)) (and model (cdr model)))
           ) ;unless
         ) ;define
-        (define (apply-chain base)
-          (if chain
-            (pi-cfg-merge base
-              (list '(provider . "all-in-one")
-                '(provider-api . "all-in-one")
-                (cons 'model-id chain)
-                '(model-meta . #f)
-                '(supports-thinking . #t)
-                '(api-key . #f)
-                '(headers)
-                '(proxy-url . #f)
-              ) ;list
-            ) ;pi-cfg-merge
-            base
-          ) ;if
+        (define (set-chain! id)
+          (set-model! (and id (cons "all-in-one" id)))
         ) ;define
+        (define* (apply-request-model base (parsed #f))
+          (cond ((not model-override) base)
+                ((equal? (car model-override) "all-in-one")
+                 (pi-cfg-merge base
+                   (list '(provider . "all-in-one")
+                     '(provider-api . "all-in-one")
+                     (cons 'model-id (cdr model-override))
+                     '(model-meta . #f)
+                     '(supports-thinking . #t)
+                     '(api-key . #f)
+                     '(headers)
+                     '(proxy-url . #f)
+                   ) ;list
+                 ) ;pi-cfg-merge
+                ) ;
+                ((and (equal? (pi-cfg-ref base 'provider) (car model-override))
+                   (equal? (pi-cfg-ref base 'model-id) (cdr model-override))
+                 ) ;and
+                 base
+                ) ;
+                (else (pi-derive-request-model base (car model-override) (cdr model-override) parsed)
+                ) ;else
+          ) ;cond
+        ) ;define*
         (let* ((extra
                  (list (cons 'get-active-tools get-tools)
                    (cons 'config-dir (or (pi-cfg-ref cfg 'config-dir) (pi-cfg-ref cfg 'agent-dir)))
                    (cons 'set-request-chain! set-chain!)
+                   (cons 'set-request-model! set-model!)
+                   (cons 'get-request-model request-model)
                    (cons 'set-active-tools! set-tools)
                    (cons 'branch-entries entries)
                    (cons 'append-state! append-state)
@@ -246,7 +274,7 @@
           (pi-cfg-merge cfg
             (list (cons 'extension-context ctx)
               (cons 'extension-file file)
-              (cons 'extension-apply-chain apply-chain)
+              (cons 'extension-apply-chain apply-request-model)
               (cons 'emit-extension-event emit)
               (cons 'get-active-tools get-tools)
               (cons 'take-extension-initial take-initial)

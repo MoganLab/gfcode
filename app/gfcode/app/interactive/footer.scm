@@ -8,9 +8,10 @@
   (export make-pi-footer pi-footer? format-cwd-for-footer pi-footer-model-label
     pi-footer-set-thinking-level! pi-footer-branch pi-footer-set-branch!
     pi-footer-set-session-name! pi-footer-set-model! pi-footer-set-message!
-    pi-footer-message pi-footer-stats pi-footer-set-stats!
-    pi-footer-set-token-stats! pi-footer-set-context-unknown!
-    pi-footer-context-window pi-footer-set-active-node! pi-footer-active-node
+    pi-footer-set-model-override! pi-footer-message pi-footer-stats
+    pi-footer-set-stats! pi-footer-set-token-stats!
+    pi-footer-set-context-unknown! pi-footer-context-window
+    pi-footer-set-active-node! pi-footer-active-node
   ) ;export
   (import (scheme base)
     (liii pi ai models defaults)
@@ -74,7 +75,7 @@
     (define-record-type <pi-footer-state>
       (%make-pi-footer-state cwd branch provider model stats thinking-level
         supports-thinking? session-name message context-info context-percent
-        context-window active-node
+        context-window active-node model-override
       ) ;%make-pi-footer-state
       pi-footer-state?
       (cwd pi-footer-state-cwd)
@@ -99,6 +100,9 @@
         pi-footer-state-context-window-set!
       ) ;context-window
       ;; all-in-one 伪模型当前实际执行节点（provider . model . thinking-level）
+      (model-override pi-footer-state-model-override
+        pi-footer-state-model-override-set!
+      ) ;model-override
       (active-node pi-footer-state-active-node pi-footer-state-active-node-set!)
     ) ;define-record-type
 
@@ -128,10 +132,11 @@
                  base-line1
                ) ;if
              ) ;line1
-             (right-part (pi-footer-right-part (pi-footer-state-provider st)
-                           (pi-footer-state-model st)
+             (override (pi-footer-state-model-override st))
+             (right-part (pi-footer-right-part (if override (car override) (pi-footer-state-provider st))
+                           (if override (cadr override) (pi-footer-state-model st))
                            (pi-footer-state-thinking-level st)
-                           (pi-footer-state-supports-thinking? st)
+                           (if override (caddr override) (pi-footer-state-supports-thinking? st))
                            (pi-footer-state-active-node st)
                          ) ;pi-footer-right-part
              ) ;right-part
@@ -203,7 +208,7 @@
             ) ;
         (component-data-set! comp
           (%make-pi-footer-state cwd branch provider model stats tl supports?
-            session-name #f context-info 0.0 context-window active-node
+            session-name #f context-info 0.0 context-window active-node #f
           ) ;%make-pi-footer-state
         ) ;component-data-set!
         comp
@@ -243,6 +248,15 @@
         (when (pair? opt-cw)
           (%update-footer-cw! st (car opt-cw))
         ) ;when
+      ) ;let
+    ) ;define
+
+    (define (pi-footer-set-model-override! comp provider model supports?)
+      (let ((st (%footer-state comp)))
+        (pi-footer-state-model-override-set! st
+          (and model (list provider model supports?))
+        ) ;pi-footer-state-model-override-set!
+        (pi-footer-state-active-node-set! st #f)
       ) ;let
     ) ;define
 
