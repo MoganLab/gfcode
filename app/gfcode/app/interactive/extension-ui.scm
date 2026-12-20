@@ -358,6 +358,9 @@
             ) ;if
           ) ;let
          ) ;
+         ((and (eq? key 'widget) (equal? title "plan-mode-preview"))
+          (%pi-app-plan-snapshot-set! app value)
+         ) ;
          ((memq key '(status widget))
           (let* ((id (cons key title))
                  (items
@@ -366,9 +369,6 @@
                 ) ;
             (vector-set! state 1 (if value (append items (list (cons id value))) items))
           ) ;let*
-          (when (and (eq? key 'widget) (equal? title "plan-mode-preview"))
-            (%pi-app-plan-snapshot-set! app value)
-          ) ;when
          ) ;
          ((pi-app-active-selector app) (chan-send! answers #f 1000))
          (else (install-selector! app key title value answers))

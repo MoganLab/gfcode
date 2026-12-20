@@ -12,6 +12,7 @@
 ;; 返回值
 ;; ----
 ;; 通过通道发送选择或文本；取消为 #f。状态与组件按键覆盖，传 #f 移除。
+;; 执行计划时只展示待办项，plan-mode-preview 仅缓存全文供 /plan 回看。
 (import (scheme base)
   (liii check)
   (liii go)
@@ -50,6 +51,17 @@
   (check (map cdr (vector-ref state 1)) => '(("two")))
   (handle-extension-ui! app 'widget "progress" #f)
   (check (vector-ref state 1) => '())
+  (let ((todos '("1. ☐ 检查文件" "2. ☐ 运行测试"))
+        (plan '("# 计划" "说明" "Plan:" "1. 检查文件" "2. 运行测试"))
+       ) ;
+    (handle-extension-ui! app 'widget "plan-mode" todos)
+    (handle-extension-ui! app 'widget "plan-mode-preview" plan)
+    (check (map cdr (vector-ref state 1)) => (list todos))
+    (check (%pi-app-plan-snapshot app) => plan)
+    (handle-extension-ui! app 'widget "plan-mode-preview" #f)
+    (check (%pi-app-plan-snapshot app) => #f)
+    (check (map cdr (vector-ref state 1)) => (list todos))
+  ) ;let
 ) ;let*
 
 (check-report)
