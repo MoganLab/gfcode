@@ -25,7 +25,8 @@
 (with-temp-dir
   (lambda (dir)
     (define (git . args)
-      (check (run (cons "git" args) :cwd dir :stdin 'null :stdout 'discard) => 0))
+      (check (run (cons "git" args) :cwd dir :stdin 'null :stdout 'discard) => 0)
+    ) ;define
     (check (git-toplevel :cwd dir) => #f)
     (git "init" "-b" "main")
     (git "config" "user.name" "T")
@@ -33,11 +34,19 @@
     (git "config" "commit.gpgSign" "false")
     (let ((top (git-toplevel :cwd dir)))
       (check-true (string? top))
-      (check (path->string (path-resolve top)) => (path->string (path-resolve dir))))
+      (check (path->string (path-resolve top)) => (path->string (path-resolve dir)))
+    ) ;let
     (let ((sub (path->string (path-join dir "sub"))))
-      (check (run (list "git" "init" "-b" "main" sub) :stdin 'null :stdout 'discard) => 0)
+      (check (run (list "git" "init" "-b" "main" sub) :stdin 'null :stdout 'discard)
+        =>
+        0
+      ) ;check
       (let ((top (git-toplevel :cwd sub)))
         (check-true (string? top))
-        (check (path->string (path-resolve top)) => (path->string (path-resolve sub)))))))
+        (check (path->string (path-resolve top)) => (path->string (path-resolve sub)))
+      ) ;let
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

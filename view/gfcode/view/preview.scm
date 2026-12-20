@@ -195,7 +195,6 @@
       ) ;let*
     ) ;define*
 
-
     (define max-file-rows 5)
 
     (define (file-render-lines file-lines)

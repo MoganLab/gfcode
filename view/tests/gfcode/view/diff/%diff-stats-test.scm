@@ -24,12 +24,7 @@
 ;; %diff-summary 返回三个值：文件数、总新增、总删除。
 ;; %diff-stat-bar 返回由 + 和 - 组成的定宽字符串，新增占绿色部分。
 
-(import (scheme base)
-  (liii check)
-  (liii list)
-  (liii string)
-  (gfcode view diff)
-) ;import
+(import (scheme base) (liii check) (liii list) (liii string) (gfcode view diff))
 (check-set-mode! 'report-failed)
 
 (define (stats lines)
@@ -44,30 +39,39 @@
 
 (check (%split-diff-by-file '()) => '())
 (check (%split-diff-by-file '("diff --git a/a b/a" "@@ -1 +1 @@" "+x"))
-  => '(("diff --git a/a b/a" "@@ -1 +1 @@" "+x"))
+  =>
+  '(("diff --git a/a b/a" "@@ -1 +1 @@" "+x"))
 ) ;check
 (check (%split-diff-by-file sample)
-  => '(("diff --git a/a b/a" "--- a/a" "+++ b/a" "@@ -1 +1 @@" "-old" "+新" "")
-      ("diff --git a/b b/b" "--- a/b" "+++ b/b" "@@ -1,2 +1,2 @@" " same"
-        "-before" "+after" "+extra"))
+  =>
+  '(("diff --git a/a b/a" "--- a/a" "+++ b/a" "@@ -1 +1 @@" "-old" "+新" "")
+    ("diff --git a/b b/b" "--- a/b" "+++ b/b" "@@ -1,2 +1,2 @@" " same"
+     "-before" "+after" "+extra"))
 ) ;check
 
 (check (%diff-file-path (car (%split-diff-by-file sample))) => "a")
 (check (%diff-file-path (cadr (%split-diff-by-file sample))) => "b")
 (check (%diff-file-path '("diff --git a/x b/x" "--- a/x" "+++ /dev/null"))
-  => #f)
+  =>
+  #f
+) ;check
 (check (%diff-file-path '("diff --git a/x b/x")) => #f)
 
 (check (stats (car (%split-diff-by-file sample))) => (list 1 1 #f))
 (check (stats (cadr (%split-diff-by-file sample))) => (list 2 1 #f))
 (check (stats '("diff --git a/bin b/bin" "Binary files a/bin and b/bin differ"))
-  => (list 0 0 #t))
-(check (stats '("diff --git a/x b/x" "--- a/x" "+++ b/x" "@@ -1 +0,0 @@" "-a" "-b"))
-  => (list 0 2 #f))
+  =>
+  (list 0 0 #t)
+) ;check
+(check (stats '("diff --git a/x b/x" "--- a/x" "+++ b/x" "@@ -1 +0,0 @@" "-a"
+                "-b"))
+  =>
+  (list 0 2 #f)
+) ;check
 
 (let* ((groups (%split-diff-by-file sample))
        (file-stats (map (lambda (g) (stats g)) groups))
-       )
+      ) ;
   (call-with-values (lambda () (%diff-summary file-stats))
     (lambda (files added removed)
       (check files => 2)
