@@ -51,7 +51,7 @@
     "review": {
       "root": "review/",
       "depends-on": [
-        "agent", "code", "guard"
+        "agent", "code", "guard", "view"
       ],
       "mode": "r7rs"
     },
@@ -92,7 +92,8 @@
       "depends-on": [
         "app",
         "code",
-        "guard"
+        "guard",
+        "view"
       ],
       "mode": "r7rs"
     }
