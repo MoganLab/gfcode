@@ -25,9 +25,10 @@
     pi-session-message-entry pi-session-message-entry?
     pi-session-message-entry-id pi-session-message-entry-parent-id
     pi-session-message-entry-timestamp pi-session-message-entry-message
-    pi-session-compaction-entry pi-session-compaction-entry?
-    pi-session-compaction-entry-id pi-session-compaction-entry-parent-id
-    pi-session-compaction-entry-timestamp pi-session-compaction-entry-summary
+    pi-session-message-entry-temporary-model? pi-session-compaction-entry
+    pi-session-compaction-entry? pi-session-compaction-entry-id
+    pi-session-compaction-entry-parent-id pi-session-compaction-entry-timestamp
+    pi-session-compaction-entry-summary
     pi-session-compaction-entry-first-kept-entry-id
     pi-session-compaction-entry-tokens-before
     pi-session-compaction-entry-details pi-session-context-edit-entry
@@ -179,6 +180,10 @@
                   (pi-session-message-entry-parent-id e)
                   (pi-session-message-entry-timestamp e)
                 ) ;%base-json-fields
+          (if (pi-session-message-entry-temporary-model? e)
+            '(("temporaryModel" . true))
+            '()
+          ) ;if
           (list (cons "message" (%normalize-json-val (pi-session-message-entry-message e)))
           ) ;list
         ) ;append
@@ -287,7 +292,12 @@
                     ) ;
                     ((equal? etype "message")
                      (let ((raw-msg (%json-opt-field obj "message" #f)))
-                       (pi-session-message-entry id pid ts (%maybe-json-msg raw-msg))
+                       (pi-session-message-entry id
+                         pid
+                         ts
+                         (%maybe-json-msg raw-msg)
+                         (json-ref-boolean obj "temporaryModel" #f)
+                       ) ;pi-session-message-entry
                      ) ;let
                     ) ;
                     ((equal? etype "compaction")

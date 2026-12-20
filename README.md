@@ -50,6 +50,8 @@ Enter read-only plan mode with `/plan` or `gf pi --plan`. People write plans in 
 
 Both `/plan` and `gf pi --plan` accept the task text as an argument. The text after `/plan` (or the positional arguments after `--plan`) becomes the first user message, sent after plan mode is active: `/plan design a login system` or `gf pi --plan "design a login system"`.
 
+Planning and refinement prefer `all-in-one/best`. Execution and automatic follow-ups prefer `all-in-one/fast`. Each phase checks only whether its chain has any nodes after parsing, without probing them. If the chain is missing or empty, or when the plan ends, gfcode uses your current model selection. For example, if only `best` is configured, execution switches back to your selected model.
+
 In plan mode, gfcode uses the first readable, non-blank template in this order:
 
 1. `.gf/agent/plan.md` in the session’s working directory.

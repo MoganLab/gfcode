@@ -76,6 +76,7 @@
                 (let ((se (or (json->pi-session-entry (car rest)) (car rest))))
                   (cond ((equal? (pi-session-entry-type se) "model_change") (car rest))
                         ((and (pi-session-message-entry? se)
+                           (not (pi-session-message-entry-temporary-model? se))
                            (let ((m (pi-session-message-entry-message se)))
                              (or (pi-assistant-message? m)
                                (and (pair? m) (equal? (%ref m "role") "assistant"))

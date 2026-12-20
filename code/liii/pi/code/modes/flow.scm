@@ -373,6 +373,20 @@
       ) ;let
     ) ;define
 
+    (define (%with-request-chain cfg)
+      (let ((prepare (pi-cfg-ref cfg 'prepare-request))
+            (apply-chain (pi-cfg-ref cfg 'extension-apply-chain))
+           ) ;
+        (if (procedure? apply-chain)
+          (pi-cfg-set cfg
+            'prepare-request
+            (lambda (base) (apply-chain (if (procedure? prepare) (prepare base) base)))
+          ) ;pi-cfg-set
+          cfg
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (%session-context parsed sfile sdir session-file-override cfg)
       ;; 会话文件覆盖（TUI worker 复用同一文件）时始终携带既有上下文；
       ;; 否则 --continue / --resume 时恢复历史
@@ -426,6 +440,7 @@
                     ((context session-state) (%session-context parsed sfile sdir session-file cfg))
                     ;; 恢复会话时先合并投影状态，保证首轮系统提示与请求使用同一份 cfg
                     ((cfg warnings) (pi-resolve-session-state cfg session-state parsed))
+                    ((cfg) (%with-request-chain cfg))
                    ) ;
         ;; 把会话级 jobs 文件路径注入环境，供 gfsh sh-bg 将后台任务登记到
         ;; ~/.gf/agent/jobs/<date>_<session-id>/jobs.json（每个对话唯一，

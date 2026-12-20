@@ -43,6 +43,7 @@
     (define* (%bind cfg file (add-dirs '()))
       (let* ((original (pi-cfg-ref cfg 'tools '()))
              (active original)
+             (chain #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
              (pending '())
              (delivered '())
@@ -105,6 +106,19 @@
             id
           ) ;let*
         ) ;define
+        (define (write-message-entry build)
+          (define (entry id parent ts)
+            (let* ((e (build id parent ts))
+                   (msg (and (pi-session-message-entry? e) (pi-session-message-entry-message e)))
+                  ) ;
+              (if (and chain (pi-assistant-message? msg))
+                (pi-session-message-entry id parent ts msg #t)
+                e
+              ) ;if
+            ) ;let*
+          ) ;define
+          (append-entry entry)
+        ) ;define
         (define (append-state type data)
           (append-entry (lambda (id parent ts) (pi-session-custom-entry id parent ts type data))
           ) ;append-entry
@@ -162,15 +176,40 @@
             (and p (apply (cdr p) args))
           ) ;let
         ) ;define
-        (let* ((extra (list (cons 'get-active-tools get-tools)
-                        (cons 'set-active-tools! set-tools)
-                        (cons 'branch-entries entries)
-                        (cons 'append-state! append-state)
-                        (cons 'send-message! send)
-                        (cons 'send-user-message! send-user)
-                        (cons 'ui call-ui)
-                        (cons 'add-dirs add-dirs)
-                      ) ;list
+        (define (set-chain! id)
+          (unless (equal? chain id)
+            (set! chain id)
+            (call-ui 'model-override "all-in-one" id)
+          ) ;unless
+        ) ;define
+        (define (apply-chain base)
+          (if chain
+            (pi-cfg-merge base
+              (list '(provider . "all-in-one")
+                '(provider-api . "all-in-one")
+                (cons 'model-id chain)
+                '(model-meta . #f)
+                '(supports-thinking . #t)
+                '(api-key . #f)
+                '(headers)
+                '(proxy-url . #f)
+              ) ;list
+            ) ;pi-cfg-merge
+            base
+          ) ;if
+        ) ;define
+        (let* ((extra
+                 (list (cons 'get-active-tools get-tools)
+                   (cons 'config-dir (or (pi-cfg-ref cfg 'config-dir) (pi-cfg-ref cfg 'agent-dir)))
+                   (cons 'set-request-chain! set-chain!)
+                   (cons 'set-active-tools! set-tools)
+                   (cons 'branch-entries entries)
+                   (cons 'append-state! append-state)
+                   (cons 'send-message! send)
+                   (cons 'send-user-message! send-user)
+                   (cons 'ui call-ui)
+                   (cons 'add-dirs add-dirs)
+                 ) ;list
                ) ;extra
                (ctx
                  (make-extension-context
@@ -207,6 +246,7 @@
           (pi-cfg-merge cfg
             (list (cons 'extension-context ctx)
               (cons 'extension-file file)
+              (cons 'extension-apply-chain apply-chain)
               (cons 'emit-extension-event emit)
               (cons 'get-active-tools get-tools)
               (cons 'take-extension-initial take-initial)
@@ -215,7 +255,7 @@
               (cons 'extension-trigger-set! (lambda (fn) (set! trigger fn)))
               (cons 'extension-saved? (lambda (msg) (memq msg delivered)))
               (cons 'extension-pending-ids (lambda () (map cadr pending)))
-              (cons 'extension-write append-entry)
+              (cons 'extension-write write-message-entry)
               (cons 'extension-before-write-set! (lambda (fn) (set! before-write fn)))
               (cons 'extension-leaf (lambda () leaf))
             ) ;list
