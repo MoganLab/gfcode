@@ -185,15 +185,12 @@
              (old-model (pi-app-model app))
              (provider (%model-ref model 'provider))
              (model-id (%model-ref model 'id))
-             (planning?
-               (and (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
-                 (not (%pi-app-plan-snapshot app))
-               ) ;and
-             ) ;planning?
+             (plan-mode? (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
+             ) ;plan-mode?
              (changed? (not (and (equal? old-provider provider) (equal? old-model model-id)))
              ) ;changed?
             ) ;
-        (when planning?
+        (when plan-mode?
           (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
         ) ;when
         (pi-app-apply-model-ui! app model)
@@ -209,8 +206,7 @@
         (when changed?
           (%record-model-change! app provider model-id)
         ) ;when
-        ;; 发布运行时选择快照：Worker 在每次新 Provider 请求前读取最新项
-        (pi-app-publish-request-selection! app planning?)
+        (pi-app-publish-request-selection! app plan-mode?)
         (%pi-app-active-selector-set! app #f)
         (editor-set-focused! (pi-app-editor app) #t)
         (scroll-view-invalidate! (pi-app-scroll-view app))

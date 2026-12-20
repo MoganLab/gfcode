@@ -33,6 +33,10 @@
       {
         "path": "app/gfcode/app/cli/impl.scm",
         "reason": "CLI 分发核心，原已贴近行数上限；新增 PI_STARTUP_PROFILE 启动剖析埋点"
+      },
+      {
+        "path": "plan/gfcode/plan-mode/lifecycle.scm",
+        "reason": "plan-mode 会话生命周期核心，原已贴近行数上限；新增执行阶段手动选模持续生效逻辑"
       }
     ]
   }

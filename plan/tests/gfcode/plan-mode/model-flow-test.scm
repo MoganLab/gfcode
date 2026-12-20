@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (exercise best? fast?)
+;; (exercise best? fast?) (exercise-worker)
 ;;
 ;; 参数
 ;; ----
@@ -13,6 +13,8 @@
 ;; ----
 ;; 配置 best 时，/model 确认后页脚、下一次请求及细化均使用所选模型。
 ;; 无 fast 时执行首轮与续轮必须用进入规划前的 A，完成后用 B。
+;; 多轮普通对话后进入 /plan 并在执行中手动 /model 切换的回归见
+;; execution-model-switch-test.scm。
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
             "../highlight")
