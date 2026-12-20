@@ -115,8 +115,8 @@
       "organization": "gfcode",
       "module": "view/cli",
       "description": {
-        "en_US": "Read a Markdown file in the terminal",
-        "zh_CN": "在终端中只读查看 Markdown 文件"
+        "en_US": "Read Markdown files and Git diffs in the terminal",
+        "zh_CN": "在终端中只读查看 Markdown 文件和 Git 差异"
       }
     },
     "sh": {

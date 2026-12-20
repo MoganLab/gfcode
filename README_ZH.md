@@ -38,9 +38,13 @@ HTTPS_PROXY=http://127.0.0.1:7890 HTTP_PROXY=http://127.0.0.1:7890 gf get -g htt
 gf help | grep pi
 ```
 
-## 在终端阅读 Markdown
+## 在终端阅读 Markdown 和 Git 差异
 
-运行 `gf view README.md` 只读查看一个 `.md` 文件，无需启动 Agent。用 `j` / `k` 或方向键上下滚动，空格或 `PgDn` 向下翻页，`PgUp` 向上翻页，`Tab` 切换半屏和全屏。按 `q`、`Esc` 或 `Enter` 退出。标准输入或输出不是终端时，直接输出去除终端控制序列的 Markdown 原文。
+运行 `gf view README.md` 只读查看一个 `.md` 文件，无需启动 Agent。
+
+运行 `gf view --ref main` 只读查看相对于 `main` 的差异，新增行标绿，删除行标红。与 `git diff main` 一样，比较范围包括已提交、已暂存和未暂存的改动，不包括未跟踪文件。要只看相对当前提交的改动，可用 `gf view --ref HEAD`。没有差异时，命令直接输出 `No diff.` 并成功退出，不进入阅读器。
+
+用 `j` / `k` 或方向键上下滚动，空格或 `PgDn` 向下翻页，`PgUp` 向上翻页，`Tab` 切换半屏和全屏。按 `q`、`Esc` 或 `Enter` 退出。标准输入或输出不是终端时，直接以纯文本输出去除终端控制序列的 Markdown 原文或 diff。
 
 ## 在交互编辑器中引用路径
 

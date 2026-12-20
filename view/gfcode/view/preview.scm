@@ -1,5 +1,5 @@
 (define-library (gfcode view preview)
-  (export make-markdown-preview)
+  (export make-markdown-preview make-diff-preview)
   (import (scheme base)
     (liii list)
     (liii string)
@@ -8,6 +8,7 @@
     (only (liii tui text-width) wrap-text truncate-to-width)
     (only (liii unicode) utf8-make-string)
     (only (liii pi code utils shell) sanitize-display-text)
+    (gfcode view diff)
     (gfcode view markdown)
     (gfcode view ansi-lines)
     (gfcode view theme)
@@ -22,27 +23,20 @@
       ) ;and
     ) ;define
 
-    (define (make-layout lines standalone?)
-      (let* ((rows (parse-markdown lines))
-             (plain (and (not rows) (map sanitize-display-text lines)))
-             (cached-width #f)
-             (visual #f)
-            ) ;
+    (define (wrapped-layout lines)
+      (lambda (width) (append-map (lambda (line) (wrap-text line width)) lines))
+    ) ;define
+
+    (define (cached-layout render-lines)
+      (let ((cached-width #f) (visual #f))
         (lambda (width)
           (unless (equal? cached-width width)
-            (set! visual
-              (list->vector
-                (if rows
-                  (%markdown-visual-lines rows width standalone?)
-                  (append-map (lambda (line) (wrap-text line width)) plain)
-                ) ;if
-              ) ;list->vector
-            ) ;set!
+            (set! visual (list->vector (render-lines width)))
             (set! cached-width width)
           ) ;unless
           visual
         ) ;lambda
-      ) ;let*
+      ) ;let
     ) ;define
 
     (define (scroll-delta key step)
@@ -104,14 +98,8 @@
       ) ;cond
     ) ;define
 
-    (define* (make-markdown-preview term
-               title
-               lines
-               on-finish
-               (height 'half)
-               (standalone? #f)
-             ) ;make-markdown-preview
-      (let ((layout (make-layout lines standalone?))
+    (define (make-read-only-preview term title render-lines on-finish height standalone?)
+      (let ((layout (cached-layout render-lines))
             (label (sanitize-display-text title))
             (last-width #f)
             (offset 0)
@@ -184,6 +172,41 @@
           #t
         ) ;define
         (make-component :render render :handle-input input)
+      ) ;let
+    ) ;define
+
+    (define* (make-markdown-preview term
+               title
+               lines
+               on-finish
+               (height 'half)
+               (standalone? #f)
+             ) ;make-markdown-preview
+      (let* ((rows (parse-markdown lines))
+             (render-lines (if rows
+                             (lambda (width) (%markdown-visual-lines rows width standalone?))
+                             (wrapped-layout (map sanitize-display-text lines))
+                           ) ;if
+             ) ;render-lines
+            ) ;
+        (make-read-only-preview term title render-lines on-finish height standalone?)
+      ) ;let*
+    ) ;define*
+
+    (define* (make-diff-preview term title lines on-finish (height 'half) (standalone? #f))
+      (let ((styled (catch #t
+                      (lambda () (%highlight-diff-lines lines))
+                      (lambda args (map sanitize-display-text lines))
+                    ) ;catch
+            ) ;styled
+           ) ;
+        (make-read-only-preview term
+          title
+          (wrapped-layout styled)
+          on-finish
+          height
+          standalone?
+        ) ;make-read-only-preview
       ) ;let
     ) ;define*
   ) ;begin
