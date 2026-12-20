@@ -29,7 +29,10 @@
 (check-set-mode! 'report-failed)
 
 (check-true (string? plan-replan-arg))
-(check (string-length plan-replan-arg) => (string-length "__plan-mode:replan__"))
+(check (string-length plan-replan-arg)
+  =>
+  (string-length "__plan-mode:replan__")
+) ;check
 (check (string=? plan-replan-arg "__plan-mode:replan__") => #t)
 
 (check-report)

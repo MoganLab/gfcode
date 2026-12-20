@@ -36,7 +36,8 @@
 (check-set-mode! 'report-failed)
 
 (define (make-app)
-  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))) ;define
+  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))
+) ;define
 
 ;; 队列忙碌：置位暂停意图并发出 abort 信号，队列转入 cancelling
 (let* ((app (make-app)) (q (pi-app-queue app)))

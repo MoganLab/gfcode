@@ -35,15 +35,17 @@
 (check-set-mode! 'report-failed)
 
 (define (make-app)
-  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))) ;define
+  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))
+) ;define
 
 (define (plan-command)
-  (make-extension-command-def "/plan" "plan" (lambda args #t))) ;define
+  (make-extension-command-def "/plan" "plan" (lambda args #t))
+) ;define
 
 ;; 未打开回看：返回 #f
 (let ((app (make-app)))
   (check-false (pi-app-plan-review-active? app))
-) ;let*
+) ;let
 
 ;; 队列忙碌且有快照：打开回看后返回 #t，Esc 关闭后恢复 #f
 (let* ((app (make-app)) (q (pi-app-queue app)))

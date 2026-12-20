@@ -43,23 +43,29 @@
 (check-set-mode! 'report-failed)
 
 (define (make-app)
-  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))) ;define
+  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))
+) ;define
 
 (define (captured)
-  (let ((cell (vector #f))) ;vector
-    (values
-      (lambda (choice) (vector-set! cell 0 choice))
-      (lambda () (vector-ref cell 0))))) ;define
+  (let ((cell (vector #f)))
+    (values (lambda (choice) (vector-set! cell 0 choice))
+      (lambda () (vector-ref cell 0))
+    ) ;values
+  ) ;let
+) ;define
 
 ;; 打开预览：激活 plan-review 组件，Esc 关闭后回调收到 #f，不中止任务
-(let* ((app (make-app)) (q (pi-app-queue app))
+(let* ((app (make-app))
+       (q (pi-app-queue app))
        (on-choice (vector (lambda (c) #t)))
-       (box (vector #f)))
+       (box (vector #f))
+      ) ;
   (pi-queue-set-busy! q)
   (vector-set! box 0 (lambda (c) (vector-set! box 0 c)))
   (let ((cb (vector-ref box 0)))
     (pi-app-open-plan-review! app '("# 计划" "Plan:" "1. 步骤") cb)
-    (vector-set! box 0 cb))
+    (vector-set! box 0 cb)
+  ) ;let
   (check-true (pi-app-plan-review-active? app))
   (pi-app-handle-input! app 'escape)
   (check-false (pi-app-plan-review-active? app))
@@ -67,11 +73,12 @@
 ) ;let*
 
 ;; Enter 进入选项菜单，再 Enter 选择“返回对话”：回调收到首选项，关闭组件
-(let* ((app (make-app)) (q (pi-app-queue app))
-       (cell (vector #f)))
+(let* ((app (make-app)) (q (pi-app-queue app)) (cell (vector #f)))
   (pi-queue-set-busy! q)
-  (pi-app-open-plan-review! app '("# 计划")
-    (lambda (choice) (vector-set! cell 0 choice)))
+  (pi-app-open-plan-review! app
+    '("# 计划")
+    (lambda (choice) (vector-set! cell 0 choice))
+  ) ;pi-app-open-plan-review!
   (pi-app-handle-input! app 'enter)
   (pi-app-handle-input! app 'enter)
   (check-false (pi-app-plan-review-active? app))
@@ -81,11 +88,12 @@
 ) ;let*
 
 ;; 选项菜单中选择“暂停”：回调收到 pause 选项
-(let* ((app (make-app)) (q (pi-app-queue app))
-       (cell (vector #f)))
+(let* ((app (make-app)) (q (pi-app-queue app)) (cell (vector #f)))
   (pi-queue-set-busy! q)
-  (pi-app-open-plan-review! app '("# 计划")
-    (lambda (choice) (vector-set! cell 0 choice)))
+  (pi-app-open-plan-review! app
+    '("# 计划")
+    (lambda (choice) (vector-set! cell 0 choice))
+  ) ;pi-app-open-plan-review!
   (pi-app-handle-input! app 'enter)
   (pi-app-handle-input! app 'down)
   (pi-app-handle-input! app 'enter)
