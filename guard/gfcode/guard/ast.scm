@@ -14,7 +14,7 @@
   (begin
 
     (define (sh-guard-check-ast ast cwd policy)
-      (sh-guard-decide-invocations (sh-guard-walk ast) policy cwd)
+      (sh-guard-decide-invocations (sh-guard-walk ast cwd) policy cwd)
     ) ;define
 
   ) ;begin

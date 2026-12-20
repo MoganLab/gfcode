@@ -1,22 +1,30 @@
 ;; sh-guard-walk
 ;; 遍历 sh-stem，返回静态命令调用及动态参数标记，不执行命令或展开变量。
+;; 同时提取重定向写目标（相对 cwd 或当前 cd 跟踪解析为绝对路径）、跟踪
+;; 变量赋值与 cd，以便路径规则对 bash 重定向写入生效。
 ;;
 ;; 语法
 ;; ----
-;; (sh-guard-walk ast)
+;; (sh-guard-walk ast (cwd "."))
 ;;
 ;; 参数
 ;; ----
 ;; ast : pair?
 ;; bash->sh-stem 产生的 sh-stem。
 ;;
+;; cwd : string?
+;; 可选工作目录，用于解析相对写目标与 cd 跟踪；缺省 "."。
+;;
 ;; 返回值
 ;; ----
 ;; list?
-;; 每项为 command、args、dynamic-command?、dynamic-args? 关联列表。
-;; 命令头为 ~ 或 ~/path 时取词面路径（~ 原样保留）作为 command，
-;; 策略仍按 basename 匹配。其余动态命令名（$VAR、$(...)）、
-;; 非法节点和非法动态词抛 sh-guard-analysis-error。
+;; 每项为 command、args、dynamic-command?、dynamic-args?、write-target 关联
+;; 列表。write-target 为 #f 表示无写操作（普通命令、/dev/null、2>&1），
+;; 为绝对路径字符串表示确定的写目标，为 'unknown-write-target 表示无法
+;; 静态确定（动态变量/命令替换/cd 不可定）。多重重定向的每个写目标独立
+;; 展开为一条 invocation。命令头为 ~ 或 ~/path 时取词面路径作为 command，
+;; 策略仍按 basename 匹配。其余动态命令名（$VAR、$(...)）、非法节点和
+;; 非法动态词抛 sh-guard-analysis-error。
 
 (import (scheme base) (liii check) (liii gfsh parser) (gfcode guard walker))
 (check-set-mode! 'report-failed)

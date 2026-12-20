@@ -14,8 +14,8 @@
 
 内置默认 policy 只启用一个 `default` 集合，它通过 rule-id 字符串引用内置规则库：
 
-- `block.edit.outside-workspace` / `block.write.outside-workspace`：拦截工作区（cwd）之外的 `edit` / `write` 工具调用；
-- `allow.edit.tmpdir` / `allow.write.tmpdir`：放行系统临时目录内的 `edit` / `write`（`pathPrefix` 为 `@tmpdir`，priority 30 高于写保护的 20）。
+- `block.edit.outside-workspace` / `block.write.outside-workspace` / `block.bash.outside-workspace`：拦截工作区（cwd）之外的 `edit` / `write` 工具调用与 Bash 重定向写入；
+- `allow.edit.tmpdir` / `allow.write.tmpdir` / `allow.bash.tmpdir`：放行系统临时目录内的 `edit` / `write` 与 Bash 重定向写入（`pathPrefix` 为 `@tmpdir`，priority 30 高于写保护的 20）。
 
 内置规则库 `resources/rules/` 另有两条**默认不启用**的规则，供宿主通过临时叠加层（`(gfcode guard overlay)`）按需引用：
 
