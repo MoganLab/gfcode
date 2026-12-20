@@ -64,7 +64,7 @@
         ) ;catch
       ) ;and
     ) ;define
-    (define (make-extension-ui events answers)
+    (define* (make-extension-ui events answers (questionnaire-port #f))
       (define (dispatch key wait?)
         (lambda args
           (and (chan-send! events (cons 'extension_ui (cons key args)) 2000)
@@ -72,13 +72,24 @@
           ) ;and
         ) ;lambda
       ) ;define
-      (list (cons 'select (dispatch 'select #t))
-        (cons 'editor (dispatch 'editor #t))
-        (cons 'preview (dispatch 'preview #t))
-        (cons 'status (dispatch 'status #f))
-        (cons 'widget (dispatch 'widget #f))
-      ) ;list
-    ) ;define
+      (let ((base (list (cons 'select (dispatch 'select #t))
+                    (cons 'editor (dispatch 'editor #t))
+                    (cons 'preview (dispatch 'preview #t))
+                    (cons 'status (dispatch 'status #f))
+                    (cons 'widget (dispatch 'widget #f))
+                  ) ;list
+            ) ;base
+           ) ;
+        (if questionnaire-port
+          (append base
+            (list (cons 'questionnaire (lambda (qs) (questionnaire-port qs)))
+              (cons 'has-questionnaire (lambda () #t))
+            ) ;list
+          ) ;append
+          base
+        ) ;if
+      ) ;let
+    ) ;define*
 
     (define (choice-lines title options index width)
       (let* ((w (max 1 width))
