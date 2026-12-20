@@ -82,6 +82,9 @@
     (path-write-text (path-join d "models" "providers.json")
       "[\"kimi-coding\",\"google\",\"minimax-cn\"]"
     ) ;path-write-text
+    (path-write-text (path->string (path-join d "all-in-one.json"))
+      "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+    ) ;path-write-text
     (path->string d)
   ) ;let
 ) ;define

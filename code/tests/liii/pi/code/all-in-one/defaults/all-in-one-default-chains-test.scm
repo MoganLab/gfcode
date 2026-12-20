@@ -12,14 +12,14 @@
 ;; 返回值
 ;; ----
 ;; list of <chain-def>
-;; 固定两条链：fast（快速）与 best（高质量）。
+;; 固定两条链：fast（快速）与 best（高质量），默认均不含预置节点，
+;; 待用户通过 gf pi config 配置候选模型。
 ;;
 ;; 说明
 ;; ----
 ;; 默认链是 all-in-one 默认配置的唯一真值源，provider 目录回退、
 ;; 请求回退、压缩回退与默认配置文件生成都从这里派生，字段与顺序属于
-;; 兼容性契约：链 ID、展示名、节点顺序与每个节点的 provider/model/
-;; thinkingLevel 都逐项断言，改动必须是有意的语义变更。
+;; 兼容性契约：链 ID、展示名与链顺序逐项断言，改动必须是有意的语义变更。
 
 (import (scheme base)
   (liii check)
@@ -29,36 +29,21 @@
 
 (check-set-mode! 'report-failed)
 
-(define (node-tuple node)
-  (list (chain-node-provider node)
-    (chain-node-model node)
-    (chain-node-thinking-level node)
-  ) ;list
-) ;define
-
 (let* ((chains (all-in-one-default-chains))
        (fast (car chains))
        (quality (cadr chains))
       ) ;
   (check (length chains) => 2)
 
-  ;; 链 1：快速推进链 google -> minimax-cn -> deepseek
+  ;; 链 1：快速链，默认不含预置节点，待用户通过 gf pi config 配置
   (check (chain-def-id fast) => "fast")
   (check (chain-def-name fast) => "快速")
-  (check (map node-tuple (chain-def-nodes fast))
-    =>
-    '(("google" "gemini-3.8-flash" "medium")
-      ("minimax-cn" "MiniMax-M3.1-Flash" "medium")
-      ("deepseek" "deepseek-v4-pro" "high"))
-  ) ;check
+  (check (chain-def-nodes fast) => '())
 
-  ;; 链 2：高质攻坚链 kimi-coding -> zai-coding-cn
+  ;; 链 2：高质量链，默认不含预置节点，待用户通过 gf pi config 配置
   (check (chain-def-id quality) => "best")
   (check (chain-def-name quality) => "高质量")
-  (check (map node-tuple (chain-def-nodes quality))
-    =>
-    '(("kimi-coding" "k3.1-pro" "high") ("zai-coding-cn" "glm-5.3" "high"))
-  ) ;check
+  (check (chain-def-nodes quality) => '())
 ) ;let*
 
 (check-report)

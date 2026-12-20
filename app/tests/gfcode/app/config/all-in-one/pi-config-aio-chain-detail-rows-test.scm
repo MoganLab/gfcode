@@ -39,6 +39,9 @@
   (rmtree (path->string TMP-DIR))
 ) ;when
 (path-mkdir TMP-DIR :parents #t :exist-ok #t)
+(path-write-text (path->string (path-join TMP-DIR (path "all-in-one.json")))
+  "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"deepseek\",\"model\":\"deepseek-v4-pro\",\"thinkingLevel\":\"high\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+) ;path-write-text
 
 (let* ((st (pi-config-state (path->string TMP-DIR) :env '()))
        (aio (pi-config-aio-state st))
@@ -55,7 +58,7 @@
   (check (cadr (assoc "maxWait" rows)) => "3600s")
   (check (cadr (assoc "retry" rows)) => "60s")
   (check (cadr (assoc "probe" rows)) => "8s")
-  (check (cadr (assoc "source" rows)) => "(builtin default)")
+  (check (cadr (assoc "source" rows)) => "all-in-one.json")
 ) ;let*
 
 (rmtree (path->string TMP-DIR))
