@@ -161,18 +161,27 @@
   (check (string-contains text "preview · k3.1-pro") => #f)
 ) ;let
 
-;; 7. 窄屏隐藏第三列：不出现 baseUrl 详情
-(let ((text
-        (plain
-          (string-join (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 56 20)
-            "\n"
-          ) ;string-join
-        ) ;plain
-      ) ;text
-     ) ;
+;; 7. 窄屏隐藏第三列：不出现 baseUrl 详情，焦点仍以品牌蓝呈现
+(let* ((raw
+         (string-join (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 56 20)
+           "\n"
+         ) ;string-join
+       ) ;raw
+       (text (plain raw))
+      ) ;
   (check (string-contains text "k3.1-pro") => #t)
   (check (string-contains text "baseUrl") => #f)
-) ;let
+  ;; 隐藏预览列后焦点列仍以品牌蓝高亮选中行
+  (check (string-contains raw "48;2;54;180;229") => #t)
+  ;; 窄屏不出现颜色泄漏：每行可见宽度不超过 56
+  (check
+    (every (lambda (l) (<= (line-width l) 56))
+      (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 56 20)
+    ) ;every
+    =>
+    #t
+  ) ;check
+) ;let*
 
 ;; 8. 激活列不同 → 渲染结果不同（高亮差异）
 (let ((a (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 120 20))
@@ -181,16 +190,54 @@
   (check (equal? a b) => #f)
 ) ;let
 
-;; 9a. 选中行用紫色底整行高亮（ranger 风格），底色覆盖整列宽度
+;; 9a. 选中行用品牌蓝整行高亮（ranger 风格），底色覆盖整列宽度
 (let ((raw
         (string-join (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 120 20)
           "\n"
         ) ;string-join
       ) ;raw
      ) ;
-  ;; 焦点列浓紫、非焦点列浅紫
-  (check (string-contains raw "48;2;33;59;73") => #t)
-  (check (string-contains raw "48;2;56;46;78") => #t)
+  ;; 焦点列选中行使用 Logo 蓝（#36B4E5）背景
+  (check (string-contains raw "48;2;54;180;229") => #t)
+  ;; 非焦点列保留项使用中性灰底（#2D3034）
+  (check (string-contains raw "48;2;45;48;52") => #t)
+  ;; 焦点列边框使用 Logo 蓝，非焦点列边框弱化为深灰（#4E555C）
+  (check (string-contains raw "38;2;54;180;229") => #t)
+  (check (string-contains raw "38;2;78;85;92") => #t)
+  ;; 旧紫色配色不再出现
+  (check (string-contains raw "48;2;33;59;73") => #f)
+  (check (string-contains raw "48;2;56;46;78") => #f)
+  (check (string-contains raw "38;2;167;152;215") => #f)
+  ;; 启用标记 ● 使用 Logo 绿，停用标记 × 使用 Logo 红
+  (check (string-contains raw "38;2;147;213;11") => #t)
+  (check (string-contains raw "38;2;250;66;56") => #t)
+) ;let
+
+;; 9b. 焦点切换：旧焦点行降级为灰底，新焦点行使用蓝底
+(let* ((focus-0
+         (string-join (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 0 120 20)
+           "\n"
+         ) ;string-join
+       ) ;focus-0
+       (focus-1
+         (string-join (pi-config-render st (pi-config-cursor (p-index "kimi-coding") 0) 1 120 20)
+           "\n"
+         ) ;string-join
+       ) ;focus-1
+      ) ;
+  ;; providers 列被聚焦时，选中行出现在蓝色背景中
+  (check (string-contains focus-0 "48;2;54;180;229") => #t)
+  ;; 切到 models 列后，providers 选中行降级为中性灰底
+  (check (string-contains focus-1 "48;2;45;48;52") => #t)
+  ;; 两帧渲染结果不同（高亮差异）
+  (check (equal? focus-0 focus-1) => #f)
+) ;let*
+
+;; 9c. 选中标签页使用蓝底深色字，未选中标签页使用灰色文字
+(let ((raw (string-join (pi-config-render st (pi-config-cursor 0 0) 0 120 20) "\n")))
+  ;; 选中标签页包含品牌蓝背景与深色前景
+  (check (string-contains raw "48;2;54;180;229") => #t)
+  (check (string-contains raw "38;2;16;24;32") => #t)
 ) ;let
 
 ;; 9. 状态栏显示配置目录与计数

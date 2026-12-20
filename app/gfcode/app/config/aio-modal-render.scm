@@ -13,15 +13,47 @@
     (liii unicode)
     (liii tui)
     (liii pi ai thinking)
+    (gfcode app brand)
     (gfcode app config state)
   ) ;import
   (export pi-config-aio-modal-render)
   (begin
 
-    (define %accent "\x1b;[38;2;167;152;215m")
     (define %reset "\x1b;[0m")
     (define %dim "\x1b;[2m")
-    (define %selected-style "\x1b;[48;2;33;59;73m\x1b;[38;2;222;224;225m")
+    (define %brand-blue-fg
+      (string-append "\x1b;[38;2;"
+        (number->string (car brand-blue))
+        ";"
+        (number->string (cadr brand-blue))
+        ";"
+        (number->string (caddr brand-blue))
+        "m"
+      ) ;string-append
+    ) ;define
+    (define %brand-blue-bg
+      (string-append "\x1b;[48;2;"
+        (number->string (car brand-blue))
+        ";"
+        (number->string (cadr brand-blue))
+        ";"
+        (number->string (caddr brand-blue))
+        "m"
+      ) ;string-append
+    ) ;define
+    (define %brand-green-fg
+      (string-append "\x1b;[38;2;"
+        (number->string (car brand-green))
+        ";"
+        (number->string (cadr brand-green))
+        ";"
+        (number->string (caddr brand-green))
+        "m"
+      ) ;string-append
+    ) ;define
+    (define %dark-fg "\x1b;[38;2;16;24;32m")
+    (define %accent %brand-blue-fg)
+    (define %selected-style (string-append %brand-blue-bg %dark-fg))
 
     (define (%ref alist key default)
       (let ((pair (and (pair? alist) (assoc key alist))))
@@ -108,7 +140,10 @@
                   (%clamp p-idx (length targets))
                   rows
                   (lambda (entry)
-                    (string-append "● "
+                    (string-append %brand-green-fg
+                      "●"
+                      %reset
+                      " "
                       (car entry)
                       " ("
                       (number->string (length (cdr entry)))
@@ -134,7 +169,10 @@
                 m-idx
                 rows
                 (lambda (m)
-                  (string-append "● "
+                  (string-append %brand-green-fg
+                    "●"
+                    %reset
+                    " "
                     (pi-config-model-id m)
                     (if (pi-config-model-reasoning? m) " (thinking)" "")
                   ) ;string-append
@@ -154,7 +192,7 @@
                (%render-items pi-thinking-levels
                  t-idx
                  rows
-                 (lambda (lvl) (string-append "● " lvl))
+                 (lambda (lvl) (string-append %brand-green-fg "●" %reset " " lvl))
                  inner
                ) ;%render-items
                " ↑↓/jk move · Enter confirm · ←/Esc back/cancel"

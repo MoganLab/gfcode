@@ -97,4 +97,11 @@
   (check-true (string-contains? (list-ref plain-lines 1) " gfcode v1.2.3"))
 ) ;let*
 
+;; Logo 品牌色来自公共 (gfcode app brand) 常量：Header 渲染仍包含三种颜色
+(let* ((hdr (make-pi-header)) (raw (string-join (component-render hdr 80) "\n")))
+  (check-true (string-contains? raw "38;2;54;180;229"))
+  (check-true (string-contains? raw "38;2;147;213;11"))
+  (check-true (string-contains? raw "38;2;250;66;56"))
+) ;let*
+
 (check-report)

@@ -14,6 +14,7 @@
     (liii string)
     (liii unicode)
     (liii tui)
+    (gfcode app brand)
     (gfcode app config state)
     (gfcode app config all-in-one)
     (gfcode app config layout-aio)
@@ -21,14 +22,45 @@
   (export pi-config-column-widths pi-config-cursor pi-config-render)
   (begin
 
-    (define %accent "\x1b;[38;2;167;152;215m")
-    (define %muted "\x1b;[38;2;157;165;169m")
     (define %reset "\x1b;[0m")
-    ;; 焦点列使用 pi dark 的选中底色，未聚焦列保留独立的弱化样式。
-    (define %selected-style "\x1b;[48;2;33;59;73m\x1b;[38;2;222;224;225m")
-    (define %selected-style-idle "\x1b;[48;2;56;46;78m\x1b;[38;2;205;198;220m")
     (define %dim "\x1b;[2m")
-    (define %on "\x1b;[38;2;104;183;141m")
+    (define %bold "\x1b;[1m")
+
+    (define (%rgb-fg rgb)
+      (string-append "\x1b;[38;2;"
+        (number->string (car rgb))
+        ";"
+        (number->string (cadr rgb))
+        ";"
+        (number->string (caddr rgb))
+        "m"
+      ) ;string-append
+    ) ;define
+
+    (define (%rgb-bg rgb)
+      (string-append "\x1b;[48;2;"
+        (number->string (car rgb))
+        ";"
+        (number->string (cadr rgb))
+        ";"
+        (number->string (caddr rgb))
+        "m"
+      ) ;string-append
+    ) ;define
+
+    (define %brand-blue-fg (%rgb-fg brand-blue))
+    (define %brand-blue-bg (%rgb-bg brand-blue))
+    (define %brand-green-fg (%rgb-fg brand-green))
+    (define %brand-red-fg (%rgb-fg brand-red))
+
+    (define %muted-fg "\x1b;[38;2;157;165;169m")
+    (define %dim-border-fg "\x1b;[38;2;78;85;92m")
+    (define %dark-fg "\x1b;[38;2;16;24;32m")
+    (define %idle-bg "\x1b;[48;2;45;48;52m")
+
+    (define %tab-active (string-append %bold %brand-blue-bg %dark-fg))
+    (define %selected-style (string-append %brand-blue-bg %dark-fg))
+    (define %selected-style-idle (string-append %idle-bg %muted-fg))
 
     ;; ---------- 光标 ----------
 
@@ -90,12 +122,22 @@
     ;; 返回 (顶边 内容行... 底边)，内容行恰好 rows 行（不足补空、超出截断），
     ;; 每行已按 width 补齐
     (define (%box title lines width active? rows)
-      (let* ((color (if active? %accent %muted))
+      (let* ((color (if active? %brand-blue-fg %dim-border-fg))
+             (title-style (if active? (string-append %bold %brand-blue-fg) %muted-fg))
              (sel-style (if active? %selected-style %selected-style-idle))
              (inner (- width 4))
              (title-text (string-append " " title " "))
              (span (+ inner 2))
-             (head (string-append color "┌" (%fit title-text span) "┐" %reset))
+             (head (string-append color
+                     "┌"
+                     title-style
+                     (%fit title-text span)
+                     %reset
+                     color
+                     "┐"
+                     %reset
+                   ) ;string-append
+             ) ;head
              (foot (string-append color "└" (utf8-make-string span #\─) "┘" %reset))
              (body
                (map
@@ -149,8 +191,13 @@
              (plain (string-append (if enabled? "●" "×") " " text tail))
             ) ;
         (if selected?
+          ;; 选中行交给 %box 整行蓝底：标记与文字统一用深色前景，
+          ;; 靠 ●/× 形状区分状态，避免红绿文字与蓝色背景对比不足。
           (string-append %selected-marker plain)
-          (let* ((mark (if enabled? (string-append %on "●" %reset) (string-append %dim "×" %reset))
+          (let* ((mark (if enabled?
+                         (string-append %brand-green-fg "●" %reset)
+                         (string-append %brand-red-fg "×" %reset)
+                       ) ;if
                  ) ;mark
                  (body (string-append (if enabled? "" %dim) text tail (if enabled? "" %reset)))
                 ) ;
@@ -222,13 +269,13 @@
     (define (%tab-bar tab width)
       (let* ((aio? (%aio-tab? tab))
              (p-tab (if aio?
-                      (string-append %dim "  providers  " %reset)
-                      (string-append %accent " [providers] " %reset)
+                      (string-append %muted-fg "  providers  " %reset)
+                      (string-append %tab-active " [providers] " %reset)
                     ) ;if
              ) ;p-tab
              (a-tab (if aio?
-                      (string-append %accent " [all-in-one] " %reset)
-                      (string-append %dim "  all-in-one  " %reset)
+                      (string-append %tab-active " [all-in-one] " %reset)
+                      (string-append %muted-fg "  all-in-one  " %reset)
                     ) ;if
              ) ;a-tab
             ) ;

@@ -13,14 +13,25 @@
     (liii string)
     (liii unicode)
     (liii tui)
+    (gfcode app brand)
     (liii pi code config user-fs)
   ) ;import
   (export pi-config-render-overlay pi-config-overlay-step)
   (begin
 
-    (define %accent "\x1b;[38;2;167;152;215m")
     (define %reset "\x1b;[0m")
     (define %dim "\x1b;[2m")
+    (define %brand-blue-fg
+      (string-append "\x1b;[38;2;"
+        (number->string (car brand-blue))
+        ";"
+        (number->string (cadr brand-blue))
+        ";"
+        (number->string (caddr brand-blue))
+        "m"
+      ) ;string-append
+    ) ;define
+    (define %accent %brand-blue-fg)
 
     ;; ---------- 文本工具 ----------
 

@@ -17,6 +17,7 @@
     (liii tui component)
     (gfcode app version)
     (gfcode app interactive common)
+    (gfcode app brand)
   ) ;import
   (begin
 
@@ -68,9 +69,9 @@
     (define %c-brand '(138 190 183))
     (define %c-dim '(126 136 142))
     (define %c-mid '(157 165 169))
-    (define %c-logo-blue '(54 180 229))
-    (define %c-logo-green '(147 213 11))
-    (define %c-logo-red '(250 66 56))
+    (define %c-logo-blue brand-blue)
+    (define %c-logo-green brand-green)
+    (define %c-logo-red brand-red)
     (define %c-silver '(45 48 52))
 
     (define (%fg c . parts)
