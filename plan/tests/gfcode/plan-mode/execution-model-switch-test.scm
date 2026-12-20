@@ -246,10 +246,7 @@
 ) ;define
 
 (dynamic-wind setup
-  (lambda ()
-    (exercise #f)
-    (exercise #t)
-  ) ;lambda
+  (lambda () (exercise #f) (exercise #t))
   (lambda () (rmtree dir #t))
 ) ;dynamic-wind
 
