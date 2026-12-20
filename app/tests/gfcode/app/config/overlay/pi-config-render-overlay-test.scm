@@ -65,7 +65,8 @@
 ;; 1. 有文件：显示路径 + 原文，且标明 read-only
 (let* ((view (pi-config-file-view st (pi-config-cursor (p-index "kimi-coding") 0) 0))
        (lines (pi-config-render-overlay view 120 20))
-       (text (plain (string-join lines "\n")))
+       (raw (string-join lines "\n"))
+       (text (plain raw))
       ) ;
   (check (length lines) => 20)
   (check
@@ -79,6 +80,9 @@
   (check (string-contains text "models/kimi-coding.json") => #t)
   (check (string-contains text "read-only") => #t)
   (check (string-contains text "Kimi Coding") => #t)
+  ;; 覆盖层边框统一使用品牌蓝（#36B4E5），不再出现旧紫色
+  (check (string-contains raw "38;2;54;180;229") => #t)
+  (check (string-contains raw "38;2;167;152;215") => #f)
 ) ;let*
 
 ;; 2. 虚拟条目（无文件）：提示 not found + 来源说明
