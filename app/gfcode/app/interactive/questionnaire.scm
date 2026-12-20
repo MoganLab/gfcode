@@ -215,6 +215,26 @@
             ) ;append
           ) ;let*
         ) ;define
+        ;; 扫描问卷渲染输出，定位回答框反显软件光标的视觉行列，
+        ;; 供整帧渲染把隐藏硬件光标对齐到同一单元格（IME 预编辑定位用）。
+        (define (cursor-position width)
+          (let ((marker "\x1b;[7m"))
+            (let loop
+              ((ls (render #f width)) (row 0))
+              (if (null? ls)
+                '(0 0)
+                (let ((line (car ls)))
+                  (let ((i (string-index line (lambda (c) (char=? c #\x1b)))))
+                    (if (and i (string-contains? line marker))
+                      (list row (display-width (strip-ansi (string-take line i))))
+                      (loop (cdr ls) (+ row 1))
+                    ) ;if
+                  ) ;let
+                ) ;let
+              ) ;if
+            ) ;let
+          ) ;let
+        ) ;define
         (define (enter)
           (cond
            ((= tab n)
@@ -260,7 +280,7 @@
               (else (pi-app-selection-clear! app)
                 (move 0)
                 (let ((comp (make-component :render render :handle-input input)))
-                  (component-data-set! comp (list 'questionnaire id finish))
+                  (component-data-set! comp (list 'questionnaire id finish cursor-position))
                   (%pi-app-active-selector-set! app comp)
                 ) ;let
               ) ;else

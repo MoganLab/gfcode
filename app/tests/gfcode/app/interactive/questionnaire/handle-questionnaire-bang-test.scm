@@ -106,4 +106,103 @@
   (check (chan-try-recv! a #f) => '("c" #f))
 ) ;let*
 
+;; 中文输入法光标定位回归：选择自定义回答框后，隐藏硬件光标必须跟随
+;; 回答框插入点，否则 IME 预编辑文本（preedit）与候选窗错位。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"Q\",\"prompt\":\"P?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "cursor" reply qs)
+  ;; 进入唯一的自定义回答框
+  (pi-app-handle-input! app 'enter)
+  (pi-app-render! app)
+  ;; 空输入框：硬件光标位于回答输入行起始（列 0）
+  (check (terminal-cursor vterm) => '(0 18))
+  ;; 输入中文“中”后，硬件光标右移 2 列（全角字符占 2 列）
+  (pi-app-handle-input! app #\中)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(2 18))
+  ;; 输入中文“文”后，硬件光标右移至列 4
+  (pi-app-handle-input! app #\文)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(4 18))
+  ;; 退出回答框后，主编辑器光标恢复正常，问卷结束
+  (pi-app-handle-input! app 'escape)
+) ;let*
+
+;; 中英混排、光标移动与删除：硬件光标按显示宽度（ASCII 1 列、CJK 2 列）跟随。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"Q\",\"prompt\":\"P?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "mix" reply qs)
+  (pi-app-handle-input! app 'enter)
+  (for-each (lambda (k) (pi-app-handle-input! app k)) '(#\a #\b #\中 #\文))
+  (pi-app-render! app)
+  ;; “ab中文”：列 = 1 + 1 + 2 + 2 = 6
+  (check (terminal-cursor vterm) => '(6 18))
+  ;; 左移 1 次：光标停在“文”前，列 4
+  (pi-app-handle-input! app 'left)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(4 18))
+  ;; 再左移 1 次：光标停在“中”前，列 2
+  (pi-app-handle-input! app 'left)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(2 18))
+  ;; 右移 1 次：光标回到“文”前，列 4
+  (pi-app-handle-input! app 'right)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(4 18))
+  ;; 退格删除光标左侧的“中”，文本变“ab文”，光标停在“文”前列 2
+  (pi-app-handle-input! app 'backspace)
+  (pi-app-render! app)
+  (check (terminal-cursor vterm) => '(2 18))
+  ;; 取消后选择器关闭，主编辑器接管光标（行不再是问卷回答行）
+  (pi-app-handle-input! app 'escape)
+  (check-false (pi-app-active-selector app))
+) ;let*
+
+;; 窄终端折行：长中文输入触发自动折行后，硬件光标跟随折行后的视觉行。
+(let* ((vterm (make-virtual-terminal :width 10 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"Q\",\"prompt\":\"P?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "wrap" reply qs)
+  (pi-app-handle-input! app 'enter)
+  (for-each (lambda (k) (pi-app-handle-input! app k)) '(#\中 #\文 #\a))
+  (pi-app-render! app)
+  ;; “中文a”在 10 列宽内折行后光标在第三视觉行第 5 列
+  (check (terminal-cursor vterm) => '(5 16))
+  (pi-app-handle-input! app 'escape)
+) ;let*
+
+;; 多问题切换：在第二个问题的回答框中输入，光标位于该回答框所在视觉行。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"颜色\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\",\"description\":\"cool\"}],\"allowOther\":false},{\"label\":\"理由\",\"prompt\":\"Why?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "multi" reply qs)
+  ;; 第一个问题仅一个固定选项，Enter 选中后自动跳到第二个问题
+  (pi-app-handle-input! app 'enter)
+  ;; 第二个问题只有自定义回答框（idx 已为 0），Enter 进入输入
+  (pi-app-handle-input! app 'enter)
+  (pi-app-handle-input! app #\中)
+  (pi-app-render! app)
+  ;; 回答框在第二问题页中，硬件光标位于该回答框插入点
+  (check (terminal-cursor vterm) => '(2 18))
+  (pi-app-handle-input! app 'escape)
+) ;let*
+
 (check-report)

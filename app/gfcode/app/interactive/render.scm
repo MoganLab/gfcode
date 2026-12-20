@@ -26,6 +26,7 @@
     (liii list)
     (liii os)
     (liii tui)
+    (only (liii tui component) component-data)
     (liii pi agent queue)
     (gfcode app interactive state)
     (gfcode app interactive selection)
@@ -123,6 +124,14 @@
         ) ;let*
         '()
       ) ;if
+    ) ;define
+
+    ;; 问卷选择器因依赖 app-mouse 而无法被本模块直接 import，
+    ;; 故通过 component-data 携带的 'questionnaire 标记与光标回调取坐标。
+    (define (%questionnaire-cursor-position comp w)
+      (let ((d (component-data comp)))
+        (if (and (pair? d) (eq? (car d) 'questionnaire)) ((cadddr d) w) #f)
+      ) ;let
     ) ;define
 
     ;; 计算整帧内容与光标位置：
@@ -280,6 +289,7 @@
                                     ((login-device-code? active-selector)
                                      (login-device-code-cursor-position active-selector)
                                     ) ;
+                                    ((%questionnaire-cursor-position active-selector w))
                                     (else '(6 2))
                               ) ;cond
                          ) ;pos
