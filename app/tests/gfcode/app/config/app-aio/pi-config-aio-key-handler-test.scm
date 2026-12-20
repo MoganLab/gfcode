@@ -75,6 +75,15 @@
   (check (cdr (assoc 'node (car r2))) => 3)
 ) ;let*
 
+;; 4. Tab 不再在 all-in-one 页原地切列：直接调用 aio 处理器时，
+;;    active 保持不变（实际的切页由外层 pi-config-key-handler 拦截）
+(let* ((c0 '((provider . 0) (model . 0) (tab . 1) (chain . 0) (node . 1)))
+       (r (pi-config-aio-key-handler st c0 2 'tab))
+      ) ;
+  (check (cdr (assoc 'tab (car r))) => 1)
+  (check (cadr r) => 2)
+) ;let*
+
 (rmtree (path->string TMP-DIR))
 
 (check-report)

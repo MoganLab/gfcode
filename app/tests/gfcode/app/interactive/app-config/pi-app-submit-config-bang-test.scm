@@ -109,4 +109,22 @@
   ) ;lambda
 ) ;with-config-dir
 
+;; 3. /config 嵌套的配置 TUI 内 Tab 切换标签页：从 providers 切到 all-in-one
+;;    再切回，退出后正常返回聊天界面且未产生错误卡片。
+(with-config-dir FIXTURE-DIR
+  (lambda ()
+    (let* ((vterm (make-virtual-terminal :width 120 :height 24))
+           (app (make-pi-app :terminal vterm :handler (lambda (a msg) #t)))
+          ) ;
+      (editor-set-text! (pi-app-editor app) "/config")
+      ;; Tab 切页两次后再 q 退出
+      (for-each (lambda (k) (virtual-terminal-push-key! vterm k)) (list 'tab 'tab 'q))
+      (pi-app-submit-config! app)
+      ;; 退出后回到聊天界面：编辑器被清空，且未向聊天区追加错误卡片
+      (check (editor-text (pi-app-editor app)) => "")
+      (check (pi-app-chat app) => '())
+    ) ;let*
+  ) ;lambda
+) ;with-config-dir
+
 (check-report)

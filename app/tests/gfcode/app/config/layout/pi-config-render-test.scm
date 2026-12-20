@@ -265,6 +265,24 @@
   ) ;check
 ) ;let*
 
+;; 13. 两个标签页的快捷键提示都含 Tab 切页说明（置首，窄屏也能看到）
+(let* ((text-p
+         (plain (string-join (pi-config-render st (pi-config-cursor 0 0) 0 120 20) "\n"))
+       ) ;text-p
+       (text-a
+         (plain (string-join (pi-config-render st-aio (pi-config-cursor 0 0 1 0 0) 0 120 20)
+                  "\n"
+                ) ;string-join
+         ) ;plain
+       ) ;text-a
+      ) ;
+  (check (string-contains text-p "Tab/1/2 switch") => #t)
+  (check (string-contains text-a "Tab/1/2 switch") => #t)
+  ;; 提示以 Tab 开头（窄屏首屏可见）
+  (check (string-contains text-p "Tab/1/2 switch · ↑↓/jk move") => #t)
+  (check (string-contains text-a "Tab/1/2 switch · ↑↓/jk move") => #t)
+) ;let*
+
 (when (file-exists? AIO-DIR)
   (rmtree AIO-DIR #t)
 ) ;when
