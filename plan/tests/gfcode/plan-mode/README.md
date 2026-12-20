@@ -6,9 +6,24 @@
 - `policy/`：planning 态只读叠加层（guard overlay）开关测试。
 - `state/`：快照、活动分支与执行边界，含完整计划 Markdown 全文存储与恢复。
 - `lifecycle/`：模拟 UI 预览、选择、取消和 Refine 调度；生成计划或手动 /plan 时先预览 plan.md 再决策。
+- `template-test.scm`：在临时项目和用户配置目录中验证模板优先级、回退、中文内容及不同会话状态下的提示词。
 - `questionnaire-test.scm`：宿主工具调用、答案回传及 Execute 续轮。
 - `continuation-test.scm`：自动续轮、等待输入、取消、重复事件和无进展。
 - `working-test.scm`：虚拟终端中预览后连续执行、一次完成、Stay 保留及 Working 状态。
+
+## `plan.md` 模板与执行步骤
+
+不同用户使用的自然语言和计划结构不同，所以 gfcode 不内置模板。用户可自行用 Markdown 编写标题、各节要回答的问题和示例步骤。模型按模板的自然语言和结构为当前任务生成计划，不需要专用占位符。参见[本仓库的中文临时任务模板](../../../../.gf/agent/plan.md)，它不是其他项目的默认模板。
+
+只有规划态的 `before_agent_start` 会读取模板并加入系统提示词。先查会话工作目录的 `.gf/agent/plan.md`，再查 `gf-get-config-dir` 下的 `plan.md`（依次采用 `GF_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、默认 `~/.gf/agent`）。缺失、读取失败、空文件或仅有空白时跳过。只取第一份有效模板，不合并；都无效时保留原有提示词。模板不改变只读和问卷交互规则。
+
+预览窗口的 `plan.md` 是模型生成的计划全文，不会回写模板。`plan-lines` 从最后一个有效的 `Plan:` 区块提取执行待办；为避免把其他编号列表误当作步骤，将这个区块放在全文末尾。模板已有该区块就填写一次，否则由模型补上。无论正文用哪种语言，都让 `Plan:` 独占一行，步骤逐行编号，例如：
+
+```markdown
+Plan:
+1. 调整配置读取顺序。
+2. 运行测试验证回退行为。
+```
 
 ## /plan 行为
 

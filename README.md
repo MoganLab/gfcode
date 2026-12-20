@@ -44,6 +44,31 @@ In `gf pi`, type `@name` to search from the launch directory. Enter accepts a fi
 
 The editor requires Goldfish with `editor-replace-range!` (minimum verified revision `b045280c7`; stock 18.11.72 is insufficient).
 
+## Plan templates
+
+Enter read-only plan mode with `/plan` or `gf pi --plan`. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
+
+In plan mode, gfcode uses the first readable, non-blank template in this order:
+
+1. `.gf/agent/plan.md` in the session’s working directory.
+2. `~/.gf/agent/plan.md` for your user account. `GF_CONFIG_DIR` or, if unset, `PI_CODING_AGENT_DIR` can override the directory containing `plan.md`.
+
+Templates are not merged. If neither is usable, planning works without a template. Here is a minimal template:
+
+```markdown
+## Goal
+Describe the behavior the user should see.
+
+## Verification
+Give the test command and the expected result.
+
+Plan:
+1. Describe the change and where to make it.
+2. Verify the result.
+```
+
+The preview shows the whole plan. To track execution, end the plan with `Plan:` on its own line, followed by one numbered step per line. Use `1.`, `2.`, and so on, with a space after the period. Keep `Plan:` in English even if the steps are in another language. The model is asked to fill in this list once or add it if your template omits it.
+
 ## Code Review
 
 Use `/review` in interactive mode or `gf pi --code-review` from the command line. The reviewer can use Bash to inspect changes. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
