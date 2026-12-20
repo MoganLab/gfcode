@@ -281,7 +281,7 @@
           (cadr (terminal-size term))
         ) ;define
         (define (list-rows)
-          (min max-file-rows (max 0 (- (term-rows) 5)))
+          (min max-file-rows nfiles (max 0 (- (term-rows) 5)))
         ) ;define
         (define (body-cap)
           (max 1 (- (term-rows) 2 (list-rows) 2))
@@ -348,6 +348,11 @@
             ) ;let
           ) ;let-values
         ) ;define
+        (define (pad-body cap body)
+          (let ((gap (- cap (length body))))
+            (if (positive? gap) (append body (make-list gap "")) body)
+          ) ;let
+        ) ;define
         (define (render comp width)
           (let* ((w (max 1 width)) (cap (body-cap)))
             (set! last-width w)
@@ -356,7 +361,7 @@
                          ) ;
                         ) ;
               (append (list title (border-line w))
-                body
+                (pad-body cap body)
                 (list (border-line w))
                 (file-rows w)
                 (list (summary-line file-stats w))
