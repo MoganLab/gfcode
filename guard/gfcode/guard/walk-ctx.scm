@@ -63,14 +63,18 @@
       ) ;let
     ) ;define
 
+    (define (copy-vars vars)
+      (map (lambda (e) (cons (car e) (cdr e))) vars)
+    ) ;define
+
     (define (ctx-snapshot ctx)
-      (vector (ctx-cwd ctx) (ctx-cwd-known? ctx) (ctx-vars ctx))
+      (vector (ctx-cwd ctx) (ctx-cwd-known? ctx) (copy-vars (ctx-vars ctx)))
     ) ;define
 
     (define (ctx-restore! ctx snap)
       (vector-set! ctx 0 (vector-ref snap 0))
       (vector-set! ctx 1 (vector-ref snap 1))
-      (vector-set! ctx 2 (vector-ref snap 2))
+      (vector-set! ctx 2 (copy-vars (vector-ref snap 2)))
     ) ;define
 
     (define (home-dir)
