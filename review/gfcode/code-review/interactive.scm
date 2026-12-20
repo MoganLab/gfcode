@@ -7,6 +7,10 @@
 (define-library (gfcode code-review interactive)
   (import (scheme base)
     (liii pi code cli args)
+    (liii pi code core extensions)
+    (gfcode code-review preview)
+    (gfcode code-review fix)
+    (liii pi ai abort)
     (gfcode code-review auto)
     (gfcode code-review args)
     (gfcode code-review policy)
@@ -29,8 +33,30 @@
           ;; 降级会话保持只读；提示词由 fallback 构造器生成，
           ;; 结算仍用统一响应解析（不再重试）
           (runner (pi-build-fallback-prompt (review-session-request-records request))
-            pi-code-review-response
+            (lambda (msgs) (%interactive-result ctx msgs))
           ) ;runner
+          result
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (%present ctx findings)
+      (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
+             (extra (if (extension-context? host) (extension-context-extra host) '()))
+             (ui (assq 'ui extra))
+             (send (assq 'send-user-message! extra))
+             (selected (and ui (pi-review-preview findings (cdr ui))))
+            ) ;
+        (when (and send (pair? selected) (not (pi-aborted?)))
+          ((cdr send) (pi-review-fix-prompt selected) 'follow-up #t)
+        ) ;when
+      ) ;let*
+    ) ;define
+
+    (define (%interactive-result ctx msgs)
+      (let ((result (pi-code-review-response msgs)))
+        (if (review-ok? result)
+          (make-review-ok (review-ok-findings result) (lambda (fs) (%present ctx fs)))
           result
         ) ;if
       ) ;let
@@ -38,7 +64,7 @@
 
     (define (%on-finish ctx request)
       (lambda (msgs)
-        (let ((result (pi-code-review-response msgs)))
+        (let ((result (%interactive-result ctx msgs)))
           (if (review-error? result) (%fallback-result ctx request result) result)
         ) ;let
       ) ;lambda

@@ -5,28 +5,70 @@
 ;;
 
 (define-library (gfcode code-review format)
-  (import (scheme base)
-    (liii string)
-    (liii list)
-    (liii sort)
-    (gfcode code-review parse)
-  ) ;import
-  (export pi-format-review-findings)
+  (import (scheme base) (liii string) (liii list) (gfcode code-review parse))
+  (export pi-format-review-findings
+    pi-review-numbered-findings
+    pi-review-markdown
+  ) ;export
   (begin
 
-    (define (%severity-order severity)
-      (or (list-index (lambda (s) (string=? s severity)) PI_REVIEW_SEVERITIES) 99)
+    (define (%sorted findings)
+      (append-map
+        (lambda (severity)
+          (filter (lambda (f) (equal? severity (pi-review-finding-severity f))) findings)
+        ) ;lambda
+        PI_REVIEW_SEVERITIES
+      ) ;append-map
     ) ;define
 
-    (define (%sorted findings)
-      (list-sort
-        (lambda (a b)
-          (< (%severity-order (pi-review-finding-severity a))
-            (%severity-order (pi-review-finding-severity b))
-          ) ;<
-        ) ;lambda
-        findings
-      ) ;list-sort
+    (define (pi-review-numbered-findings findings)
+      (map cons (iota (length findings) 1) (%sorted findings))
+    ) ;define
+
+    (define (%label severity)
+      (list-ref '("Critical" "High" "Medium" "Info")
+        (list-index (lambda (s) (equal? s severity)) PI_REVIEW_SEVERITIES)
+      ) ;list-ref
+    ) ;define
+
+    (define (%detail item)
+      (let* ((f (cdr item)) (suggestion (pi-review-finding-suggestion f)))
+        (string-append "## #"
+          (number->string (car item))
+          " "
+          (%label (pi-review-finding-severity f))
+          " · `"
+          (%format-location f)
+          "`\n\n"
+          "**"
+          (pi-review-finding-category f)
+          "**: "
+          (pi-review-finding-message f)
+          (if (and suggestion (not (string-null? suggestion)))
+            (string-append "\n\n**建议：** " suggestion)
+            ""
+          ) ;if
+        ) ;string-append
+      ) ;let*
+    ) ;define
+
+    (define (pi-review-markdown numbered)
+      (define (summary severity)
+        (string-append (%label severity)
+          ": "
+          (number->string (%count-severity (map cdr numbered) severity))
+        ) ;string-append
+      ) ;define
+      (if (null? numbered)
+        "# Code Review\n\n未发现问题。"
+        (string-append "# Code Review · 共 "
+          (number->string (length numbered))
+          " 个问题\n\n"
+          (string-join (map summary PI_REVIEW_SEVERITIES) " · ")
+          "\n\n"
+          (string-join (map %detail numbered) "\n\n")
+        ) ;string-append
+      ) ;if
     ) ;define
 
     (define (%format-location finding)

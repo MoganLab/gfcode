@@ -15,15 +15,15 @@
   (export make-review-error review-error? review-error-message
     make-review-no-files review-no-files? review-no-files-message
     review-no-files-notice make-review-ok review-ok? review-ok-report
-    make-review-retry review-retry? review-retry-prompt review-retry-on-finish
-    make-review-session-request review-session-request?
-    review-session-request-parsed review-session-request-config
-    review-session-request-prompt review-session-request-on-finish
-    review-session-request-run-isolated review-session-request-notice
-    review-session-request-records review-session-request-paths review-result?
-    review-result-status
+    review-ok-findings review-ok-present make-review-retry review-retry?
+    review-retry-prompt review-retry-on-finish make-review-session-request
+    review-session-request? review-session-request-parsed
+    review-session-request-config review-session-request-prompt
+    review-session-request-on-finish review-session-request-run-isolated
+    review-session-request-notice review-session-request-records
+    review-session-request-paths review-result? review-result-status
   ) ;export
-  (import (scheme base))
+  (import (scheme base) (liii error))
   (begin
 
     ;; 会话结算错误：模型请求失败、截断或占位返回值
@@ -43,10 +43,24 @@
 
     ;; 审查成功报告
     (define-record-type <review-ok>
-      (make-review-ok report)
+      (%make-review-ok report findings present)
       review-ok?
       (report review-ok-report)
+      (findings review-ok-findings)
+      (present review-ok-present)
     ) ;define-record-type
+
+    (define* (make-review-ok findings (present #f))
+      (cond
+       ((and present (not (procedure? present)))
+        (type-error "make-review-ok: present must be a procedure or #f")
+       ) ;
+       ((string? findings) (%make-review-ok findings #f present))
+       ((list? findings) (%make-review-ok "" findings present))
+       (else (type-error "make-review-ok: expected a text report or a list of findings")
+       ) ;else
+      ) ;cond
+    ) ;define*
 
     ;; 降级重试请求：结构化失败后用新 prompt/on-finish 再跑一次只读 session
     (define-record-type <review-retry>

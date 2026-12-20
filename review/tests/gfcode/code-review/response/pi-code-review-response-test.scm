@@ -13,7 +13,7 @@
 ;; 返回值
 ;; ----
 ;; review-result
-;; 成功时为 review-ok（含 report）；模型失败或截断时为 review-error（含 message）。
+;; 成功时为 review-ok（含结构化 findings）；模型失败或截断时为 review-error（含 message）。
 ;;
 ;; error、aborted 和 length 不生成 findings；非法 JSON 由解析器生成 parse-error finding。
 
@@ -36,7 +36,7 @@
       ) ;result
      ) ;
   (check (review-ok? result) => #t)
-  (check-true (string-contains? (review-ok-report result) "no issues"))
+  (check (review-ok-findings result) => '())
 ) ;let
 
 (let ((result (pi-code-review-response (list (pi-assistant-message '() :stop-reason "error" :error-message "request failed")

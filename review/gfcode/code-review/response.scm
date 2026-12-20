@@ -15,7 +15,6 @@
     (liii pi agent tools)
     (liii pi ai message)
     (gfcode code-review parse)
-    (gfcode code-review format)
     (gfcode code-review result)
   ) ;import
   (export pi-code-review-response)
@@ -97,7 +96,7 @@
          ) ;
          (else
            (let ((findings (pi-parse-review-findings (%last-assistant-text res-msgs))))
-             (make-review-ok (pi-format-review-findings findings))
+             (make-review-ok findings)
            ) ;let
          ) ;else
         ) ;cond

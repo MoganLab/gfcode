@@ -30,12 +30,14 @@
 ;; session 请求携带 run-isolated 过程时，会话在该隔离窗口内执行
 ;; （进入/退出各调用一次，异常与降级重试同样受窗口保护）。
 ;; 审查上下文不写入主会话；成功时仅将格式化报告持久化，供后续修复读取。
+;; 无展示回调的结构化结果仅通知问题数，不写入会话或发送文本报告。
 
 (import (scheme base)
   (liii check)
   (liii go)
   (liii list)
   (liii path)
+  (liii tempfile)
   (liii pi ai message)
   (liii pi code core extensions)
   (liii pi code core session-manager)
@@ -193,6 +195,8 @@
 (let* ((chan (make-chan 32))
        (enter-count 0)
        (exit-count 0)
+       (presented #f)
+       (present (lambda (items) (set! presented (list exit-count items))))
        (command
          (make-extension-command-def "/isolated"
            "isolated"
@@ -204,7 +208,7 @@
                  (cons 'config-dir (path->string (path-temp-dir)))
                ) ;list
                "review this"
-               (lambda (msgs) (make-review-ok "isolated-report"))
+               (lambda (msgs) (make-review-ok '(finding) present))
                (lambda (thunk)
                  (dynamic-wind (lambda () (set! enter-count (+ enter-count 1)))
                    thunk
@@ -224,6 +228,8 @@
     ;; 隔离窗口进入/退出各恰好一次
     (check enter-count => 1)
     (check exit-count => 1)
+    (check presented => '(1 (finding)))
+    (check (assq 'extension_command_report events) => #f)
     (check (car (car (reverse events))) => 'agent_settled)
   ) ;let
 ) ;let*
@@ -277,45 +283,47 @@
   ) ;when
 ) ;let*
 
-(let* ((chan (make-chan 16))
-       (sfile (path->string (path-join (path-temp-dir) "pi-ext-cmd-report-context-test.jsonl")
+(define (run-review-result result sfile)
+  (define chan (make-chan 16))
+  (define (request-fn provider config messages system-prompt tools on-event timeout)
+    (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
+  ) ;define
+  (define (handler args ctx)
+    (make-review-session-request '((no-session . #t) (no-skills . #t))
+      (list (cons 'tools '())
+        (cons 'provider "google")
+        (cons 'config-dir (path->string (path-temp-dir)))
+        (cons 'request-fn request-fn)
+      ) ;list
+      "Do not modify the original workspace. Review the following files."
+      (lambda (msgs) result)
+      #f
+      #f
+      '()
+      '()
+    ) ;make-review-session-request
+  ) ;define
+  (pi-tui-run-extension-command! (make-extension-command-def "/review" "review" handler)
+    ""
+    '()
+    '()
+    sfile
+    chan
+  ) ;pi-tui-run-extension-command!
+  (drain chan)
+) ;define
+
+(let* ((sfile (path->string (path-join (path-temp-dir) "pi-ext-cmd-report-context-test.jsonl")
               ) ;path->string
        ) ;sfile
        (report "Review report: fix the validation error.")
-       (request-fn
-         (lambda (provider config messages system-prompt tools on-event timeout)
-           (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
-         ) ;lambda
-       ) ;request-fn
-       (command
-         (make-extension-command-def "/review"
-           "review"
-           (lambda (args ctx)
-             (make-review-session-request '((no-session . #t) (no-skills . #t))
-               (list (cons 'tools '())
-                 (cons 'provider "google")
-                 (cons 'config-dir (path->string (path-temp-dir)))
-                 (cons 'request-fn request-fn)
-               ) ;list
-               "Do not modify the original workspace. Review the following files."
-               (lambda (msgs) (make-review-ok report))
-               #f
-               #f
-               '()
-               '()
-             ) ;make-review-session-request
-           ) ;lambda
-         ) ;make-extension-command-def
-       ) ;command
       ) ;
-  ;; 避免真实模型请求：请求函数直接返回一条成功 assistant 消息。
   (when (file-exists? sfile)
     (delete-file sfile)
   ) ;when
-  (pi-tui-run-extension-command! command "" '() '() sfile chan)
-  (let ((history (if (file-exists? sfile) (read-session-history sfile) '()))
-        (events (drain chan))
-       ) ;
+  (let* ((events (run-review-result (make-review-ok report) sfile))
+         (history (if (file-exists? sfile) (read-session-history sfile) '()))
+        ) ;
     (check-true
       (pair?
         (filter
@@ -337,10 +345,40 @@
         report
       ) ;check
     ) ;when
-  ) ;let
+  ) ;let*
   (when (file-exists? sfile)
     (delete-file sfile)
   ) ;when
 ) ;let*
+
+(let* ((presented #f)
+       (result (make-review-ok "report-text" (lambda (text) (set! presented text))))
+       (events (run-review-result result #f))
+      ) ;
+  (check presented => "report-text")
+  (check (assq 'extension_command_report events) => #f)
+) ;let*
+
+(define (check-without-presenter sfile)
+  (define (check-findings findings notice)
+    (let ((events (run-review-result (make-review-ok findings) sfile)))
+      (check (assq 'extension_command_error events) => #f)
+      (check (assq 'extension_command_report events) => #f)
+      (check (assq 'extension_command_notice events)
+        =>
+        (list 'extension_command_notice notice)
+      ) ;check
+      (check (car (reverse events)) => '(agent_settled #f))
+    ) ;let
+  ) ;define
+  (check-findings '(finding) "Review preview unavailable. Findings: 1")
+  (check-findings '() "Review preview unavailable. Findings: 0")
+  (when sfile
+    (check (path-read-text sfile) => "")
+  ) ;when
+) ;define
+
+(check-without-presenter #f)
+(with-temp-file check-without-presenter)
 
 (check-report)

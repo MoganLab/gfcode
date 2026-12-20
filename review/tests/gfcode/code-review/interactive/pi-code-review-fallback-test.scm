@@ -25,6 +25,7 @@
   (liii check)
   (liii string)
   (liii pi ai message)
+  (liii pi code core extensions)
   (gfcode code-review interactive)
   (gfcode code-review result)
 ) ;import
@@ -100,5 +101,48 @@
     #t
   ) ;check
 ) ;let*
+
+(define (exercise confirm?)
+  (define sent #f)
+  (define (ui key title value)
+    (case key
+     ((preview) confirm?)
+     ((select) (car value))
+    ) ;case
+  ) ;define
+  (define host
+    (make-extension-context
+      :extra
+      (list (cons 'ui ui) (cons 'send-user-message! (lambda args (set! sent args))))
+    ) ;make-extension-context
+  ) ;define
+  (define request
+    (pi-code-review-command "a.scm"
+      (list (cons 'extension-context host))
+      :prepare
+      (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+    ) ;pi-code-review-command
+  ) ;define
+  (define body
+    (string-append "{\"findings\":["
+      "{\"severity\":\"INFO\",\"file\":\"x\",\"category\":\"a\",\"message\":\"excluded\"},"
+      "{\"severity\":\"CRITICAL\",\"file\":\"y\",\"category\":\"b\",\"message\":\"included\"}]}"
+    ) ;string-append
+  ) ;define
+  (define result
+   ((review-session-request-on-finish request)
+    (list (pi-assistant-message (list (pi-text-block body)) :stop-reason "stop"))
+   ) ;
+  ) ;define
+  (check sent => #f)
+  ((review-ok-present result) (review-ok-findings result))
+  sent
+) ;define
+(check (exercise #f) => #f)
+(let ((sent (exercise #t)))
+  (check (cdr sent) => '(follow-up #t))
+  (check-true (string-contains? (car sent) "included"))
+  (check-false (string-contains? (car sent) "excluded"))
+) ;let
 
 (check-report)
