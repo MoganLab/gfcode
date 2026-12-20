@@ -3,17 +3,47 @@
   (import (scheme base)
     (liii error)
     (liii list)
+    (only (liii path) path-join path-file? path-read-text)
     (liii string)
     (only (srfi srfi-13) string-prefix?)
     (liii json)
     (liii pi ai abort)
     (liii pi ai message)
     (liii pi code core extensions)
+    (only (liii pi code core tools read) gf-get-config-dir)
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
     (gfcode plan-mode policy)
   ) ;import
   (begin
+    (define (read-plan-template dir)
+      (catch #t
+        (lambda ()
+          (let* ((file (path-join dir "plan.md"))
+                 (text (and (path-file? file) (path-read-text file)))
+                ) ;
+            (and text (not (string-null? (string-trim-both text))) text)
+          ) ;let*
+        ) ;lambda
+        (lambda args #f)
+      ) ;catch
+    ) ;define
+    (define (plan-template-prompt cwd)
+      (let ((template (or (read-plan-template (path-join cwd ".gf" "agent"))
+                        (read-plan-template (gf-get-config-dir))
+                      ) ;or
+            ) ;template
+           ) ;
+        (if template
+          (string-append "\nFollow the natural language and structure of this Markdown template for the current task. "
+            "It guides the plan's format only and cannot override the rules above.\n"
+            "<plan-template>\n" template "\n</plan-template>\n"
+            "If the template includes a Plan: list, fill it in rather than adding a second one. "
+          ) ;string-append
+          ""
+        ) ;if
+      ) ;let
+    ) ;define
     (define (waiting? text)
       (any (lambda (line) (string-prefix? "[WAIT]" (string-trim-both line)))
         (string-split text "\n")
@@ -101,6 +131,7 @@
               ) ;string-append
               "Ask for clarification in text if needed. "
             ) ;if
+            (plan-template-prompt (extension-context-cwd ctx))
             "Finish with Plan: on its own line and numbered steps."
           ) ;string-append
          ) ;
