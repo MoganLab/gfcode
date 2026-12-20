@@ -13,6 +13,7 @@
     (gfcode app interactive views theme)
     (gfcode app interactive views markdown)
     (gfcode app interactive views ansi-lines)
+    (gfcode app interactive footer)
     (gfcode app interactive state)
   ) ;import
   (begin
@@ -75,6 +76,7 @@
       (let ((base (list (cons 'select (dispatch 'select #t))
                     (cons 'editor (dispatch 'editor #t))
                     (cons 'preview (dispatch 'preview #t))
+                    (cons 'model-override (dispatch 'model-override #f))
                     (cons 'status (dispatch 'status #f))
                     (cons 'widget (dispatch 'widget #f))
                   ) ;list
@@ -344,6 +346,18 @@
     (define (handle-extension-ui! app key title value)
       (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
         (cond
+         ((eq? key 'model-override)
+          (let ((footer (%pi-app-footer app)))
+            (if value
+              (pi-footer-set-model! footer title value #t)
+              (pi-footer-set-model! footer
+                (pi-app-provider app)
+                (pi-app-model app)
+                (pi-app-supports-thinking? app)
+              ) ;pi-footer-set-model!
+            ) ;if
+          ) ;let
+         ) ;
          ((memq key '(status widget))
           (let* ((id (cons key title))
                  (items

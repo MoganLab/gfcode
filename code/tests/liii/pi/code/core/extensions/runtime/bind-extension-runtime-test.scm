@@ -122,4 +122,25 @@
   (check (ctx-add-dirs (bind-extension-runtime base #f)) => '())
 ) ;let*
 
+(let* ((base '((provider . "stub") (model-id . "A") (api-key . "key")))
+       (cfg (bind-extension-runtime base #f))
+       (set-chain! (op cfg 'set-request-chain!))
+       (apply-chain (pi-cfg-ref cfg 'extension-apply-chain))
+      ) ;
+  (set-chain! "best")
+  (check (pi-cfg-ref (apply-chain base) 'model-id) => "best")
+  (check (pi-cfg-ref (apply-chain base) 'api-key) => #f)
+  (check (pi-cfg-ref cfg 'model-id) => "A")
+  (check (pi-cfg-ref cfg 'api-key) => "key")
+  (check
+    (eq? ((pi-cfg-ref (bind-extension-runtime base #f) 'extension-apply-chain) base)
+      base
+    ) ;eq?
+    =>
+    #t
+  ) ;check
+  (set-chain! #f)
+  (check (eq? (apply-chain base) base) => #t)
+) ;let*
+
 (check-report)

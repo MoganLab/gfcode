@@ -11,6 +11,7 @@
     (liii pi ai message)
     (liii pi code core extensions)
     (only (liii pi code core tools read) gf-get-config-dir)
+    (gfcode plan-mode model)
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
     (gfcode plan-mode policy)
@@ -79,6 +80,16 @@
       (define entries (call 'branch-entries))
       (define state (restore-state entries (tools) flag))
       (define completed-at-start #f)
+      (define (sync-model!)
+        (let* ((extra (extension-context-extra ctx))
+               (setter (assq 'set-request-chain! extra))
+               (dir (assq 'config-dir extra))
+              ) ;
+          (when setter
+            ((cdr setter) (plan-model-chain state (and dir (cdr dir))))
+          ) ;when
+        ) ;let*
+      ) ;define
       (define (render!)
         (ui 'status
           "plan-mode"
@@ -93,6 +104,7 @@
       ) ;define
       (define (commit! next)
         (set! state next)
+        (sync-model!)
         (call 'append-state! "plan-mode" (snapshot state))
         (render!)
       ) ;define
@@ -284,6 +296,7 @@
           ) ;when
         ) ;let
       ) ;define
+      (sync-model!)
       (when (planning? state)
         (call 'set-active-tools! (planning-tools (saved-tools state)))
         ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
@@ -312,6 +325,7 @@
           #t
          ) ;
          ((before_agent_start)
+          (sync-model!)
           (list
             (cons 'system-prompt (prompt (cdr (assq 'system-prompt payload))))
           ) ;list
