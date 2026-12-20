@@ -41,13 +41,7 @@
              (cons 'append-state! (lambda args #t))
              (cons 'send-message! record!)
              (cons 'ui
-               (lambda (key . args)
-                 (case key
-                  ((preview) #t)
-                  ((select) (caadr args))
-                  (else #f)
-                 ) ;case
-               ) ;lambda
+               (lambda (key . args) (case key ((preview) #t) ((questionnaire) #(0)) (else #f)))
              ) ;cons
            ) ;list
          ) ;extra

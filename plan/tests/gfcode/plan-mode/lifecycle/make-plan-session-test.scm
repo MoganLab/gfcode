@@ -19,12 +19,11 @@
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
 ;; toggle 事件携带命令参数（/plan 后的正文）：非空白时进入或保持规划态并将正文
 ;; 作为第一条用户消息发送，不预览旧计划、不退出；仅空白时维持原有切换语义。
-;; 生成有效计划或手动 /plan 时先预览 plan.md，再进入决策：
-;; 宿主支持 questionnaire 时用单题问卷（三个固定选项加自定义输入）替换菜单，
-;; Execute 执行、Exit 仅退出、Stay 留在规划态、自定义输入直接细化；
-;; 不支持的宿主回退到选择菜单与独立编辑器。预览高度自适应终端行数：
-;; plan.md 默认自动选择半屏或全屏（半屏放不下正文时直接用全屏），
-;; 按 Tab 后转为手动在半屏/全屏两档间切换。
+;; 生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
+;; 单题问卷提供三个固定选项加自定义输入，Execute 执行、Exit 仅退出、
+;; Stay 留在规划态、自定义输入直接细化，取消则保持规划态。
+;; 预览高度自适应终端行数：plan.md 默认自动选择半屏或全屏（半屏放不下正文时
+;; 直接用全屏），按 Tab 后转为手动在半屏/全屏两档间切换。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -35,90 +34,7 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(define (exercise preview continue? choice edit)
-  (let* ((active '("edit" "read" "extra"))
-         (sends '())
-         (menus 0)
-         (previews 0)
-         (notice #f)
-         (extra
-           (list (cons 'branch-entries (lambda () '()))
-             (cons 'get-active-tools (lambda () active))
-             (cons 'set-active-tools! (lambda (names) (set! active names)))
-             (cons 'append-state! (lambda args #t))
-             (cons 'send-message!
-               (lambda args (set! sends (append sends (list (car args)))))
-             ) ;cons
-             (cons 'send-user-message!
-               (lambda (text mode trigger) (set! sends (append sends (list text))))
-             ) ;cons
-             (cons 'ui
-               (lambda (key . args)
-                 (case key
-                  ((preview) (set! previews (+ previews 1)) preview)
-                  ((select) (set! menus (+ menus 1)) choice)
-                  ((editor) edit)
-                  ((notify) (set! notice (car args)))
-                  (else #f)
-                 ) ;case
-               ) ;lambda
-             ) ;cons
-           ) ;list
-         ) ;extra
-         (handler (make-plan-session (make-extension-context :extra extra) #t))
-        ) ;
-    (define (end text)
-      (handler 'agent_end
-        (list
-          (cons 'messages (list (pi-assistant-message (list (pi-text-block text)))))
-        ) ;list
-      ) ;handler
-    ) ;define
-    (check active => '("read"))
-    (end "Plan:\n1. Examine README")
-    (check previews => 1)
-    (check menus => (if (and preview continue?) 1 0))
-    (when (and preview continue? (equal? choice "Execute the plan (track progress)"))
-      (check-true (equal? active '("edit" "read" "extra")))
-    ) ;when
-    (when (and preview continue? (equal? choice "Exit plan mode without executing"))
-      (check-true (equal? active '("edit" "read" "extra")))
-    ) ;when
-    (handler 'todos '())
-    (when (and preview continue? (equal? choice "Execute the plan (track progress)"))
-      (check notice => "1. ☐ Examine README")
-    ) ;when
-    sends
-  ) ;let*
-) ;define
-
-;; Execute：预览 -> 菜单 -> 执行，恢复工具权限并发送执行消息
-(check (exercise #t #t "Execute the plan (track progress)" #f)
-  =>
-  '("plan-todo-list" "plan-mode-execute")
-) ;check
-
-;; Exit：仅退出规划态，清空待办
-(check (exercise #t #t "Exit plan mode without executing" #f) => '())
-
-;; Stay：留在规划态，不发执行消息
-(check (exercise #t #t "Stay in plan mode" #f) => '())
-
-;; Refine：发送细化文本并刷新待办卡
-(check (exercise #t #t "Refine the plan" "  use blue  ")
-  =>
-  '("plan-todo-list" "use blue")
-) ;check
-(check (exercise #t #t "Refine the plan" "  ") => '())
-(check (exercise #t #t "Refine the plan" #f) => '())
-
-;; 预览取消（Esc）：不进入菜单，保持规划态
-(check (exercise #f #f #f #f) => '())
-
-;; 问卷决策：宿主支持 questionnaire 时用单题问卷替换菜单。
-;; answer 为选项索引（0/1/2）或自定义文本；cancel 模拟取消返回 #f。
-
-(define (exercise-questionnaire preview answer)
+(define (exercise preview answer)
   (let* ((active '("edit" "read" "extra"))
          (sends '())
          (previews 0)
@@ -139,7 +55,6 @@
                (lambda (key . args)
                  (case key
                   ((preview) (set! previews (+ previews 1)) preview)
-                  ((has-questionnaire) #t)
                   ((questionnaire)
                    (set! questionnaires (+ questionnaires 1))
                    (if answer (vector answer) #f)
@@ -182,26 +97,26 @@
   ) ;let*
 ) ;define
 
-;; 问卷选择 Execute：预览 -> 问卷 -> 执行
-(check (exercise-questionnaire #t 0) => '("plan-todo-list" "plan-mode-execute"))
+;; Execute：预览 -> 问卷 -> 执行，恢复工具权限并发送执行消息
+(check (exercise #t 0) => '("plan-todo-list" "plan-mode-execute"))
 
-;; 问卷选择 Exit：仅退出规划态
-(check (exercise-questionnaire #t 1) => '())
+;; Exit：仅退出规划态，清空待办
+(check (exercise #t 1) => '())
 
-;; 问卷选择 Stay：留在规划态，不发执行消息
-(check (exercise-questionnaire #t 2) => '())
+;; Stay：留在规划态，不发执行消息
+(check (exercise #t 2) => '())
 
-;; 问卷自定义文本：直接细化计划，不再打开编辑器
-(check (exercise-questionnaire #t "  use blue  ")
-  =>
-  '("plan-todo-list" "use blue")
-) ;check
+;; 自定义文本：直接细化计划并刷新待办卡
+(check (exercise #t "  use blue  ") => '("plan-todo-list" "use blue"))
+
+;; 自定义空白：问卷不允许空提交，此处仅验证 refine-plan! 对空白不发送
+(check (exercise #t "  ") => '())
 
 ;; 问卷取消：保留规划和只读限制，不细化、不执行
-(check (exercise-questionnaire #t #f) => '())
+(check (exercise #t #f) => '())
 
-;; 预览取消：不弹问卷，保持规划态
-(check (exercise-questionnaire #f #f) => '())
+;; 预览取消（Esc）：不弹问卷，保持规划态
+(check (exercise #f #f) => '())
 
 ;; 普通规划态：无待办时 /plan 直接退出
 (let* ((active '("edit" "read" "extra"))
@@ -224,11 +139,11 @@
   (handler 'todos '())
 ) ;let*
 
-;; 手动 /plan：已有计划时走预览 -> 菜单，选择 Exit 仅退出
+;; 手动 /plan：已有计划时走预览 -> 问卷，选择 Exit（索引 1）仅退出
 (let* ((active '("edit" "read" "extra"))
        (sends '())
        (previews 0)
-       (menus 0)
+       (questionnaires 0)
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -242,7 +157,7 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((select) (set! menus (+ menus 1)) "Exit plan mode without executing")
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
                 (else #f)
                ) ;case
              ) ;lambda
@@ -259,7 +174,7 @@
     ) ;list
   ) ;handler
   (check previews => 1)
-  (check menus => 1)
+  (check questionnaires => 1)
   ;; Exit 后状态清空，恢复全部工具
   (check-true (equal? active '("edit" "read" "extra")))
   ;; 此时再手动 /plan（normal 态无计划）会重新进入规划态
@@ -320,11 +235,11 @@
   (check-true (equal? active '("read")))
 ) ;let*
 
-;; /plan 带正文且已有计划：保持规划态并发送正文，不触发预览菜单
+;; /plan 带正文且已有计划：保持规划态并发送正文，不触发预览问卷
 (let* ((active '("edit" "read" "extra"))
        (user-sends '())
        (previews 0)
-       (menus 0)
+       (questionnaires 0)
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -338,7 +253,7 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((select) (set! menus (+ menus 1)) "Stay in plan mode")
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
                 (else #f)
                ) ;case
              ) ;lambda
@@ -356,12 +271,12 @@
     ) ;list
   ) ;handler
   (check previews => 1)
-  (check menus => 1)
+  (check questionnaires => 1)
   (check-true (equal? active '("read")))
-  ;; 已有计划时带正文输入 /plan：不预览、不弹菜单，直接发送正文
+  ;; 已有计划时带正文输入 /plan：不预览、不弹问卷，直接发送正文
   (handler 'toggle "细化第一步")
   (check previews => 1)
-  (check menus => 1)
+  (check questionnaires => 1)
   (check user-sends => '("细化第一步"))
   (check-true (equal? active '("read")))
 ) ;let*

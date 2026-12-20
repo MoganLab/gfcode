@@ -200,19 +200,12 @@
         (pi-plan-pop-guard-policy!)
         (commit! initial-state)
       ) ;define
-      (define (refine-plan! . args)
-        (let ((text
-                (or (and (pair? args) (string? (car args)) (car args))
-                  (ui 'editor "Refine the plan:" "")
-                ) ;or
-              ) ;text
-             ) ;
-          (when
-            (and (string? text) (not (string-null? (string-trim-both text))))
-            (card!)
-            (call 'send-user-message! (string-trim-both text) 'follow-up #t)
-          ) ;when
-        ) ;let
+      (define (refine-plan! text)
+        (when
+          (and (string? text) (not (string-null? (string-trim-both text))))
+          (card!)
+          (call 'send-user-message! (string-trim-both text) 'follow-up #t)
+        ) ;when
       ) ;define
       (define (preview-lines-from-markdown)
         (if (string-null? (plan-markdown state))
@@ -236,31 +229,16 @@
       (define (decide!)
         (let ((continue? (ui 'preview "plan.md" (preview-lines-from-markdown))))
           (when continue?
-            (if (ui 'has-questionnaire)
-              (let ((answers (ui 'questionnaire (decide-question))))
-                (when (vector? answers)
-                  (let ((a (vector-ref answers 0)))
-                    (cond
-                     ((integer? a) (case a ((0) (execute-plan!)) ((1) (exit-plan!)) ((2) #t)))
-                     ((string? a) (refine-plan! a))
-                    ) ;cond
-                  ) ;let
-                ) ;when
-              ) ;let
-              (let* ((execute "Execute the plan (track progress)")
-                     (refine "Refine the plan")
-                     (choice (ui 'select
-                               "Plan mode - what next?"
-                               (list execute "Exit plan mode without executing" "Stay in plan mode" refine)
-                             ) ;ui
-                     ) ;choice
-                    ) ;
-                (cond ((equal? choice execute) (execute-plan!))
-                      ((equal? choice "Exit plan mode without executing") (exit-plan!))
-                      ((equal? choice refine) (refine-plan!))
-                ) ;cond
-              ) ;let*
-            ) ;if
+            (let ((answers (ui 'questionnaire (decide-question))))
+              (when (vector? answers)
+                (let ((a (vector-ref answers 0)))
+                  (cond
+                   ((integer? a) (case a ((0) (execute-plan!)) ((1) (exit-plan!)) ((2) #t)))
+                   ((string? a) (refine-plan! a))
+                  ) ;cond
+                ) ;let
+              ) ;when
+            ) ;let
           ) ;when
         ) ;let
       ) ;define

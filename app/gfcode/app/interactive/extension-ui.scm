@@ -81,11 +81,7 @@
             ) ;base
            ) ;
         (if questionnaire-port
-          (append base
-            (list (cons 'questionnaire (lambda (qs) (questionnaire-port qs)))
-              (cons 'has-questionnaire (lambda () #t))
-            ) ;list
-          ) ;append
+          (append base (list (cons 'questionnaire (lambda (qs) (questionnaire-port qs)))))
           base
         ) ;if
       ) ;let

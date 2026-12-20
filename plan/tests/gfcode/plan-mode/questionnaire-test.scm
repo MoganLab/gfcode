@@ -107,18 +107,10 @@
           (cons 'questionnaire-port (lambda args #(0)))
           (cons 'extension-ui
             (list (cons 'preview (lambda args #t))
-              (cons 'editor (lambda args "confirm the file"))
-              (cons 'select
-                (lambda (title options)
-                  (check title => "Plan mode - what next?")
-                  (check options
-                    =>
-                    '("Execute the plan (track progress)"
-                      "Exit plan mode without executing" "Stay in plan mode"
-                      "Refine the plan")
-                  ) ;check
+              (cons 'questionnaire
+                (lambda (qs)
                   (set! menus (+ menus 1))
-                  (if (= menus 1) (cadddr options) (car options))
+                  (if (= menus 1) #("confirm the file") #(0))
                 ) ;lambda
               ) ;cons
             ) ;list
