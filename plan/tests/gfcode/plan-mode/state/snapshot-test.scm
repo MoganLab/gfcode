@@ -13,6 +13,7 @@
 ;; ----
 ;; list
 ;; 含 enabled、executing、toolsBeforePlanMode 与 todos 字段的可写关联列表。
+;; 有模型快照时 modelBeforePlanMode 只保存 provider、modelId。
 
 (set! *load-path* (append '("../ai") *load-path*))
 (import (scheme base) (liii check) (liii json) (gfcode plan-mode state))

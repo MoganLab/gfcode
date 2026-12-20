@@ -94,8 +94,23 @@
       (define (tools)
         (call 'get-active-tools)
       ) ;define
+      (define extra (extension-context-extra ctx))
+      (define (ordinary-model)
+        (let ((getter (assq 'get-request-model extra)))
+          (and getter ((cdr getter)))
+        ) ;let
+      ) ;define
       (define entries (call 'branch-entries))
-      (define state (restore-state entries (tools) flag))
+      (define new-plan?
+        (and flag
+          (not
+            (any (lambda (e) (equal? (json-ref e "customType") "plan-mode")) entries)
+          ) ;not
+        ) ;and
+      ) ;define
+      (define state
+        (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
+      ) ;define
       (define completed-at-start #f)
       (define plan-dir #f)
       (define (plan-file)
@@ -116,16 +131,20 @@
           (set! plan-dir #f)
         ) ;when
       ) ;define
-      (define (sync-model!)
-        (let* ((extra (extension-context-extra ctx))
-               (setter (assq 'set-request-chain! extra))
-               (dir (assq 'config-dir extra))
-              ) ;
-          (when setter
-            ((cdr setter) (plan-model-chain state (and dir (cdr dir))))
-          ) ;when
-        ) ;let*
-      ) ;define
+      (define config (assq 'config-dir extra))
+      (define dir (and config (cdr config)))
+      (define set-chain (assq 'set-request-chain! extra))
+      (define set-model (assq 'set-request-model! extra))
+      (define manual-model? #f)
+      (define* (sync-model! (selected? #f))
+        (set! manual-model? (and (planning? state) (or selected? manual-model?)))
+        (let ((chain (and (not manual-model?) (plan-model-chain state dir))))
+          (cond ((and chain set-chain) ((cdr set-chain) chain))
+                (set-model ((cdr set-model) (and (executing? state) (saved-model state))))
+                (set-chain ((cdr set-chain) #f))
+          ) ;cond
+        ) ;let
+      ) ;define*
       (define (render!)
         (ui 'status
           "plan-mode"
@@ -156,39 +175,29 @@
         (call 'append-state! "plan-mode" (snapshot state))
         (render!)
       ) ;define
-      (define (toggle! args)
-        (set! completed-at-start #f)
-        (let ((text (and (string? args) (string-trim-both args))))
-          (cond ((equal? text plan-replan-arg) (replan!))
-                ((and text (not (string-null? text)) (not (planning? state)))
-                 (toggle!-enter)
-                 (call 'send-user-message! text 'follow-up #t)
-                 #t
-                ) ;
-                ((and text (not (string-null? text)))
-                 (call 'send-user-message! text 'follow-up #t)
-                 #t
-                ) ;
-                ((not (planning? state)) (toggle!-enter))
-                ((pair? (todos state)) (decide!))
-                (else (toggle!-exit))
-          ) ;cond
-        ) ;let
-      ) ;define
       (define (toggle!-enter)
-        (let ((next (toggle-plan state (tools))))
+        (let ((next (toggle-plan state (tools) (ordinary-model))))
           (call 'set-active-tools! (planning-tools (saved-tools next)))
           (pi-plan-push-guard-policy!)
           (commit! next)
           #t
         ) ;let
       ) ;define
-      (define (toggle!-exit)
-        (let ((next (toggle-plan state (tools))))
-          (call 'set-active-tools! (saved-tools state))
-          (pi-plan-pop-guard-policy!)
-          (commit! next)
-          #t
+      (define (toggle! args)
+        (set! completed-at-start #f)
+        (let ((text (and (string? args) (string-trim-both args))))
+          (cond ((equal? text plan-replan-arg) (replan!))
+                ((and text (not (string-null? text)))
+                 (unless (planning? state)
+                   (toggle!-enter)
+                 ) ;unless
+                 (call 'send-user-message! text 'follow-up #t)
+                 #t
+                ) ;
+                ((not (planning? state)) (toggle!-enter))
+                ((pair? (todos state)) (decide!))
+                (else (exit-plan!) #t)
+          ) ;cond
         ) ;let
       ) ;define
       (define (prompt base)
@@ -343,10 +352,6 @@
           ) ;when
         ) ;let
       ) ;define
-      (define (choose! lines markdown)
-        (commit! (accept-plan state lines markdown))
-        (decide!)
-      ) ;define
       (define (progress! text final?)
         (let ((next (mark-progress state text final?)))
           (cond
@@ -392,13 +397,7 @@
         ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
         (pi-plan-push-guard-policy!)
       ) ;when
-      (when
-        (and flag
-          (planning? state)
-          (not
-            (any (lambda (e) (equal? (json-ref e "customType") "plan-mode")) entries)
-          ) ;not
-        ) ;and
+      (when (and new-plan? (planning? state))
         (call 'append-state! "plan-mode" (snapshot state))
       ) ;when
       (when (or flag (planning? state) (executing? state))
@@ -414,6 +413,7 @@
           ) ;ui
           #t
          ) ;
+         ((model_select) (sync-model! #t))
          ((before_agent_start)
           (sync-model!)
           (list
@@ -434,7 +434,8 @@
              ((planning? state)
               (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                 (when (pair? lines)
-                  (choose! lines text)
+                  (commit! (accept-plan state lines text))
+                  (decide!)
                 ) ;when
               ) ;let*
              ) ;

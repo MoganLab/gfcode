@@ -30,6 +30,7 @@ gf doc <函数名>
 - `pi-footer-set-branch!` - 设置分支名
 - `pi-footer-set-session-name!` - 设置会话名称
 - `pi-footer-set-model!` - 设置模型与供应商
+- `pi-footer-set-model-override!` - 设置临时模型标签，清除时恢复最新普通选择
 - `pi-footer-set-thinking-level!` - 设置思考等级
 - `pi-footer-message` - 获取临时提示消息
 - `pi-footer-set-message!` - 设置临时提示消息

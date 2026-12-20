@@ -35,6 +35,7 @@
 ;; 处理 extension_command 后返回的 effective-cfg。
 ;; 派发给扩展命令的 config 含 prepare-request，调用它返回 eff-box
 ;; 中切换后的 model-id，证明扩展命令复用了会话内当前模型而非默认模型。
+;; session_start 和命令共享 get-request-model，读取未应用临时覆盖的最新选择。
 
 (import (scheme base)
   (liii check)
@@ -65,6 +66,7 @@
        (eff-box (pi-make-effective-cfg-box (pi-cfg-set base-cfg 'model-id "glm-5")))
        (req-sel-chan (make-chan 4))
        (seen-config #f)
+       (initial #f)
        (command
          (make-extension-command-def "/model-probe"
            "probe"
@@ -76,6 +78,12 @@
          ) ;make-extension-command-def
        ) ;command
       ) ;
+  (pi-on! registry
+    'session_start
+    (lambda (ev ctx)
+      (set! initial ((cdr (assq 'get-request-model (extension-context-extra ctx)))))
+    ) ;lambda
+  ) ;pi-on!
   (register-command! registry command)
   (set-default-extension-registry! registry)
 
@@ -99,6 +107,27 @@
     (check (pi-cfg-ref eff-cfg 'model-id) => "glm-5")
   ) ;let
 
+  (check initial => '("google" . "glm-5"))
+  (let* ((extra (extension-context-extra (pi-cfg-ref seen-config 'extension-context)))
+         (get-model (cdr (assq 'get-request-model extra)))
+         (set-chain! (cdr (assq 'set-request-chain! extra)))
+         (set-model! (cdr (assq 'set-request-model! extra)))
+         (apply-model (pi-cfg-ref seen-config 'extension-apply-chain))
+        ) ;
+    (set-chain! "best")
+    (chan-send! req-sel-chan '("anthropic" "claude-haiku-4-5" "low" #f) 1000)
+    (check (get-model) => '("anthropic" . "claude-haiku-4-5"))
+    (set-model! initial)
+    (let* ((base (pi-effective-cfg-ref eff-box)) (request (apply-model base)))
+      (check (pi-cfg-ref request 'provider) => "google")
+      (check (pi-cfg-ref request 'model-id) => "glm-5")
+      (check (pi-cfg-ref request 'provider-api) => "google-generative-ai")
+      (check (get-model) => '("anthropic" . "claude-haiku-4-5"))
+      (check (eq? base (pi-effective-cfg-ref eff-box)) => #t)
+      (set-model! #f)
+      (check (eq? (apply-model base) base) => #t)
+    ) ;let*
+  ) ;let*
   (pi-abort-reset!)
   (set-default-extension-registry! #f)
 ) ;let*

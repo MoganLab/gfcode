@@ -20,6 +20,7 @@
     (gfcode app interactive bash)
     (gfcode app interactive app-completion)
     (gfcode app interactive app-model)
+    (gfcode app interactive app-selection)
     (gfcode app interactive app-thinking)
     (gfcode app interactive app-session)
     (gfcode app interactive app-name)
@@ -72,6 +73,9 @@
            (lambda ()
              ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
              (chan-try-recv! (pi-app-abort-chan app) #f)
+             (when (eq? (car job) 'extension_command)
+               (pi-app-publish-request-selection! app)
+             ) ;when
              (chan-send! (pi-app-jobs-chan app) job 1000)
              ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
              ;; 保证后续消息排队而非并发直投、Working 动画启动、

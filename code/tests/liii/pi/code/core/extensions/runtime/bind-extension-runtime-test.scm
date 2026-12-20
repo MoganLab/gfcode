@@ -16,6 +16,9 @@
 ;; 新配置中的 extension-context 供监听器与命令共享；同一配置、文件和 add-dirs
 ;; 再次绑定不重置状态，add-dirs 变化时重新绑定。
 ;; 非法工具名返回 #f 且不改集合；无 UI 或取消返回 #f，空文本保留。非法叶追加抛错。
+;; extra 的 (get-request-model) 读取 prepare-request 解析的普通模型 (provider . model-id)，
+;; 无模型返回 #f。(set-request-model! model) 和 (set-request-chain! id) 替换同一临时覆盖；
+;; 传 #f 清除。覆盖仅派生请求配置并通知页脚，不改写普通模型或写入 model_change。
 (import (scheme base)
   (liii check)
   (liii pi ai config runtime)
@@ -44,6 +47,7 @@
        (saved (get))
        (send (op cfg 'send-message!))
       ) ;
+  (check ((op cfg 'get-request-model)) => #f)
   (check (set-tools '("extra" "extra")) => '("extra"))
   (check (set-tools '("bad")) => #f)
   (check (get) => '("extra"))
@@ -127,6 +131,7 @@
        (set-chain! (op cfg 'set-request-chain!))
        (apply-chain (pi-cfg-ref cfg 'extension-apply-chain))
       ) ;
+  (check ((op cfg 'get-request-model)) => '("stub" . "A"))
   (set-chain! "best")
   (check (pi-cfg-ref (apply-chain base) 'model-id) => "best")
   (check (pi-cfg-ref (apply-chain base) 'api-key) => #f)
@@ -141,6 +146,30 @@
   ) ;check
   (set-chain! #f)
   (check (eq? (apply-chain base) base) => #t)
+) ;let*
+
+(let* ((updates '())
+       (notify (lambda args (set! updates (cons args updates))))
+       (ui (list (cons 'model-override notify)))
+       (base (list '(provider . "stub") '(model-id . "A") (cons 'extension-ui ui)))
+       (cfg (bind-extension-runtime base #f))
+       (set-chain! (op cfg 'set-request-chain!))
+       (set-model! (op cfg 'set-request-model!))
+       (apply-model (pi-cfg-ref cfg 'extension-apply-chain))
+      ) ;
+  (set-chain! "best")
+  (check ((op cfg 'get-request-model)) => '("stub" . "A"))
+  (set-model! '("stub" . "A"))
+  (check (eq? base (apply-model base)) => #t)
+  (set-model! '("stub" . "A"))
+  (set-chain! "fast")
+  (check (pi-cfg-ref (apply-model base) 'model-id) => "fast")
+  (set-model! #f)
+  (check (eq? base (apply-model base)) => #t)
+  (check (reverse updates)
+    =>
+    '(("all-in-one" "best") ("stub" "A") ("all-in-one" "fast") (#f #f))
+  ) ;check
 ) ;let*
 
 (check-report)

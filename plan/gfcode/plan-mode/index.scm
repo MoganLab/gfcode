@@ -42,7 +42,8 @@
         ) ;pi-on!
         (for-each
           (lambda (event) (pi-on! api event (lambda (p ctx) ((session ctx) event p))))
-          '(before_agent_start agent_start tool_call turn_end agent_end)
+          '(before_agent_start agent_start model_select tool_call turn_end
+             agent_end)
         ) ;for-each
         (command "plan"
           "Toggle planning mode, or enter it and send the text after the command as the first message"

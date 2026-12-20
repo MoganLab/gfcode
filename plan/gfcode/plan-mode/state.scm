@@ -1,7 +1,8 @@
 (define-library (gfcode plan-mode state)
-  (export initial-state planning? executing? todos saved-tools toggle-plan
-    accept-plan start-execution pause-execution mark-progress finished? snapshot
-    restore-state assistant-text todo-lines plan-markdown plan-replan-arg
+  (export initial-state planning? executing? todos saved-tools saved-model
+    toggle-plan accept-plan start-execution pause-execution mark-progress
+    finished? snapshot restore-state assistant-text todo-lines plan-markdown
+    plan-replan-arg
   ) ;export
   (import (scheme base)
     (liii string)
@@ -16,36 +17,48 @@
       (filter (lambda (x) x) (map proc xs))
     ) ;define
     (define-record-type <plan-state>
-      (make-state mode tools todos markdown)
+      (make-state mode tools model todos markdown)
       plan-state?
       (mode state-mode)
       (tools saved-tools)
+      (model saved-model)
       (todos todos)
       (markdown plan-markdown)
     ) ;define-record-type
-    (define initial-state (make-state 'normal '() '() ""))
+    (define initial-state (make-state 'normal '() #f '() ""))
     (define (planning? s)
       (eq? (state-mode s) 'planning)
     ) ;define
     (define (executing? s)
       (eq? (state-mode s) 'executing)
     ) ;define
-    (define (toggle-plan s tools)
-      (if (planning? s) initial-state (make-state 'planning tools '() ""))
-    ) ;define
+    (define* (toggle-plan s tools (model #f))
+      (if (planning? s) initial-state (make-state 'planning tools model '() ""))
+    ) ;define*
     (define* (accept-plan s lines (markdown #f))
       (make-state 'planning
         (saved-tools s)
+        (saved-model s)
         (map (lambda (v) (cons v #f)) lines)
         (if (string? markdown) markdown "")
       ) ;make-state
     ) ;define*
     (define (start-execution s)
-      (make-state 'executing (saved-tools s) (todos s) (plan-markdown s))
+      (make-state 'executing
+        (saved-tools s)
+        (saved-model s)
+        (todos s)
+        (plan-markdown s)
+      ) ;make-state
     ) ;define
     (define (pause-execution s)
       (if (executing? s)
-        (make-state 'planning (saved-tools s) (todos s) (plan-markdown s))
+        (make-state 'planning
+          (saved-tools s)
+          (saved-model s)
+          (todos s)
+          (plan-markdown s)
+        ) ;make-state
         s
       ) ;if
     ) ;define
@@ -53,6 +66,7 @@
       (let ((all? (and final? (plan-complete? text))))
         (make-state (state-mode s)
           (saved-tools s)
+          (saved-model s)
           (map
             (lambda (item n) (cons (car item) (or (cdr item) all? (step-done? text n))))
             (todos s)
@@ -78,7 +92,8 @@
       (if b 'true 'false)
     ) ;define
     (define (snapshot s)
-      (let ((base
+      (let ((model (saved-model s))
+            (base
               (list (cons "enabled" (bool (planning? s)))
                 (cons "executing" (bool (executing? s)))
                 (cons "toolsBeforePlanMode" (list->vector (saved-tools s)))
@@ -96,10 +111,20 @@
               ) ;list
             ) ;base
            ) ;
-        (if (string-null? (plan-markdown s))
-          base
-          (append base (list (cons "planMarkdown" (plan-markdown s))))
-        ) ;if
+        (append base
+          (if model
+            (list
+              (cons "modelBeforePlanMode"
+                (list (cons "provider" (car model)) (cons "modelId" (cdr model)))
+              ) ;cons
+            ) ;list
+            '()
+          ) ;if
+          (if (string-null? (plan-markdown s))
+            '()
+            (list (cons "planMarkdown" (plan-markdown s)))
+          ) ;if
+        ) ;append
       ) ;let
     ) ;define
     (define* (assistant-text msg (visible-only? #f))
@@ -129,6 +154,18 @@
         ) ;if
       ) ;let*
     ) ;define*
+    (define (decode-model obj)
+      (and (json-object? obj)
+        (let ((provider (json-ref-string obj "provider" ""))
+              (id (json-ref-string obj "modelId" ""))
+             ) ;
+          (and (not (string-null? (string-trim-both provider)))
+            (not (string-null? (string-trim-both id)))
+            (cons provider id)
+          ) ;and
+        ) ;let
+      ) ;and
+    ) ;define
     (define (decode data tools flag)
       (let* ((raw (json-ref data "toolsBeforePlanMode"))
              (items (json-ref data "todos"))
@@ -162,15 +199,19 @@
                  '()
                ) ;if
              ) ;steps
+             (model (decode-model (json-ref data "modelBeforePlanMode")))
              (markdown (json-ref-string data "planMarkdown" ""))
             ) ;
-        (if (eq? mode 'normal) initial-state (make-state mode saved steps markdown))
+        (if (eq? mode 'normal)
+          initial-state
+          (make-state mode saved model steps markdown)
+        ) ;if
       ) ;let*
     ) ;define
-    (define (restore-state entries tools flag)
+    (define* (restore-state entries tools flag (model #f))
       (let loop
         ((ls entries)
-         (s (if flag (toggle-plan initial-state tools) initial-state))
+         (s (if flag (toggle-plan initial-state tools model) initial-state))
          (boundary? #f)
         ) ;
         (if (null? ls)
@@ -199,6 +240,6 @@
           ) ;let*
         ) ;if
       ) ;let
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

@@ -56,7 +56,7 @@ Both `/plan` and `gf pi --plan` accept the task text as an argument. The text af
 
 While a plan is executing, `/plan` with no argument opens a read-only review of the full plan; the background task keeps running. Press Enter to choose between returning to the conversation and pausing to re-plan: both Return and Esc leave the task untouched. Choosing pause stops the current execution, returns to read-only plan mode, reviews the workspace changes and remaining steps, and asks via a questionnaire how to adjust the plan, then regenerates it from your answer.
 
-Planning and refinement prefer `all-in-one/best`. Execution and automatic follow-ups prefer `all-in-one/fast`. Each phase checks only whether its chain has any nodes after parsing, without probing them. If the chain is missing or empty, or when the plan ends, gfcode uses your current model selection. For example, if only `best` is configured, execution switches back to your selected model.
+Planning starts with `all-in-one/best` if it has nodes, or your current model otherwise. Use `/model` during planning to switch models. The footer updates immediately, and the next request and subsequent refinements use your selection. Execution and automatic follow-ups prefer `all-in-one/fast`; if it is missing or empty, they use the model selected **before** you entered plan mode. Exiting or completing the plan returns to your latest selection. Chain selection checks for configured nodes without probing them.
 
 In plan mode, gfcode uses the first readable, non-blank template in this order:
 

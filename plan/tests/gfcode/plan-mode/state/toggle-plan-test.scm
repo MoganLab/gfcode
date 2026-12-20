@@ -3,13 +3,14 @@
 ;;
 ;; 语法
 ;; ----
-;; (toggle-plan s tools)
+;; (toggle-plan s tools [model])
 ;;
 ;; 参数
 ;; ----
 ;; s : plan-state 当前状态。
 ;;
 ;; tools : list 进入规划态时需保存的工具列表。
+;; model : 可选的 (provider . model-id) 字符串对，默认为 #f。
 ;;
 ;; 返回值
 ;; ----

@@ -17,7 +17,7 @@
 ;; 返回值
 ;; ----
 ;; #t
-;; 空闲时向 jobs-chan 投递 (extension_command name args)、清空编辑器，
+;; 空闲时先发布界面上的普通模型选择，再向 jobs-chan 投递 (extension_command name args)、清空编辑器，
 ;; 并将队列转入 busy（后续消息排队、ESC 可中止）；
 ;; busy 时只提示，不投递命令。
 
@@ -29,6 +29,7 @@
   (liii pi code core extensions)
   (gfcode app interactive app)
   (gfcode app interactive app-submit)
+  (only (gfcode app interactive state) pi-app-request-selection-chan)
   (liii pi code core extension-result)
 ) ;import
 
@@ -49,6 +50,10 @@
     (check (and job (cadr job)) => "/probe")
     (check (and job (caddr job)) => "--staged")
   ) ;let
+  (let ((selection (chan-try-recv! (pi-app-request-selection-chan app) #f)))
+    (check (car selection) => (pi-app-provider app))
+    (check (cadr selection) => (pi-app-model app))
+  ) ;let
   (check submitted => #f)
   (check (editor-text (pi-app-editor app)) => "")
   ;; 直投 job 后队列必须已转入 busy（无需手动 set）：
@@ -57,6 +62,7 @@
   ;; busy：只提示，不再投递
   (pi-app-submit-extension-command! app command "")
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-request-selection-chan app) #f) => #f)
   ;; 结算（agent_settled → finish-task）后恢复 idle，可再次提交
   (pi-queue-finish-task! (pi-app-queue app))
   (check-true (pi-queue-idle? (pi-app-queue app)))

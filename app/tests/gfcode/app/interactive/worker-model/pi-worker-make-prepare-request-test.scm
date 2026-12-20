@@ -13,7 +13,8 @@
 ;;
 ;; 返回值
 ;; ----
-;; procedure?，prepare-request 过程（接收 cfg，返回本次有效 cfg）
+;; procedure?，prepare-request 过程（接收 cfg，返回本次有效 cfg）。
+;; 快照附带 model_select 时，在应用选择后向扩展派发一次同名事件，只传 provider 和 model-id。
 
 (import (scheme base)
   (scheme file)
@@ -120,6 +121,27 @@
     (chan-send! chan (list "google" "gemini-2.5-pro" #f #f) 1000)
     (check (pi-cfg-ref (prepare cfg) 'model-id) => "gemini-2.5-pro")
   ) ;let*
+) ;let*-values
+
+(let*-values (((cfg parsed) (make-base-cfg)))
+  (define events '())
+  (define chan (make-chan 4))
+  (define box (pi-make-effective-cfg-box cfg))
+  (define prepare (pi-worker-make-prepare-request box chan parsed))
+  (define (emit event payload)
+    (check (pi-cfg-ref (pi-effective-cfg-ref box) 'model-id) => "gemini-2.5-pro")
+    (set! events (cons (cons event payload) events))
+  ) ;define
+  (define run (pi-cfg-set cfg 'emit-extension-event emit))
+  (chan-send! chan '("google" "gemini-2.5-pro" "medium" #f model_select) 1000)
+  (prepare run)
+  (prepare run)
+  (chan-send! chan '("google" "gemini-2.5-pro" "high" #t) 1000)
+  (prepare run)
+  (check events
+    =>
+    '((model_select (provider . "google") (model-id . "gemini-2.5-pro")))
+  ) ;check
 ) ;let*-values
 
 (rmtree TMP-AGENT-DIR)
