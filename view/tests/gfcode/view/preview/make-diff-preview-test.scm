@@ -26,10 +26,12 @@
   (liii tui component)
   (liii tui terminal)
   (liii tui text-width)
+  (only (liii unicode) utf8-make-string)
   (liii path)
   (liii tempfile)
   (liii subprocess run)
   (gfcode view preview)
+  (gfcode view diff-list)
   (gfcode view git)
   (gfcode view theme)
 ) ;import
@@ -37,6 +39,14 @@
 
 (define (plain comp width)
   (map strip-ansi (component-render comp width))
+) ;define
+
+(define (plain-of str)
+  (if (string? str) (strip-ansi str) str)
+) ;define
+
+(define (border-line w)
+  (string-append %fg-border (utf8-make-string w #\─) %ansi-reset)
 ) ;define
 
 (define (tail-n lst n)
@@ -259,5 +269,89 @@
     ) ;let*
   ) ;lambda
 ) ;with-temp-dir
+
+;; 底部固定布局：渲染总行数等于终端高度，统计行总在最后一行，
+;; 文件列表紧贴统计行上方，正文不足时用空行补齐。
+(let* ((term (make-virtual-terminal 80 24))
+       (comp (make-diff-preview term
+               "D"
+               '("diff --git a/one.md b/one.md" "--- a/one.md" "+++ b/one.md"
+                 "@@ -1 +1 @@" "-a" "+b")
+               (lambda (v) #t)
+             ) ;make-diff-preview
+       ) ;comp
+       (p (plain comp 80))
+      ) ;
+  (check (length p) => 24)
+  (check (list-ref p 23) => (plain-of (summary-line (list (list 1 1 #f)) 80)))
+  (check-true (string-contains? (list-ref p 23) "1 file changed"))
+  (check (list-ref p 22) => (plain-of (file-row 1 "one.md" (list 1 1 #f) 80 #t)))
+  (check-true (string-contains? (list-ref p 22) "❯"))
+  (check (list-ref p 21) => (plain-of (border-line 80)))
+) ;let*
+
+;; 多文件：列表按实际文件数占行，不足 5 行不预留多余空行。
+(let* ((term (make-virtual-terminal 80 24))
+       (comp (make-diff-preview term "D" diff-lines (lambda (v) #t)))
+       (p (plain comp 80))
+      ) ;
+  (check (length p) => 24)
+  (check (list-ref p 23)
+    =>
+    (plain-of (summary-line (list (list 1 1 #f) (list 1 1 #f)) 80))
+  ) ;check
+  (check-true (string-contains? (list-ref p 23) "2 files changed"))
+  (check-true (string-contains? (list-ref p 21) "❯"))
+  (check-true (string-contains? (list-ref p 22) "2"))
+  (check (list-ref p 20) => (plain-of (border-line 80)))
+) ;let*
+
+;; 超过 5 个文件：列表窗口封顶 5 行，统计仍位于最后一行。
+(let* ((term (make-virtual-terminal 80 30))
+       (comp (make-diff-preview term "D" (make-n-file-diff 8) (lambda (v) #t)))
+       (p (plain comp 80))
+      ) ;
+  (check (length p) => 30)
+  (check (list-ref p 29)
+    =>
+    (plain-of (summary-line (make-list 8 (list 1 1 #f)) 80))
+  ) ;check
+  (check-true (string-contains? (list-ref p 29) "8 files changed"))
+  (check (length (tail-n p 6)) => 6)
+) ;let*
+
+;; 切换文件后底部布局保持稳定。
+(let* ((term (make-virtual-terminal 80 24))
+       (comp (make-diff-preview term "D" diff-lines (lambda (v) #t)))
+      ) ;
+  (let ((p0 (plain comp 80)))
+    (check (length p0) => 24)
+  ) ;let
+  (component-handle-input comp 'down)
+  (let ((p1 (plain comp 80)))
+    (check (length p1) => 24)
+    (check (list-ref p1 23)
+      =>
+      (plain-of (summary-line (list (list 1 1 #f) (list 1 1 #f)) 80))
+    ) ;check
+    (check-true (string-contains? (list-ref p1 22) "❯"))
+  ) ;let
+) ;let*
+
+;; 调整终端大小后重新渲染，统计行仍位于最后一行。
+(let* ((term (make-virtual-terminal 80 24))
+       (comp (make-diff-preview term "D" diff-lines (lambda (v) #t)))
+      ) ;
+  (component-render comp 80)
+  (virtual-terminal-resize! term 60 16)
+  (let ((p (plain comp 60)))
+    (check (length p) => 16)
+    (check (list-ref p 15)
+      =>
+      (plain-of (summary-line (list (list 1 1 #f) (list 1 1 #f)) 60))
+    ) ;check
+    (check-true (string-contains? (list-ref p 15) "2 files changed"))
+  ) ;let
+) ;let*
 
 (check-report)
