@@ -63,6 +63,6 @@
 
 重定向写目标经 `cd` 跟踪与变量/路径拼接的无副作用静态分析，尽量解析为绝对路径；无法静态确定时标为 `unknown-write-target`，交给 `(gfcode guard policy)` fail-closed（block 命中、allow 不命中）。不执行命令替换、不读会话变量表之外的状态（仅 `getenv` 读环境）。
 
-## 3\. 安全失败
+## 4\. 安全失败
 
 动态命令名、非法节点、非法动态词、损坏的循环/重定向结构以及未支持的 `env` 选项抛 `sh-guard-analysis-error`。调用方应把它转成 block，而不是猜测命令含义后放行。

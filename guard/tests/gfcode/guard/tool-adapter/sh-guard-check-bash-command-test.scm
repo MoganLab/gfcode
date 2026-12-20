@@ -1,0 +1,196 @@
+;; sh-guard-check-bash-command
+;; 默认策略下 sed / cp 命令自身写目标的工作区写保护与临时目录放行。
+;;
+;; 语法
+;; ----
+;; (sh-guard-check-bash command cwd policy)
+;;
+;; 参数
+;; ----
+;; command : string?
+;; bash 命令文本。
+;;
+;; cwd : string?
+;; 工作区目录，用于解析写目标与 pathPrefix。
+;;
+;; policy : sh-guard-policy?
+;; 当前策略快照。
+;;
+;; 返回值
+;; ----
+;; sh-guard-decision?
+;; 工作区内的命令写目标放行；工作区外的写拦截；系统临时目录内的写由
+;; allow.bash.tmpdir 放行；写目标无法静态确定时 fail-closed 拦截。
+
+(import (scheme base)
+  (liii check)
+  (liii os)
+  (liii path)
+  (liii shutil)
+  (liii json)
+  (liii gfsh parser)
+  (gfcode guard config)
+  (gfcode guard tool-adapter)
+  (gfcode guard workspace)
+  (gfcode guard types)
+) ;import
+(check-set-mode! 'report-failed)
+
+(define (effect decision)
+  (sh-guard-decision-effect decision)
+) ;define
+
+(define (ids decision)
+  (map sh-guard-violation-rule-id (sh-guard-decision-violations decision))
+) ;define
+
+(define (check-bash command cwd policy)
+  (sh-guard-check-bash command cwd policy)
+) ;define
+
+;; Windows 反斜杠在 bash 中是转义符，路径用正斜杠形式拼接。
+(define (bash-path p)
+  (if (os-windows?)
+    (let loop
+      ((cs (string->list p)) (acc ""))
+      (if (null? cs)
+        acc
+        (loop (cdr cs)
+          (string-append acc (if (char=? (car cs) #\\) "/" (string (car cs))))
+        ) ;loop
+      ) ;if
+    ) ;let
+    p
+  ) ;if
+) ;define
+
+;; 内置默认策略：edit/write/bash 工作区外写保护 + 临时目录放行。
+(define default-policy
+  (sh-guard-parse-policy
+    (string->json (path-read-text (path (sh-guard-default-policy-path))))
+  ) ;sh-guard-parse-policy
+) ;define
+
+(define ws (getcwd))
+
+;; ---- sed 就地修改 ----
+
+;; 工作区内就地修改：放行。
+(check (effect (check-bash "sed -i s/a/b/ a.txt" ws default-policy)) => 'allow)
+
+;; 工作区外就地修改：拦截。
+(check (effect (check-bash "sed -i s/a/b/ ../outside.txt" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (check-bash "sed -i s/a/b/ ../outside.txt" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+;; 就地修改多文件，其一越界：整体 block。
+(check (effect (check-bash "sed -i s/a/b/ a.txt ../outside.txt" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 带备份后缀越界：备份文件也越界，block。
+(check (effect (check-bash "sed -i.bak s/a/b/ ../outside.txt" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 普通读取不受约束。
+(check (effect (check-bash "sed -n 1p ../outside.txt" ws default-policy)) => 'allow)
+(check (effect (check-bash "sed s/a/b/ ../outside.txt" ws default-policy))
+  =>
+  'allow
+) ;check
+
+;; 动态输入文件：fail-closed。
+(check (effect (check-bash "sed -i s/a/b/ $FILE" ws default-policy)) => 'block)
+
+;; ---- cp 复制 ----
+
+;; 工作区内复制：放行。
+(check (effect (check-bash "cp a.txt b.txt" ws default-policy)) => 'allow)
+
+;; 从工作区外读取、写入工作区内：放行（源不限制）。
+(check (effect (check-bash "cp ../a.txt b.txt" ws default-policy)) => 'allow)
+
+;; 写入工作区外：拦截。
+(check (effect (check-bash "cp a.txt ../outside.txt" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (check-bash "cp a.txt ../outside.txt" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+;; -r 目录复制到工作区外：拦截。
+(check (effect (check-bash "cp -r src ../dest" ws default-policy)) => 'block)
+
+;; -t 指定工作区外目录：拦截。
+(check (effect (check-bash "cp -t ../dest a b" ws default-policy)) => 'block)
+
+;; --target-directory= 长形式越界：拦截。
+(check (effect (check-bash "cp --target-directory=../dest a" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 动态目的地：fail-closed。
+(check (effect (check-bash "cp a $DEST" ws default-policy)) => 'block)
+
+;; ---- 命令写目标与重定向写目标混合 ----
+
+;; 命令写目标工作区内、重定向目标工作区外：block。
+(check (effect (check-bash "sed -i s/a/b/ a.txt 2> ../err.txt" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 两者均在工作区内：放行。
+(check (effect (check-bash "sed -i s/a/b/ a.txt 2> err.txt" ws default-policy))
+  =>
+  'allow
+) ;check
+
+;; ---- 系统临时目录放行 ----
+
+(define saved-tmpdir (getenv "TMPDIR"))
+(define tmpdir-probe-root
+  (path->string (path-join (path (path-temp-dir)) "gf-guard-bash-command-probe"))
+) ;define
+(check-true (putenv "TMPDIR" tmpdir-probe-root))
+
+;; 临时目录内 sed 就地修改：放行。
+(let ((tmp-file (path->string (path-join (path tmpdir-probe-root) "out.txt"))))
+  (check
+    (effect (check-bash (string-append "sed -i s/a/b/ " (bash-path tmp-file))
+              ws
+              default-policy
+            ) ;check-bash
+    ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
+;; 临时目录内 cp 写入：放行。
+(let ((tmp-file (path->string (path-join (path tmpdir-probe-root) "dest.txt"))))
+  (check
+    (effect (check-bash (string-append "cp a " (bash-path tmp-file))
+              ws
+              default-policy
+            ) ;check-bash
+    ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
+(check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
+
+(check-report)

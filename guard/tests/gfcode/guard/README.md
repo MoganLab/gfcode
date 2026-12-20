@@ -29,6 +29,8 @@
 | `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
 | `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
 | `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
+| `(gfcode guard command-sed)`  | sed 参数解析与就地修改写权限                   | [command-sed/README.md](command-sed/README.md)   |
+| `(gfcode guard command-cp)`   | cp 参数解析与复制目的地写权限                  | [command-cp/README.md](command-cp/README.md)     |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -39,9 +41,18 @@
 开启临时叠加层时（如审查会话），叠加规则在三层合并结果之上生效，窗口结束后恢复。审查窗口内工作区写入被禁止，但 `@tmpdir` 下的临时副本仍由高优先级 allow 规则放行。
 
 - `block.edit.outside-workspace` / `block.write.outside-workspace`（priority 20）：拦截工作区（cwd）之外的 `edit` / `write`；
-- `block.bash.outside-workspace`（priority 20）：拦截通过 Bash 重定向（`>` / `>>` / `2>`）向工作区之外的文件写入；
+- `block.bash.outside-workspace`（priority 20）：拦截通过 Bash 重定向（`>` / `>>` / `2>`）以及已接入命令自身写目标（`sed -i` 就地修改、`cp` 复制目的地）向工作区之外的文件写入；
 - `allow.edit.tmpdir` / `allow.write.tmpdir`（priority 30）：放行系统临时目录内的 `edit` / `write`。`pathPrefix` 取特殊 token `@tmpdir`，展开顺序 `TMPDIR` \> `TEMP` \> `TMP` \> `/tmp`；token 只在规则侧展开，工具入参路径不变。
-- `allow.bash.tmpdir`（priority 30）：放行系统临时目录内的 Bash 重定向写入。
+- `allow.bash.tmpdir`（priority 30）：放行系统临时目录内的 Bash 重定向写入与已接入命令的写目标。
+
+## 命令自身写目标
+
+除 Shell 重定向外，walker 对已接入命令解析其自身的文件写入语义，提取写目标后与重定向写目标统一参与路径规则裁决：
+
+- `sed`：就地修改（`-i` / `--in-place`）的原文件与备份文件；普通读取无写目标。详见 [command-sed/README.md](command-sed/README.md)。
+- `cp`：复制目的地（末参数或 `-t` / `--target-directory`）；源文件读取不受限。详见 [command-cp/README.md](command-cp/README.md)。
+
+命令写目标与重定向写目标各成独立 invocation，任一越界即整体 block；无法静态确定的写目标标记为 `unknown-write-target`，fail-closed。未接入命令仍按原行为（仅重定向写目标）。
 
 其他未命中调用 allow。配置错误、bash 输入错误、shell 解析失败和 AST 分析失败也 block。`read` 工具不在 Guard 管辖范围内。
 

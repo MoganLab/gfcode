@@ -13,6 +13,8 @@
     (liii path)
     (srfi srfi-13)
     (gfcode guard walk-ctx)
+    (gfcode guard command-sed)
+    (gfcode guard command-cp)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -112,23 +114,83 @@
       ) ;set-write-target
     ) ;define
 
+    ;; 按命令名分派到对应命令的解析与权限方法，返回写权限请求列表。
+    ;; 仅 sed/cp 已接入，其余命令返回空（无命令自身写目标）。
+    ;; args 为已静态展开的参数（静态字符串、动态 #f），与 make-invocation 一致。
+    (define (command-basename name)
+      (let* ((text name)
+             (sep (max (last-index text #\\) (last-index text #\/)))
+             (base (if (>= sep 0) (substring text (+ sep 1)) text))
+             (lower (string-downcase base))
+             (dot (last-index lower #\.))
+            ) ;
+        (if
+          (and (> dot 0) (member (substring lower (+ dot 1)) '("exe" "cmd" "bat"
+                                                               "com")))
+          (substring lower 0 dot)
+          lower
+        ) ;if
+      ) ;let*
+    ) ;define
+
+    (define (last-index text char)
+      (let loop
+        ((index (- (string-length text) 1)))
+        (cond ((< index 0) -1)
+              ((char=? (string-ref text index) char) index)
+              (else (loop (- index 1)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (command-permissions command args)
+      (let ((cmd (command-basename command)))
+        (cond ((string=? cmd "sed") (sed-permissions (parse-sed args)))
+              ((string=? cmd "cp") (cp-permissions (parse-cp args)))
+              (else '())
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 把权限请求 (write PATH) 转为写目标列表：字符串路径按 cwd 解析为绝对，
+    ;; 'unknown-write-target 保留。无写权限请求时为空列表。
+    (define (permission-targets perms ctx)
+      (append-map
+        (lambda (perm)
+          (let ((kind (car perm)) (path (cadr perm)))
+            (if (eq? kind 'write)
+              (cond ((eq? path 'unknown-write-target) (list unknown-write-target))
+                    ((string? path) (list (resolve-path-string path ctx)))
+                    (else (list unknown-write-target))
+              ) ;cond
+              '()
+            ) ;if
+          ) ;let
+        ) ;lambda
+        perms
+      ) ;append-map
+    ) ;define
+
     (define (make-invocation head args ctx)
       (let ((command (or (static-word head ctx) (tilde-command-name head))))
         (unless (and command (not (string-prefix? "$" command)))
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
-        (let ((nested (append-map (lambda (w) (walk-word w ctx)) args)))
-          (cons
-            (list (cons 'tool "bash")
-              (cons 'command command)
-              (cons 'args (map (lambda (w) (static-word w ctx)) args))
-              (cons 'dynamic-command? #f)
-              (cons 'dynamic-args? (any dynamic-word? args))
-              (cons 'write-target '())
-            ) ;list
+        (let* ((static-args (map (lambda (w) (static-word w ctx)) args))
+               (nested (append-map (lambda (w) (walk-word w ctx)) args))
+               (perms (if (string? command) (command-permissions command static-args) '()))
+               (targets (permission-targets perms ctx))
+              ) ;
+          (cons (list (cons 'tool "bash")
+                  (cons 'command command)
+                  (cons 'args static-args)
+                  (cons 'dynamic-command? #f)
+                  (cons 'dynamic-args? (any dynamic-word? args))
+                  (cons 'write-target targets)
+                ) ;list
             nested
           ) ;cons
-        ) ;let
+        ) ;let*
       ) ;let
     ) ;define
 
