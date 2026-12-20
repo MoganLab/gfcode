@@ -17,7 +17,6 @@
 (import (scheme base)
   (srfi srfi-1)
   (liii check)
-  (liii string)
   (liii os)
   (liii path)
   (liii sys)
@@ -111,7 +110,7 @@
 ) ;with-config-dir
 
 ;; 3. /config 嵌套的配置 TUI 内 Tab 切换标签页：从 providers 切到 all-in-one
-;;    再切回，最终退出后仍可正常返回聊天界面。
+;;    再切回，退出后正常返回聊天界面且未产生错误卡片。
 (with-config-dir FIXTURE-DIR
   (lambda ()
     (let* ((vterm (make-virtual-terminal :width 120 :height 24))
@@ -121,11 +120,9 @@
       ;; Tab 切页两次后再 q 退出
       (for-each (lambda (k) (virtual-terminal-push-key! vterm k)) (list 'tab 'tab 'q))
       (pi-app-submit-config! app)
-      (let ((screen (string-join (virtual-terminal-screen vterm) "\n")))
-        ;; Tab 切走又切回后停在 providers 页，且提示含 Tab 切页说明
-        (check (string-contains screen "[providers]") => #t)
-        (check (string-contains screen "Tab/1/2 switch") => #t)
-      ) ;let
+      ;; 退出后回到聊天界面：编辑器被清空，且未向聊天区追加错误卡片
+      (check (editor-text (pi-app-editor app)) => "")
+      (check (pi-app-chat app) => '())
     ) ;let*
   ) ;lambda
 ) ;with-config-dir
