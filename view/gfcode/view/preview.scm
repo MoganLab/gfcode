@@ -29,6 +29,15 @@
       (lambda (width) (append-map (lambda (line) (wrap-text line width)) lines))
     ) ;define
 
+    (define (markdown-render-lines lines standalone?)
+      (let ((rows (parse-markdown lines)))
+        (if rows
+          (lambda (width) (%markdown-visual-lines rows width standalone?))
+          (wrapped-layout (map sanitize-display-text lines))
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (cached-layout render-lines)
       (let ((cached-width #f) (visual #f))
         (lambda (width)
@@ -184,28 +193,23 @@
                (height 'half)
                (standalone? #f)
              ) ;make-markdown-preview
-      (let* ((rows (parse-markdown lines))
-             (render-lines (if rows
-                             (lambda (width) (%markdown-visual-lines rows width standalone?))
-                             (wrapped-layout (map sanitize-display-text lines))
-                           ) ;if
-             ) ;render-lines
-            ) ;
-        (make-read-only-preview term title render-lines on-finish height standalone?)
-      ) ;let*
+      (make-read-only-preview term
+        title
+        (markdown-render-lines lines standalone?)
+        on-finish
+        height
+        standalone?
+      ) ;make-read-only-preview
     ) ;define*
 
     (define max-file-rows 5)
 
     (define (file-render-lines file-lines)
-      (let ((styled (catch #t
-                      (lambda () (%highlight-diff-lines file-lines))
-                      (lambda args (map sanitize-display-text file-lines))
-                    ) ;catch
-            ) ;styled
-           ) ;
-        (wrapped-layout styled)
-      ) ;let
+      (wrapped-layout (catch #t
+                        (lambda () (%highlight-diff-lines file-lines))
+                        (lambda args (map sanitize-display-text file-lines))
+                      ) ;catch
+      ) ;wrapped-layout
     ) ;define
 
     (define (read-worktree-file path)
@@ -263,7 +267,7 @@
              (label (sanitize-display-text title))
              (selected 0)
              (view-mode 'diff)
-             (full-vec #f)
+             (full-layout #f)
              (full-offset 0)
              (diff-offset 0)
              (last-width #f)
@@ -277,14 +281,11 @@
         (define (stats-of i)
           (caddr (info i))
         ) ;define
-        (define (term-rows)
-          (cadr (terminal-size term))
-        ) ;define
         (define (list-rows)
-          (min max-file-rows nfiles (max 0 (- (term-rows) 5)))
+          (min max-file-rows nfiles (max 0 (- (cadr (terminal-size term)) 5)))
         ) ;define
         (define (body-cap)
-          (max 1 (- (term-rows) 2 (list-rows) 2))
+          (max 1 (- (cadr (terminal-size term)) 2 (list-rows) 2))
         ) ;define
         (define (clamp-offset total cap off)
           (max 0 (min off (max 0 (- total cap))))
@@ -298,19 +299,16 @@
             ) ;and
           ) ;let
         ) ;define
-        (define (ensure-full! w)
-          (unless full-vec
-            (let* ((ls (or (read-full-lines) '()))
-                   (render (wrapped-layout (map sanitize-display-text ls)))
-                   (vec (list->vector (render w)))
-                  ) ;
-              (set! full-vec vec)
-              (set! full-offset 0)
-            ) ;let*
+        (define (ensure-full!)
+          (unless full-layout
+            (set! full-layout
+              (cached-layout (markdown-render-lines (or (read-full-lines) '()) standalone?))
+            ) ;set!
+            (set! full-offset 0)
           ) ;unless
         ) ;define
         (define (clear-full!)
-          (set! full-vec #f)
+          (set! full-layout #f)
         ) ;define
         (define (render-diff w cap)
           (let* ((layout (vector-ref file-layouts selected))
@@ -325,11 +323,12 @@
           ) ;let*
         ) ;define
         (define (render-file w cap)
-          (ensure-full! w)
-          (let* ((total (vector-length full-vec))
+          (ensure-full!)
+          (let* ((visual (full-layout w))
+                 (total (vector-length visual))
                  (off (clamp-offset total cap full-offset))
                  (end (min total (+ off cap)))
-                 (body (vector->list full-vec off end))
+                 (body (vector->list visual off end))
                 ) ;
             (set! full-offset off)
             (values (diff-title-line label (path-of selected) selected nfiles 'file w) body)
@@ -389,8 +388,9 @@
           ) ;let*
         ) ;define
         (define (scroll-file! delta)
-          (ensure-full! (or last-width 80))
-          (let* ((total (vector-length full-vec))
+          (ensure-full!)
+          (let* ((visual (full-layout (or last-width 80)))
+                 (total (vector-length visual))
                  (cap (body-cap))
                  (off (clamp-offset total cap (+ full-offset delta)))
                 ) ;
