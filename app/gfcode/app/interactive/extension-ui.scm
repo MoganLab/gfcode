@@ -125,6 +125,26 @@
     (define (preview-target rows mode)
       (max 6 (if (eq? mode 'half) (quotient rows 2) (- rows 3)))
     ) ;define
+    (define (preview-half-body rows)
+      (max 1 (- (preview-target rows 'half) 9))
+    ) ;define
+    (define (preview-visual-line-count display-lines md? width)
+      (if md?
+        (length (%markdown-visual-lines display-lines width))
+        (length
+          (apply append (map (lambda (line) (wrap-text line width)) display-lines))
+        ) ;length
+      ) ;if
+    ) ;define
+    (define (preview-auto-resolve display-lines md? half-body width)
+      (if (> (length display-lines) half-body)
+        'full
+        (if (<= (preview-visual-line-count display-lines md? width) half-body)
+          'half
+          'full
+        ) ;if
+      ) ;if
+    ) ;define
     (define (preview-offset key index size step)
       (let ((k (cond ((char? key) (string key)) (else key))))
         (cond ((or (eq? k 'up) (equal? k "k")) (max 0 (- index 1)))
@@ -196,13 +216,108 @@
       ) ;let*
     ) ;define
 
-    (define (handle-extension-ui! app key title value)
-      (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
+    (define (install-selector! app key title value answers)
+      (let* ((select? (eq? key 'select))
+             (preview? (eq? key 'preview))
+             (md-rows (and preview? (parse-preview-markdown value)))
+             (display-lines (or md-rows value))
+             (md? (and md-rows #t))
+             (index 0)
+             (height-mode (if (and preview? (equal? title "plan.md")) 'auto 'half))
+             (last-mode 'half)
+             (auto-width #f)
+             (auto-rows #f)
+             (auto-resolved 'half)
+             (last-body 10)
+             (ed (and (not select?)
+                   (not preview?)
+                   (make-text-input value :multiline #t :focused #t)
+                 ) ;and
+             ) ;ed
+            ) ;
         (define (finish result)
           (%pi-app-active-selector-set! app #f)
           (chan-send! answers result 1000)
           #t
         ) ;define
+        (define (preview-current-mode width term-rows)
+          (or (and auto-width
+                auto-rows
+                (= auto-width width)
+                (= auto-rows term-rows)
+                auto-resolved
+              ) ;and
+            (let ((resolved (preview-auto-resolve display-lines md? (preview-half-body term-rows) width)
+                  ) ;resolved
+                 ) ;
+              (set! auto-width width)
+              (set! auto-rows term-rows)
+              (set! auto-resolved resolved)
+              resolved
+            ) ;let
+          ) ;or
+        ) ;define
+        (define (preview-body-count width)
+          (let* ((term-rows (cadr (terminal-size (pi-app-term app))))
+                 (mode (if (eq? height-mode 'auto) (preview-current-mode width term-rows) height-mode)
+                 ) ;mode
+                ) ;
+            (set! last-mode mode)
+            (set! last-body (max 1 (- (preview-target term-rows mode) 9)))
+            last-body
+          ) ;let*
+        ) ;define
+        (define (render comp width)
+          (cond (select? (choice-lines title value index width))
+                (preview? (preview-lines title display-lines index width (preview-body-count width) md?)
+                ) ;preview?
+                (else (cons title (component-render ed width)))
+          ) ;cond
+        ) ;define
+        (define (input comp k)
+          (case k
+           ((escape ctrl-c) (finish #f))
+           ((enter)
+            (finish
+              (cond (select? (and (pair? value) (list-ref value index)))
+                    (preview? #t)
+                    (else (editor-text ed))
+              ) ;cond
+            ) ;finish
+           ) ;
+           ((tab)
+            (when preview?
+              (let* ((size (terminal-size (pi-app-term app)))
+                     (current (if (eq? height-mode 'auto)
+                                (preview-current-mode (car size) (cadr size))
+                                height-mode
+                              ) ;if
+                     ) ;current
+                    ) ;
+                (set! height-mode (if (eq? current 'half) 'full 'half))
+              ) ;let*
+            ) ;when
+            #t
+           ) ;
+           (else
+             (cond
+               (select? (set! index (move-index k index (length value))))
+               (preview? (set! index (preview-offset k index (length display-lines) last-body))
+               ) ;preview?
+               (else (component-handle-input ed k))
+             ) ;cond
+             #t
+           ) ;else
+          ) ;case
+        ) ;define
+        (%pi-app-active-selector-set! app
+          (make-component :render render :handle-input input)
+        ) ;%pi-app-active-selector-set!
+      ) ;let*
+    ) ;define
+
+    (define (handle-extension-ui! app key title value)
+      (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
         (cond
          ((memq key '(status widget))
           (let* ((id (cons key title))
@@ -214,72 +329,7 @@
           ) ;let*
          ) ;
          ((pi-app-active-selector app) (chan-send! answers #f 1000))
-         (else
-           (let* ((select? (eq? key 'select))
-                  (preview? (eq? key 'preview))
-                  (md-rows (and preview? (parse-preview-markdown value)))
-                  (display-lines (or md-rows value))
-                  (md? (and md-rows #t))
-                  (index 0)
-                  (height-mode 'half)
-                  (last-body 10)
-                  (ed (and (not select?)
-                        (not preview?)
-                        (make-text-input value :multiline #t :focused #t)
-                      ) ;and
-                  ) ;ed
-                 ) ;
-             (define (preview-body-count width)
-               (set! last-body
-                 (max 1
-                   (-
-                     (preview-target (cadr (terminal-size (pi-app-term app))) height-mode)
-                     9
-                   ) ;-
-                 ) ;max
-               ) ;set!
-               last-body
-             ) ;define
-             (define (render comp width)
-               (cond (select? (choice-lines title value index width))
-                     (preview? (preview-lines title display-lines index width (preview-body-count width) md?)
-                     ) ;preview?
-                     (else (cons title (component-render ed width)))
-               ) ;cond
-             ) ;define
-             (define (input comp k)
-               (case k
-                ((escape ctrl-c) (finish #f))
-                ((enter)
-                 (finish
-                   (cond (select? (and (pair? value) (list-ref value index)))
-                         (preview? #t)
-                         (else (editor-text ed))
-                   ) ;cond
-                 ) ;finish
-                ) ;
-                ((tab)
-                 (when preview?
-                   (set! height-mode (if (eq? height-mode 'half) 'full 'half))
-                 ) ;when
-                 #t
-                ) ;
-                (else
-                  (cond
-                    (select? (set! index (move-index k index (length value))))
-                    (preview? (set! index (preview-offset k index (length display-lines) last-body))
-                    ) ;preview?
-                    (else (component-handle-input ed k))
-                  ) ;cond
-                  #t
-                ) ;else
-               ) ;case
-             ) ;define
-             (%pi-app-active-selector-set! app
-               (make-component :render render :handle-input input)
-             ) ;%pi-app-active-selector-set!
-           ) ;let*
-         ) ;else
+         (else (install-selector! app key title value answers))
         ) ;cond
       ) ;let*
     ) ;define

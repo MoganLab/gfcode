@@ -19,7 +19,8 @@
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
 ;; 生成有效计划或手动 /plan 时先预览 plan.md，再进入决策菜单：
 ;; Execute 执行、Exit 仅退出、Stay 留在规划态、Refine 细化。
-;; 预览高度自适应终端行数，Tab 切换半屏/全屏两档。
+;; 预览高度自适应终端行数：plan.md 默认自动选择半屏或全屏（半屏放不下正文时
+;; 直接用全屏），按 Tab 后转为手动在半屏/全屏两档间切换。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
