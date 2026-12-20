@@ -46,6 +46,8 @@
 ;; 不进入真实请求桩，也不放宽 resolve-pi-config 的白名单语义。未启用链首/中间/
 ;; 粘性节点与全链未启用的场景回归见同目录
 ;; pi-all-in-one-disabled-model-failover-test.scm。
+;;
+;; 空链提前返回的回归见同目录 pi-all-in-one-empty-chain-test.scm。
 
 (import (scheme base)
   (scheme file)
@@ -435,6 +437,7 @@
     ) ;let
   ) ;let
 ) ;let
+
 (when (file-exists? TMP-DIR)
   (rmtree TMP-DIR #t)
 ) ;when

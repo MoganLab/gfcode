@@ -351,34 +351,46 @@
              (raw-model-id (%cfg-ref config 'model-id #f))
              (chain (%resolve-chain aio-cfg raw-model-id))
             ) ;
-        (if (not chain)
-          (%exhausted-message)
-          (let* ((canonical-id (chain-def-id chain))
-                 (last-exec-box (vector #f))
-                 (execute (%execute-node config system-prompt tools on-event
-                            timeout request-fn canonical-id last-exec-box
-                          ) ;%execute-node
-                 ) ;execute
-                 (probe-adapter (or probe-fn (%probe-node config)))
-                 (run-turn (lambda (msgs skip)
-                             (%run-chain-turn chain canonical-id msgs skip
-                               execute aio-cfg dir probe-adapter config
-                               last-exec-box
-                             ) ;%run-chain-turn
-                           ) ;lambda
-                 ) ;run-turn
-                 (initial (run-turn messages #f))
-                ) ;
-            (if (not (eq? initial 'all-nodes-exhausted))
-              initial
-              ;; 全链枯竭：接入 recovery 守护与到期重试（原上下文续跑）
-              (pi-recovery-run (lambda () (run-turn messages #f))
-                aio-cfg
-                (%recovery-options config canonical-id dir)
-              ) ;pi-recovery-run
-            ) ;if
-          ) ;let*
-        ) ;if
+        (cond ((not chain) (%exhausted-message))
+              ((null? (chain-def-nodes chain))
+               (pi-assistant-message '()
+                 :stop-reason "error"
+                 :error-message
+                 (string-append "all-in-one/"
+                   (chain-def-id chain)
+                   " 未配置任何节点，请使用 /config 添加节点后重试。"
+                 ) ;string-append
+               ) ;pi-assistant-message
+              ) ;
+              (else
+                (let* ((canonical-id (chain-def-id chain))
+                       (last-exec-box (vector #f))
+                       (execute (%execute-node config system-prompt tools
+                                  on-event timeout request-fn canonical-id
+                                  last-exec-box
+                                ) ;%execute-node
+                       ) ;execute
+                       (probe-adapter (or probe-fn (%probe-node config)))
+                       (run-turn (lambda (msgs skip)
+                                   (%run-chain-turn chain canonical-id msgs skip
+                                     execute aio-cfg dir probe-adapter config
+                                     last-exec-box
+                                   ) ;%run-chain-turn
+                                 ) ;lambda
+                       ) ;run-turn
+                       (initial (run-turn messages #f))
+                      ) ;
+                  (if (not (eq? initial 'all-nodes-exhausted))
+                    initial
+                    ;; 全链枯竭：接入 recovery 守护与到期重试（原上下文续跑）
+                    (pi-recovery-run (lambda () (run-turn messages #f))
+                      aio-cfg
+                      (%recovery-options config canonical-id dir)
+                    ) ;pi-recovery-run
+                  ) ;if
+                ) ;let*
+              ) ;else
+        ) ;cond
       ) ;let*
     ) ;define*
   ) ;begin
