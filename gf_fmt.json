@@ -10,6 +10,7 @@
       "review/",
       "guard/",
       "app/",
+      "view/",
       "web-search/",
       "highlight/",
       "tests/",

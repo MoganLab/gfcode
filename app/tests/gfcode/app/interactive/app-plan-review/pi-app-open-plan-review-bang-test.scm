@@ -2,7 +2,7 @@
 ;; 安装只读计划预览组件：阅读计划全文时后台任务继续运行，Enter 进入
 ;; 两选项菜单（返回对话 / 暂停执行）。返回对话与 Esc 不中止后台任务，
 ;; 仅“暂停”才中止。组件数据标记为 'plan-review，通过 on-choice 回调
-;; 交付选择结果（返回对话为 #f，暂停为对应选项 alist）。
+;; 交付选择结果（取消为 #f，确认选择为对应选项 alist）。
 ;;
 ;; 语法
 ;; ----
@@ -17,7 +17,7 @@
 ;; 计划快照行列表，作为只读预览正文。
 ;;
 ;; on-choice : procedure?
-;; 选择回调，收到 #f 表示返回对话，收到选项 alist 表示暂停。
+;; 选择回调，取消时收到 #f，确认时收到 back 或 pause 选项。
 ;;
 ;; 返回值
 ;; ----
@@ -25,17 +25,17 @@
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
-            "../highlight" "../plan")
+            "../highlight" "../view" "../plan")
     *load-path*
   ) ;append
 ) ;set!
 (import (scheme base)
   (liii check)
-  (liii go)
+  (liii list)
   (liii string)
   (liii tui)
   (liii pi agent queue)
-  (liii pi code core extensions)
+  (gfcode view theme)
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive app-plan-review)
@@ -70,6 +70,29 @@
   (pi-app-handle-input! app 'escape)
   (check-false (pi-app-plan-review-active? app))
   (check-true (pi-queue-busy? q))
+) ;let*
+
+;; 只读回看复用 Markdown 高亮与翻页；滚动后进入菜单仍从首选项开始，Esc 取消。
+(let* ((app (make-app))
+       (lines (cons "# 计划" (map number->string (iota 39 2))))
+       (result 'pending)
+      ) ;
+  (define (render)
+    (component-render (pi-app-active-selector app) 90)
+  ) ;define
+  (pi-queue-set-busy! (pi-app-queue app))
+  (pi-app-open-plan-review! app lines (lambda (choice) (set! result choice)))
+  (check-true (string-contains? (list-ref (render) 4) %fg-warning))
+  (pi-app-handle-input! app 'page-down)
+  (check (list-ref (render) 4) => "21")
+  (pi-app-handle-input! app 'enter)
+  (check-true (pi-app-plan-review-active? app))
+  (check-true (string-contains? (list-ref (render) 4) %fg-accent))
+  (check result => 'pending)
+  (pi-app-handle-input! app 'escape)
+  (check result => #f)
+  (check-false (pi-app-plan-review-active? app))
+  (check-true (pi-queue-busy? (pi-app-queue app)))
 ) ;let*
 
 ;; Enter 进入选项菜单，再 Enter 选择“返回对话”：回调收到首选项，关闭组件

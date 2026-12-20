@@ -38,6 +38,10 @@ Verify:
 gf help | grep pi
 ```
 
+## Read Markdown in the terminal
+
+Run `gf view README.md` to read a single `.md` file without starting the agent. Scroll with `j` / `k` or the arrow keys, page down with Space or `PgDn`, and page up with `PgUp`. Press `Tab` to switch between half and full height, or `q`, `Esc`, or `Enter` to quit. If either stdin or stdout is not a terminal, the command prints the Markdown source with terminal control sequences removed.
+
 ## Paths in the interactive editor
 
 In `gf pi`, type `@name` to search from the launch directory. Enter accepts a file into the editor; press Enter again to send the text. This is a path reference, not a CLI attachment: it does not read the file. Install `fd` (`fdfind` on some distributions) for recursive search. Tab completes local paths without `fd`, including in `!` and `!!` commands. Escape dismisses a pending search or menu without aborting the agent.

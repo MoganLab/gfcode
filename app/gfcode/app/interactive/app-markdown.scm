@@ -10,7 +10,6 @@
     (liii pi code utils shell)
     (gfcode app interactive state)
     (gfcode app interactive views assistant)
-    (gfcode app interactive views markdown)
   ) ;import
   (begin
     ;; One in-flight snapshot per app. The private reply slot cannot be lost

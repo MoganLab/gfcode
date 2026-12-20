@@ -16,8 +16,8 @@
   (liii string)
   (liii tui text-width)
   (liii highlight definition)
-  (gfcode app interactive views markdown)
-  (gfcode app interactive views ansi-lines)
+  (gfcode view markdown)
+  (gfcode view ansi-lines)
   (liii pi code utils shell)
 ) ;import
 (check-set-mode! 'report-failed)

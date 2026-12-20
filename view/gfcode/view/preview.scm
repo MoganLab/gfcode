@@ -1,0 +1,190 @@
+(define-library (gfcode view preview)
+  (export make-markdown-preview)
+  (import (scheme base)
+    (liii list)
+    (liii string)
+    (liii tui component)
+    (only (liii tui terminal) terminal-size)
+    (only (liii tui text-width) wrap-text truncate-to-width)
+    (only (liii unicode) utf8-make-string)
+    (only (liii pi code utils shell) sanitize-display-text)
+    (gfcode view markdown)
+    (gfcode view ansi-lines)
+    (gfcode view theme)
+  ) ;import
+  (begin
+    (define (parse-markdown lines)
+      (and (pair? lines)
+        (not (any (lambda (line) (string-contains? line "\n")) lines))
+        (let ((rows (catch #t (lambda () (%markdown-document-rows lines)) (lambda args #f))))
+          (and (%markdown-rows? rows) (= (length lines) (length rows)) rows)
+        ) ;let
+      ) ;and
+    ) ;define
+
+    (define (make-layout lines standalone?)
+      (let* ((rows (parse-markdown lines))
+             (plain (and (not rows) (map sanitize-display-text lines)))
+             (cached-width #f)
+             (visual #f)
+            ) ;
+        (lambda (width)
+          (unless (equal? cached-width width)
+            (set! visual
+              (list->vector
+                (if rows
+                  (%markdown-visual-lines rows width standalone?)
+                  (append-map (lambda (line) (wrap-text line width)) plain)
+                ) ;if
+              ) ;list->vector
+            ) ;set!
+            (set! cached-width width)
+          ) ;unless
+          visual
+        ) ;lambda
+      ) ;let*
+    ) ;define
+
+    (define (scroll-delta key step)
+      (let ((k (if (char? key) (string key) key)))
+        (cond
+         ((or (memq k '(up k)) (equal? k "k")) -1)
+         ((or (memq k '(down j)) (equal? k "j")) 1)
+         ((eq? k 'page-up) (- step))
+         ((or (memq k '(page-down space)) (equal? k " ")) step)
+         (else 0)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (indicator start end total)
+      (if (< end total)
+        (format #f "  (~D-~D/~D lines)" (+ start 1) end total)
+        (format #f "  (~D/~D lines)" total total)
+      ) ;if
+    ) ;define
+
+    (define (frame title body position width standalone? rows)
+      (define (styled color text)
+        (string-append color (truncate-to-width text width) %ansi-reset)
+      ) ;define
+      (define (wrapped color text)
+        (map (lambda (part) (string-append color part %ansi-reset))
+          (wrap-text text width)
+        ) ;map
+      ) ;define
+      (define heading-color (string-append %fg-accent "\x1b;[1m"))
+      (define heading (string-append " " title))
+      (cond ((and standalone? (< rows 3)) body)
+            (standalone?
+              (append (list (styled heading-color heading))
+                body
+                (list (styled %fg-output
+                        (string-append position
+                          "  q/Esc quit  j/k ↑↓ scroll  Space/PgDn page  Tab size"
+                        ) ;string-append
+                      ) ;styled
+                ) ;list
+              ) ;append
+            ) ;standalone?
+            (else
+              (let ((border (string-append %fg-border (utf8-make-string width #\─) %ansi-reset)))
+                (append (list border "")
+                  (wrapped heading-color heading)
+                  '("")
+                  body
+                  (list (car (wrapped %fg-dim position)) "")
+                  (wrapped %fg-output
+                    " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
+                  ) ;wrapped
+                  (list "" border)
+                ) ;append
+              ) ;let
+            ) ;else
+      ) ;cond
+    ) ;define
+
+    (define* (make-markdown-preview term
+               title
+               lines
+               on-finish
+               (height 'half)
+               (standalone? #f)
+             ) ;make-markdown-preview
+      (let ((layout (make-layout lines standalone?))
+            (label (sanitize-display-text title))
+            (last-width #f)
+            (offset 0)
+           ) ;
+        (define (capacity rows mode)
+          (let ((target (if (eq? mode 'half) (quotient rows 2) rows)))
+            (cond ((and standalone? (< rows 3)) (max 1 target))
+                  (standalone? (max 1 (- target 2)))
+                  ((eq? mode 'half) (max 1 (- target 9)))
+                  (else (max 1 (- target 12)))
+            ) ;cond
+          ) ;let
+        ) ;define
+        (define (current-mode rows total)
+          (cond ((not (eq? height 'auto)) height)
+                ((<= total (capacity rows 'half)) 'half)
+                (else 'full)
+          ) ;cond
+        ) ;define
+        (define (move! total step delta)
+          (set! offset (max 0 (min (+ offset delta) (- total step))))
+        ) ;define
+        (define (render comp width)
+          (let* ((w (max 1 width))
+                 (rows (cadr (terminal-size term)))
+                 (visual (layout w))
+                 (total (vector-length visual))
+                 (step (capacity rows (current-mode rows total)))
+                ) ;
+            (set! last-width w)
+            (move! total step 0)
+            (let ((end (min total (+ offset step))))
+              (frame label
+                (vector->list visual offset end)
+                (indicator offset end total)
+                w
+                standalone?
+                rows
+              ) ;frame
+            ) ;let
+          ) ;let*
+        ) ;define
+        (define (navigate! key)
+          (let* ((size (terminal-size term))
+                 (rows (cadr size))
+                 (total
+                   (vector-length
+                     (layout (or last-width (max 1 (car size))))
+                   ) ;vector-length
+                 ) ;total
+                 (mode (current-mode rows total))
+                ) ;
+            (if (eq? key 'tab)
+              (begin
+                (set! height (if (eq? mode 'half) 'full 'half))
+                (move! total (capacity rows height) 0)
+              ) ;begin
+              (let ((step (capacity rows mode)))
+                (move! total step (scroll-delta key step))
+              ) ;let
+            ) ;if
+          ) ;let*
+        ) ;define
+        (define (input comp key)
+          (cond ((eq? key 'enter) (on-finish #t))
+                ((memq key '(escape ctrl-c)) (on-finish #f))
+                ((and standalone? (member key '("q" #\q q))) (on-finish #f))
+                (else (navigate! key))
+          ) ;cond
+          #t
+        ) ;define
+        (make-component :render render :handle-input input)
+      ) ;let
+    ) ;define*
+  ) ;begin
+) ;define-library

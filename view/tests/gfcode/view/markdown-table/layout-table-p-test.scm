@@ -10,10 +10,7 @@
 ;; 返回值
 ;; ----
 ;; 表格行返回 #t，普通正文和代码围栏行返回 #f。
-(import (scheme base)
-  (liii check)
-  (gfcode app interactive views markdown-table)
-) ;import
+(import (scheme base) (liii check) (gfcode view markdown-table))
 (check-set-mode! 'report-failed)
 (check (map layout-table?
          (markdown-layout-lines '("```md" "|a|" "|---|" "```" "" "|b|" "|---|"

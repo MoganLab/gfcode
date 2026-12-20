@@ -1,5 +1,5 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors. MIT License.
-(define-library (gfcode app interactive views markdown-table)
+(define-library (gfcode view markdown-table)
   (export markdown-layout-lines layout-text layout-table?)
   (import (scheme base)
     (liii string)
