@@ -19,7 +19,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive views assistant)
-  (gfcode app interactive views markdown)
+  (gfcode view markdown)
 ) ;import
 (check-set-mode! 'report-failed)
 

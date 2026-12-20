@@ -6,7 +6,8 @@
     "highlight": {"root": "../../../../highlight/", "mode": "r7rs"},
     "agent": {"root": "../../../../agent/", "depends-on": ["ai"], "mode": "r7rs"},
     "code": {"root": "../../../../code/", "depends-on": ["agent", "ai", "bash", "gfsh"], "mode": "r7rs"},
-    "app": {"root": "../../../../app/", "depends-on": ["code", "agent", "ai", "highlight"], "mode": "r7rs"}
+    "view": {"root": "../../../../view/", "depends-on": ["code", "highlight"], "mode": "r7rs"},
+    "app": {"root": "../../../../app/", "depends-on": ["code", "agent", "ai", "highlight", "view"], "mode": "r7rs"}
   },
   "tools": {
     "pi": {

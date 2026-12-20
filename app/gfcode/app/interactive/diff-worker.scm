@@ -12,7 +12,7 @@
   ) ;export
   (import (scheme base)
     (liii go)
-    (gfcode app interactive views markdown)
+    (gfcode view markdown)
     (gfcode app interactive views syntax)
     (gfcode app interactive tool-diff)
     (only (liii unicode) utf8-replace-invalid)

@@ -38,6 +38,10 @@ HTTPS_PROXY=http://127.0.0.1:7890 HTTP_PROXY=http://127.0.0.1:7890 gf get -g htt
 gf help | grep pi
 ```
 
+## 在终端阅读 Markdown
+
+运行 `gf view README.md` 只读查看一个 `.md` 文件，无需启动 Agent。用 `j` / `k` 或方向键上下滚动，空格或 `PgDn` 向下翻页，`PgUp` 向上翻页，`Tab` 切换半屏和全屏。按 `q`、`Esc` 或 `Enter` 退出。标准输入或输出不是终端时，直接输出去除终端控制序列的 Markdown 原文。
+
 ## 在交互编辑器中引用路径
 
 在 `gf pi` 中输入 `@名称`，可从启动目录搜索文件。第一次 Enter 把所选路径填入编辑器，再按 Enter 才发送文字。这里插入的是路径引用，不像 CLI 附件那样读取文件内容。递归搜索需要本机安装 `fd`（部分发行版名为 `fdfind`）；普通 Tab 补全当前层路径不依赖 `fd`，也可用于 `!` 和 `!!` 命令。搜索或菜单打开时，Esc 只取消补全，不中断 agent。

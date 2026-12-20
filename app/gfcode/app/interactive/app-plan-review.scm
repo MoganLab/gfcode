@@ -21,6 +21,7 @@
     (only (liii tui text-width) wrap-text)
     (liii pi agent queue)
     (liii pi code core extensions)
+    (gfcode view preview)
     (gfcode app interactive views theme)
     (gfcode app interactive state)
     (gfcode app interactive render)
@@ -46,35 +47,18 @@
       ) ;let
     ) ;define
 
-    (define (%choice-row box option i w)
+    (define (%choice-row index option i w)
       (let ((label (string-append "  " (cdr (assoc "label" option)))))
         (map
           (lambda (part)
-            (string-append (if (= i (vector-ref box 1)) %fg-accent %fg-user)
-              part
-              %ansi-reset
-            ) ;string-append
+            (string-append (if (= i index) %fg-accent %fg-user) part %ansi-reset)
           ) ;lambda
           (wrap-text label w)
         ) ;map
       ) ;let
     ) ;define
 
-    (define (%preview-viewport box)
-      (let* ((display-lines (vector-ref box 0))
-             (body (vector-ref box 3))
-             (total (length display-lines))
-            ) ;
-        (let* ((max-start (max 0 (- total (max 1 body))))
-               (start (max 0 (min (vector-ref box 1) max-start)))
-               (shown (min (max 1 body) (max 0 (- total start))))
-              ) ;
-          (list display-lines start shown total)
-        ) ;let*
-      ) ;let*
-    ) ;define
-
-    (define (%choice-lines box width)
+    (define (%choice-lines index width)
       (let* ((w (max 1 width))
              (opts (vector->list %plan-review-options))
              (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
@@ -83,7 +67,7 @@
           (list (string-append %fg-accent "\x1b;[1m Plan execution - what next?\x1b;[0m"))
           '("")
           (apply append
-            (map (lambda (opt i) (%choice-row box opt i w)) opts (iota (length opts)))
+            (map (lambda (opt i) (%choice-row index opt i w)) opts (iota (length opts)))
           ) ;apply
           '("")
           (list (string-append %fg-output
@@ -96,100 +80,45 @@
       ) ;let*
     ) ;define
 
-    (define (%preview-lines box width)
-      (let* ((w (max 1 width))
-             (vp (%preview-viewport box))
-             (display-lines (car vp))
-             (start (cadr vp))
-             (shown (caddr vp))
-             (total (cadddr vp))
-             (body-lines (take (drop display-lines start) shown))
-            ) ;
-        (append (list (string-append %fg-border (utf8-make-string w #\─) %ansi-reset) "")
-          (list (string-append %fg-accent "\x1b;[1m plan.md\x1b;[0m"))
-          '("")
-          body-lines
-          (list (string-append %fg-dim (format #f "  (~D/~D lines)" total total) %ansi-reset)
-          ) ;list
-          '("")
-          (list (string-append %fg-output
-                  " j/k ↑↓ scroll  Enter continue  Esc back"
-                  %ansi-reset
-                ) ;string-append
-          ) ;list
-          (list "" (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
-        ) ;append
-      ) ;let*
-    ) ;define
-
-    (define (%review-render app box comp width)
-      (vector-set! box 3 (max 6 (- (cadr (terminal-size (pi-app-term app))) 12)))
-      (if (vector-ref box 2) (%choice-lines box width) (%preview-lines box width))
-    ) ;define
-
-    (define (%review-finish app on-choice result)
-      (%pi-app-active-selector-set! app #f)
-      (on-choice result)
-      #t
-    ) ;define
-
-    (define (%review-handle-nav box k)
-      (if (vector-ref box 2)
-        (case k
-         ((up) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
-         ((down)
-          (vector-set! box
-            1
-            (min (- (vector-length %plan-review-options) 1) (+ (vector-ref box 1) 1))
-          ) ;vector-set!
-         ) ;
-         (else #f)
-        ) ;case
-        (case k
-         ((up k) (vector-set! box 1 (max 0 (- (vector-ref box 1) 1))))
-         ((down j)
-          (let ((max-start (max 0 (- (length (vector-ref box 0)) (vector-ref box 3)))))
-            (vector-set! box 1 (min max-start (+ (vector-ref box 1) 1)))
-          ) ;let
-         ) ;
-         (else #f)
-        ) ;case
-      ) ;if
-    ) ;define
-
-    (define (%review-input app box on-choice comp k)
-      (case k
-       ((escape ctrl-c) (%review-finish app on-choice #f))
-       ((enter)
-        (if (vector-ref box 2)
-          (%review-finish app
-            on-choice
-            (list-ref (vector->list %plan-review-options) (vector-ref box 1))
-          ) ;%review-finish
-          (begin
-            (vector-set! box 2 #t)
-            (vector-set! box 1 0)
-            #t
-          ) ;begin
-        ) ;if
-       ) ;
-       (else (%review-handle-nav box k) #t)
-      ) ;case
+    (define (%make-choice-menu finish)
+      (let ((index 0))
+        (define (input comp key)
+          (case key
+           ((escape ctrl-c) (finish #f))
+           ((enter) (finish (vector-ref %plan-review-options index)))
+           ((up) (set! index (max 0 (- index 1))))
+           ((down)
+            (set! index (min (- (vector-length %plan-review-options) 1) (+ index 1)))
+           ) ;
+          ) ;case
+          #t
+        ) ;define
+        (make-component
+          :render       (lambda (comp width) (%choice-lines index width))
+          :handle-input input
+        ) ;make-component
+      ) ;let
     ) ;define
 
     (define (pi-app-open-plan-review! app lines on-choice)
-      (let ((box (vector lines 0 #f 10)))
-        (let ((comp (make-component
-                      :render (lambda (c w) (%review-render app box c w))
-                      :handle-input
-                      (lambda (c k) (%review-input app box on-choice c k))
-                    ) ;make-component
-              ) ;comp
-             ) ;
-          (component-data-set! comp (list 'plan-review on-choice))
-          (%pi-app-active-selector-set! app comp)
-        ) ;let
-      ) ;let
+      (define (install! comp)
+        (component-data-set! comp (list 'plan-review on-choice))
+        (%pi-app-active-selector-set! app comp)
+      ) ;define
+      (define (finish result)
+        (%pi-app-active-selector-set! app #f)
+        (on-choice result)
+      ) ;define
+      (define (after-preview continue?)
+        (if continue? (install! (%make-choice-menu finish)) (finish #f))
+      ) ;define
+      (install! (make-markdown-preview (pi-app-term app)
+                  "plan.md"
+                  lines
+                  after-preview
+                  :height 'full
+                ) ;make-markdown-preview
+      ) ;install!
     ) ;define
 
     (define (pi-app-plan-review-pause! app)

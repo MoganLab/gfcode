@@ -25,8 +25,13 @@
     "app": {
       "root": "app/",
       "depends-on": [
-        "code", "agent", "ai", "highlight"
+        "code", "agent", "ai", "highlight", "view"
       ],
+      "mode": "r7rs"
+    },
+    "view": {
+      "root": "view/",
+      "depends-on": ["code", "highlight"],
       "mode": "r7rs"
     },
     "web-search": {
@@ -101,6 +106,16 @@
       "description": {
         "en_US": "gf pi subcommand",
         "zh_CN": "gf pi 子命令"
+      }
+    },
+    "view": {
+      "tools_dir": ".",
+      "tool": "view",
+      "organization": "gfcode",
+      "module": "view/cli",
+      "description": {
+        "en_US": "Read a Markdown file in the terminal",
+        "zh_CN": "在终端中只读查看 Markdown 文件"
       }
     },
     "sh": {

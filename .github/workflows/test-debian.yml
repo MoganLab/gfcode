@@ -10,6 +10,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'view/**'
       - 'ai/**'
       - 'agent/**'
       - 'code/**'
@@ -22,6 +23,7 @@ on:
       - '.github/workflows/test-debian.yml'
   pull_request:
     paths:
+      - 'view/**'
       - 'ai/**'
       - 'agent/**'
       - 'code/**'
@@ -55,11 +57,11 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
-          # 默认测试的 domain（根路径）：app/agent/code 互有依赖，tests 为顶层测试。
-          base='agent code app tests'
+          # 默认测试应用及其依赖和顶层测试。
+          base='agent code app view tests'
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            base='ai bash gfsh tools/sh agent code app tests'
+            base='ai bash gfsh tools/sh agent code app view tests'
           else
             if [ "$EVENT_NAME" = "pull_request" ]; then
               base_sha="$BASE_SHA"
@@ -124,8 +126,8 @@ jobs:
         run: |
           if [ "${{ matrix.domain }}" = "tests" ]; then
             gf test tests/liii
-          elif [ "${{ matrix.domain }}" = "app" ]; then
-            gf test app/tests/gfcode/app
+          elif [ "${{ matrix.domain }}" = "app" ] || [ "${{ matrix.domain }}" = "view" ]; then
+            gf test ${{ matrix.domain }}/tests/gfcode/${{ matrix.domain }}
           else
             gf test ${{ matrix.domain }}/tests/liii
           fi

@@ -13,7 +13,9 @@
 ;; ----
 ;; 第二次请求含原 toolCallId 和用户选择；主编辑器焦点恢复。
 (set! *load-path*
-  (append '("../app" "../highlight" "app" "highlight") *load-path*)
+  (append '("../app" "../highlight" "../view" "app" "highlight" "view")
+    *load-path*
+  ) ;append
 ) ;set!
 (import (scheme base)
   (liii go)

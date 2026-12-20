@@ -10,10 +10,7 @@
 ;; 返回值
 ;; ----
 ;; 按可见宽度对齐表格后的布局行列表。空文档返回空列表。
-(import (scheme base)
-  (liii check)
-  (gfcode app interactive views markdown-table)
-) ;import
+(import (scheme base) (liii check) (gfcode view markdown-table))
 (check-set-mode! 'report-failed)
 (check (markdown-layout-lines '()) => '())
 (check (map layout-text (markdown-layout-lines '("名称|n" "---|---:" "a|12")))

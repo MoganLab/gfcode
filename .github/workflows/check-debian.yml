@@ -10,6 +10,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'view/**'
       - '.gf/gfcode/**'
       - '.gf/tests/**'
       - 'ai/**'
@@ -30,6 +31,7 @@ on:
       - '.github/workflows/check-debian.yml'
   pull_request:
     paths:
+      - 'view/**'
       - '.gf/gfcode/**'
       - '.gf/tests/**'
       - 'ai/**'
@@ -92,6 +94,7 @@ jobs:
           gf fmt --check .gf/tests
           gf fmt --check review
           gf fmt --check app
+          gf fmt --check view
           gf fmt --check web-search
           gf fmt --check plan
           gf fmt --check tests

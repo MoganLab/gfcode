@@ -13,7 +13,7 @@
 ;; ----
 ;; #t；Enter 返回 #t，Esc/ctrl-c 返回 #f，并关闭选择器。
 ;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
-;; 补丁按保留行数覆盖临时占位行，滚动保留原文空行；解析失败时以纯文本显示。
+;; 直接从行流收集正文，保留原文空行；解析失败时以纯文本显示。
 ;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
 ;; j/k 与 ↑↓ 等价（j 下移、k 上移）；空格与 PgDn 等价向下翻一屏。
 ;; 可视高度按终端行数自适应。
@@ -66,7 +66,7 @@
     (check-true (any (lambda (l) (string-contains? l "Line 3 of the plan")) rendered)
     ) ;check-true
   ) ;let
-  ;; page-down 一次跳 10 行；page-up 回退不越界
+  ;; page-down 跳一整页；page-up 回退不越界
   (component-handle-input (pi-app-active-selector app) 'page-down)
   (component-handle-input (pi-app-active-selector app) 'page-up)
   ;; Enter 继续，返回 #t 并关闭选择器
@@ -123,7 +123,7 @@
   (component-handle-input comp 'page-down)
   (component-handle-input comp 'down)
   (component-handle-input comp 'down)
-  ;; 接近底部：正文内容不足 18 行，但 body 区域用空行填满，总行数恒定
+  ;; 末页停在最后 18 行正文，不补空行，总行数恒定。
   (check (total-lines comp 60) => base-total)
   (let ((rendered (component-render comp 60)))
     (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
@@ -438,7 +438,7 @@
     (component-handle-input comp 'enter)
   ) ;let
   (check (chan-try-recv! answers 'missing) => #t)
-  ;; 调用方未按行拆分时，补丁无法映射回输入行，回退纯文本仍可读、可退出。
+  ;; 调用方未按行拆分时，回退纯文本仍可读、可退出。
   (let ((comp (open-preview '("# Fallback\n- still readable"))))
     ;; 1 行回退纯文本，auto 半屏
     (check (take (preview-body comp) 2) => '("# Fallback" "- still readable"))

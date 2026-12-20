@@ -14,11 +14,7 @@
 ;; string?
 ;; ANSI 转义序列字符串。
 
-(import (scheme base)
-  (liii check)
-  (liii string)
-  (gfcode app interactive views theme)
-) ;import
+(import (scheme base) (liii check) (liii string) (gfcode view theme))
 
 (check-set-mode! 'report-failed)
 

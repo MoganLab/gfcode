@@ -1,6 +1,8 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors. MIT License.
-(define-library (gfcode app interactive views markdown)
-  (export %make-markdown-parser %worker-markdown-parser %markdown-max-bytes)
+(define-library (gfcode view markdown)
+  (export %make-markdown-parser %worker-markdown-parser %markdown-max-bytes
+    %markdown-document-rows
+  ) ;export
   (import (scheme base)
     (scheme time)
     (scheme lazy)
@@ -10,7 +12,7 @@
     (liii highlight block-render)
     (liii highlight stream)
     (liii highlight highlighter)
-    (gfcode app interactive views markdown-table)
+    (gfcode view markdown-table)
     (liii pi code utils shell)
   ) ;import
   (begin
@@ -175,19 +177,8 @@
       ) ;let-values
     ) ;define
 
-    ;; One cursor per unfinished card. A patch keeps stable rows by index;
-    ;; only the active table may need earlier columns widened. The empty row
-    ;; following a newline is a display placeholder, never a stable row.
-    (define (make-cursor definition)
-      (let ((stable 0)
-            (fresh '())
-            (table '())
-            (fenced? #f)
-            (fed "")
-            (fragment "")
-            (delivered 0)
-            (patches '())
-           ) ;
+    (define (make-row-stream definition)
+      (let ((fresh '()) (table '()) (fenced? #f))
         (define (table-rows)
           (let* ((original (reverse table)) (layout (markdown-layout-lines (map car original))))
             (map
@@ -227,7 +218,34 @@
             ) ;for-each
           ) ;let
         ) ;define
-        (define stream (make-structure-stream definition #f :line-sink line!))
+        (define (take-rows!)
+          (flush-table!)
+          (let ((rows (reverse fresh)))
+            (set! fresh '())
+            rows
+          ) ;let
+        ) ;define
+        (values (make-structure-stream definition #f :line-sink line!) take-rows!)
+      ) ;let
+    ) ;define
+
+    (define document-definition (delay (load-syntax-definition "markdown")))
+
+    (define (%markdown-document-rows lines)
+      (let-values (((stream take-rows!) (make-row-stream (force document-definition))))
+        (structure-stream-feed! stream
+          (sanitize-display-text (string-join lines "\n" 'suffix))
+        ) ;structure-stream-feed!
+        (structure-stream-finish! stream)
+        (take-rows!)
+      ) ;let-values
+    ) ;define
+
+    (define (make-cursor definition)
+      (let ((stable 0) (fed "") (fragment "") (delivered 0) (patches '()))
+        (define-values (stream take-rows!)
+          (make-row-stream definition)
+        ) ;define-values
         (define (emit! leaf)
           (structure-stream-feed! stream leaf)
           (set! delivered (+ delivered (string-length leaf)))
@@ -236,28 +254,25 @@
               (if break (substring leaf (+ break 1)) (string-append fragment leaf))
             ) ;set!
           ) ;let
-          (flush-table!)
           (let* ((tail
                    (if (string-null? fragment)
                      '("")
                      (list fragment (list 0 (string-length fragment) "Plain"))
                    ) ;if
                  ) ;tail
-                 (added (reverse fresh))
+                 (added (take-rows!))
                 ) ;
             (set! patches (cons (list delivered (append added (list tail)) stable) patches))
             (set! stable (+ stable (length added)))
-            (set! fresh '())
           ) ;let*
         ) ;define
         (define (finish-tail!)
           (structure-stream-finish! stream)
-          (flush-table!)
           (if (pair? patches)
             (let* ((p (car patches)) (prefix (reverse (cdr (reverse (cadr p))))))
-              (set-car! patches (list delivered (append prefix (reverse fresh)) (caddr p)))
+              (set-car! patches (list delivered (append prefix (take-rows!)) (caddr p)))
             ) ;let*
-            (set! patches (list (list delivered (reverse fresh) stable)))
+            (set! patches (list (list delivered (take-rows!) stable)))
           ) ;if
         ) ;define
         (let ((feed

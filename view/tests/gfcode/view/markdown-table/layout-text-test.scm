@@ -10,10 +10,7 @@
 ;; 返回值
 ;; ----
 ;; 纯文本字符串，不含 ANSI 颜色和换行。
-(import (scheme base)
-  (liii check)
-  (gfcode app interactive views markdown-table)
-) ;import
+(import (scheme base) (liii check) (gfcode view markdown-table))
 (check-set-mode! 'report-failed)
 (check (map layout-text (markdown-layout-lines '("  中文 **正文**" "")))
   =>
