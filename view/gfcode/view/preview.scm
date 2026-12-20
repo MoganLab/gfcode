@@ -7,8 +7,10 @@
     (only (liii tui terminal) terminal-size)
     (only (liii tui text-width) wrap-text truncate-to-width)
     (only (liii unicode) utf8-make-string)
+    (only (liii path) path-join path->string path-read-text)
     (only (liii pi code utils shell) sanitize-display-text)
     (gfcode view diff)
+    (gfcode view diff-list)
     (gfcode view markdown)
     (gfcode view ansi-lines)
     (gfcode view theme)
@@ -193,21 +195,251 @@
       ) ;let*
     ) ;define*
 
-    (define* (make-diff-preview term title lines on-finish (height 'half) (standalone? #f))
+
+    (define max-file-rows 5)
+
+    (define (file-render-lines file-lines)
       (let ((styled (catch #t
-                      (lambda () (%highlight-diff-lines lines))
-                      (lambda args (map sanitize-display-text lines))
+                      (lambda () (%highlight-diff-lines file-lines))
+                      (lambda args (map sanitize-display-text file-lines))
                     ) ;catch
             ) ;styled
            ) ;
-        (make-read-only-preview term
-          title
-          (wrapped-layout styled)
-          on-finish
-          height
-          standalone?
-        ) ;make-read-only-preview
+        (wrapped-layout styled)
       ) ;let
+    ) ;define
+
+    (define (read-worktree-file path)
+      (catch #t
+        (lambda ()
+          (let ((text (path-read-text path)))
+            (string-split (string-remove-suffix text "\n") "\n")
+          ) ;let
+        ) ;lambda
+        (lambda args #f)
+      ) ;catch
+    ) ;define
+
+    (define (build-file-infos groups)
+      (map
+        (lambda (g)
+          (let-values (((a r b) (%diff-file-stats g)))
+            (list g (%diff-file-path g) (list a r b))
+          ) ;let-values
+        ) ;lambda
+        groups
+      ) ;map
+    ) ;define
+
+    (define (border-line w)
+      (string-append %fg-border (utf8-make-string w #\─) %ansi-reset)
+    ) ;define
+
+    (define* (make-diff-preview term
+               title
+               lines
+               on-finish
+               (height 'full)
+               (standalone? #t)
+               (toplevel #f)
+             ) ;make-diff-preview
+      (let* ((groups (%split-diff-by-file lines))
+             (base-infos
+               (if (null? groups)
+                 (list (list lines #f (list 0 0 #f)))
+                 (build-file-infos groups)
+               ) ;if
+             ) ;base-infos
+             (file-infos (list->vector base-infos))
+             (file-stats (map caddr base-infos))
+             (file-layouts
+               (list->vector
+                 (map
+                   (lambda (info) (cached-layout (file-render-lines (car info))))
+                   base-infos
+                 ) ;map
+               ) ;list->vector
+             ) ;file-layouts
+             (nfiles (vector-length file-infos))
+             (label (sanitize-display-text title))
+             (selected 0)
+             (view-mode 'diff)
+             (full-vec #f)
+             (full-offset 0)
+             (diff-offset 0)
+             (last-width #f)
+            ) ;
+        (define (info i)
+          (vector-ref file-infos i)
+        ) ;define
+        (define (path-of i)
+          (cadr (info i))
+        ) ;define
+        (define (stats-of i)
+          (caddr (info i))
+        ) ;define
+        (define (term-rows)
+          (cadr (terminal-size term))
+        ) ;define
+        (define (list-rows)
+          (min max-file-rows (max 0 (- (term-rows) 5)))
+        ) ;define
+        (define (body-cap)
+          (max 1 (- (term-rows) 2 (list-rows) 2))
+        ) ;define
+        (define (clamp-offset total cap off)
+          (max 0 (min off (max 0 (- total cap))))
+        ) ;define
+        (define (read-full-lines)
+          (let ((path (path-of selected)))
+            (and path
+              toplevel
+              (markdown-suffix? path)
+              (read-worktree-file (path->string (path-join toplevel path)))
+            ) ;and
+          ) ;let
+        ) ;define
+        (define (ensure-full! w)
+          (unless full-vec
+            (let* ((ls (or (read-full-lines) '()))
+                   (render (wrapped-layout (map sanitize-display-text ls)))
+                   (vec (list->vector (render w)))
+                  ) ;
+              (set! full-vec vec)
+              (set! full-offset 0)
+            ) ;let*
+          ) ;unless
+        ) ;define
+        (define (clear-full!)
+          (set! full-vec #f)
+        ) ;define
+        (define (render-diff w cap)
+          (let* ((layout (vector-ref file-layouts selected))
+                 (visual (layout w))
+                 (total (vector-length visual))
+                 (off (clamp-offset total cap diff-offset))
+                 (end (min total (+ off cap)))
+                 (body (vector->list visual off end))
+                ) ;
+            (set! diff-offset off)
+            (values (diff-title-line label (path-of selected) selected nfiles 'diff w) body)
+          ) ;let*
+        ) ;define
+        (define (render-file w cap)
+          (ensure-full! w)
+          (let* ((total (vector-length full-vec))
+                 (off (clamp-offset total cap full-offset))
+                 (end (min total (+ off cap)))
+                 (body (vector->list full-vec off end))
+                ) ;
+            (set! full-offset off)
+            (values (diff-title-line label (path-of selected) selected nfiles 'file w) body)
+          ) ;let*
+        ) ;define
+        (define (file-rows w)
+          (let-values (((start end) (file-window selected nfiles (list-rows))))
+            (let loop
+              ((i start) (acc '()))
+              (if (= i end)
+                (reverse acc)
+                (loop (+ i 1)
+                  (cons (file-row (+ i 1) (path-of i) (stats-of i) w (= i selected)) acc)
+                ) ;loop
+              ) ;if
+            ) ;let
+          ) ;let-values
+        ) ;define
+        (define (render comp width)
+          (let* ((w (max 1 width)) (cap (body-cap)))
+            (set! last-width w)
+            (let-values (((title body)
+                          (if (eq? view-mode 'file) (render-file w cap) (render-diff w cap))
+                         ) ;
+                        ) ;
+              (append (list title (border-line w))
+                body
+                (list (border-line w))
+                (file-rows w)
+                (list (summary-line file-stats w))
+              ) ;append
+            ) ;let-values
+          ) ;let*
+        ) ;define
+        (define (switch-file! delta)
+          (let ((next (max 0 (min (- nfiles 1) (+ selected delta)))))
+            (unless (= next selected)
+              (set! selected next)
+              (set! diff-offset 0)
+              (clear-full!)
+            ) ;unless
+          ) ;let
+        ) ;define
+        (define (scroll-diff! delta)
+          (let* ((layout (vector-ref file-layouts selected))
+                 (visual (layout (or last-width 80)))
+                 (total (vector-length visual))
+                 (cap (body-cap))
+                 (off (clamp-offset total cap (+ diff-offset delta)))
+                ) ;
+            (set! diff-offset off)
+          ) ;let*
+        ) ;define
+        (define (scroll-file! delta)
+          (ensure-full! (or last-width 80))
+          (let* ((total (vector-length full-vec))
+                 (cap (body-cap))
+                 (off (clamp-offset total cap (+ full-offset delta)))
+                ) ;
+            (set! full-offset off)
+          ) ;let*
+        ) ;define
+        (define (scroll-body! delta)
+          (if (eq? view-mode 'diff) (scroll-diff! delta) (scroll-file! delta))
+        ) ;define
+        (define (page! delta)
+          (scroll-body! (* delta (body-cap)))
+        ) ;define
+        (define (toggle-view!)
+          (if (eq? view-mode 'diff)
+            (let ((ls (read-full-lines)))
+              (when ls
+                (set! view-mode 'file)
+                (clear-full!)
+                (set! full-offset 0)
+              ) ;when
+            ) ;let
+            (begin
+              (set! view-mode 'diff)
+              (clear-full!)
+            ) ;begin
+          ) ;if
+        ) ;define
+        (define (is-key? key ch)
+          (or (equal? key ch)
+            (and (char? key)
+              (string? ch)
+              (= (string-length ch) 1)
+              (char=? key (string-ref ch 0))
+            ) ;and
+          ) ;or
+        ) ;define
+        (define (input comp key)
+          (cond ((memq key '(escape ctrl-c)) (on-finish #f))
+                ((and standalone? (is-key? key "q")) (on-finish #f))
+                ((eq? key 'enter) (on-finish #t))
+                ((eq? key 'up) (switch-file! -1))
+                ((eq? key 'down) (switch-file! 1))
+                ((is-key? key "j") (scroll-body! 1))
+                ((is-key? key "k") (scroll-body! -1))
+                ((is-key? key "v") (toggle-view!))
+                ((eq? key 'page-up) (page! -1))
+                ((or (eq? key 'page-down) (eq? key 'space)) (page! 1))
+                (else #f)
+          ) ;cond
+          #t
+        ) ;define
+        (make-component :render render :handle-input input)
+      ) ;let*
     ) ;define*
   ) ;begin
 ) ;define-library

@@ -116,7 +116,7 @@
 
 (define (check-view-ref)
   (define args '("--ref" "main"))
-  (define term (make-virtual-terminal 80 6))
+  (define term (make-virtual-terminal 80 24))
   (define (git . args)
     (check (run (cons "git" args) :stdin 'null :stdout 'discard) => 0)
   ) ;define
