@@ -48,6 +48,8 @@ The editor requires Goldfish with `editor-replace-range!` (minimum verified revi
 
 Enter read-only plan mode with `/plan` or `gf pi --plan`. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
 
+Both `/plan` and `gf pi --plan` accept the task text as an argument. The text after `/plan` (or the positional arguments after `--plan`) becomes the first user message, sent after plan mode is active: `/plan design a login system` or `gf pi --plan "design a login system"`.
+
 In plan mode, gfcode uses the first readable, non-blank template in this order:
 
 1. `.gf/agent/plan.md` in the session’s working directory.
