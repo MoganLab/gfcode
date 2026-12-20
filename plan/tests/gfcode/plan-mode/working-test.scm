@@ -107,7 +107,7 @@
             (cons 'request-fn request)
             (cons 'extension-ui
               (cons (cons 'preview (lambda args #t))
-                (cons (cons 'select (lambda (title options) (list-ref options choice)))
+                (cons (cons 'questionnaire (lambda (qs) (vector choice)))
                   (make-extension-ui events #f)
                 ) ;cons
               ) ;cons

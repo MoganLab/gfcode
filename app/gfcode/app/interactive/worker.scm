@@ -598,16 +598,20 @@
              ) ;pi-tui-agent-worker
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
+             (questionnaire-port (make-questionnaire-port event-chan))
              (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
                     parsed
                   ) ;augment-pi-config
              ) ;cfg
              (cfg (if ui-answers
-                    (pi-cfg-set cfg 'extension-ui (make-extension-ui event-chan ui-answers))
+                    (pi-cfg-set cfg
+                      'extension-ui
+                      (make-extension-ui event-chan ui-answers questionnaire-port)
+                    ) ;pi-cfg-set
                     cfg
                   ) ;if
              ) ;cfg
-             (cfg (pi-cfg-set cfg 'questionnaire-port (make-questionnaire-port event-chan)))
+             (cfg (pi-cfg-set cfg 'questionnaire-port questionnaire-port))
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))
             ) ;

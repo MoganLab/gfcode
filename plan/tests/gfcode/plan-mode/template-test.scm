@@ -44,7 +44,7 @@
   (define (ui key . args)
     (case key
      ((preview) (set! preview (cadr args)) #t)
-     ((select) (caadr args))
+     ((questionnaire) #(0))
      (else #f)
     ) ;case
   ) ;define
