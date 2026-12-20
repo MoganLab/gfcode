@@ -23,7 +23,7 @@
     review-session-request-notice review-session-request-records
     review-session-request-paths review-result? review-result-status
   ) ;export
-  (import (scheme base))
+  (import (scheme base) (liii error))
   (begin
 
     ;; 会话结算错误：模型请求失败、截断或占位返回值
@@ -43,16 +43,23 @@
 
     ;; 审查成功报告
     (define-record-type <review-ok>
-      (%make-review-ok findings present)
+      (%make-review-ok report findings present)
       review-ok?
+      (report review-ok-report)
       (findings review-ok-findings)
       (present review-ok-present)
     ) ;define-record-type
 
-    (define review-ok-report review-ok-findings)
-
     (define* (make-review-ok findings (present #f))
-      (%make-review-ok findings present)
+      (cond
+       ((and present (not (procedure? present)))
+        (type-error "make-review-ok: present must be a procedure or #f")
+       ) ;
+       ((string? findings) (%make-review-ok findings #f present))
+       ((list? findings) (%make-review-ok "" findings present))
+       (else (type-error "make-review-ok: expected a text report or a list of findings")
+       ) ;else
+      ) ;cond
     ) ;define*
 
     ;; 降级重试请求：结构化失败后用新 prompt/on-finish 再跑一次只读 session

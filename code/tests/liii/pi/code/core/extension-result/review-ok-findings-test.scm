@@ -11,9 +11,11 @@
 ;;
 ;; 返回值
 ;; ----
-;; 构造时传入的问题列表。
+;; 构造时传入的问题列表（可以为空）；文本报告返回 #f。
 (import (liii check) (liii pi code core extension-result))
 (check-set-mode! 'report-failed)
 (check (review-ok-findings (make-review-ok '(1 2))) => '(1 2))
+(check (review-ok-findings (make-review-ok :findings '())) => '())
+(check (review-ok-findings (make-review-ok "rep")) => #f)
 
 (check-report)

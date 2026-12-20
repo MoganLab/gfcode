@@ -134,22 +134,36 @@
                    (list 'extension_command_error (review-error-message final))
                  ) ;pi-tui-send-event!
                 ) ;
-                ((and (review-ok? final) (review-ok-present final))
-                 ((review-ok-present final) (review-ok-findings final))
-                ) ;
-                ((review-ok? final)
-                 (let ((report (review-ok-report final)))
-                   ;; 主会话只保留最终报告；审查提示词和工具调用不进入后续修复的上下文。
-                   (persist-new-messages! sfile
-                     '()
-                     (list (pi-assistant-message (list (pi-text-block report))))
-                   ) ;persist-new-messages!
-                   (pi-tui-send-event! event-chan (list 'extension_command_report report))
-                 ) ;let
-                ) ;
+                ((review-ok? final) (%deliver-review! final sfile event-chan))
                 ;; 结算返回非预期类型（如 retry 再重试）：不报告，仅结算
           ) ;cond
         ) ;let
+      ) ;let
+    ) ;define
+
+    (define (%deliver-review! result sfile event-chan)
+      (let ((present (review-ok-present result))
+            (findings (review-ok-findings result))
+            (report (review-ok-report result))
+           ) ;
+        (cond (present (present (or findings report)))
+              (findings
+                (pi-tui-send-event! event-chan
+                  (list 'extension_command_notice
+                    (string-append "Review preview unavailable. Findings: "
+                      (number->string (length findings))
+                    ) ;string-append
+                  ) ;list
+                ) ;pi-tui-send-event!
+              ) ;findings
+              ((string? report)
+               (persist-new-messages! sfile
+                 '()
+                 (list (pi-assistant-message (list (pi-text-block report))))
+               ) ;persist-new-messages!
+               (pi-tui-send-event! event-chan (list 'extension_command_report report))
+              ) ;
+        ) ;cond
       ) ;let
     ) ;define
 
