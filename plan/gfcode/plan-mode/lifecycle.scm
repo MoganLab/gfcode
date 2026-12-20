@@ -131,18 +131,20 @@
           (set! plan-dir #f)
         ) ;when
       ) ;define
-      (define (sync-model!)
-        (let* ((set-chain (assq 'set-request-chain! extra))
-               (set-model (assq 'set-request-model! extra))
-               (dir (assq 'config-dir extra))
-               (chain (plan-model-chain state (and dir (cdr dir))))
-              ) ;
+      (define config (assq 'config-dir extra))
+      (define dir (and config (cdr config)))
+      (define set-chain (assq 'set-request-chain! extra))
+      (define set-model (assq 'set-request-model! extra))
+      (define manual-model? #f)
+      (define* (sync-model! (selected? #f))
+        (set! manual-model? (and (planning? state) (or selected? manual-model?)))
+        (let ((chain (and (not manual-model?) (plan-model-chain state dir))))
           (cond ((and chain set-chain) ((cdr set-chain) chain))
                 (set-model ((cdr set-model) (and (executing? state) (saved-model state))))
                 (set-chain ((cdr set-chain) #f))
           ) ;cond
-        ) ;let*
-      ) ;define
+        ) ;let
+      ) ;define*
       (define (render!)
         (ui 'status
           "plan-mode"
@@ -411,6 +413,7 @@
           ) ;ui
           #t
          ) ;
+         ((model_select) (sync-model! #t))
          ((before_agent_start)
           (sync-model!)
           (list

@@ -11,7 +11,8 @@
 ;;
 ;; 返回值
 ;; ----
-;; 进入规划时普通模型为 A，随后改选 B；无 fast 时执行首轮与续轮必须用 A，完成后用 B。
+;; 配置 best 时，/model 确认后页脚、下一次请求及细化均使用所选模型。
+;; 无 fast 时执行首轮与续轮必须用进入规划前的 A，完成后用 B。
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
             "../highlight")
@@ -200,12 +201,22 @@
       :provider "stub"
       :model    "A"
       :models
-      '(((provider . "stub") (id . "A")) ((provider . "other") (id . "B")))
+      '(((provider . "stub") (id . "A") (name . "A"))
+        ((provider . "other") (id . "B") (name . "B"))
+        ((provider . "all-in-one") (id . "fast") (name . "Fast")))
     ) ;make-pi-app
   ) ;define
   (define events (pi-app-event-chan app))
+  (define steering (make-chan 4))
+  (define decisions '(#("refine") #(0)))
+  (define (choose qs)
+    (let ((choice (car decisions)))
+      (set! decisions (cdr decisions))
+      choice
+    ) ;let
+  ) ;define
   (define ui
-    (append (list (cons 'preview (lambda args #t)) (cons 'questionnaire (lambda args #(0))))
+    (append (list (cons 'preview (lambda args #t)) (cons 'questionnaire choose))
       (make-extension-ui events #f)
     ) ;append
   ) ;define
@@ -218,22 +229,33 @@
       (cond ((equal? id "planner")
              (check (string-contains? footer "all-in-one/best") => #t)
             ) ;
+            ((equal? id "executor")
+             (check (string-contains? footer "all-in-one/fast") => #t)
+            ) ;
             ((equal? id "A")
              (check (string-contains? footer "(stub) A") => #t)
              (check (string-contains? footer "planner") => #f)
              (check (pi-cfg-ref cfg 'api-key) => "test")
              (check (pi-cfg-ref cfg 'provider-api) => "openai-completions")
             ) ;
-            (else (check (string-contains? footer "(other) B") => #t))
+            (else (check (string-contains? footer "(other) B") => #t)
+              (check (pi-cfg-ref cfg 'api-key) => "other-test")
+              (check (pi-cfg-ref cfg 'provider-api) => "anthropic-messages")
+            ) ;else
       ) ;cond
     ) ;let
+    (when (= (length seen) 9)
+      (pi-app-submit! app "/model all-in-one/fast")
+      (check (footer-contains? "all-in-one/fast") => #t)
+      (chan-send! steering "adjust plan" 1000)
+    ) ;when
     (pi-assistant-message
       (list
         (pi-text-block (case (length seen)
                              ((1) "Need more context")
-                             ((2) "Plan:\n1. Inspect files\n2. Run tests")
-                             ((3) "[DONE:1]\n[WAIT] Please confirm")
-                             ((4) "[DONE:2]")
+                             ((2 3) "Plan:\n1. Inspect files\n2. Run tests")
+                             ((4) "[DONE:1]\n[WAIT] Please confirm")
+                             ((5) "[DONE:2]")
                              (else "ordinary")
                        ) ;case
         ) ;pi-text-block
@@ -274,7 +296,7 @@
         (vector file)
         events
         (pi-app-abort-chan app)
-        #f
+        steering
         #f
         box
         (pi-app-request-selection-chan app)
@@ -286,6 +308,9 @@
     (pi-app-submit! app command)
     (job! (chan-try-recv! (pi-app-jobs-chan app) #f))
   ) ;define
+  (define (footer-contains? text)
+    (string-contains? (cadr (component-render (pi-app-footer app) 120)) text)
+  ) ;define
   (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
   (write! "all-in-one.json"
     (string-append "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":["
@@ -295,18 +320,20 @@
   ) ;write!
   (restart!)
   (submit! "/plan task")
+  (check (footer-contains? "all-in-one/best") => #t)
   (submit! "/model other/B")
+  (check (footer-contains? "(other) B") => #t)
+  (check (footer-contains? "all-in-one/best") => #f)
   (job! (%pi-app-job-payload app "more context"))
-  (check seen => '(("stub" . "planner") ("stub" . "planner") ("stub" . "A")))
+  (check seen
+    =>
+    '(("stub" . "planner") ("other" . "B") ("other" . "B") ("stub" . "A"))
+  ) ;check
   (check (pi-app-model app) => "B")
   (check (pi-cfg-ref (pi-effective-cfg-ref box) 'model-id) => "B")
   (restart!)
   (job! (%pi-app-job-payload app "confirmed"))
-  (check
-    (string-contains? (cadr (component-render (pi-app-footer app) 120)) "(other) B")
-    =>
-    #t
-  ) ;check
+  (check (footer-contains? "(other) B") => #t)
   (let ((projection (pi-session-state-of file)))
     (check (and projection (cdr (assq 'model projection)))
       =>
@@ -321,7 +348,30 @@
     1
   ) ;check
   (job! (%pi-app-job-payload app "ordinary"))
-  (check (list-tail seen 3) => '(("stub" . "A") ("other" . "B")))
+  (check (list-tail seen 4) => '(("stub" . "A") ("other" . "B")))
+  (submit! "/plan task")
+  (pi-app-submit! app "/model")
+  (pi-app-handle-input! app 'escape)
+  (check (footer-contains? "all-in-one/best") => #t)
+  (pi-app-submit! app "/model")
+  (pi-app-handle-input! app "other/B")
+  (pi-app-handle-input! app 'enter)
+  (check (footer-contains? "(other) B") => #t)
+  (submit! "/plan more")
+  (check (list-tail seen 6) => '(("stub" . "planner") ("other" . "B")))
+  (submit! "/plan")
+  (write! "all-in-one.json"
+    (string-append "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":["
+      (chain "best" "planner")
+      ","
+      (chain "fast" "executor")
+      "]}"
+    ) ;string-append
+  ) ;write!
+  (submit! "/plan task")
+  (check (list-tail seen 8) => '(("stub" . "planner") ("stub" . "executor")))
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (submit! "/plan")
   (set-default-extension-registry! #f)
 ) ;define
 

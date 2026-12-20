@@ -3,15 +3,17 @@
 ;;
 ;; 语法
 ;; ----
-;; (pi-app-publish-request-selection! app)
+;; (pi-app-publish-request-selection! app [model-selected?])
 ;;
 ;; 参数
 ;; ----
 ;; app : pi-app?
+;; model-selected? : boolean，规划时确认 /model 传 #t，默认为 #f。
 ;;
 ;; 返回值
 ;; ----
-;; unspecified
+;; unspecified；若有尚未消费的手动选模，快照末尾附加 model_select。
+;; 后续 /thinking 或命令同步保留该标记，已消费后不重复发送。
 
 (import (scheme base)
   (liii check)
@@ -75,5 +77,26 @@
   (chan-try-recv! (pi-app-request-selection-chan app) #f)
   (check (chan-try-recv! (pi-app-request-selection-chan app) #f) => #f)
 ) ;let*
+
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :handler  (lambda args #t)
+             :provider "google"
+             :model    "A"
+           ) ;make-pi-app
+      ) ;app
+     ) ;
+  (define ch (pi-app-request-selection-chan app))
+  (pi-app-publish-request-selection! app #t)
+  (%pi-app-model-set! app "B")
+  (pi-app-publish-request-selection! app #t)
+  (%pi-app-thinking-level-set! app "high")
+  (%pi-app-thinking-level-explicit?-set! app #t)
+  (pi-app-publish-request-selection! app)
+  (check (chan-try-recv! ch #f) => '("google" "B" "high" #t model_select))
+  (check (chan-try-recv! ch #f) => #f)
+  (pi-app-publish-request-selection! app)
+  (check (chan-try-recv! ch #f) => '("google" "B" "high" #t))
+) ;let
 
 (check-report)
