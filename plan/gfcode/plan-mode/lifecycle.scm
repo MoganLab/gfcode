@@ -137,13 +137,18 @@
       (define set-model (assq 'set-request-model! extra))
       (define manual-model? #f)
       (define* (sync-model! (selected? #f))
-        (set! manual-model? (and (planning? state) (or selected? manual-model?)))
-        (let ((chain (and (not manual-model?) (plan-model-chain state dir))))
-          (cond ((and chain set-chain) ((cdr set-chain) chain))
-                (set-model ((cdr set-model) (and (executing? state) (saved-model state))))
-                (set-chain ((cdr set-chain) #f))
-          ) ;cond
-        ) ;let
+        (when (and selected? (or (planning? state) (executing? state)))
+          (set! manual-model? #t)
+        ) ;when
+        (if manual-model?
+          (and set-model ((cdr set-model) #f))
+          (let ((chain (plan-model-chain state dir)))
+            (cond ((and chain set-chain) ((cdr set-chain) chain))
+                  (set-model ((cdr set-model) (and (executing? state) (saved-model state))))
+                  (set-chain ((cdr set-chain) #f))
+            ) ;cond
+          ) ;let
+        ) ;if
       ) ;define*
       (define (render!)
         (ui 'status
@@ -167,13 +172,18 @@
         ) ;ui
       ) ;define
       (define (commit! next)
-        (when (or (eq? next initial-state) (and (executing? state) (planning? next)))
-          (cleanup-plan-file!)
-        ) ;when
-        (set! state next)
-        (sync-model!)
-        (call 'append-state! "plan-mode" (snapshot state))
-        (render!)
+        (let ((p planning?) (e executing?))
+          (when (or (eq? next initial-state) (and (e state) (p next)))
+            (cleanup-plan-file!)
+          ) ;when
+          (unless (and (eq? (p state) (p next)) (eq? (e state) (e next)))
+            (set! manual-model? #f)
+          ) ;unless
+          (set! state next)
+          (sync-model!)
+          (call 'append-state! "plan-mode" (snapshot state))
+          (render!)
+        ) ;let
       ) ;define
       (define (toggle!-enter)
         (let ((next (toggle-plan state (tools) (ordinary-model))))
