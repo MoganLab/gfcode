@@ -26,7 +26,10 @@
           ) ;let
         ) ;define
         (register-flag! api
-          (make-extension-flag-def "--plan" "Start in read-only plan mode" :key 'plan)
+          (make-extension-flag-def "--plan"
+            "Start in read-only plan mode; any positional text becomes the first message"
+            :key 'plan
+          ) ;make-extension-flag-def
         ) ;register-flag!
         (register-config-augmenter! api
           (lambda (cfg parsed) (when parsed (set! flag (pi-args-ref parsed 'plan))) cfg)
@@ -42,7 +45,7 @@
           '(before_agent_start agent_start tool_call turn_end agent_end)
         ) ;for-each
         (command "plan"
-          "Toggle planning mode; preview and execute an accepted plan"
+          "Toggle planning mode, or enter it and send the text after the command as the first message"
           'toggle
         ) ;command
         (command "todos" "Show plan steps" 'todos)

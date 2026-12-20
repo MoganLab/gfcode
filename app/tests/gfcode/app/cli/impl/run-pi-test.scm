@@ -22,7 +22,12 @@
   (liii shutil)
   (liii subprocess)
   (liii either)
+  (liii sys)
   (liii pi code core failure)
+  (liii pi code cli args)
+  (liii pi code core prompt)
+  (liii pi code core extensions)
+  (liii pi code core extensions loader)
   (gfcode app cli impl)
 ) ;import
 
@@ -384,6 +389,46 @@
       ) ;when
     ) ;lambda
   ) ;dynamic-wind
+) ;let*
+
+(check-report)
+
+;; --plan 回归：--plan 仍是布尔标志，其后的位置参数作为首条消息。
+;; 规划态由 session_start 先于首条消息生效，消息只发送一次。
+(let* ((repo-root
+         (let loop
+           ((p (path-parent (path (library-file)))) (n 0))
+           (cond ((> n 8) #f)
+                 ((path-file? (path-join p "gfproject.json")) (path->string p))
+                 (else (loop (path-parent p) (+ n 1)))
+           ) ;cond
+         ) ;let
+       ) ;repo-root
+       (ext-path (path->string (path-join repo-root "plan" "gfcode" "plan-mode" "index.scm"))
+       ) ;ext-path
+       (api (make-extension-api))
+       (reg (extension-api-registry api))
+       (res (pi-load-extension ext-path api))
+      ) ;
+  (check (eq? (cdr (assq 'status res)) 'ok) => #t)
+  (with-extension-registry reg
+    (lambda ()
+      (let* ((parsed (parse-pi-args '("--plan" "分析登录流程")))
+             (messages (pi-args-ref parsed 'messages))
+            ) ;
+        ;; --plan 为布尔标志，不接受取值参数
+        (check (pi-args-ref parsed 'plan) => #t)
+        ;; 正文作为位置参数落入 messages，随后组装为初始提示
+        (check messages => '("分析登录流程"))
+        (let-values (((initial rest) (build-initial-prompt #f "" messages)))
+          (check initial => "分析登录流程")
+          (check rest => '())
+        ) ;let-values
+        ;; 仅 --plan 不带正文时 messages 为空，仍进入规划态等待输入
+        (check (pi-args-ref (parse-pi-args '("--plan")) 'messages) => '())
+      ) ;let*
+    ) ;lambda
+  ) ;with-extension-registry
 ) ;let*
 
 (check-report)

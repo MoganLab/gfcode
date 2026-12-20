@@ -96,12 +96,32 @@
         (call 'append-state! "plan-mode" (snapshot state))
         (render!)
       ) ;define
-      (define (toggle!)
+      (define (toggle!-enter)
+        (let ((next (toggle-plan state (tools))))
+          (call 'set-active-tools! (planning-tools (saved-tools next)))
+          (pi-plan-push-guard-policy!)
+          (commit! next)
+          #t
+        ) ;let
+      ) ;define
+      (define (toggle! args)
         (set! completed-at-start #f)
-        (cond ((not (planning? state)) (toggle!-enter))
-              ((pair? (todos state)) (decide!))
-              (else (toggle!-exit))
-        ) ;cond
+        (let ((text (and (string? args) (string-trim-both args))))
+          (cond
+           ((and text (not (string-null? text)) (not (planning? state)))
+            (toggle!-enter)
+            (call 'send-user-message! text 'follow-up #t)
+            #t
+           ) ;
+           ((and text (not (string-null? text)))
+            (call 'send-user-message! text 'follow-up #t)
+            #t
+           ) ;
+           ((not (planning? state)) (toggle!-enter))
+           ((pair? (todos state)) (decide!))
+           (else (toggle!-exit))
+          ) ;cond
+        ) ;let
       ) ;define
       (define (toggle!-enter)
         (let ((next (toggle-plan state (tools))))
@@ -276,7 +296,7 @@
       ) ;when
       (lambda (event payload)
         (case event
-         ((toggle) (toggle!))
+         ((toggle) (toggle! payload))
          ((todos)
           (ui 'notify
             (if (null? (todos state)) "No todos." (string-join (todo-lines state) "\n"))
