@@ -18,6 +18,8 @@
 (check-set-mode! 'report-failed)
 
 (define h (home-dir))
-(check-true (or (not h) (and (string? h) (not (string-null? h)))))
+(check-true
+  (or (not h) (and (string? h) (not (string-null? h))))
+) ;check-true
 
 (check-report)

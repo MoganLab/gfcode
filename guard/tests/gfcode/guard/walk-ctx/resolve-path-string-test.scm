@@ -25,7 +25,11 @@
 ;; 绝对路径 resolve 后仍是绝对路径，basename 不变。
 (check (path-name (path (resolve-path-string "/etc/a.txt" ctx))) => "a.txt")
 ;; 相对路径按 cwd 解析，父目录 basename 为 ws。
-(check (path-name (path-parent (path (resolve-path-string "a.txt" ctx)))) => "ws")
+(check
+  (path-name (path-parent (path (resolve-path-string "a.txt" ctx))))
+  =>
+  "ws"
+) ;check
 ;; cwd 未知时返回 unknown-write-target。
 (ctx-set-cwd-unknown! ctx)
 (check (resolve-path-string "a.txt" ctx) => unknown-write-target)

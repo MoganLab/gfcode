@@ -32,20 +32,21 @@
 ;; 波浪号展开为 home 目录或 #f。
 (check-true
   (let ((h (home-dir)))
-    (or (not h) (equal? (expand-word-to-string '(sh-tilde) ctx) h))))
+    (or (not h) (equal? (expand-word-to-string '(sh-tilde) ctx) h))
+  ) ;let
+) ;check-true
 ;; 拼接：各部分均可定才拼接。
 (check (expand-word-to-string '(sh-concat "x" "y") ctx) => "xy")
-(check (expand-word-to-string
-        '(sh-concat "x" (sh-ref "OUT")) ctx) => "xa.txt")
+(check (expand-word-to-string '(sh-concat "x" (sh-ref "OUT")) ctx) => "xa.txt")
 ;; 任一部分不可定则整体 #f。
-(check (expand-word-to-string
-        '(sh-concat "x" (sh-cmd "mktemp")) ctx) => #f)
+(check (expand-word-to-string '(sh-concat "x" (sh-cmd "mktemp")) ctx) => #f)
 ;; 命令替换不可定。
 (check (expand-word-to-string '(sh-cmd "mktemp") ctx) => #f)
 ;; 未知变量回退到环境变量，可能为字符串或 #f。
 (check-true
-  (let ((v (expand-word-to-string
-             '(sh-ref "NO_SUCH_VAR_GF_GUARD_12345") ctx)))
-    (or (string? v) (not v))))
+  (let ((v (expand-word-to-string '(sh-ref "NO_SUCH_VAR_GF_GUARD_12345") ctx)))
+    (or (string? v) (not v))
+  ) ;let
+) ;check-true
 
 (check-report)

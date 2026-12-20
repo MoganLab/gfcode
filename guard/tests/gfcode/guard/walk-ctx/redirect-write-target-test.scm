@@ -31,9 +31,14 @@
 ;; /dev/null 不产生写目标。
 (check (redirect-write-target 'sh-out "/dev/null" ctx) => #f)
 ;; 确定写目标解析为绝对路径，basename 不变。
-(check (path-name (path (redirect-write-target 'sh-out "a.txt" ctx))) => "a.txt")
+(check (path-name (path (redirect-write-target 'sh-out "a.txt" ctx)))
+  =>
+  "a.txt"
+) ;check
 ;; 不可静态展开的目标返回 unknown-write-target。
 (check (redirect-write-target 'sh-out '(sh-cmd "mktemp") ctx)
-  => unknown-write-target)
+  =>
+  unknown-write-target
+) ;check
 
 (check-report)

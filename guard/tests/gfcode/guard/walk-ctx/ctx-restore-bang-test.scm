@@ -20,6 +20,7 @@
 
 (define ctx (make-ctx "/ws"))
 (ctx-put-var! ctx "OUT" "a.txt")
+
 (define snap (ctx-snapshot ctx))
 (ctx-set-cwd! ctx "/other")
 (ctx-set-cwd-unknown! ctx)
@@ -30,6 +31,8 @@
 (check (ctx-cwd-known? ctx) => #t)
 (check (expand-word-to-string '(sh-ref "OUT") ctx) => "a.txt")
 ;; 恢复后变量表回到快照，EXTRA 不再静态可定为 "z"。
-(check-true (not (equal? (expand-word-to-string '(sh-ref "EXTRA") ctx) "z")))
+(check-true
+  (not (equal? (expand-word-to-string '(sh-ref "EXTRA") ctx) "z"))
+) ;check-true
 
 (check-report)

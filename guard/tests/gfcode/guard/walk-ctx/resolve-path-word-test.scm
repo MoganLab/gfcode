@@ -24,7 +24,11 @@
 (ctx-put-var! ctx "OUT" "a.txt")
 
 ;; 可静态展开的词解析为绝对路径，basename 不变。
-(check (path-name (path (resolve-path-word '(sh-ref "OUT") ctx))) => "a.txt")
+(check
+  (path-name (path (resolve-path-word '(sh-ref "OUT") ctx)))
+  =>
+  "a.txt"
+) ;check
 ;; 不可展开的词（命令替换）返回 unknown-write-target。
 (check (resolve-path-word '(sh-cmd "mktemp") ctx) => unknown-write-target)
 ;; cwd 未知时即使可展开也返回 unknown-write-target。

@@ -20,6 +20,7 @@
 
 (define ctx (make-ctx "/ws"))
 (ctx-put-var! ctx "OUT" "a.txt")
+
 (define snap (ctx-snapshot ctx))
 (ctx-set-cwd! ctx "/other")
 ;; 更新已存在的同名变量（原地 set-cdr!），快照不应被污染。

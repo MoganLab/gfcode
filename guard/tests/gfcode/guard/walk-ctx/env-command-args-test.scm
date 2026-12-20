@@ -31,8 +31,6 @@
 (check (env-command-args '("FOO=bar")) => '())
 
 ;; 不支持的选项抛 sh-guard-analysis-error。
-(check-catch 'sh-guard-analysis-error
-  (env-command-args '("-x" "git"))
-) ;check-catch
+(check-catch 'sh-guard-analysis-error (env-command-args '("-x" "git")))
 
 (check-report)
