@@ -42,6 +42,7 @@
 
 ;; 在 dir 仓库提交 base 文件后修改为 new 文本，返回 HEAD 差异的 diff-preview
 ;; 组件与终端。调用方负责 with-temp-dir 作用域。用于 v 全文模式测试。
+
 (define (make-md-diff-comp dir file-name base new w h)
   (define (git . args)
     (check (run (cons "git" args) :cwd dir :stdin 'null :stdout 'discard) => 0)

@@ -151,12 +151,7 @@
 
 ;; Markdown 大写扩展名也复用 Markdown 渲染器。
 (let* ((term (make-virtual-terminal 80 6))
-       (comp (make-file-preview term
-               "README.MD"
-               '("# Title" "body")
-               (lambda (v) #t)
-             ) ;make-file-preview
-       ) ;comp
+       (comp (make-file-preview term "README.MD" '("# Title" "body") (lambda (v) #t)))
        (raw (component-render comp 80))
       ) ;
   (check-true (string-contains? (list-ref raw 1) %fg-warning))

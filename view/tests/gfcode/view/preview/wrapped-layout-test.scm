@@ -15,11 +15,7 @@
 ;; (width -> (list string ...))
 ;; 接受终端宽度、返回折行后行列表的过程。
 
-(import (scheme base)
-  (liii check)
-  (liii tui text-width)
-  (gfcode view preview)
-) ;import
+(import (scheme base) (liii check) (liii tui text-width) (gfcode view preview))
 (check-set-mode! 'report-failed)
 
 (let ((layout (wrapped-layout '("hello world" "abc"))))

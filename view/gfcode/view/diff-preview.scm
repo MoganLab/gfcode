@@ -117,8 +117,7 @@
         (define (ensure-full!)
           (unless full-layout
             (set! full-layout
-              (cached-layout (file-render-lines-from-name
-                               (full-base-name)
+              (cached-layout (file-render-lines-from-name (full-base-name)
                                (or (read-full-lines) '())
                                standalone?
                              ) ;file-render-lines-from-name

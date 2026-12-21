@@ -32,7 +32,9 @@
 
 (with-temp-dir
   (lambda (dir)
-    (define (file name) (path->string (path-join dir name)))
+    (define (file name)
+      (path->string (path-join dir name))
+    ) ;define
     ;; 普通文本文件可读，并清理终端控制序列。
     (path-write-text (file "hello.txt") "Hello\x1b;[2JWorld\n")
     (let-values (((text err) (read-view-file (file "hello.txt"))))

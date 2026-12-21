@@ -1,7 +1,8 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors. MIT License.
 (define-library (gfcode view file)
   (export read-view-file view-file-readable? view-file-binary?
-    markdown-filename? definition-for-file highlight-file-layout)
+    markdown-filename? definition-for-file highlight-file-layout
+  ) ;export
   (import (scheme base)
     (only (liii list) append-map)
     (only (liii string) string-ends? string-remove-suffix string-split)
@@ -22,10 +23,7 @@
         ((i 0) (n 0))
         (if (or (>= i len) (>= n sample))
           #f
-          (if (= (bytevector-u8-ref bv i) 0)
-            #t
-            (loop (+ i 1) (+ n 1))
-          ) ;if
+          (if (= (bytevector-u8-ref bv i) 0) #t (loop (+ i 1) (+ n 1)))
         ) ;if
       ) ;let
     ) ;define
@@ -47,16 +45,24 @@
     (define (read-view-file path)
       (cond
        ((not (path-file? path))
-        (values #f (string-append "cannot read file: " (sanitize-display-text path))))
+        (values #f (string-append "cannot read file: " (sanitize-display-text path)))
+       ) ;
        ((view-file-binary? path)
-        (values #f (string-append "binary file not supported: " (sanitize-display-text path))))
+        (values #f
+          (string-append "binary file not supported: " (sanitize-display-text path))
+        ) ;values
+       ) ;
        (else
-         (guard (e ((file-error? e)
-                    (values #f
-                      (string-append "cannot read file: " (sanitize-display-text path))))
-                   (else (values #f "read error")))
+         (guard
+           (e
+            ((file-error? e)
+             (values #f (string-append "cannot read file: " (sanitize-display-text path)))
+            ) ;
+            (else (values #f "read error"))
+           ) ;e
            (let ((text (path-read-text path)))
-             (values (sanitize-display-text text) #f))
+             (values (sanitize-display-text text) #f)
+           ) ;let
          ) ;guard
        ) ;else
       ) ;cond
