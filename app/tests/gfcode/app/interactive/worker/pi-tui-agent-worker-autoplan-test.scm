@@ -11,9 +11,10 @@
 ;; 分别用于投递任务、接收事件、中止和更新模型选择。
 ;;
 ;; 返回值
-;; ----
+;; ------
 ;; 未指定。关闭任务通道后退出；同一会话只触发一次 session_start，
-;; 自动执行时恢复可写工具，且只移除规划阶段添加的只读规则。
+;; 自动规划阶段保留 edit / write 工具、仅排除 questionnaire，写入路径
+;; 由 guard 叠加层限制在系统临时目录；规划结束后只移除规划阶段添加的只读规则。
 
 (set! *load-path* (append '("../plan" "../guard" "plan" "guard") *load-path*))
 (import (scheme base)
@@ -61,8 +62,10 @@
       (pi-tui-agent-worker jobs events (make-chan 4) #f #f #f selections)
       (check starts => 1)
       (check (chan-try-recv! events #f) => '(agent_settled #f))
-      (check (member "edit" (get 'get-active-tools)) => #f)
-      (check (member "write" (get 'get-active-tools)) => #f)
+      ;; 规划阶段保留 edit / write 工具（写入路径由 guard 限制），
+      ;; 仅排除交互用的 questionnaire
+      (check-true (pair? (member "edit" (get 'get-active-tools))))
+      (check-true (pair? (member "write" (get 'get-active-tools))))
       (check (member "questionnaire" (get 'get-active-tools)) => #f)
       (check (sh-guard-overlay-rule-ids)
         =>

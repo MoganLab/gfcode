@@ -28,6 +28,7 @@
   (liii check)
   (liii list)
   (liii string)
+  (liii json)
   (liii path)
   (liii os)
   (liii path stat)
@@ -421,17 +422,21 @@
     (list "2" 'right 'down " " 'q)
   ) ;for-each
   (check (pi-config-run dir :terminal vt :env '()) => 'chat)
-  (let ((aio-json (path-read-text (path-join dir "all-in-one.json")))
-        (screen (string-join (virtual-terminal-screen vt) "\n"))
-       ) ;
-    ;; 节点顺序：minimax-cn 置顶到首位，google 退到第二
-    (check (string-contains aio-json "MiniMax-M3.1-Flash") => #t)
-    (check (string-contains aio-json "[{\"provider\":\"minimax-cn\"") => #t)
+  (let* ((aio-raw (path-read-text (path-join dir "all-in-one.json")))
+         (aio (string->json aio-raw))
+         (fast (vector-ref (cdr (assoc "chains" aio)) 0))
+         (nodes (cdr (assoc "nodes" fast)))
+         (screen (string-join (virtual-terminal-screen vt) "\n"))
+        ) ;
+    ;; 节点顺序：minimax-cn 置顶到首位，google 退到第二（按结构解析，不依赖格式化排版）
+    (check (cdr (assoc "provider" (vector-ref nodes 0))) => "minimax-cn")
+    (check (cdr (assoc "model" (vector-ref nodes 0))) => "MiniMax-M3.1-Flash")
+    (check (cdr (assoc "provider" (vector-ref nodes 1))) => "google")
     ;; 预览跟随被置顶的节点（#1 minimax-cn/M3.1-Flash），不再停留在原第一的 google
     (check (string-contains screen "preview · #1") => #t)
     (check (string-contains screen "MiniMax-M3.1-Flash") => #t)
     (check (string-contains screen "preview · #2") => #f)
-  ) ;let
+  ) ;let*
 ) ;let*
 
 (check-report)
