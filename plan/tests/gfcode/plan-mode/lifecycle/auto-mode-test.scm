@@ -15,7 +15,8 @@
 ;; ----
 ;; /plan --auto [任务] 识别开头独立的 --auto 标记并开启自动模式，进入规划态时
 ;; 排除 questionnaire，生成有效计划后不预览、不问卷，直接执行；自动模式仅在
-;; 本次规划生效，阶段转换后失效。
+;; 本次规划生效，阶段转换后失效。规划态状态栏文案区分普通规划（📝 plan）与
+;; 自动规划（📝 autoplan），阶段转换时同步刷新。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -190,6 +191,103 @@
   ) ;handler
   (check previews => 1)
   (check questionnaires => 1)
+) ;let*
+
+;; 状态栏文案：自动规划态显示 "📝 autoplan"，普通规划态显示 "📝 plan"，
+;; 进入执行态显示进度，退出后清除；运行时 /plan --auto 切换自动模式也及时刷新。
+(let* ((active '("edit" "read" "extra" "questionnaire"))
+       (sends '())
+       (statuses '())
+       (previews 0)
+       (questionnaires 0)
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda (type . rest) (set! sends (append sends (list type))))
+           ) ;cons
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((status)
+                 (set! statuses (append statuses (list (cons (car args) (cadr args)))))
+                ) ;
+                ((preview) (set! previews (+ previews 1)) #t)
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       ;; 非自动启动的会话：初始为普通态
+       (handler (make-plan-session (make-extension-context :extra extra) #f))
+      ) ;
+  ;; 运行时通过 /plan --auto 任务 切换自动模式：状态栏刷新为 autoplan
+  (handler 'toggle "--auto 实现登录")
+  (check (assoc "plan-mode" (reverse statuses))
+    =>
+    '("plan-mode" . "📝 autoplan")
+  ) ;check
+  ;; 生成有效计划后直接进入执行态：状态栏显示进度 0/1
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Do")) :stop-reason "stop")
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;handler
+  (check (assoc "plan-mode" (reverse statuses)) => '("plan-mode" . "📋 0/1"))
+  ;; 执行轮开始：置位完成基线，使 DONE 能推进进度
+  (handler 'agent_start #f)
+  ;; 执行完成回到普通态：状态标记清除（#f）
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "[DONE:1]")) :stop-reason "stop")
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;handler
+  (check (assoc "plan-mode" (reverse statuses)) => '("plan-mode" . #f))
+  ;; 阶段转换后 auto? 失效：再次进入规划态恢复普通流程，显示 "📝 plan"
+  (handler 'toggle '())
+  (check (assoc "plan-mode" (reverse statuses)) => '("plan-mode" . "📝 plan"))
+) ;let*
+
+;; 启动期自动模式（gf pi --plan --auto）：会话一进入规划态即显示 autoplan。
+(let* ((active '("edit" "read" "extra" "questionnaire"))
+       (statuses '())
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message! (lambda args #t))
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((status)
+                 (set! statuses (append statuses (list (cons (car args) (cadr args)))))
+                ) ;
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t #t))
+      ) ;
+  ;; 以自动模式新建会话：初始渲染即为 autoplan
+  (check (assoc "plan-mode" (reverse statuses))
+    =>
+    '("plan-mode" . "📝 autoplan")
+  ) ;check
 ) ;let*
 
 (check-report)
