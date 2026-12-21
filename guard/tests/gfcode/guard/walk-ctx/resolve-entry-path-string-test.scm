@@ -25,16 +25,27 @@
 (check-set-mode! 'report-failed)
 
 ;; 绝对路径：父目录 resolve，最终项名保留。
-(check (resolve-entry-path-string "/ws/link" (make-ctx "/anywhere")) => "/ws/link")
+(check (resolve-entry-path-string "/ws/link" (make-ctx "/anywhere"))
+  =>
+  "/ws/link"
+) ;check
 
 ;; 相对路径：按 cwd 拼接后取父目录与项名。
 (check (resolve-entry-path-string "link" (make-ctx "/ws")) => "/ws/link")
 
-(check (resolve-entry-path-string "sub/link" (make-ctx "/ws")) => "/ws/sub/link")
+(check (resolve-entry-path-string "sub/link" (make-ctx "/ws"))
+  =>
+  "/ws/sub/link"
+) ;check
 
 ;; cwd 不可定：返回 unknown-write-target。
 (check
-  (resolve-entry-path-string "link" (let ((ctx (make-ctx "/ws"))) (ctx-set-cwd-unknown! ctx) ctx))
+  (resolve-entry-path-string "link"
+    (let ((ctx (make-ctx "/ws")))
+      (ctx-set-cwd-unknown! ctx)
+      ctx
+    ) ;let
+  ) ;resolve-entry-path-string
   =>
   'unknown-write-target
 ) ;check

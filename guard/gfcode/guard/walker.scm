@@ -151,14 +151,18 @@
         (lambda (perm)
           (let ((kind (sh-guard-permission-kind perm))
                 (path (sh-guard-permission-path perm))
-                (entry? (sh-guard-permission-entry? perm)))
+                (entry? (sh-guard-permission-entry? perm))
+               ) ;
             (if (eq? kind 'write)
               (cond ((eq? path 'unknown-write-target) (list unknown-write-target))
                     ((and (string? path) entry?)
                      (let ((resolved (resolve-entry-path-string path ctx)))
                        (if (eq? resolved unknown-write-target)
-                           (list unknown-write-target)
-                           (list (cons 'entry resolved)))))
+                         (list unknown-write-target)
+                         (list (cons 'entry resolved))
+                       ) ;if
+                     ) ;let
+                    ) ;
                     ((string? path) (list (resolve-path-string path ctx)))
                     (else (list unknown-write-target))
               ) ;cond
