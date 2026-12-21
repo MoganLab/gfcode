@@ -14,6 +14,23 @@
     (gfcode app interactive state)
   ) ;import
   (begin
+    ;; plan-mode 状态栏：保留模式名称原色，仅弱化首个 “ · ” 起的操作提示，
+    ;; 对齐下方上下文信息的 dim 配色；末尾复位。
+    (define %plan-hint-sep " · ")
+
+    (define (%dim-plan-mode-status text)
+      (let ((idx (string-position %plan-hint-sep text)))
+        (if (not idx)
+          text
+          (string-append (substring text 0 idx)
+            %fg-dim
+            (substring text idx (string-length text))
+            %ansi-reset
+          ) ;string-append
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define* (make-extension-ui events answers (questionnaire-port #f))
       (define (dispatch key wait?)
         (lambda args
@@ -158,11 +175,16 @@
          ) ;
          ((memq key '(status widget))
           (let* ((id (cons key title))
+                 (v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))
+                      (%dim-plan-mode-status value)
+                      value
+                    ) ;if
+                 ) ;v
                  (items
                    (remove (lambda (p) (equal? id (car p))) (vector-ref state 1))
                  ) ;items
                 ) ;
-            (vector-set! state 1 (if value (append items (list (cons id value))) items))
+            (vector-set! state 1 (if v (append items (list (cons id v))) items))
           ) ;let*
          ) ;
          ((pi-app-active-selector app)
