@@ -328,6 +328,11 @@
   ;; 提示以 Tab 开头（窄屏首屏可见）
   (check (string-contains text-p "Tab/1/2 switch · ↑↓/jk move") => #t)
   (check (string-contains text-a "Tab/1/2 switch · ↑↓/jk move") => #t)
+  ;; all-in-one 页 Space 提示为置顶语义（move to top），不再出现旧文案 space first
+  (check (string-contains text-a "space move to top") => #t)
+  (check (string-contains text-a "space first") => #f)
+  ;; providers 页仍为 space toggle
+  (check (string-contains text-p "space toggle") => #t)
 ) ;let*
 
 (when (file-exists? AIO-DIR)

@@ -411,7 +411,7 @@
                (%fit (if (not (string=? message ""))
                        (string-append " " message)
                        (if aio?
-                         " Tab/1/2 switch · ↑↓/jk move · → nodes · a new · d del · t thinking · space first · q chat"
+                         " Tab/1/2 switch · ↑↓/jk move · → nodes · a new · d del · t thinking · space move to top · q chat"
                          " Tab/1/2 switch · ↑↓/jk move · → enter · Enter default · space toggle · v view · q chat"
                        ) ;if
                      ) ;if
