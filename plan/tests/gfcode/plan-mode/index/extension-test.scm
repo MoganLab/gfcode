@@ -17,10 +17,11 @@
 ;; ----
 ;; string
 ;; 加载标记 "plan-mode-loaded"。
-;; /plan 命令携带正文时经 handler 贯通到会话 toggle 事件，进入规划态并发送正文。
-;; --auto 布尔标志仅配合 --plan 生效：注册 validator 校验组合，
-;; 单独使用 --auto 抛 pi-arg-error；配置增强器把 plan 与 auto 两个标志
-;; 传入会话，auto 时以自动模式新建规划态。
+;; /plan 命令支持 --auto（切换到自动规划态）、--quit（退出规划阶段）与
+;; 任务正文；带正文时先进入或切换到目标模式再发送正文。--auto 布尔标志
+;; 仅配合 --plan 生效：注册 validator 校验组合，单独使用 --auto 抛
+;; pi-arg-error；配置增强器把 plan 与 auto 两个标志传入会话，
+;; auto 时以自动模式新建规划态。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)

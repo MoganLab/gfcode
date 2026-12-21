@@ -69,7 +69,7 @@
              agent_end)
         ) ;for-each
         (command "plan"
-          "Toggle planning mode, or enter it and send the text after the command as the first message"
+          "Toggle planning mode, switch between plan and autoplan, or quit it; --auto enters autoplan, --quit exits; any positional text becomes the first message"
           'toggle
         ) ;command
         (command "todos" "Show plan steps" 'todos)

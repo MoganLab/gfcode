@@ -29,6 +29,7 @@
         (list (cons 'name "name") (cons 'description "Get or set session name"))
         (list (cons 'name "compact") (cons 'description "Compact the current session"))
         (list (cons 'name "session") (cons 'description "Show session statistics"))
+        (list (cons 'name "view") (cons 'description "Read a file or Git diff"))
         (list (cons 'name "resume") (cons 'description "Select and resume a session"))
         (list (cons 'name "config") (cons 'description "Edit providers and models"))
         (list (cons 'name "login")
@@ -60,7 +61,12 @@
         (if (not reg)
           '()
           (let loop
-            ((rest (extension-registry-commands-list reg)) (seen '()) (out '()))
+            ((rest (extension-registry-commands-list reg))
+             (seen
+               (map (lambda (cmd) (cdr (assoc 'name cmd))) %commands)
+             ) ;seen
+             (out '())
+            ) ;
             (if (null? rest)
               (reverse out)
               (let* ((cmd (car rest))

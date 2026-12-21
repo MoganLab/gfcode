@@ -106,7 +106,7 @@
     ) ;check
   ) ;let
 
-  (handler 'toggle '())
+  (handler 'toggle "--quit")
   (check (prompt) => "base")
   (handler 'toggle '())
   (handler 'agent_end

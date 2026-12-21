@@ -20,10 +20,13 @@
 ;; ----
 ;; procedure
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
-;; toggle 事件携带命令参数（/plan 后的正文）：/plan --auto [任务] 仅识别
-;; 正文开头独立的 --auto 标记并开启自动模式，剩余文本作为任务正文发送；
-;; 其他非空白文本进入或保持规划态并将正文作为第一条用户消息发送，
-;; 不预览旧计划、不退出；仅空白时维持原有切换语义。
+;; toggle 事件携带命令参数（/plan 后的正文）：/plan [--auto] [--quit] [任务]
+;; 识别正文开头独立的 --quit 与 --auto 标记，剩余文本作为任务正文发送；
+;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 questionnaire、提示词
+;; 不主动提问、生成有效计划后直接执行）；无 --auto 切换到普通规划态。
+;; 带任务正文时先进入或切换到目标模式再发送正文，不预览旧计划、不退出。
+;; 仅空白时：从普通态进入规划态，已在规划态则保持——autoplan 同模式保持、
+;; plan 同模式有计划走预览决策、plan 无计划保持规划态。
 ;; 非自动模式下，生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
 ;; 单题问卷提供三个固定选项加自定义输入，Execute 执行、Exit 仅退出、
 ;; Stay 留在规划态、自定义输入直接细化，取消则保持规划态。
@@ -147,10 +150,29 @@
        (handler (make-plan-session (make-extension-context :extra extra) #t))
       ) ;
   (check active => '("read"))
-  ;; 尚无计划：/plan 直接退出到 normal 态，恢复工具
+  ;; 尚无计划：/plan 保持规划态（新行为：仅切换模式，不退出）
   (handler 'toggle '())
-  (check active => '("edit" "read" "extra"))
+  (check active => '("read"))
   (handler 'todos '())
+) ;let*
+
+;; 普通规划态：/plan --quit 直接退出到 normal 态，恢复工具
+(let* ((active '("edit" "read" "extra"))
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message! (lambda args #t))
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui (lambda (key . args) #f))
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  ;; 尚无计划：/plan --quit 退出到 normal 态，恢复全部工具
+  (handler 'toggle "--quit")
+  (check-true (equal? active '("edit" "read" "extra")))
 ) ;let*
 
 ;; 手动 /plan：已有计划时走预览 -> 问卷，选择 Exit（索引 1）仅退出
@@ -222,9 +244,9 @@
   (handler 'toggle "补充异常处理")
   (check-true (equal? active '("read")))
   (check user-sends => '("分析登录流程" "补充异常处理"))
-  ;; 仅空白参数等同无参数：规划态无计划时退出
+  ;; 仅空白参数等同无参数：规划态无计划时保持规划态（新行为）
   (handler 'toggle "   ")
-  (check-true (equal? active '("edit" "read" "extra")))
+  (check-true (equal? active '("read")))
 ) ;let*
 
 ;; /plan 带多词正文：保留内部空格

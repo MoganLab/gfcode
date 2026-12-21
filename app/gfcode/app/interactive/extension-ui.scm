@@ -11,6 +11,7 @@
     (gfcode view preview)
     (gfcode app interactive views theme)
     (gfcode app interactive footer)
+    (gfcode app interactive app-view)
     (gfcode app interactive state)
   ) ;import
   (begin
@@ -115,6 +116,8 @@
       (define (finish result)
         (%pi-app-active-selector-set! app #f)
         (chan-send! answers result 1000)
+        ;; 后台选择/编辑完成后，若 /view 阅读器被挂起则恢复
+        (pi-app-restore-view! app)
         #t
       ) ;define
       (%pi-app-active-selector-set! app
@@ -168,7 +171,15 @@
             (vector-set! state 1 (if value (append items (list (cons id value))) items))
           ) ;let*
          ) ;
-         ((pi-app-active-selector app) (chan-send! answers #f 1000))
+         ((pi-app-active-selector app)
+          (cond ((pi-app-view-active? app)
+                 ;; /view 阅读器激活时，暂存阅读器再展示选择/编辑器
+                 (pi-app-suspend-view! app)
+                 (install-selector! app key title value answers)
+                ) ;
+                (else (chan-send! answers #f 1000))
+          ) ;cond
+         ) ;
          (else (install-selector! app key title value answers))
         ) ;cond
       ) ;let*

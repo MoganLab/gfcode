@@ -98,7 +98,7 @@
       (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
-    '("model" "fast" "best" "thinking" "name" "compact" "session" "resume")
+    '("model" "fast" "best" "thinking" "name" "compact" "session" "view")
   ) ;check
   (check
     (map (lambda (item) (cdr (assoc 'description item)))
@@ -108,7 +108,7 @@
     '("Select model" "Switch to all-in-one/fast" "Switch to all-in-one/best"
       "Set thinking level" "Get or set session name"
       "Compact the current session" "Show session statistics"
-      "Select and resume a session")
+      "Read a file or Git diff")
   ) ;check
   (for-each (lambda (key) (component-handle-input ed key)) '("r" "e" "s"))
   (check

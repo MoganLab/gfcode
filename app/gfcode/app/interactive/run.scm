@@ -24,6 +24,7 @@
     (gfcode app interactive worker-spawn)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-queue)
+    (gfcode app interactive app-view)
     (gfcode app interactive render)
     (gfcode app interactive app-mouse)
     (gfcode app interactive app-events)
@@ -239,6 +240,12 @@
                      (string-null? (editor-text ed))
                    ) ;and
                    #t
+                  ) ;
+                  ;; /view 阅读器激活时，Esc/q 仅关闭阅读器，不中止后台任务。
+                  ((and (eq? k 'escape) (pi-app-view-active? app))
+                   (pi-app-handle-view-escape! app)
+                   (pi-app-render! app)
+                   (loop)
                   ) ;
                   ;; 忙时浮层不能吃掉本轮的中止键；先发中止再通知浮层关闭。
                   ((and (eq? k 'escape)

@@ -10,6 +10,7 @@
     (liii list)
     (liii path)
     (liii pi code core tools read)
+    (liii pi code core tools truncate)
     (liii pi code utils git)
     (gfcode code-review language)
   ) ;import
@@ -22,10 +23,9 @@
     (define PI_REVIEW_MAX_FILE_CHARS 4000)
 
     (define (%truncate-content content)
-      (if (<= (string-length content) PI_REVIEW_MAX_FILE_CHARS)
-        content
-        (string-append (string-take content PI_REVIEW_MAX_FILE_CHARS) "\n[truncated]")
-      ) ;if
+      (let-values (((truncated truncated?) (pi-truncate-line content PI_REVIEW_MAX_FILE_CHARS)))
+        (if truncated? (string-append truncated "\n[truncated]") truncated)
+      ) ;let-values
     ) ;define
 
     (define (%read-file-content file-path)
