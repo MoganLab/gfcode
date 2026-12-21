@@ -1,0 +1,154 @@
+;;
+;; Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+(define-library (gfcode guard command mv)
+  (import (scheme base) (liii string) (gfcode guard types))
+  (export parse-mv mv-permissions)
+  (begin
+
+    (define (write-permission path)
+      (make-sh-guard-permission 'write path)
+    ) ;define
+
+    (define (option=? s opt)
+      (or (string=? s opt) (string-starts? s (string-append opt "=")))
+    ) ;define
+
+    (define (finish target-directory target-given? no-target? sources)
+      (list (cons 'target-directory target-directory)
+        (cons 'target-given? target-given?)
+        (cons 'no-target? no-target?)
+        (cons 'sources (reverse sources))
+      ) ;list
+    ) ;define
+
+    ;; 短选项集群（如 -fi、-nT）中是否包含某个字母。
+    ;; cluster 形如 "-fi"，letter 为单个字符；长选项（--foo）不在集群内。
+    (define (cluster-has? arg letter)
+      (and (string-starts? arg "-")
+        (not (string-starts? arg "--"))
+        (string-contains? (string-remove-prefix arg "-") letter)
+      ) ;and
+    ) ;define
+
+    (define (parse-loop args target-directory target-given? no-target? sources)
+      (cond ((null? args) (finish target-directory target-given? no-target? sources))
+            ((not (string? (car args)))
+             (parse-loop (cdr args) target-directory target-given? no-target? (cons (car args) sources))
+            ) ;
+            ((string=? (car args) "--")
+             (finish target-directory target-given? no-target? (append sources (reverse (cdr args))))
+            ) ;
+            ((option=? (car args) "-t")
+             (if (pair? (cdr args))
+               (parse-loop (cddr args) (cadr args) #t no-target? sources)
+               (finish target-directory #t no-target? sources)
+             ) ;if
+            ) ;
+            ((string-starts? (car args) "-t")
+             (parse-loop (cdr args)
+               (string-remove-prefix (car args) "-t")
+               #t
+               no-target?
+               sources
+             ) ;parse-loop
+            ) ;
+            ((string-starts? (car args) "--target-directory=")
+             (parse-loop (cdr args)
+               (string-remove-prefix (car args) "--target-directory=")
+               #t
+               no-target?
+               sources
+             ) ;parse-loop
+            ) ;
+            ((string=? (car args) "--target-directory")
+             (if (pair? (cdr args))
+               (parse-loop (cddr args) (cadr args) #t no-target? sources)
+               (finish target-directory #t no-target? sources)
+             ) ;if
+            ) ;
+            ((or (string=? (car args) "-T")
+               (string=? (car args) "--no-target-directory")
+               (cluster-has? (car args) "T")
+             ) ;or
+             (parse-loop (cdr args) target-directory target-given? #t sources)
+            ) ;
+            ((string-starts? (car args) "-")
+             (parse-loop (cdr args) target-directory target-given? no-target? sources)
+            ) ;
+            (else (parse-loop (cdr args) target-directory target-given? no-target? (cons (car args) sources))
+            ) ;else
+      ) ;cond
+    ) ;define
+
+    (define (parse-mv argv)
+      (parse-loop argv #f #f #f '())
+    ) ;define
+
+    (define (assoc-ref key alist)
+      (let ((e (assq key alist)))
+        (if e (cdr e) #f)
+      ) ;let
+    ) ;define
+
+    (define (mv-target-directory parsed)
+      (assoc-ref 'target-directory parsed)
+    ) ;define
+
+    (define (mv-target-given? parsed)
+      (assoc-ref 'target-given? parsed)
+    ) ;define
+
+    (define (mv-no-target? parsed)
+      (assoc-ref 'no-target? parsed)
+    ) ;define
+
+    (define (mv-sources parsed)
+      (or (assoc-ref 'sources parsed) '())
+    ) ;define
+
+    ;; mv 会移除原路径，源与目的地都属于写操作：各自产生一条写权限。
+    ;; -t/--target-directory 指定目录时（含目录动态）：写目标为该目录，源仍按原路径计。
+    ;; 无 -t 时：多源末参数为目的地，其余为源；单源无目的地则目的地不可定，源仍计入。
+    ;; 任意动态路径标记 unknown-write-target，交由 policy fail-closed。
+    (define (mv-permissions parsed)
+      (let ((target-dir (mv-target-directory parsed))
+            (target-given? (mv-target-given? parsed))
+            (sources (mv-sources parsed))
+           ) ;
+        (let ((source-perms
+                (map (lambda (s)
+                       (write-permission (if (string? s) s 'unknown-write-target)))
+                  sources)
+              ) ;source-perms
+             ) ;
+          (cond ((string? target-dir)
+                 (cons (write-permission target-dir) source-perms))
+                (target-given?
+                 (cons (write-permission 'unknown-write-target) source-perms))
+                ((null? sources)
+                 (list (write-permission 'unknown-write-target)))
+                ((null? (cdr sources))
+                 (list (write-permission 'unknown-write-target) (car source-perms)))
+                (else
+                 (let* ((rev (reverse sources))
+                        (dest (car rev))
+                        (srcs (reverse (cdr rev)))
+                       ) ;
+                   (cons (write-permission (if (string? dest) dest 'unknown-write-target))
+                     (map (lambda (s)
+                            (write-permission (if (string? s) s 'unknown-write-target)))
+                       srcs)
+                   ) ;cons
+                 ) ;let*
+                ) ;else
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+  ) ;begin
+) ;define-library

@@ -31,6 +31,7 @@
 | `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
 | `(gfcode guard command sed)`  | sed 参数解析与就地修改写权限                   | [command/sed/README.md](command/sed/README.md)   |
 | `(gfcode guard command cp)`   | cp 参数解析与复制目的地写权限                  | [command/cp/README.md](command/cp/README.md)     |
+| `(gfcode guard command mv)`   | mv 参数解析与源/目的地写权限                   | [command/mv/README.md](command/mv/README.md)     |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -51,6 +52,7 @@
 
 - `sed`：就地修改（`-i` / `--in-place`）的原文件与备份文件；普通读取无写目标。详见 [command/sed/README.md](command/sed/README.md)。
 - `cp`：复制目的地（末参数或 `-t` / `--target-directory`）；源文件读取不受限。详见 [command/cp/README.md](command/cp/README.md)。
+- `mv`：源路径与目的地都属于写操作（`mv` 会移除原路径）；源与目的地各成独立写目标，任一路径越界即整体 block。详见 [command/mv/README.md](command/mv/README.md)。
 
 命令写目标与重定向写目标各成独立 invocation，任一越界即整体 block；无法静态确定的写目标标记为 `unknown-write-target`，fail-closed。未接入命令仍按原行为（仅重定向写目标）。
 

@@ -1,0 +1,136 @@
+;; parse-mv
+;; 静态解析 mv 参数，识别目标目录、-T 标记与源文件列表。
+;;
+;; 语法
+;; ----
+;; (parse-mv argv)
+;;
+;; 参数
+;; ----
+;; argv : list?
+;; 已静态展开的参数列表，动态参数以 #f 占位。
+;;
+;; 返回值
+;; ----
+;; 关联列表，含 target-directory、target-given?、no-target?、sources 四个键。
+
+(import (scheme base) (liii check) (gfcode guard command mv))
+(check-set-mode! 'report-failed)
+
+(define (ref parsed key)
+  (cdr (assq key parsed))
+) ;define
+
+;; 单源单目的地：无目标目录、无 -T，源为 [SRC DEST]。
+(let ((p (parse-mv '("a.txt" "b.txt"))))
+  (check (ref p 'target-directory) => #f)
+  (check (ref p 'target-given?) => #f)
+  (check (ref p 'no-target?) => #f)
+  (check (ref p 'sources) => '("a.txt" "b.txt"))
+) ;let
+
+;; 多源单目的地。
+(let ((p (parse-mv '("src1" "src2" "dest"))))
+  (check (ref p 'sources) => '("src1" "src2" "dest"))
+) ;let
+
+;; -f 覆盖选项被跳过。
+(let ((p (parse-mv '("-f" "src" "dest"))))
+  (check (ref p 'sources) => '("src" "dest"))
+) ;let
+
+;; -i 交互选项被跳过（mv 的 -i 不表示就地修改写目标）。
+(let ((p (parse-mv '("-i" "src" "dest"))))
+  (check (ref p 'sources) => '("src" "dest"))
+) ;let
+
+;; -t DIR：目标目录。
+(let ((p (parse-mv '("-t" "dest" "a" "b"))))
+  (check (ref p 'target-directory) => "dest")
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; -tDIR 粘连短选项形式。
+(let ((p (parse-mv '("-tdest" "a" "b"))))
+  (check (ref p 'target-directory) => "dest")
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; --target-directory=DIR：长形式。
+(let ((p (parse-mv '("--target-directory=dest" "a"))))
+  (check (ref p 'target-directory) => "dest")
+  (check (ref p 'sources) => '("a"))
+) ;let
+
+;; --target-directory DIR：长形式带独立取值。
+(let ((p (parse-mv '("--target-directory" "dest" "a"))))
+  (check (ref p 'target-directory) => "dest")
+  (check (ref p 'sources) => '("a"))
+) ;let
+
+;; -T：no-target 标记。
+(let ((p (parse-mv '("-T" "a" "b"))))
+  (check (ref p 'no-target?) => #t)
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; --no-target-directory：长形式。
+(let ((p (parse-mv '("--no-target-directory" "a" "b"))))
+  (check (ref p 'no-target?) => #t)
+) ;let
+
+;; -- 之后全为源。
+(let ((p (parse-mv '("--" "a" "b" "dest"))))
+  (check (ref p 'sources) => '("a" "b" "dest"))
+) ;let
+
+;; 合并短选项集群含 T（如 -fT）也设 no-target。
+(let ((p (parse-mv '("-fT" "src" "dest"))))
+  (check (ref p 'no-target?) => #t)
+  (check (ref p 'sources) => '("src" "dest"))
+) ;let
+
+;; 合并短选项集群不含 T（如 -fi）不设 no-target。
+(let ((p (parse-mv '("-fi" "src" "dest"))))
+  (check (ref p 'no-target?) => #f)
+  (check (ref p 'sources) => '("src" "dest"))
+) ;let
+
+;; 动态参数（#f）作源，不崩溃。
+(let ((p (parse-mv '("a" #f))))
+  (check (ref p 'sources) => '("a" #f))
+) ;let
+
+(let ((p (parse-mv '(#f "b"))))
+  (check (ref p 'sources) => '(#f "b"))
+) ;let
+
+;; -t 与 -f 组合。
+(let ((p (parse-mv '("-f" "-t" "dest" "src1" "src2"))))
+  (check (ref p 'target-directory) => "dest")
+  (check (ref p 'sources) => '("src1" "src2"))
+) ;let
+
+;; 无参数：目标目录与源都为空。
+(let ((p (parse-mv '())))
+  (check (ref p 'target-directory) => #f)
+  (check (ref p 'target-given?) => #f)
+  (check (ref p 'no-target?) => #f)
+  (check (ref p 'sources) => '())
+) ;let
+
+;; -t 缺少取值：目标目录已给定但不可定，源照旧。
+(let ((p (parse-mv '("-t"))))
+  (check (ref p 'target-directory) => #f)
+  (check (ref p 'target-given?) => #t)
+  (check (ref p 'sources) => '())
+) ;let
+
+;; -t 后跟动态参数（#f）：目录已给定但不可定。
+(let ((p (parse-mv '("-t" #f "a"))))
+  (check (ref p 'target-directory) => #f)
+  (check (ref p 'target-given?) => #t)
+  (check (ref p 'sources) => '("a"))
+) ;let
+
+(check-report)
