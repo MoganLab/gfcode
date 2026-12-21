@@ -1,5 +1,6 @@
 ;; auto-mode
-;; --plan --auto 与 /plan --auto 的自动规划执行：跳过预览与决策菜单。
+;; --plan 默认 autoplan，--plan --auto 与 /plan --auto 的自动规划执行：跳过预览与决策菜单；
+;; --plan --no-autoplan 回到手动规划态。
 ;;
 ;; 语法
 ;; ----

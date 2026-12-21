@@ -5,6 +5,7 @@
     (liii string)
     (liii pi code core extensions)
     (liii pi code cli args query)
+    (liii pi code config)
     (gfcode plan-mode lifecycle)
   ) ;import
   (begin
@@ -39,11 +40,23 @@
             :key 'auto
           ) ;make-extension-flag-def
         ) ;register-flag!
+        (register-flag! api
+          (make-extension-flag-def "--no-autoplan"
+            "Do not auto-plan a new TUI session; start in normal chat mode"
+            :key 'no-autoplan
+          ) ;make-extension-flag-def
+        ) ;register-flag!
         (register-validator! api
           (lambda (parsed . ignored)
-            (let ((plan (pi-args-ref parsed 'plan)) (auto (pi-args-ref parsed 'auto)))
+            (let ((plan (pi-args-ref parsed 'plan))
+                  (auto (pi-args-ref parsed 'auto))
+                  (no-autoplan (pi-args-ref parsed 'no-autoplan))
+                 ) ;
               (when (and auto (not plan))
                 (error 'pi-arg-error "--auto requires --plan")
+              ) ;when
+              (when (and no-autoplan plan)
+                (error 'pi-arg-error "--plan and --no-autoplan are mutually exclusive")
               ) ;when
             ) ;let
           ) ;lambda
@@ -51,8 +64,27 @@
         (register-config-augmenter! api
           (lambda (cfg parsed)
             (when parsed
-              (set! flag (pi-args-ref parsed 'plan))
-              (set! auto (pi-args-ref parsed 'auto))
+              (let ((plan (pi-args-ref parsed 'plan))
+                    (no-autoplan (pi-args-ref parsed 'no-autoplan))
+                    (tui? (pi-cfg-ref cfg 'tui?))
+                   ) ;
+                (cond
+                  ;; --plan：手动规划，--auto 叠加为自动
+                  (plan (set! flag #t) (set! auto (pi-args-ref parsed 'auto)))
+                  ;; --no-autoplan：不进入规划态
+                  (no-autoplan (set! flag #f) (set! auto #f))
+                  ;; 新建 TUI 会话默认自动规划
+                  ((and tui?
+                     (not (pi-args-ref parsed 'continue))
+                     (not (pi-args-ref parsed 'resume))
+                     (not (pi-args-ref parsed 'session-file))
+                   ) ;and
+                   (set! flag #t)
+                   (set! auto #t)
+                  ) ;
+                  (else (set! flag #f) (set! auto #f))
+                ) ;cond
+              ) ;let
             ) ;when
             cfg
           ) ;lambda

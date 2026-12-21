@@ -95,7 +95,7 @@
         'ok
       ) ;check
       (for-each
-        (lambda (augment) (augment '() '((plan . #t))))
+        (lambda (augment) (augment '((tui? . #f)) '((plan . #t))))
         (extension-registry-augmenters-list reg)
       ) ;for-each
       (run-session-flow '((no-skills . #t) (no-auto-compact . #t))
