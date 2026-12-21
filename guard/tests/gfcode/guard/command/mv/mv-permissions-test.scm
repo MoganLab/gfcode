@@ -88,6 +88,13 @@
   '("../out" "a" "b")
 ) ;check
 
+;; -t=foo 粘连：目标为 =foo，源保留。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-t=foo" "a"))))
+  =>
+  '("=foo" "a")
+) ;check
+
 ;; --target-directory= 长形式。
 (check
   (map perm-path (mv-permissions (parse-mv '("--target-directory=../dest" "a"))))

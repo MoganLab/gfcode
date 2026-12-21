@@ -13,10 +13,6 @@
       (make-sh-guard-permission 'write path)
     ) ;define
 
-    (define (option=? s opt)
-      (or (string=? s opt) (string-starts? s (string-append opt "=")))
-    ) ;define
-
     (define (finish target-directory target-given? no-target? sources)
       (list (cons 'target-directory target-directory)
         (cons 'target-given? target-given?)

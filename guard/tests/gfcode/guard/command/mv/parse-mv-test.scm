@@ -68,6 +68,13 @@
   (check (ref p 'sources) => '("a" "b"))
 ) ;let
 
+;; -t=foo 粘连短选项：等号属参数一部分，不消费下一个操作数。
+(let ((p (parse-mv '("-t=foo" "a" "b"))))
+  (check (ref p 'target-directory) => "=foo")
+  (check (ref p 'target-given?) => #t)
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
 ;; --target-directory=DIR：长形式。
 (let ((p (parse-mv '("--target-directory=dest" "a"))))
   (check (ref p 'target-directory) => "dest")
