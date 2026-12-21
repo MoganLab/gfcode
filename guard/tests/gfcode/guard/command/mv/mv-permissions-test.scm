@@ -95,6 +95,13 @@
   '("=foo" "a")
 ) ;check
 
+;; -- 前后均有操作数：末参数为目的地。
+(check
+  (map perm-path (mv-permissions (parse-mv '("a" "--" "b" "dest"))))
+  =>
+  '("dest" "a" "b")
+) ;check
+
 ;; --target-directory= 长形式。
 (check
   (map perm-path (mv-permissions (parse-mv '("--target-directory=../dest" "a"))))

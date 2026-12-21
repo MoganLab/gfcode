@@ -35,7 +35,7 @@
              (finish target-directory
                target-given?
                no-target?
-               (append sources (reverse (cdr args)))
+               (append (reverse (cdr args)) sources)
              ) ;finish
             ) ;
             ((string-starts? (car args) "--target-directory=")

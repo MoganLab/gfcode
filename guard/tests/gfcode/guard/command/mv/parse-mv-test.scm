@@ -103,6 +103,16 @@
   (check (ref p 'sources) => '("a" "b" "dest"))
 ) ;let
 
+;; -- 前后均有操作数：保持自然顺序。
+(let ((p (parse-mv '("a" "--" "b" "dest"))))
+  (check (ref p 'sources) => '("a" "b" "dest"))
+) ;let
+
+;; -- 前有多个操作数。
+(let ((p (parse-mv '("a" "b" "--" "c" "dest"))))
+  (check (ref p 'sources) => '("a" "b" "c" "dest"))
+) ;let
+
 ;; 合并短选项集群含 T（如 -fT）也设 no-target。
 (let ((p (parse-mv '("-fT" "src" "dest"))))
   (check (ref p 'no-target?) => #t)
