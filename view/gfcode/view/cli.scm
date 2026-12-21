@@ -126,6 +126,7 @@
         (display "Non-terminal input or output: print plain text.\n")
         (display "In the diff viewer: ↑/↓ switch files, j/k scroll, v view file, q/Esc quit.\n"
         ) ;display
+        (display "  Space or PageDown (PgDn): page down; PageUp (PgUp): page up.\n")
         0
        ) ;
        ((and (pair? args) (string=? (car args) "--ref"))

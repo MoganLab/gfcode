@@ -52,6 +52,8 @@
         (check-true (string-contains? out "gf view <file.md>"))
         (check-true (string-contains? out "gf view --ref <ref>"))
         (check-true (string-contains? out "No diff."))
+        (check-true (string-contains? out "Space or PageDown (PgDn): page down"))
+        (check-true (string-contains? out "PageUp (PgUp): page up"))
       ) ;let
     ) ;let
   ) ;lambda
