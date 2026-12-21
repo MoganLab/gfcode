@@ -40,19 +40,24 @@
 ) ;define
 
 (define (effect tool raw-path policy cwd)
-  (sh-guard-decision-effect
-    (sh-guard-decide-invocations (list (file-invocation tool raw-path)) policy cwd)
-  ) ;sh-guard-decide-invocations
+  (sh-guard-decision-effect (sh-guard-decide-invocations (list (file-invocation tool raw-path)) policy cwd)
+  ) ;sh-guard-decision-effect
 ) ;define
 
-  (let* ((tmp-parent (path->string (path-parent (path (path-temp-dir)))))
-         (workspace (path->string (path-join tmp-parent "gf-plan-boundary-ws")))
-         (outside (path->string (path-join tmp-parent "gf-plan-boundary-out")))
-         (tmpfile (path->string (path-join (path-temp-dir) "gf-plan-boundary-tmp.txt")))
-         (base (sh-guard-load-policy workspace))
-        ) ;
-  (when (path-exists? (path workspace)) (rmtree workspace #t))
-  (when (path-exists? (path outside)) (rmtree outside #t))
+(let* ((tmp-parent
+         (path->string (path-parent (path (path-temp-dir))))
+       ) ;tmp-parent
+       (workspace (path->string (path-join tmp-parent "gf-plan-boundary-ws")))
+       (outside (path->string (path-join tmp-parent "gf-plan-boundary-out")))
+       (tmpfile (path->string (path-join (path-temp-dir) "gf-plan-boundary-tmp.txt")))
+       (base (sh-guard-load-policy workspace))
+      ) ;
+  (when (path-exists? (path workspace))
+    (rmtree workspace #t)
+  ) ;when
+  (when (path-exists? (path outside))
+    (rmtree outside #t)
+  ) ;when
   (path-mkdir workspace :parents #t :exist-ok #t)
   (path-mkdir outside :parents #t :exist-ok #t)
 
@@ -64,18 +69,30 @@
     (check (effect "write" tmpfile policy workspace) => 'allow)
     (check (effect "edit" tmpfile policy workspace) => 'allow)
     ;; 工作区内拦截（block.edit.inside-workspace / block.write.inside-workspace）
-    (check (effect "write" (path->string (path-join workspace "notes.txt")) policy workspace)
-      => 'block
+    (check (effect "write"
+             (path->string (path-join workspace "notes.txt"))
+             policy
+             workspace
+           ) ;effect
+      =>
+      'block
     ) ;check
-    (check (effect "edit" (path->string (path-join workspace "sub" "a.txt")) policy workspace)
-      => 'block
+    (check (effect "edit"
+             (path->string (path-join workspace "sub" "a.txt"))
+             policy
+             workspace
+           ) ;effect
+      =>
+      'block
     ) ;check
     ;; 工作区外普通目录拦截（默认 block.*.outside-workspace）
     (check (effect "write" (path->string (path-join outside "x.txt")) policy workspace)
-      => 'block
+      =>
+      'block
     ) ;check
     (check (effect "edit" (path->string (path-join outside "y.txt")) policy workspace)
-      => 'block
+      =>
+      'block
     ) ;check
   ) ;let
 
@@ -83,8 +100,13 @@
   (pi-plan-pop-guard-policy!)
   (check (sh-guard-overlay-rule-ids) => '())
   (let ((policy (sh-guard-overlay-policy base)))
-    (check (effect "write" (path->string (path-join workspace "notes.txt")) policy workspace)
-      => 'allow
+    (check (effect "write"
+             (path->string (path-join workspace "notes.txt"))
+             policy
+             workspace
+           ) ;effect
+      =>
+      'allow
     ) ;check
   ) ;let
 
