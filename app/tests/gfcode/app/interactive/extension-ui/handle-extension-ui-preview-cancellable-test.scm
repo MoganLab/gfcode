@@ -31,7 +31,11 @@
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
       ) ;
-  (handle-extension-ui! app 'preview "Code Review · Enter 选择修复" '("finding"))
+  (handle-extension-ui! app
+    'preview
+    "Code Review · Enter 选择修复"
+    '("finding")
+  ) ;handle-extension-ui!
   (component-handle-input (pi-app-active-selector app) 'escape)
   (check-true (component? (pi-app-active-selector app)))
   (check (chan-try-recv! answers 'missing) => 'missing)
