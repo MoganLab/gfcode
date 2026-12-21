@@ -17,6 +17,7 @@
     (gfcode guard command sed)
     (gfcode guard command cp)
     (gfcode guard command mv)
+    (gfcode guard command rm)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -146,6 +147,7 @@
         (cond ((string=? cmd "sed") (sed-permissions (parse-sed args)))
               ((string=? cmd "cp") (cp-permissions (parse-cp args)))
               ((string=? cmd "mv") (mv-permissions (parse-mv args)))
+              ((string=? cmd "rm") (rm-permissions (parse-rm args)))
               (else '())
         ) ;cond
       ) ;let
