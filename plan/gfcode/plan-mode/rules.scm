@@ -2,8 +2,6 @@
   (export plan-lines step-done? plan-complete? planning-tools)
   (import (scheme base) (scheme char) (liii string) (liii list) (liii base))
   (begin
-    ;; 规划态保留 write / edit：guard 临时叠加层负责把写入限制在系统临时目录，
-    ;; 工作区与其他外部目录由 policy 拦截；自动模式仍排除 questionnaire。
     (define* (planning-tools tools (auto? #f))
       (filter
         (lambda (n)
