@@ -129,6 +129,7 @@
 (let ((template (path-read-text (path-join ".." ".gf" "agent" "plan.md"))))
   (check (string-contains? template "gh pr") => #t)
   (check (string-contains? template "持续跟进 CI") => #t)
+  (check (string-contains? template "除非用户明确要求不提交") => #t)
 ) ;let
 
 (let* ((root (path-join (path-temp-dir) (uuid4)))
