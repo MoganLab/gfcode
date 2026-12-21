@@ -147,6 +147,112 @@
   ) ;check
 ) ;let
 
+;; /fast 与 /best 快捷切换：从模型目录精确匹配 all-in-one/<id>，
+;; 一次回车即切换，不打开选择器；不持久化默认模型。
+
+(define %aio-models
+  (append %test-models
+    (list (list (cons 'provider "all-in-one")
+            (cons 'id "fast")
+            (cons 'name "Fast")
+            (cons 'reasoning #t)
+          ) ;list
+      (list (cons 'provider "all-in-one")
+        (cons 'id "best")
+        (cons 'name "Best")
+        (cons 'reasoning #t)
+      ) ;list
+    ) ;list
+  ) ;append
+) ;define
+
+(define (make-aio-app . kwargs)
+  (apply make-pi-app
+    (append (list
+              :terminal (make-virtual-terminal :width 100 :height 40)
+              :handler  (lambda (a msg) #t)
+              :provider "google"
+              :model    "gemini-2.5-pro"
+              :models   %aio-models
+              :available-thinking-levels '("medium" "high")
+              :thinking-level            "high"
+              :default-thinking-level    "medium"
+            ) ;list
+      kwargs
+    ) ;append
+  ) ;apply
+) ;define
+
+;; /fast 精确匹配 all-in-one/fast，立即切换且不开选择器。
+(let ((app (make-aio-app)))
+  (pi-app-submit! app "/fast")
+  (check (pi-app-provider app) => "all-in-one")
+  (check (pi-app-model app) => "fast")
+  (check (pi-app-active-selector app) => #f)
+  (check (editor-text (pi-app-editor app)) => "")
+  (pi-app-render! app)
+  (let ((plain
+          (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+        ) ;plain
+       ) ;
+    (check-true (string-contains? plain "Model: fast"))
+  ) ;let
+  ;; all-in-one 伪模型不投递 model_change
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  ;; 请求选择快照为 all-in-one/fast
+  (check (chan-try-recv! (pi-app-request-selection-chan app) #f)
+    =>
+    '("all-in-one" "fast" #f #f)
+  ) ;check
+) ;let
+
+;; /best 精确匹配 all-in-one/best。
+(let ((app (make-aio-app)))
+  (pi-app-submit! app "/best")
+  (check (pi-app-provider app) => "all-in-one")
+  (check (pi-app-model app) => "best")
+  (check (pi-app-active-selector app) => #f)
+) ;let
+
+;; 目标链未配置时提示用 gf pi config 配置，保持当前模型，不开选择器。
+(let ((app (make-test-app)))
+  (pi-app-submit! app "/fast")
+  (check (pi-app-provider app) => "google")
+  (check (pi-app-model app) => "gemini-2.5-pro")
+  (check (pi-app-active-selector app) => #f)
+  (check (pi-app-flash-message app)
+    =>
+    "all-in-one/fast is not configured. Run gf pi config to configure it."
+  ) ;check
+) ;let
+
+;; /fast 与 /best 不被 /model 回退为选择器，也不被当作普通消息提交。
+(let ((app (make-test-app)))
+  (pi-app-submit! app "/best")
+  (check (pi-app-provider app) => "google")
+  (check (pi-app-flash-message app)
+    =>
+    "all-in-one/best is not configured. Run gf pi config to configure it."
+  ) ;check
+) ;let
+
+;; 请求进行中通过 /fast 快捷切换也立即生效。
+(let ((app (make-aio-app :supports-thinking #t)))
+  (pi-queue-set-busy! (pi-app-queue app))
+  (pi-app-submit! app "/fast")
+  (pi-app-render! app)
+  (let ((plain
+          (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+        ) ;plain
+       ) ;
+    (check-true (string-contains? plain "Model: fast"))
+  ) ;let
+  (check (chan-try-recv! (pi-app-request-selection-chan app) #f)
+    =>
+    '("all-in-one" "fast" #f #f)
+  ) ;check
+) ;let
+
 ;; 模型不提供 thinkingLevelMap 的列表条目不可推导档位。
 (let ((app (make-test-app)))
   (check (pi-app-thinking-level app) => "high")

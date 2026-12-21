@@ -70,4 +70,46 @@
 
 (check-true (pair? (pi-slash-command-matches "/compact")))
 
+;; /fast 与 /best 内置快捷命令注册并参与斜杠菜单匹配。
+(let ((matches (pi-slash-command-matches "/fast")))
+  (check-true (pair? matches))
+  (let ((fast-cmd (find (lambda (c) (string=? (cdr (assoc 'name c)) "fast")) matches)))
+    (check-true (pair? fast-cmd))
+    (check (cdr (assoc 'description fast-cmd)) => "Switch to all-in-one/fast")
+  ) ;let
+) ;let
+
+(let ((matches (pi-slash-command-matches "/best")))
+  (check-true (pair? matches))
+  (let ((best-cmd (find (lambda (c) (string=? (cdr (assoc 'name c)) "best")) matches)))
+    (check-true (pair? best-cmd))
+    (check (cdr (assoc 'description best-cmd)) => "Switch to all-in-one/best")
+  ) ;let
+) ;let
+
+;; /fa 与 /be 模糊匹配能命中 fast / best 候选。
+(let ((matches (pi-slash-command-matches "/fa")))
+  (check-true (pair? matches))
+  (check-true
+    (pair?
+      (find
+        (lambda (c) (string=? (cdr (assoc 'name c)) "fast"))
+        matches
+      ) ;find
+    ) ;pair?
+  ) ;check-true
+) ;let
+
+(let ((matches (pi-slash-command-matches "/be")))
+  (check-true (pair? matches))
+  (check-true
+    (pair?
+      (find
+        (lambda (c) (string=? (cdr (assoc 'name c)) "best"))
+        matches
+      ) ;find
+    ) ;pair?
+  ) ;check-true
+) ;let
+
 (check-report)

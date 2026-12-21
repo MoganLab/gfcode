@@ -23,6 +23,8 @@
 
     (define %commands
       (list (list (cons 'name "model") (cons 'description "Select model"))
+        (list (cons 'name "fast") (cons 'description "Switch to all-in-one/fast"))
+        (list (cons 'name "best") (cons 'description "Switch to all-in-one/best"))
         (list (cons 'name "thinking") (cons 'description "Set thinking level"))
         (list (cons 'name "name") (cons 'description "Get or set session name"))
         (list (cons 'name "compact") (cons 'description "Compact the current session"))
