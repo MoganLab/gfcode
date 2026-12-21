@@ -2,6 +2,8 @@
   (import (scheme base))
   (export helper)
   (begin
-    (define (helper) #t)
-  )
-)
+    (define (helper)
+      #t
+    ) ;define
+  ) ;begin
+) ;define-library

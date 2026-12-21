@@ -18,7 +18,7 @@
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 
-(define value (make-sh-guard-permission 'write "a.txt")) ;define
+(define value (make-sh-guard-permission 'write "a.txt"))
 (check (sh-guard-permission-kind value) => 'write)
 
 (check-report)

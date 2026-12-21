@@ -22,7 +22,8 @@
   =>
   "a.txt"
 ) ;check
-(check (sh-guard-permission-path (make-sh-guard-permission 'write 'unknown-write-target))
+(check (sh-guard-permission-path (make-sh-guard-permission 'write 'unknown-write-target)
+       ) ;sh-guard-permission-path
   =>
   'unknown-write-target
 ) ;check
