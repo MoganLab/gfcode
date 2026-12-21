@@ -35,6 +35,8 @@
     (gfcode app interactive common)
     (gfcode app interactive exit-summary)
     (gfcode app interactive bg-cleanup)
+    (gfcode view preview)
+    (gfcode app interactive app-plan-review)
   ) ;import
   (begin
 
@@ -248,6 +250,25 @@
                    (loop)
                   ) ;
                   ;; 忙时浮层不能吃掉本轮的中止键；先发中止再通知浮层关闭。
+                  ;; 但只读预览（扩展预览、/plan 回看）先接管 Esc：交给预览处理，
+                  ;; 可取消预览自行关闭，不可取消预览忽略 Esc，均不中止后台任务。
+                  ((and (eq? k 'escape)
+                     (or (pi-queue-busy? q) (pi-app-bash-running? app))
+                     (read-only-preview? (pi-app-active-selector app))
+                   ) ;and
+                   (pi-app-handle-input! app k)
+                   (pi-app-render! app)
+                   (loop)
+                  ) ;
+                  ;; /plan 回看选项菜单激活时 Esc 仅返回对话，不中止后台任务。
+                  ((and (eq? k 'escape)
+                     (or (pi-queue-busy? q) (pi-app-bash-running? app))
+                     (pi-app-plan-review-active? app)
+                   ) ;and
+                   (pi-app-handle-input! app k)
+                   (pi-app-render! app)
+                   (loop)
+                  ) ;
                   ((and (eq? k 'escape)
                      (or (pi-queue-busy? q) (pi-app-bash-running? app))
                      (or (pi-app-active-selector app) (%pi-app-completion app))

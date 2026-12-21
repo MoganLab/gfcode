@@ -1,6 +1,7 @@
 ;; pi-app-try-plan-review!
 ;; 执行态无参数 /plan 且队列忙碌时，前台非阻塞打开计划回看；返回与暂停
-;; 两选项。返回对话不中止后台任务；暂停置位暂停意图并中止当前执行。
+;; 两选项。预览不可取消（Esc 被忽略），Enter 进入菜单；菜单 Esc 返回对话
+;; 不中止后台任务；暂停置位暂停意图并中止当前执行。
 ;;
 ;; 语法
 ;; ----
@@ -48,7 +49,13 @@
   (check (pi-app-try-plan-review! app (plan-command) "") => #t)
   (check-true (pi-app-plan-review-active? app))
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
-  ;; Esc 关闭回看，回调收到 #f，不中止任务
+  ;; 预览不可取消：Esc 被忽略，回看仍激活，任务不被中止
+  (pi-app-handle-input! app 'escape)
+  (check-true (pi-app-plan-review-active? app))
+  (check-true (pi-queue-busy? q))
+  (check-false (%pi-app-plan-pause-pending? app))
+  ;; Enter 进入菜单，再 Esc 返回对话（回调收到 #f），仍不中止任务
+  (pi-app-handle-input! app 'enter)
   (pi-app-handle-input! app 'escape)
   (check-false (pi-app-plan-review-active? app))
   (check-true (pi-queue-busy? q))

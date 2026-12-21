@@ -1,8 +1,8 @@
 ;; pi-app-open-plan-review!
-;; 安装只读计划预览组件：阅读计划全文时后台任务继续运行，Enter 进入
-;; 两选项菜单（返回对话 / 暂停执行）。返回对话与 Esc 不中止后台任务，
-;; 仅“暂停”才中止。组件数据标记为 'plan-review，通过 on-choice 回调
-;; 交付选择结果（取消为 #f，确认选择为对应选项 alist）。
+;; 安装只读计划预览组件：阅读计划全文时后台任务继续运行。预览不可取消
+;; （Esc 被忽略），Enter 进入两选项菜单（返回对话 / 暂停执行）。菜单 Esc
+;; 返回对话不中止后台任务，仅“暂停”才中止。组件数据标记为 'plan-review，
+;; 通过 on-choice 回调交付选择结果（取消为 #f，确认选择为对应选项 alist）。
 ;;
 ;; 语法
 ;; ----
@@ -54,21 +54,24 @@
   ) ;let
 ) ;define
 
-;; 打开预览：激活 plan-review 组件，Esc 关闭后回调收到 #f，不中止任务
-(let* ((app (make-app))
-       (q (pi-app-queue app))
-       (on-choice (vector (lambda (c) #t)))
-       (box (vector #f))
-      ) ;
+;; 打开预览：激活 plan-review 组件；预览不可取消（Esc 被忽略），
+;; Enter 进入菜单后 Esc 返回对话（回调收到 #f），不中止任务
+(let* ((app (make-app)) (q (pi-app-queue app)) (cell (vector #f)))
   (pi-queue-set-busy! q)
-  (vector-set! box 0 (lambda (c) (vector-set! box 0 c)))
-  (let ((cb (vector-ref box 0)))
-    (pi-app-open-plan-review! app '("# 计划" "Plan:" "1. 步骤") cb)
-    (vector-set! box 0 cb)
-  ) ;let
+  (pi-app-open-plan-review! app
+    '("# 计划" "Plan:" "1. 步骤")
+    (lambda (choice) (vector-set! cell 0 choice))
+  ) ;pi-app-open-plan-review!
   (check-true (pi-app-plan-review-active? app))
+  ;; Esc 被预览忽略，回看仍激活
+  (pi-app-handle-input! app 'escape)
+  (check-true (pi-app-plan-review-active? app))
+  (check (vector-ref cell 0) => #f)
+  ;; Enter 进入菜单，Esc 返回对话，回调收到 #f
+  (pi-app-handle-input! app 'enter)
   (pi-app-handle-input! app 'escape)
   (check-false (pi-app-plan-review-active? app))
+  (check (vector-ref cell 0) => #f)
   (check-true (pi-queue-busy? q))
 ) ;let*
 

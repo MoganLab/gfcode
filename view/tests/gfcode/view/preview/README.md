@@ -7,3 +7,5 @@
 差异预览组件 `make-diff-preview` 见 `(gfcode view diff-preview)` 目录。
 
 `gf view` 使用独立阅读模式。扩展预览和执行中的 `/plan` 使用嵌入模式，继续或取消后由调用方处理后续交互；plan.md 与 Code Review 预览不可取消，避免误按 Esc 中断流程。
+
+`read-only-preview?` 判定组件是否为只读预览：主循环据此在忙时把 Esc 仅交给预览处理，不发出全局中止信号。
