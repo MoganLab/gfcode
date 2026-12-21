@@ -16,6 +16,8 @@
 ;; list?
 ;; 每个源路径与目的地各一条 write 权限；动态路径标记为 unknown-write-target；
 ;; 单源无 -t、无 -T 缺目的地时标记为 unknown-write-target。
+;; 开启 -b/--backup 时额外生成一条备份路径权限（dest 加后缀，默认 ~），
+;; 备份路径不可定（dest 动态或单源缺目的地）时标记为 unknown-write-target。
 
 (import (scheme base)
   (liii check)
@@ -81,7 +83,11 @@
   '("../dest" "a" "b")
 ) ;check
 
-(check (map perm-path (mv-permissions (parse-mv '("-vtout" "a")))) => '("out" "a"))
+(check
+  (map perm-path (mv-permissions (parse-mv '("-vtout" "a"))))
+  =>
+  '("out" "a")
+) ;check
 (check
   (map perm-path (mv-permissions (parse-mv '("-vt" "../out" "a" "b"))))
   =>
@@ -170,6 +176,48 @@
   (length (mv-permissions (parse-mv '("a" "b" "c"))))
   =>
   3
+) ;check
+
+;; -b 备份：备份路径为 dest 加默认后缀 ~。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-b" "a" "b"))))
+  =>
+  '("b~" "b" "a")
+) ;check
+
+;; -S 自定义后缀：备份路径为 dest 加后缀。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-S" ".bak" "a" "b"))))
+  =>
+  '("b.bak" "b" "a")
+) ;check
+
+;; -S.bak 粘连形式。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-S.bak" "a" "b"))))
+  =>
+  '("b.bak" "b" "a")
+) ;check
+
+;; --suffix=.bak 长形式。
+(check
+  (map perm-path (mv-permissions (parse-mv '("--suffix=.bak" "a" "b"))))
+  =>
+  '("b.bak" "b" "a")
+) ;check
+
+;; -t 与 -b 组合：备份路径为目标目录加后缀。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-b" "-t" "../dest" "a" "b"))))
+  =>
+  '("../dest~" "../dest" "a" "b")
+) ;check
+
+;; 动态目的地加 -b：备份路径不可定。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-b" "a" #f))))
+  =>
+  '(unknown-write-target unknown-write-target "a")
 ) ;check
 
 (check-report)

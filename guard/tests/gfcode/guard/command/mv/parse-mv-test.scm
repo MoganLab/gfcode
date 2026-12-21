@@ -12,7 +12,9 @@
 ;;
 ;; 返回值
 ;; ----
-;; 关联列表，含 target-directory、target-given?、no-target?、sources 四个键。
+;; 关联列表，含 target-directory、target-given?、no-target?、sources、
+;; backup?、suffix 六个键。backup? 为 -b/--backup 是否开启，suffix 为
+;; -S/--suffix 指定的后缀（缺省 #f，权限计算时回退 ~）。
 
 (import (scheme base) (liii check) (gfcode guard command mv))
 (check-set-mode! 'report-failed)
@@ -169,6 +171,54 @@
   (check (ref p 'target-directory) => #f)
   (check (ref p 'target-given?) => #t)
   (check (ref p 'sources) => '("a"))
+) ;let
+
+;; -b 开启备份模式。
+(let ((p (parse-mv '("-b" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; --backup 长形式。
+(let ((p (parse-mv '("--backup" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+) ;let
+
+;; --backup=numbered 也开启备份。
+(let ((p (parse-mv '("--backup=numbered" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+) ;let
+
+;; -S SUFFIX 独立取值：suffix 记录，不当作源。
+(let ((p (parse-mv '("-S" ".bak" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+  (check (ref p 'suffix) => ".bak")
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; -S.bak 粘连短选项。
+(let ((p (parse-mv '("-S.bak" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+  (check (ref p 'suffix) => ".bak")
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
+;; --suffix=SUFFIX 长形式。
+(let ((p (parse-mv '("--suffix=.bak" "a" "b"))))
+  (check (ref p 'backup?) => #t)
+  (check (ref p 'suffix) => ".bak")
+) ;let
+
+;; --suffix SUFFIX 长形式独立取值。
+(let ((p (parse-mv '("--suffix" ".bak" "a"))))
+  (check (ref p 'suffix) => ".bak")
+  (check (ref p 'sources) => '("a"))
+) ;let
+
+;; 合并短选项集群含 b（如 -fb）也开启备份。
+(let ((p (parse-mv '("-fb" "src" "dest"))))
+  (check (ref p 'backup?) => #t)
+  (check (ref p 'sources) => '("src" "dest"))
 ) ;let
 
 (check-report)
