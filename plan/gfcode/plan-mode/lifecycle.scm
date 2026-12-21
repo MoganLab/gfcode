@@ -153,7 +153,7 @@
       (define (render!)
         (ui 'status
           "plan-mode"
-          (cond ((planning? state) "⏸  plan")
+          (cond ((planning? state) "📝 plan")
                 ((executing? state)
                  (format #f "📋 ~D/~D" (count cdr (todos state)) (length (todos state)))
                 ) ;
