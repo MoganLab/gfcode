@@ -46,21 +46,18 @@
 ) ;define
 
 ;; 标记 app 为规划态：向扩展 UI 状态注入 plan-mode 状态栏文案
+
 (define (mark-planning! app)
   (handle-extension-ui! app 'status "plan-mode" "📝 plan")
 ) ;define
 
 ;; 非规划态或空闲：不接管，回退常规路径
-(let* ((app (make-app))
-       (q (pi-app-queue app))
-      ) ;
+(let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (check (pi-app-try-plan-control! app (plan-command) "") => #f)
 ) ;let*
 
-(let* ((app (make-app))
-       (q (pi-app-queue app))
-      ) ;
+(let* ((app (make-app)) (q (pi-app-queue app)))
   (mark-planning! app)
   ;; 空闲：不接管
   (check (pi-app-try-plan-control! app (plan-command) "") => #f)
@@ -96,9 +93,12 @@
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
-  (check
-    (pi-app-try-plan-control! app (make-extension-command-def "/todos" "todos" (lambda args #t)) "")
-    => #f
+  (check (pi-app-try-plan-control! app
+           (make-extension-command-def "/todos" "todos" (lambda args #t))
+           ""
+         ) ;pi-app-try-plan-control!
+    =>
+    #f
   ) ;check
 ) ;let*
 

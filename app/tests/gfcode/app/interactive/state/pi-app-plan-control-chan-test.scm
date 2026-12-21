@@ -26,8 +26,7 @@
 
 (check-set-mode! 'report-failed)
 
-(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-      ) ;
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
   (check-true (chan? (pi-app-plan-control-chan app)))
 ) ;let*
 
