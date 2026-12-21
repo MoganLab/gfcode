@@ -59,9 +59,13 @@
     (define (pi-truncate-line line . max-chars-opt)
       (let* ((max-chars (if (pair? max-chars-opt) (car max-chars-opt) PI_GREP_MAX_LINE_LENGTH)
              ) ;max-chars
-             (len (string-length line))
+             (valid (utf8-replace-invalid line))
+             (len (utf8-string-length valid))
             ) ;
-        (if (> len max-chars) (values (substring line 0 max-chars) #t) (values line #f))
+        (if (> len max-chars)
+          (values (utf8-substring valid 0 max-chars) #t)
+          (values valid #f)
+        ) ;if
       ) ;let*
     ) ;define
 

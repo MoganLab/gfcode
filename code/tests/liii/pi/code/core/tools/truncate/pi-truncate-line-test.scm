@@ -13,7 +13,11 @@
 ;; ------
 ;; 见各断言场景
 
-(import (liii check) (liii pi code core tools))
+(import (liii check)
+  (liii unicode)
+  (only (liii base) byte-vector->string)
+  (liii pi code core tools)
+)
 
 (check-set-mode! 'report-failed)
 
@@ -28,6 +32,23 @@
   (let-values (((line truncated?) (pi-truncate-line long-line)))
     (check (string-length line) => 500)
     (check truncated? => #t)
+  ) ;let-values
+) ;let*
+
+;; 多字节字符：字节截断可能落在字符中间产生非法 UTF-8，截断结果必须是合法 UTF-8
+(let* ((long-line (string-append (make-string 40 #\a) (make-string 480 #\中))))
+  (let-values (((line truncated?) (pi-truncate-line long-line)))
+    (check truncated? => #t)
+    (check (utf8-replace-invalid line) => line)
+  ) ;let-values
+) ;let*
+
+;; 非法 UTF-8 字节输入：非法序列替换为 U+FFFD，不抛错
+(let* ((bad (string-append (make-string 50 #\a) (byte-vector->string #u8(128 129)))))
+  (let-values (((line truncated?) (pi-truncate-line bad 60)))
+    (check truncated? => #f)
+    (check (string-length line) => 56)
+    (check (utf8-replace-invalid line) => line)
   ) ;let-values
 ) ;let*
 
