@@ -1,5 +1,5 @@
 ;; run-view-cli
-;; 只读查看单个 Markdown 文件或 Git 差异，不启动 Agent，也不修改源文件。
+;; 只读查看任意文本文件或 Git 差异，不启动 Agent，也不修改源文件。
 ;;
 ;; 语法
 ;; ----
@@ -7,14 +7,15 @@
 ;;
 ;; 参数
 ;; ----
-;; args：不含 gf view 前缀的字符串列表，支持 -h、--help、--ref <ref> 或单个 .md 文件。
+;; args：不含 gf view 前缀的字符串列表，支持 -h、--help、--ref <ref> 或单个文件。
 ;; terminal：可选终端，传入时全屏交互；省略或 #f 时直接输出清理后的原文。
 ;;
 ;; 返回值
 ;; ----
 ;; 帮助与正常阅读退出返回 0；没有差异时打印 No diff.，不进入阅读器并返回 0。
-;; 文件不可读或 Git 执行失败返回 1；参数错误返回 2。
+;; 文件不可读或二进制或 Git 执行失败返回 1；参数错误返回 2。
 ;; 交互模式下 q、Esc、Ctrl+C 或 Enter 关闭阅读器并恢复终端。
+;; highlight 支持的文件类型自动语法高亮；无匹配定义时回退纯文本。
 
 (import (scheme base)
   (liii check)
@@ -49,9 +50,13 @@
             ) ;out
            ) ;
         (check status => 0)
-        (check-true (string-contains? out "gf view <file.md>"))
+        (check-true (string-contains? out "gf view <file>"))
         (check-true (string-contains? out "gf view --ref <ref>"))
         (check-true (string-contains? out "No diff."))
+        (check-true (string-contains? out
+                      "Syntax highlighting is applied when highlight supports the file type."
+                    ) ;string-contains?
+        ) ;check-true
         (check-true (string-contains? out "Space or PageDown (PgDn): page down"))
         (check-true (string-contains? out "PageUp (PgUp): page up"))
       ) ;let
@@ -61,7 +66,25 @@
 ) ;for-each
 (check-failure '() 2 "Usage:")
 (check-failure '("a.md" "b.md") 2 "Usage:")
-(check-failure '("a.md.txt") 2 ".md")
+
+;; 未定义语法的纯文本文件可读，返回 0。
+(with-temp-dir
+  (lambda (dir)
+    (let ((f (path->string (path-join dir "a.md.txt"))))
+      (path-write-text f "plain\n")
+      (let ((status #f))
+        (check
+          (with-output-to-string
+            (lambda () (set! status (run-view-cli (list f))))
+          ) ;with-output-to-string
+          =>
+          "plain\n"
+        ) ;check
+        (check status => 0)
+      ) ;let
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 (for-each (lambda (args) (check-failure args 2 "--ref"))
   '(("--ref")
     ("--ref" "")
@@ -177,5 +200,98 @@
     ) ;let
   ) ;lambda
 ) ;with-temp-dir
+
+;; 非交互模式：非 Markdown 文件输出清理后的原文，不含 ANSI 颜色码。
+(with-temp-dir
+  (lambda (dir)
+    (let ((f (path->string (path-join dir "code.scm"))))
+      (path-write-text f "(define x 42)\n")
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-view-cli (list f))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check out => "(define x 42)\n")
+          (check-false (string-contains? out "\x1b;["))
+        ) ;let
+      ) ;let
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
+;; 交互模式：非 Markdown 文件进入阅读器并按 highlight 高亮。
+(with-temp-dir
+  (lambda (dir)
+    (let* ((f (path->string (path-join dir "main.py")))
+           (term (make-virtual-terminal 80 6))
+          ) ;
+      (path-write-text f "def greet():\n    return 1\n")
+      (virtual-terminal-push-key! term 'escape)
+      (virtual-terminal-push-key! term 'escape)
+      (check (run-view-cli (list f) term) => 0)
+      (check (terminal-poll-key term) => 'escape)
+      (check-true (terminal-cursor-visible? term))
+      (let ((raw (string-join (virtual-terminal-raw term) "")))
+        (check-true (string-contains? raw "\x1b;[?1049h"))
+        (check-true (string-contains? raw "main.py"))
+        (check-true (string-contains? raw "def"))
+        (check-true (string-contains? raw "\x1b;["))
+        (check-true (string-contains? raw "\x1b;[?1049l"))
+      ) ;let
+    ) ;let*
+  ) ;lambda
+) ;with-temp-dir
+
+;; 特殊文件名 .bashrc 进入阅读器（Bash 高亮）。
+(with-temp-dir
+  (lambda (dir)
+    (let* ((f (path->string (path-join dir ".bashrc")))
+           (term (make-virtual-terminal 80 6))
+          ) ;
+      (path-write-text f "export PATH=$HOME/bin:$PATH\n")
+      (virtual-terminal-push-key! term 'escape)
+      (check (run-view-cli (list f) term) => 0)
+      (let ((raw (string-join (virtual-terminal-raw term) "")))
+        (check-true (string-contains? raw "export"))
+      ) ;let
+    ) ;let*
+  ) ;lambda
+) ;with-temp-dir
+
+;; 无后缀文件可读，回退纯文本。
+(with-temp-dir
+  (lambda (dir)
+    (let ((f (path->string (path-join dir "LICENSE"))))
+      (path-write-text f "The MIT License\nCopyright (c) example\n")
+      (let ((status #f))
+        (let ((out
+                (with-output-to-string
+                  (lambda () (set! status (run-view-cli (list f))))
+                ) ;with-output-to-string
+              ) ;out
+             ) ;
+          (check status => 0)
+          (check out => "The MIT License\nCopyright (c) example\n")
+        ) ;let
+      ) ;let
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
+;; 二进制文件读取失败，返回 1。
+(with-temp-dir
+  (lambda (dir)
+    (let ((f (path->string (path-join dir "blob.bin"))))
+      (path-write-bytes f (bytevector 65 0 66))
+      (check-failure (list f) 1 "binary file not supported")
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
+
+;; 目录不可读，返回 1。
+(with-temp-dir (lambda (dir) (check-failure (list dir) 1 "cannot read file")))
 
 (check-report)

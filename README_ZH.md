@@ -38,13 +38,13 @@ HTTPS_PROXY=http://127.0.0.1:7890 HTTP_PROXY=http://127.0.0.1:7890 gf get -g htt
 gf help | grep pi
 ```
 
-## 在终端阅读 Markdown 和 Git 差异
+## 在终端阅读文本文件和 Git 差异
 
-运行 `gf view README.md` 只读查看一个 `.md` 文件，无需启动 Agent。
+运行 `gf view README.md` 只读查看一个文件，无需启动 Agent。任意文本文件均可阅读：highlight 支持的文件类型自动语法高亮（Markdown、Scheme、Python、C/C++、JavaScript、JSON、YAML 等众多语言），无匹配定义时显示纯文本，二进制文件不支持。
 
 运行 `gf view --ref main` 只读查看相对于 `main` 的差异，新增行标绿，删除行标红。与 `git diff main` 一样，比较范围包括已提交、已暂存和未暂存的改动，不包括未跟踪文件。要只看相对当前提交的改动，可用 `gf view --ref HEAD`。没有差异时，命令直接输出 `No diff.` 并成功退出，不进入阅读器。
 
-差异阅读器一次只显示一个文件。用 `↑` / `↓` 切换文件，上方显示选中文件的差异，下方是带编号的文件列表（最多 5 行）和总统计，例如 `16 files changed, 562 insertions(+), 54 deletions(-)`。用 `j` / `k` 上下滚动当前文件的差异，空格或 `PgDn` 向下翻页，`PgUp` 向上翻页。按 `v` 直接查看选中 Markdown（`.md`）文件在工作区中的完整内容，再按 `v` 返回该文件的差异。按 `q`、`Esc` 或 `Enter` 退出。标准输入或输出不是终端时，直接以纯文本输出去除终端控制序列的 Markdown 原文或差异。
+差异阅读器一次只显示一个文件。用 `↑` / `↓` 切换文件，上方显示选中文件的差异，下方是带编号的文件列表（最多 5 行）和总统计，例如 `16 files changed, 562 insertions(+), 54 deletions(-)`。用 `j` / `k` 上下滚动当前文件的差异，空格或 `PgDn` 向下翻页，`PgUp` 向上翻页。按 `v` 直接查看选中文件在工作区中的完整内容，高亮规则与直接 `gf view 文件` 一致，再按 `v` 返回该文件的差异。二进制或已删除文件保留差异视图。按 `q`、`Esc` 或 `Enter` 退出。标准输入或输出不是终端时，直接以纯文本输出去除终端控制序列的原文或差异。
 
 ## 在交互编辑器中引用路径
 

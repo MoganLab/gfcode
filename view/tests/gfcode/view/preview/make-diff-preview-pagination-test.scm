@@ -8,7 +8,7 @@
 ;; 参数
 ;; ----
 ;; term 提供终端尺寸；title 是标题；lines 是原始 diff 行；on-finish 接收退出结果。
-;; height 保留，默认 full；standalone? 默认 #t；toplevel 用于读取工作区 Markdown。
+;; height 保留，默认 full；standalone? 默认 #t；toplevel 用于读取工作区文件全文。
 ;;
 ;; 返回值
 ;; ----
@@ -20,6 +20,7 @@
   (liii tui terminal)
   (liii tui text-width)
   (gfcode view preview)
+  (gfcode view diff-preview)
 ) ;import
 (check-set-mode! 'report-failed)
 
