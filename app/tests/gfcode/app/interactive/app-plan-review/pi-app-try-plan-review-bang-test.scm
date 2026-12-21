@@ -31,6 +31,8 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive app-plan-review)
+  (gfcode app interactive app-submit)
+  (gfcode app interactive extension-ui)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -106,6 +108,38 @@
   (pi-queue-set-busy! q)
   (%pi-app-plan-snapshot-set! app '("# 计划"))
   (check (pi-app-try-plan-review! app (plan-command) "补充内容") => #f)
+) ;let*
+
+;; 集成路由：执行态 + 快照 + /plan 经 pi-app-submit! 应打开回看，
+;; 而非被 pi-app-try-plan-control! 抢先写入 (switch . #f)。
+;; 此场景直接复现命令路由 bug：执行态的 plan-mode 状态栏非空
+;; （%pi-app-planning? 为真），原 dispatch 顺序先调 control 导致回看被跳过。
+(let* ((registry (make-extension-registry)) (app (make-app)) (q (pi-app-queue app)))
+  ;; 注册 /plan 命令（plan 与 /plan 两个别名），供 pi-find-app-extension-command 命中
+  (register-command! registry (plan-command))
+  (register-command! registry
+    (make-extension-command-def "plan" "plan" (lambda args #t))
+  ) ;register-command!
+  (set-default-extension-registry! registry)
+  ;; 安装执行态状态栏与快照（模拟执行阶段 plan-mode lifecycle render!）
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app 'status "plan-mode" "📋 1/2")
+  (handle-extension-ui! app
+    'widget
+    "plan-mode-preview"
+    '("# 计划" "Plan:" "1. 步骤")
+  ) ;handle-extension-ui!
+  (check-true (pair? (%pi-app-plan-snapshot app)))
+  ;; 经完整 submit 路由分发 /plan：应打开回看，不应写控制通道
+  (pi-app-submit! app "/plan")
+  (check-true (pi-app-plan-review-active? app))
+  ;; 控制通道未收到 (switch . #f)（bug 表现为写入该消息）
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  ;; 未派发 worker
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check-true (pi-queue-busy? q))
+  ;; 还原全局注册表，避免污染后续测试
+  (set-default-extension-registry! #f)
 ) ;let*
 
 (check-report)

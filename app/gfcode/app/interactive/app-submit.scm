@@ -211,8 +211,8 @@
                           ) ;command
                          ) ;
                      (and command
-                       (or (pi-app-try-plan-control! app command (cdr parsed-command))
-                         (pi-app-try-plan-review! app command (cdr parsed-command))
+                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                         (pi-app-try-plan-control! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
                      ) ;and
