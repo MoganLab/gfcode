@@ -648,10 +648,19 @@
                 ) ;or
           (catch #t
             (lambda ()
-              (bind-extension-runtime cfg
-                (pi-worker-ensure-session-file! parsed cfg sfile-box)
-                (pi-args-ref parsed 'add-dirs '())
-              ) ;bind-extension-runtime
+              (let ((startup-cfg (pi-cfg-set cfg
+                                   'prepare-request
+                                   (pi-worker-make-prepare-request eff-box request-selection-chan parsed)
+                                 ) ;pi-cfg-set
+                    ) ;startup-cfg
+                   ) ;
+                (set! cfg
+                  (bind-extension-runtime startup-cfg
+                    (pi-worker-ensure-session-file! parsed startup-cfg sfile-box)
+                    (pi-args-ref parsed 'add-dirs '())
+                  ) ;bind-extension-runtime
+                ) ;set!
+              ) ;let
             ) ;lambda
             (lambda args #f)
           ) ;catch
