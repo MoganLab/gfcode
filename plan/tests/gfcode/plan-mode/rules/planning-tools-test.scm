@@ -8,7 +8,7 @@
 ;; 参数
 ;; ----
 ;; tools : list 工具名字符串列表。
-;; auto? : boolean 是否处于自动规划模式，默认 #f。为真时排除 questionnaire。
+;; auto? : boolean 是否处于自动规划模式，默认 #f。为真时排除 question。
 ;;
 ;; 返回值
 ;; ----
@@ -22,21 +22,18 @@
   =>
   '("edit" "read" "bash")
 ) ;check
-(check (planning-tools '("questionnaire" "web_search" "write"))
+(check (planning-tools '("question" "web_search" "write"))
   =>
-  '("questionnaire" "web_search" "write")
+  '("question" "web_search" "write")
 ) ;check
 (check (planning-tools '()) => '())
 
-;; 自动模式：排除 questionnaire，保留只读调查工具与临时目录写入工具
-(check (planning-tools '("edit" "read" "bash" "questionnaire" "web_search") #t)
+;; 自动模式：排除 question，保留只读调查工具与临时目录写入工具
+(check (planning-tools '("edit" "read" "bash" "question" "web_search") #t)
   =>
   '("edit" "read" "bash" "web_search")
 ) ;check
-(check (planning-tools '("questionnaire" "write" "read") #t)
-  =>
-  '("write" "read")
-) ;check
+(check (planning-tools '("question" "write" "read") #t) => '("write" "read"))
 (check (planning-tools '() #t) => '())
 
 (check-report)

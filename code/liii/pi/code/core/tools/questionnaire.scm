@@ -156,7 +156,7 @@
       ) ;let
     ) ;define
     (define (questionnaire-definition)
-      (pi-tool-definition "questionnaire"
+      (pi-tool-definition "question"
         "Ask the user one or more questions, with choices and optional custom answers."
         (object-schema `(("questions" . ,(array-schema q-schema))) #("questions"))
         execute

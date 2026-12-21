@@ -134,15 +134,15 @@
   ) ;define
   (check (active '("initial prompt") #t)
     =>
-    '("read" "bash" "edit" "write" "questionnaire")
+    '("read" "bash" "edit" "write" "question")
   ) ;check
   (check (active '("-p") #f) => '("read" "bash" "edit" "write"))
-  (check (active '("--mode" "json" "--tools" "+questionnaire") #f)
+  (check (active '("--mode" "json" "--tools" "+question") #f)
     =>
-    '("read" "bash" "edit" "write" "questionnaire")
+    '("read" "bash" "edit" "write" "question")
   ) ;check
-  (check (active '("--tools" "questionnaire") #f) => '("questionnaire"))
-  (check (active '("--exclude-tools" "questionnaire") #t)
+  (check (active '("--tools" "question") #f) => '("question"))
+  (check (active '("--exclude-tools" "question") #t)
     =>
     '("read" "bash" "edit" "write")
   ) ;check

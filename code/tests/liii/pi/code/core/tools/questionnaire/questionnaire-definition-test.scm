@@ -22,7 +22,7 @@
        (schema (pi-tool-definition-parameters def))
        (questions (json-ref (json-ref schema "properties") "questions"))
       ) ;
-  (check (pi-tool-definition-name def) => "questionnaire")
+  (check (pi-tool-definition-name def) => "question")
   (check (json-ref schema "required") => #("questions"))
   (check (json-ref (json-ref questions "items") "required")
     =>

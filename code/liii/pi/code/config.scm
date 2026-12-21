@@ -143,7 +143,7 @@
             ) ;
         (fold-right (lambda (name acc) (if (member name acc) acc (cons name acc)))
           '()
-          (append PI_DEFAULT_TOOL_NAMES (if tui? '("questionnaire") '()) ext-names)
+          (append PI_DEFAULT_TOOL_NAMES (if tui? '("question") '()) ext-names)
         ) ;fold-right
       ) ;let*
     ) ;define

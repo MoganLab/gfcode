@@ -55,7 +55,7 @@
     ;; extension-registry-default-tool-names）——核心不写死扩展工具名
     (define PI_DEFAULT_TOOL_NAMES '("read" "bash" "edit" "write"))
     (define PI_ALL_TOOL_NAMES
-      '("read" "bash" "edit" "write" "grep" "find" "ls" "questionnaire")
+      '("read" "bash" "edit" "write" "grep" "find" "ls" "question")
     ) ;define
 
     (define (%apply-delta-item item current)
@@ -218,7 +218,7 @@
               ((string=? name "ls") (%tool-def-ls))
               ((string=? name "find") (%tool-def-find))
               ((string=? name "grep") (%tool-def-grep))
-              ((string=? name "questionnaire") (questionnaire-definition))
+              ((string=? name "question") (questionnaire-definition))
               (else
                 ;; 与 config.scm/flow.scm 的回退语义一致：优先取动态作用域注册表
                 ;; （with-extension-registry），缺失时回退默认注册表。TUI worker

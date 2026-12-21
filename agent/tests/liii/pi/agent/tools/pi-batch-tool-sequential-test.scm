@@ -1,6 +1,6 @@
 ;; pi-execute-tool-calls-with-status 工具级 sequential 覆盖
 ;; 批次内任一工具定义声明 execution-mode 'sequential（经 tool-resolver
-;; 解析，如 questionnaire）时整批串行：事件恢复逐个交替的串行顺序。
+;; 解析，如 question）时整批串行：事件恢复逐个交替的串行顺序。
 ;;
 ;; 语法
 ;; ----

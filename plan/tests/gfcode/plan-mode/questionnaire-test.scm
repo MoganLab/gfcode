@@ -32,13 +32,13 @@
 (check-set-mode! 'report-failed)
 (let ((reg (make-extension-registry))
       (file (path->string (path-join (path-temp-dir) (uuid4))))
-      (original '("write" "questionnaire" "read" "extra"))
+      (original '("write" "question" "read" "extra"))
       (calls 0)
       (menus 0)
      ) ;
   (define (ask id)
     (pi-assistant-message (list (pi-tool-call-block id
-                                  "questionnaire"
+                                  "question"
                                   (string->json "{\"questions\":[{\"id\":\"x\",\"prompt\":\"Pick\",\"options\":[{\"value\":\"yes\",\"label\":\"Yes\"}]}]}"
                                   ) ;string->json
                                 ) ;pi-tool-call-block
@@ -56,8 +56,8 @@
     (set! calls (+ calls 1))
     (case calls
      ((1)
-      (check tools => '("write" "questionnaire" "read"))
-      (check (string-contains? sp "Use questionnaire") => #t)
+      (check tools => '("write" "question" "read"))
+      (check (string-contains? sp "Use question") => #t)
       (ask "initial")
      ) ;
      ((2)
@@ -70,7 +70,7 @@
      ) ;
      ((3) (ask "refine"))
      ((4)
-      (check tools => '("write" "questionnaire" "read"))
+      (check tools => '("write" "question" "read"))
       (check (string-contains? sp "use it to refine the plan") => #t)
       (pi-assistant-message
         (list (pi-text-block (string-append "Plan:\n1. Inspect file: " (answer msgs "refine"))

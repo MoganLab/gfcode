@@ -30,7 +30,7 @@
 (check-set-mode! 'report-failed)
 
 (define (make-session markdown)
-  (let ((active (vector '("edit" "read" "questionnaire")))
+  (let ((active (vector '("edit" "read" "question")))
         (sends (vector '()))
         (widgets (vector '()))
        ) ;
@@ -101,8 +101,8 @@
     '("plan-mode-preview" "## Plan" "Plan:" "1. Inspect" "2. Report")
   ) ;check
   ((session 'handler) 'toggle plan-replan-arg)
-  (check (member "edit" (session 'active)) => '("edit" "read" "questionnaire"))
-  (check (member "read" (session 'active)) => '("read" "questionnaire"))
+  (check (member "edit" (session 'active)) => '("edit" "read" "question"))
+  (check (member "read" (session 'active)) => '("read" "question"))
   (check (session 'sends)
     =>
     '("plan-todo-list" "plan-mode-execute" "plan-todo-list" "plan-mode-replan")
@@ -130,8 +130,8 @@
 ;; 非哨兵的普通正文在执行态下保持原有发送语义（进入新的规划态）
 (let ((session (make-session #t)))
   ((session 'handler) 'toggle "继续细化")
-  (check (member "edit" (session 'active)) => '("edit" "read" "questionnaire"))
-  (check (member "read" (session 'active)) => '("read" "questionnaire"))
+  (check (member "edit" (session 'active)) => '("edit" "read" "question"))
+  (check (member "read" (session 'active)) => '("read" "question"))
   (check (member "plan-mode-replan" (session 'sends)) => #f)
 ) ;let
 

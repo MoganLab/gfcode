@@ -30,7 +30,7 @@
 
 ;; 生成期间经控制通道切换模式与退出：plan 态生成中前台写入 (switch . #t)，
 ;; before_agent_start 排空后切到 autoplan；--quit 使 agent_end 丢弃计划退出。
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (statuses '())
        (sends '())
        (previews 0)
@@ -72,7 +72,7 @@
     =>
     "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
   ) ;check
-  (check (member "questionnaire" active) => #f)
+  (check (member "question" active) => #f)
   ;; 生成结束：autoplan 有效计划直接执行（不预览不问卷）
   (handler 'agent_end
     (list
@@ -88,7 +88,7 @@
 ) ;let*
 
 ;; 生成期间 --quit 使 agent_end 丢弃计划并退出，不预览不执行
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (sends '())
        (previews 0)
        (questionnaires 0)
@@ -130,11 +130,11 @@
   (check questionnaires => 0)
   (check sends => '())
   ;; 退出后恢复全部工具
-  (check-true (equal? active '("edit" "read" "questionnaire")))
+  (check-true (equal? active '("edit" "read" "question")))
 ) ;let*
 
 ;; 连续切换以最后一次为准：switch #t 后 switch #f，最终按 plan 处理结果
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (previews 0)
        (questionnaires 0)
        (control (make-chan 16))
@@ -163,8 +163,8 @@
   (chan-try-send! control (cons 'switch #t))
   (chan-try-send! control (cons 'switch #f))
   (handler 'before_agent_start '((system-prompt . "base")))
-  ;; 最终为 plan：恢复 questionnaire
-  (check (member "questionnaire" active) => '("questionnaire"))
+  ;; 最终为 plan：恢复 question
+  (check (member "question" active) => '("question"))
   ;; plan 生成有效计划后走预览决策（选 Stay）
   (handler 'agent_end
     (list

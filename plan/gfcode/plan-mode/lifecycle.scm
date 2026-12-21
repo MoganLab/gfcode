@@ -322,8 +322,8 @@
               (string-append "Auto mode: make reasonable assumptions and do not ask the user "
                 "for clarification or wait for confirmation; produce the plan now. "
               ) ;string-append
-              (if (member "questionnaire" (tools))
-                (string-append "Use questionnaire to clarify requirements. "
+              (if (member "question" (tools))
+                (string-append "Use question to clarify requirements. "
                   "When the user submits an answer, use it to refine the plan now; "
                   "do not merely acknowledge it or wait for a separate request to continue. "
                 ) ;string-append
@@ -339,7 +339,7 @@
             "\nExecute all remaining steps without waiting for another request to continue. "
             "Report [DONE:n] when step n is complete. If further progress requires user input, "
             "start a line with [WAIT] and explain what you need.\n"
-            (if (member "questionnaire" (tools))
+            (if (member "question" (tools))
               (string-append "When the user submits a questionnaire answer, use it to "
                 "resume the current unfinished step without repeating completed work "
                 "or waiting for a separate request to continue.\n"
@@ -391,7 +391,7 @@
               "plan-mode-replan"
               (string-append "Execution was paused. Review the current workspace changes "
                 "(git status, git diff, untracked files) and the remaining plan steps below. "
-                "Summarize what is done, in progress, and not started. Then use the questionnaire "
+                "Summarize what is done, in progress, and not started. Then use the question "
                 "tool to ask the user how to adjust the plan. After the user answers, refine the "
                 "plan and finish with Plan: on its own line and numbered steps.\n"
                 (string-join (todo-lines state) "\n")
