@@ -27,6 +27,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 常量对齐实现：模式名称原色，操作提示 dim，末尾复位
+
 (define %plan-status
   "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
 ) ;define
@@ -36,6 +37,7 @@
 ) ;define
 
 ;; 在帧中定位规划态状态栏行（按纯文本匹配，去 ANSI 后比较）
+
 (define (find-line frame plain-needle)
   (find (lambda (l) (string-contains? (strip-ansi l) plain-needle)) frame)
 ) ;define
@@ -56,7 +58,10 @@
       (check-true (string-contains? line
                     (string-append %fg-dim
                       " · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
-                      %ansi-reset)))
+                      %ansi-reset
+                    ) ;string-append
+                  ) ;string-contains?
+      ) ;check-true
       ;; 末尾以复位收尾，避免后续 footer 行被串染
       (check-true (string-ends? line %ansi-reset))
     ) ;let
@@ -76,7 +81,10 @@
       (check-true (string-contains? line
                     (string-append %fg-dim
                       " · /plan --auto: plan and run without questions or approval · /plan --quit: exit plan mode"
-                      %ansi-reset)))
+                      %ansi-reset
+                    ) ;string-append
+                  ) ;string-contains?
+      ) ;check-true
       (check-true (string-ends? line %ansi-reset))
     ) ;let
   ) ;let-values
