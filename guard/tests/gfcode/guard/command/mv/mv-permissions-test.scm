@@ -116,6 +116,13 @@
   '("b" "a")
 ) ;check
 
+;; 单独 - 作为源：仍是写操作。
+(check
+  (map perm-path (mv-permissions (parse-mv '("-" "dest"))))
+  =>
+  '("dest" "-")
+) ;check
+
 ;; 动态目的地：unknown-write-target，源照旧。
 (check
   (map perm-path (mv-permissions (parse-mv '("a" #f))))

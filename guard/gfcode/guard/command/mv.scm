@@ -55,6 +55,14 @@
             ((string=? (car args) "--no-target-directory")
              (parse-loop (cdr args) target-directory target-given? #t sources)
             ) ;
+            ((string=? (car args) "-")
+             (parse-loop (cdr args)
+               target-directory
+               target-given?
+               no-target?
+               (cons (car args) sources)
+             ) ;parse-loop
+            ) ;
             ((string-starts? (car args) "-")
              (parse-short-cluster (car args)
                (cdr args)

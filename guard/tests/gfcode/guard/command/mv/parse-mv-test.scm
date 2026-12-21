@@ -119,6 +119,15 @@
   (check (ref p 'sources) => '("src" "dest"))
 ) ;let
 
+;; 单独 - 是合法文件名操作数，不当作选项跳过。
+(let ((p (parse-mv '("-" "dest"))))
+  (check (ref p 'sources) => '("-" "dest"))
+) ;let
+
+(let ((p (parse-mv '("src" "-"))))
+  (check (ref p 'sources) => '("src" "-"))
+) ;let
+
 ;; 合并短选项集群不含 T（如 -fi）不设 no-target。
 (let ((p (parse-mv '("-fi" "src" "dest"))))
   (check (ref p 'no-target?) => #f)
