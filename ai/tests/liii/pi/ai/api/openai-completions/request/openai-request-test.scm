@@ -43,7 +43,7 @@
   (liii check)
   (liii string)
   (liii subprocess)
-  (rename (liii os) (remove os-remove))
+  (liii os)
   (liii path)
   (liii tempfile)
   (liii pi ai message)
