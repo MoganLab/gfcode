@@ -13,14 +13,17 @@
 ;;
 ;; 返回值
 ;; ----
-;; /plan --auto [任务] 识别开头独立的 --auto 标记并开启自动模式，进入规划态时
-;; 排除 questionnaire，生成有效计划后不预览、不问卷，直接执行；自动模式仅在
-;; 本次规划生效，阶段转换后失效。规划态状态栏文案区分普通规划（📝 plan）与
-;; 自动规划（📝 autoplan），阶段转换时同步刷新。
+;; /plan [--auto] [--quit] [任务] 识别开头独立的 --quit 与 --auto 标记：
+;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 questionnaire、提示词
+;; 不主动提问、生成有效计划后直接执行）。plan ↔ autoplan 双向切换保留已有
+;; 计划、待办进度与手动模型；同模式重复输入保持状态不预览不退出。
+;; 自动模式仅在本次规划生效，阶段转换后失效。规划态状态栏文案区分普通
+;; 规划（📝 plan）与自动规划（📝 autoplan），阶段转换时同步刷新。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
+  (liii go)
   (liii pi ai message)
   (liii pi code core extensions)
   (gfcode plan-mode lifecycle)
@@ -288,6 +291,151 @@
     =>
     '("plan-mode" . "📝 autoplan")
   ) ;check
+) ;let*
+
+;; 双向切换 plan ↔ autoplan 与 /plan --quit 退出：规划态中 /plan --auto 切到
+;; autoplan、/plan 切回 plan、/plan --quit 退出；同模式重复输入保持状态。
+(let* ((active '("edit" "read" "extra" "questionnaire"))
+       (statuses '())
+       (sends '())
+       (user-sends '())
+       (previews 0)
+       (questionnaires 0)
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda (type . rest) (set! sends (append sends (list type))))
+           ) ;cons
+           (cons 'send-user-message!
+             (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
+           ) ;cons
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((status)
+                 (set! statuses (append statuses (list (cons (car args) (cadr args)))))
+                ) ;
+                ((preview) (set! previews (+ previews 1)) #t)
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  (define (status)
+    (cdr (assoc "plan-mode" (reverse statuses)))
+  ) ;define
+  ;; 初始为普通规划态
+  (check (status) => "📝 plan")
+  ;; /plan --auto 切到 autoplan：排除 questionnaire、刷新状态栏
+  (handler 'toggle "--auto")
+  (check (status) => "📝 autoplan")
+  (check (member "questionnaire" active) => #f)
+  ;; /plan 切回 plan：恢复 questionnaire、刷新状态栏
+  (handler 'toggle "")
+  (check (status) => "📝 plan")
+  (check (member "questionnaire" active) => '("questionnaire"))
+  ;; 同模式重复 /plan --auto：保持 autoplan
+  (handler 'toggle "--auto")
+  (check (status) => "📝 autoplan")
+  (handler 'toggle "--auto")
+  (check (status) => "📝 autoplan")
+  ;; 同模式重复 /plan（无计划）：保持 plan
+  (handler 'toggle "")
+  (check (status) => "📝 plan")
+  ;; /plan --quit 退出规划态，恢复全部工具，状态栏清除
+  (handler 'toggle "--quit")
+  (check (status) => #f)
+  (check-true (equal? active '("edit" "read" "extra" "questionnaire")))
+) ;let*
+
+;; 切换模式保留已有计划、待办进度与手动模型：plan 有计划时 /plan --auto
+;; 切到 autoplan 后再切回，计划仍在，/plan --auto --quit 不会误执行旧计划。
+(let* ((active '("edit" "read" "questionnaire"))
+       (sends '())
+       (previews 0)
+       (questionnaires 0)
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda (type . rest) (set! sends (append sends (list type))))
+           ) ;cons
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((preview) (set! previews (+ previews 1)) #t)
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  ;; 生成一份计划并选择 Stay（索引 2）留在规划态
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect"))
+                :stop-reason "stop"
+              ) ;pi-assistant-message
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;handler
+  (check previews => 1)
+  (check questionnaires => 1)
+  ;; 有计划时切到 autoplan：保留计划，不预览、不执行旧计划
+  (handler 'toggle "--auto")
+  (check previews => 1)
+  (check questionnaires => 1)
+  ;; 切回 plan：仍保留计划
+  (handler 'toggle "")
+  (check previews => 2)
+  (check questionnaires => 2)
+  ;; /plan --quit 退出：恢复全部工具，不执行计划
+  (handler 'toggle "--quit")
+  (check-true (equal? active '("edit" "read" "questionnaire")))
+  (check sends => '())
+) ;let*
+
+;; 带正文切换模式：/plan --auto 任务 在 plan 态切到 autoplan 并发送正文，
+;; /plan 任务 在 autoplan 态切回 plan 并发送正文。
+(let* ((active '("edit" "read" "questionnaire"))
+       (user-sends '())
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message! (lambda args #t))
+           (cons 'send-user-message!
+             (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
+           ) ;cons
+           (cons 'ui (lambda (key . args) #f))
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  ;; plan 态下 /plan --auto 补充异常：切到 autoplan 并发送正文
+  (handler 'toggle "--auto 补充异常")
+  (check (member "questionnaire" active) => #f)
+  (check user-sends => '("补充异常"))
+  ;; autoplan 态下 /plan 继续细化：切回 plan 并发送正文
+  (handler 'toggle "继续细化")
+  (check (member "questionnaire" active) => '("questionnaire"))
+  (check user-sends => '("补充异常" "继续细化"))
 ) ;let*
 
 (check-report)

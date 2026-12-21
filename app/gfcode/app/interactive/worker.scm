@@ -598,6 +598,7 @@
                (request-selection-chan #f)
                (display-jobs #f)
                (ui-answers #f)
+               (plan-control-chan #f)
              ) ;pi-tui-agent-worker
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
@@ -615,6 +616,8 @@
                   ) ;if
              ) ;cfg
              (cfg (pi-cfg-set cfg 'questionnaire-port questionnaire-port))
+             (cfg (if plan-control-chan (pi-cfg-set cfg 'plan-control-chan plan-control-chan) cfg)
+             ) ;cfg
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))
             ) ;

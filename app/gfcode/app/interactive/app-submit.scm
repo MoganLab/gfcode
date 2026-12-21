@@ -9,6 +9,7 @@
   (export %starts-with-char? %pi-app-editor-on-change pi-app-submit!
     pi-app-submit-initial! pi-parse-extension-command
     pi-find-app-extension-command pi-app-submit-extension-command!
+    pi-app-try-plan-control!
   ) ;export
   (import (scheme base)
     (liii string)
@@ -60,6 +61,57 @@
       (or (find-extension-command (default-extension-registry) name)
         (find-extension-command (default-extension-registry) (string-append "/" name))
       ) ;or
+    ) ;define
+
+    ;; 规划态状态栏文案非空时表示处于规划中（📝 plan / 📝 autoplan）。
+    ;; 生成期间前台据此识别 /plan、/plan --auto、/plan --quit 并写入规划控制通道。
+    (define (%pi-app-planning? app)
+      (let ((entry (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
+            ) ;entry
+           ) ;
+        (and entry (string? (cdr entry)) (not (string-null? (cdr entry))))
+      ) ;let
+    ) ;define
+
+    ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
+    ;; 无 --auto -> (switch . #f)；带任务正文时控制指令后随正文写入。
+    ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
+    (define (pi-app-try-plan-control! app command args)
+      (let ((name (extension-command-def-name command)))
+        (and (or (equal? name "plan") (equal? name "/plan"))
+          (%pi-app-planning? app)
+          (pi-queue-busy? (pi-app-queue app))
+          (let* ((trim (string-trim (if (string? args) args "")))
+                 (quit? (or (equal? trim "--quit") (string-starts? trim "--quit ")))
+                 (auto? (or (equal? trim "--auto") (string-starts? trim "--auto ")))
+                 (chan (pi-app-plan-control-chan app))
+                ) ;
+            (and chan
+              (begin
+                (if quit?
+                  (catch #t (lambda () (chan-try-send! chan '(quit))) (lambda args #f))
+                  (catch #t
+                    (lambda () (chan-try-send! chan (cons 'switch auto?)))
+                    (lambda args #f)
+                  ) ;catch
+                ) ;if
+                (editor-set-text! (pi-app-editor app) "")
+                (pi-app-flash! app
+                  (if quit?
+                    "Quitting plan mode after the current generation."
+                    (if auto?
+                      "Switching to autoplan after the current generation."
+                      "Switching to plan after the current generation."
+                    ) ;if
+                  ) ;if
+                ) ;pi-app-flash!
+                (pi-app-render! app)
+                #t
+              ) ;begin
+            ) ;and
+          ) ;let*
+        ) ;and
+      ) ;let
     ) ;define
 
     (define (%submit-command! app label job)
@@ -157,7 +209,8 @@
                           ) ;command
                          ) ;
                      (and command
-                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                       (or (pi-app-try-plan-control! app command (cdr parsed-command))
+                         (pi-app-try-plan-review! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
                      ) ;and

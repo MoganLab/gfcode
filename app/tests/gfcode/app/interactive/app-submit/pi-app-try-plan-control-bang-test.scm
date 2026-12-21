@@ -1,0 +1,105 @@
+;; pi-app-try-plan-control!
+;; 规划态且队列忙碌时，前台把 /plan、/plan --auto、/plan --quit 解析为控制指令
+;; 写入规划控制通道，不派发到 worker；返回 #t 表示已接管。空闲或非规划态返回 #f
+;; 交常规路径。
+;;
+;; 语法
+;; ----
+;; (pi-app-try-plan-control! app command args)
+;;
+;; 参数
+;; ----
+;; app : pi-app?
+;; command : extension-command-def?
+;; args : string?
+;;
+;; 返回值
+;; ----
+;; #t 表示已写入控制通道；#f 表示非规划态或空闲，交常规路径。
+
+(set! *load-path*
+  (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
+            "../highlight" "../plan")
+    *load-path*
+  ) ;append
+) ;set!
+(import (scheme base)
+  (liii check)
+  (liii go)
+  (liii string)
+  (liii tui)
+  (liii pi agent queue)
+  (liii pi code core extensions)
+  (gfcode app interactive app)
+  (gfcode app interactive state)
+  (gfcode app interactive app-submit)
+  (gfcode app interactive extension-ui)
+) ;import
+(check-set-mode! 'report-failed)
+
+(define (make-app)
+  (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32))
+) ;define
+
+(define (plan-command)
+  (make-extension-command-def "/plan" "plan" (lambda args #t))
+) ;define
+
+;; 标记 app 为规划态：向扩展 UI 状态注入 plan-mode 状态栏文案
+(define (mark-planning! app)
+  (handle-extension-ui! app 'status "plan-mode" "📝 plan")
+) ;define
+
+;; 非规划态或空闲：不接管，回退常规路径
+(let* ((app (make-app))
+       (q (pi-app-queue app))
+      ) ;
+  (pi-queue-set-busy! q)
+  (check (pi-app-try-plan-control! app (plan-command) "") => #f)
+) ;let*
+
+(let* ((app (make-app))
+       (q (pi-app-queue app))
+      ) ;
+  (mark-planning! app)
+  ;; 空闲：不接管
+  (check (pi-app-try-plan-control! app (plan-command) "") => #f)
+) ;let*
+
+;; 规划态 + 忙碌 + 无参数 /plan：写入 (switch . #f) 切回 plan
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
+  ;; 不派发 worker
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+) ;let*
+
+;; 规划态 + 忙碌 + /plan --auto：写入 (switch . #t) 切到 autoplan
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #t))
+) ;let*
+
+;; 规划态 + 忙碌 + /plan --quit：写入 (quit)
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "--quit") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(quit))
+) ;let*
+
+;; 非 /plan 命令：不接管
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check
+    (pi-app-try-plan-control! app (make-extension-command-def "/todos" "todos" (lambda args #t)) "")
+    => #f
+  ) ;check
+) ;let*
+
+(check-report)

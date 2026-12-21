@@ -237,6 +237,7 @@
                    (cons 'send-user-message! send-user)
                    (cons 'ui call-ui)
                    (cons 'add-dirs add-dirs)
+                   (cons 'plan-control-chan (pi-cfg-ref cfg 'plan-control-chan #f))
                  ) ;list
                ) ;extra
                (ctx

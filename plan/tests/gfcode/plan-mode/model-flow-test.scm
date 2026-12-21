@@ -361,7 +361,7 @@
   (check (footer-contains? "(other) B") => #t)
   (submit! "/plan more")
   (check (list-tail seen 6) => '(("stub" . "planner") ("other" . "B")))
-  (submit! "/plan")
+  (submit! "/plan --quit")
   (write! "all-in-one.json"
     (string-append "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":["
       (chain "best" "planner")
