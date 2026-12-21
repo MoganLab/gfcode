@@ -19,6 +19,8 @@
 
 提交前运行 `gf fmt --changed-since=HEAD` 和 `gf check`，检查差异只包含本次任务的改动。默认用 `gh pr` 创建 PR，随后持续跟进 CI：CI 失败时修复问题并重新触发，直到所有检查通过。除非用户明确要求不提交，才跳过提交与推送。
 
+禁止任何形式的 force push（`git push --force`、`git push --force-with-lease` 等均不允许）。修复 CI 或补充改动时优先创建追加 commit 并用普通 `git push` 更新远端分支，不要用 `--amend`、rebase 后强推或覆盖已经推送的提交，以保留完整、可审计的提交历史。
+
 ## 方案
 
 - **做什么（What）**：说明预期行为和验收标准。
