@@ -8,6 +8,7 @@
   (import (scheme base)
     (liii string)
     (liii list)
+    (liii pi code core tools truncate)
     (gfcode code-review files)
     (gfcode code-review language)
   ) ;import
@@ -21,10 +22,9 @@
     ) ;define
 
     (define (%truncate content)
-      (if (<= (string-length content) PI_REVIEW_MAX_FILE_CHARS)
-        content
-        (string-append (string-take content PI_REVIEW_MAX_FILE_CHARS) "\n[truncated]")
-      ) ;if
+      (let-values (((truncated truncated?) (pi-truncate-line content PI_REVIEW_MAX_FILE_CHARS)))
+        (if truncated? (string-append truncated "\n[truncated]") truncated)
+      ) ;let-values
     ) ;define
 
     (define (%unique items)

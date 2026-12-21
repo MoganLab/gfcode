@@ -13,9 +13,14 @@
 ;; 返回值
 ;; ----
 ;; string?
-;; 组装好的结构化审查提示词文本。
+;; 组装好的结构化审查提示词文本。文件内容按 Unicode 码点截断，保留完整字符。
 
-(import (liii check) (liii string) (gfcode code-review prompt))
+(import (liii check)
+  (liii string)
+  (liii unicode)
+  (liii json)
+  (gfcode code-review prompt)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -57,6 +62,22 @@
   (check-true (string-contains? p "[truncated]"))
   (check (< (string-length p) 6500) => #t)
 ) ;let*
+
+;; 直接传入未截断的文件内容时，提示词和序列化的 JSON 也必须是合法 UTF-8。
+(for-each
+  (lambda (last-char)
+    (let* ((prefix (string-append (make-string 3999 #\a) last-char))
+           (entry (file-entry "test.scm" "scheme" (string-append prefix "尾")))
+           (prompt (pi-build-review-prompt (list entry)))
+           (body (json->string (list (cons "content" prompt))))
+          ) ;
+      (check-true (string-contains? prompt (string-append prefix "\n[truncated]")))
+      (check (utf8-replace-invalid prompt) => prompt)
+      (check (utf8-replace-invalid body) => body)
+    ) ;let*
+  ) ;lambda
+  '("中" "🌟")
+) ;for-each
 
 ;; 空文件列表也能生成合法提示词（文件段为空）
 (let ((p (pi-build-review-prompt '())))
