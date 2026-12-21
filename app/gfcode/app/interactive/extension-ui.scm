@@ -3,6 +3,7 @@
   (import (scheme base)
     (liii go)
     (liii list)
+    (liii string)
     (liii tui)
     (liii tui component)
     (liii unicode)
@@ -126,6 +127,11 @@
             value
             finish
             :height (if (equal? title "plan.md") 'auto 'half)
+            :cancellable?
+            (not (or (equal? title "plan.md")
+                   (and (string? title) (string-contains? title "Code Review"))
+                 ) ;or
+            ) ;not
           ) ;make-markdown-preview
           (make-selector key title value finish)
         ) ;if

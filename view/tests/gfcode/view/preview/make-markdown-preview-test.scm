@@ -3,14 +3,16 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-markdown-preview term title lines on-finish [:height mode] [:standalone? flag])
+;; (make-markdown-preview term title lines on-finish [:height mode] [:standalone? flag] [:cancellable? flag])
 ;;
 ;; 参数
 ;; ----
 ;; term：提供尺寸的终端；title：标题；lines：Markdown 原文行列表。
-;; on-finish：按 Enter 收到 #t，Esc 或 Ctrl+C 收到 #f。
+;; on-finish：按 Enter 收到 #t；cancellable? 为 #t（默认）时 Esc 或 Ctrl+C 收到 #f，
+;; 为 #f 时取消键被忽略、只能 Enter 继续。
 ;; height：默认 half，也可选 full 或按折行后的高度决定的 auto；Tab 手动切换。
-;; standalone?：默认 #f；开启时使用紧凑的标题和页脚，表格随宽度折行，q 也可退出。
+;; standalone?：默认 #f；开启时使用紧凑的标题和页脚，表格随宽度折行，q 也可退出（仅可取消时）。
+;; cancellable?：默认 #t；为 #f 时隐藏取消按键提示并忽略 Esc、Ctrl+C 与 q。
 ;;
 ;; 返回值
 ;; ----
@@ -116,6 +118,54 @@
     =>
     '("# Title" "still readable")
   ) ;check
+) ;let*
+
+;; cancellable? 为 #f：嵌入预览页脚不显示 Esc back，Esc 与 Ctrl+C 被忽略，Enter 继续
+(let* ((term (make-virtual-terminal 60 20))
+       (result 'pending)
+       (body (map (lambda (n) (format #f "Line ~D" n)) (iota 30 1)))
+       (comp (make-markdown-preview term
+               "plan.md"
+               body
+               (lambda (v) (set! result v))
+               :cancellable? #f
+             ) ;make-markdown-preview
+       ) ;comp
+      ) ;
+  (let ((rendered (component-render comp 60)))
+    (check-false (any (lambda (l) (string-contains? l "Esc back")) rendered))
+    (check-true (any (lambda (l) (string-contains? l "Enter continue")) rendered))
+  ) ;let
+  (component-handle-input comp 'escape)
+  (check result => 'pending)
+  (component-handle-input comp 'ctrl-c)
+  (check result => 'pending)
+  (component-handle-input comp 'enter)
+  (check result => #t)
+) ;let*
+
+;; cancellable? 为 #f 且 standalone?：页脚不含 q/Esc quit，q 也被忽略
+(let* ((term (make-virtual-terminal 60 12))
+       (result 'pending)
+       (comp (make-markdown-preview term
+               "test.md"
+               '("one" "two" "three")
+               (lambda (v) (set! result v))
+               :height       'full
+               :standalone?  #t
+               :cancellable? #f
+             ) ;make-markdown-preview
+       ) ;comp
+      ) ;
+  (let ((rendered (component-render comp 60)))
+    (check-false (any (lambda (l) (string-contains? l "q/Esc quit")) rendered))
+  ) ;let
+  (component-handle-input comp "q")
+  (check result => 'pending)
+  (component-handle-input comp 'escape)
+  (check result => 'pending)
+  (component-handle-input comp 'enter)
+  (check result => #t)
 ) ;let*
 
 (check-report)

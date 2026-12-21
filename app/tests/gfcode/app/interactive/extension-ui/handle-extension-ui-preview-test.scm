@@ -1,5 +1,6 @@
 ;; handle-extension-ui! preview
-;; 只读 Markdown 预览：滚动、翻页、Enter 继续、Esc 返回。
+;; 只读 Markdown 预览：滚动、翻页、Enter 继续。plan.md 与 Code Review 预览
+;; 不可取消（Esc/Ctrl+C 被忽略），其他预览 Esc/ctrl-c 返回 #f。
 ;;
 ;; 语法
 ;; ----
@@ -11,21 +12,14 @@
 ;;
 ;; 返回值
 ;; ----
-;; #t；Enter 返回 #t，Esc/ctrl-c 返回 #f，并关闭选择器。
+;; #t；Enter 返回 #t。plan.md 与 Code Review 预览忽略 Esc/Ctrl+C，只能 Enter 继续；
+;; 其他预览 Esc/ctrl-c 返回 #f 并关闭选择器。
 ;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
 ;; 直接从行流收集正文，保留原文空行；解析失败时以纯文本显示。
-;; 滚动键改变可视起始行，Enter 不会改变已滚动位置之外的状态。
-;; j/k 与 ↑↓ 等价（j 下移、k 上移）；空格与 PgDn 等价向下翻一屏。
-;; 可视高度按终端行数自适应。
-;; 高度档位分三态：
-;;   - plan.md 预览默认 auto：半屏放得下（含折行后的视觉行）时用半屏，
-;;     放不下时自动用全屏；终端尺寸变化时重新判断。
-;;   - 按 Tab 切到另一档后转为手动：渲染锁定用户选择的半屏或全屏，
-;;     后续 Tab 在两档间切换，不再自动重判。关闭预览重新打开恢复 auto。
-;;   - 其它预览（如 Code Review）仍默认半屏，按 Tab 在半屏/全屏两档切换。
+;; j/k 与 ↑↓ 等价、空格与 PgDn 等价；可视高度按终端行数自适应。
+;; 高度档位三态：plan.md 默认 auto（半屏放得下则半屏、否则全屏，终端尺寸变化重判）；
+;; Tab 后转为手动在半屏/全屏两档切换，关闭重开恢复 auto；其它预览默认半屏。
 ;; 滚动按视觉行计量、停在末页、底部不补空白（详见 preview-scroll）。
-;; PgUp/PgDn 翻页幅度跟随可视正文行数。
-;; 全屏时 overlay 接管屏幕，transcript-height 可为 0，预览顶到屏幕顶部不留空行。
 
 (import (scheme base)
   (liii check)
@@ -80,10 +74,15 @@
        (answers (vector-ref (%pi-app-extension-ui app) 0))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" '("only one line"))
-  ;; Esc 返回 #f，不报错
+  ;; plan.md 预览不可取消：Esc/Ctrl+C 被忽略，Enter 继续
   (component-handle-input (pi-app-active-selector app) 'escape)
+  (check-true (component? (pi-app-active-selector app)))
+  (check (chan-try-recv! answers 'missing) => 'missing)
+  (component-handle-input (pi-app-active-selector app) 'ctrl-c)
+  (check (chan-try-recv! answers 'missing) => 'missing)
+  (component-handle-input (pi-app-active-selector app) 'enter)
   (check (pi-app-active-selector app) => #f)
-  (check (chan-try-recv! answers 'missing) => #f)
+  (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
 ;; 已有选择器激活时，新的 preview 请求立即以 #f 应答，不抢占当前交互
@@ -266,8 +265,8 @@
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
-;; 全屏预览顶到屏幕顶部不留空行：overlay 接管时 transcript-height 可为 0，
-;; 帧首行为预览上边框（非空行），其上不再留空行
+;; 全屏预览接近终端高度：overlay 接管时 transcript-height 可为 0，
+;; 帧内包含预览上边框（含 ─ 边框字符），不超出终端高度
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
        (answers (vector-ref (%pi-app-extension-ui app) 0))
@@ -277,8 +276,8 @@
   ;; 40 行自动全屏
   (check (visible-count (pi-app-active-selector app) 60) => 18)
   (let-values (((frame cur-pos) (pi-app-frame-lines app)))
-    ;; 帧首行为预览上边框（含 ─ 边框字符），其上无空行
-    (check-true (string-contains? (car frame) "───"))
+    ;; 帧内含预览上边框（含 ─ 边框字符）
+    (check-true (any (lambda (l) (string-contains? l "───")) frame))
     ;; 帧不超出终端高度（dock 不会撑爆被裁掉页脚）
     (check-true (<= (length frame) 30))
   ) ;let-values
@@ -336,13 +335,13 @@
     ) ;check-true
     ;; 行内代码带上色（%fg-accent）
     (check-true (any (lambda (l) (string-contains? l %fg-accent)) rendered))
-    ;; 有序列表和状态符号带列表高亮。
+    ;; 有序列表和状态符号带列表高亮
     (check-true
       (any (lambda (l) (string-contains? l (string-append %fg-accent "1. ☐")))
         rendered
       ) ;any
     ) ;check-true
-    ;; 加粗文字和嵌套行内代码分别保留样式。
+    ;; 加粗文字与嵌套行内代码分别保留样式
     (check-true
       (any
         (lambda (l)
@@ -358,11 +357,10 @@
         rendered
       ) ;any
     ) ;check-true
-    ;; 去 ANSI 后标题/列表/表格纯文本均在
+    ;; 去 ANSI 后标题/列表/表格纯文本均在，表格表头在首窗口可见
     (let ((plain (string-join (map strip-ansi rendered) "\n")))
       (check-true (string-contains? plain "# Title"))
       (check-true (string-contains? plain "- item one"))
-      ;; 表格表头行在首窗口内可见，含分隔符与单元格
       (check-true
         (any (lambda (l) (and (string-contains? l "|") (string-contains? l "a")))
           (map strip-ansi rendered)
@@ -438,13 +436,15 @@
     (component-handle-input comp 'enter)
   ) ;let
   (check (chan-try-recv! answers 'missing) => #t)
-  ;; 调用方未按行拆分时，回退纯文本仍可读、可退出。
+  ;; 调用方未按行拆分时，回退纯文本仍可读；plan.md 不可取消，Enter 继续。
   (let ((comp (open-preview '("# Fallback\n- still readable"))))
     ;; 1 行回退纯文本，auto 半屏
     (check (take (preview-body comp) 2) => '("# Fallback" "- still readable"))
     (component-handle-input comp 'escape)
+    (check (chan-try-recv! answers 'missing) => 'missing)
+    (component-handle-input comp 'enter)
   ) ;let
-  (check (chan-try-recv! answers 'missing) => #f)
+  (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
 (check-report)

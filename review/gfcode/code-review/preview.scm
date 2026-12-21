@@ -119,8 +119,7 @@
                  ) ;not
                ) ;and
              ) ;fixable?
-             (title (if fixable? "Code Review · Enter 选择修复 · Esc 关闭" "Code Review")
-             ) ;title
+             (title (if fixable? "Code Review · Enter 选择修复" "Code Review"))
             ) ;
         (let preview
           ()

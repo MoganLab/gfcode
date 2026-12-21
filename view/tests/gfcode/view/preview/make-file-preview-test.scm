@@ -4,13 +4,14 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-file-preview term filename lines on-finish [:height mode] [:standalone? flag])
+;; (make-file-preview term filename lines on-finish [:height mode] [:standalone? flag] [:cancellable? flag])
 ;;
 ;; 参数
 ;; ----
 ;; term：提供尺寸的终端；filename：文件名（用于匹配语法）；lines：原文行列表。
-;; on-finish：按 Enter 收到 #t，Esc 或 Ctrl+C 收到 #f。
-;; height：默认 full；standalone?：默认 #t，q 也可退出。
+;; on-finish：按 Enter 收到 #t；cancellable? 为 #t（默认）时 Esc 或 Ctrl+C 收到 #f。
+;; height：默认 full；standalone?：默认 #t，q 也可退出（仅可取消时）。
+;; cancellable?：默认 #t；为 #f 时忽略 Esc、Ctrl+C 与 q。
 ;;
 ;; 返回值
 ;; ----
