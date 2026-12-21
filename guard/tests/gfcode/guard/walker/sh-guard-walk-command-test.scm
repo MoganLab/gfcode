@@ -33,12 +33,18 @@
   (cdr (assq key invocation))
 ) ;define
 
+(define (write-target-path inv)
+  (let ((t (field inv 'write-target)))
+    (if (and (pair? t) (eq? (car t) 'entry)) (cdr t) t)
+  ) ;let
+) ;define
+
 (define (target-name inv)
-  (path-name (path (field inv 'write-target)))
+  (path-name (path (write-target-path inv)))
 ) ;define
 
 (define (target-parent-name inv)
-  (path-name (path-parent (path (field inv 'write-target))))
+  (path-name (path-parent (path (write-target-path inv))))
 ) ;define
 
 ;; sed 普通读取：无写目标。
@@ -147,6 +153,66 @@
 (let ((calls (sh-guard-walk (bash->sh-stem "/usr/bin/sed -i s/a/b/ a") "/ws")))
   (check (length calls) => 1)
   (check (target-name (car calls)) => "a")
+) ;let
+
+;; ---- mv ----
+
+;; mv 工作区内重命名：源与目的地各一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a.txt b.txt") "/ws")))
+  (check (length calls) => 2)
+  (check (field (car calls) 'command) => "mv")
+  (check-true (pair? (member "b.txt" (map target-name calls))))
+  (check-true (pair? (member "a.txt" (map target-name calls))))
+) ;let
+
+;; mv 源为目录项变更（entry target），目的地为普通写。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a.txt b.txt") "/ws")))
+  (check-true
+    (pair?
+      (member (cons 'entry "/ws/a.txt")
+        (map (lambda (c) (field c 'write-target)) calls)
+      ) ;member
+    ) ;pair?
+  ) ;check-true
+) ;let
+
+;; mv 从工作区外移入：源越界，目的地在内。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv ../a.txt b.txt") "/ws")))
+  (check (length calls) => 2)
+  (check-true (pair? (member "b.txt" (map target-name calls))))
+  (check-true (pair? (member "a.txt" (map target-name calls))))
+) ;let
+
+;; mv 写入工作区外：目的地越界。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a.txt ../b.txt") "/ws")))
+  (check (length calls) => 2)
+  (check-true (pair? (member "b.txt" (map target-name calls))))
+  (check-true (pair? (member "a.txt" (map target-name calls))))
+) ;let
+
+;; mv -t 指定目标目录：目录 + 源各一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv -t out/ a b") "/ws")))
+  (check (length calls) => 3)
+  (check-true (pair? (member "out" (map target-name calls))))
+  (check-true (pair? (member "a" (map target-name calls))))
+  (check-true (pair? (member "b" (map target-name calls))))
+) ;let
+
+;; mv 动态目的地：unknown-write-target。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a $DEST"))))
+  (check-true
+    (pair?
+      (member 'unknown-write-target (map (lambda (c) (field c 'write-target)) calls))
+    ) ;pair?
+  ) ;check-true
+) ;let
+
+;; mv 命令写目标与重定向写目标同时存在：源 + 目的地 + 重定向各成一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a b 2> err.txt") "/ws")))
+  (check (length calls) => 3)
+  (check-true (pair? (member "b" (map target-name calls))))
+  (check-true (pair? (member "a" (map target-name calls))))
+  (check-true (pair? (member "err.txt" (map target-name calls))))
 ) ;let
 
 (check-report)

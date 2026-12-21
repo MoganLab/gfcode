@@ -148,6 +148,55 @@
 ;; 动态目的地：fail-closed。
 (check (effect (check-bash "cp a $DEST" ws default-policy)) => 'block)
 
+;; ---- mv 移动 ----
+
+;; 工作区内重命名：放行。
+(check (effect (check-bash "mv a.txt b.txt" ws default-policy)) => 'allow)
+
+;; 从工作区外移入工作区：源越界，拦截。
+(check (effect (check-bash "mv ../a.txt b.txt" ws default-policy)) => 'block)
+(check (ids (check-bash "mv ../a.txt b.txt" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+;; 移动到工作区外：目的地越界，拦截。
+(check (effect (check-bash "mv a.txt ../b.txt" ws default-policy)) => 'block)
+(check (ids (check-bash "mv a.txt ../b.txt" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+;; 两端都越界：拦截。
+(check (effect (check-bash "mv ../a.txt ../b.txt" ws default-policy)) => 'block)
+
+;; 多源移动，其一越界：整体 block。
+(check (effect (check-bash "mv a.txt ../b.txt c.txt" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 多源全部在工作区内：放行。
+(check (effect (check-bash "mv a.txt b.txt c.txt" ws default-policy)) => 'allow)
+
+;; -t 指定工作区外目录：拦截。
+(check (effect (check-bash "mv -t ../dest a b" ws default-policy)) => 'block)
+
+;; --target-directory= 长形式越界：拦截。
+(check (effect (check-bash "mv --target-directory=../dest a" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; -T 工作区内移动：放行。
+(check (effect (check-bash "mv -T a.txt b.txt" ws default-policy)) => 'allow)
+
+;; 动态源：fail-closed。
+(check (effect (check-bash "mv $SRC b.txt" ws default-policy)) => 'block)
+
+;; 动态目的地：fail-closed。
+(check (effect (check-bash "mv a.txt $DEST" ws default-policy)) => 'block)
+
 ;; ---- 命令写目标与重定向写目标混合 ----
 
 ;; 命令写目标工作区内、重定向目标工作区外：block。
@@ -194,6 +243,42 @@
   ) ;check
 ) ;let
 
+;; 临时目录内 mv 目的地：放行（源 a.txt 在工作区内，目的地在临时目录）。
+(let ((tmp-file (path->string (path-join (path tmpdir-probe-root) "moved.txt"))))
+  (check
+    (effect (check-bash (string-append "mv a " (bash-path tmp-file)) ws default-policy)
+    ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
 (check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
+
+;; 符号链接重命名：mv 源是目录项变更，不应跟随 referent。
+;; 工作区内符号链接指向工作区外，重命名该链接本身应放行。
+(unless (os-windows?)
+  (let* ((root
+           (path->string (path-join (path (path-temp-dir)) "gf-guard-mv-symlink"))
+         ) ;root
+         (workspace (path->string (path-join (path root) "ws")))
+         (outside (path->string (path-join (path root) "outside")))
+         (link (path->string (path-join (path workspace) "link")))
+        ) ;
+    (when (path-exists? (path root))
+      (rmtree root #t)
+    ) ;when
+    (path-mkdir workspace :parents #t :exist-ok #t)
+    (path-mkdir outside :parents #t :exist-ok #t)
+    (os-call (string-append "ln -s " outside " " link))
+    (check (effect (check-bash "mv link newname" workspace default-policy))
+      =>
+      'allow
+    ) ;check
+    (when (path-exists? (path root))
+      (rmtree root #t)
+    ) ;when
+  ) ;let*
+) ;unless
 
 (check-report)

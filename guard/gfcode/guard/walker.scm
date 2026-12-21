@@ -16,6 +16,7 @@
     (gfcode guard walk-ctx)
     (gfcode guard command sed)
     (gfcode guard command cp)
+    (gfcode guard command mv)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -33,8 +34,13 @@
 
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
-            ((memq (car word) '(sh-ref sh-tilde sh-cmd sh-proc-in)) #t)
-            ((eq? (car word) 'sh-concat) (any dynamic-word? (cdr word)))
+            ((pair? word)
+             (case (car word)
+                   ((sh-ref sh-tilde sh-cmd sh-proc-in) #t)
+                   ((sh-concat) (any dynamic-word? (cdr word)))
+                   (else #t)
+             ) ;case
+            ) ;
             (else #t)
       ) ;cond
     ) ;define
@@ -139,6 +145,7 @@
       (let ((cmd (command-basename command)))
         (cond ((string=? cmd "sed") (sed-permissions (parse-sed args)))
               ((string=? cmd "cp") (cp-permissions (parse-cp args)))
+              ((string=? cmd "mv") (mv-permissions (parse-mv args)))
               (else '())
         ) ;cond
       ) ;let
@@ -147,9 +154,20 @@
     (define (permission-targets perms ctx)
       (append-map
         (lambda (perm)
-          (let ((kind (sh-guard-permission-kind perm)) (path (sh-guard-permission-path perm)))
+          (let ((kind (sh-guard-permission-kind perm))
+                (path (sh-guard-permission-path perm))
+                (entry? (sh-guard-permission-entry? perm))
+               ) ;
             (if (eq? kind 'write)
               (cond ((eq? path 'unknown-write-target) (list unknown-write-target))
+                    ((and (string? path) entry?)
+                     (let ((resolved (resolve-entry-path-string path ctx)))
+                       (if (eq? resolved unknown-write-target)
+                         (list unknown-write-target)
+                         (list (cons 'entry resolved))
+                       ) ;if
+                     ) ;let
+                    ) ;
                     ((string? path) (list (resolve-path-string path ctx)))
                     (else (list unknown-write-target))
               ) ;cond

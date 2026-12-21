@@ -18,9 +18,9 @@
   ) ;import
   (export unknown-write-target make-ctx ctx-cwd ctx-cwd-known? ctx-set-cwd!
     ctx-set-cwd-unknown! ctx-put-var! ctx-snapshot ctx-restore!
-    expand-word-to-string resolve-path-string resolve-path-word null-device?
-    redirect-target-stdout? redirect-write-target home-dir tilde-command-name
-    assignment-word? env-command-args apply-cd!
+    expand-word-to-string resolve-path-string resolve-entry-path-string
+    resolve-path-word null-device? redirect-target-stdout? redirect-write-target
+    home-dir tilde-command-name assignment-word? env-command-args apply-cd!
   ) ;export
   (begin
 
@@ -130,6 +130,30 @@
             unknown-write-target
           ) ;if
         ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 目录项变更（如 mv 源）：解析父目录但保留最终项名，不跟随最终符号链接。
+    ;; 绝对路径取父目录 resolve 后拼接 basename；相对路径按 cwd 拼后再同样处理。
+    (define (resolve-entry-path-string s ctx)
+      (let ((p (path s)))
+        (let ((base-path
+                (if (path-absolute? p)
+                  p
+                  (if (ctx-cwd-known? ctx) (path-join (path (ctx-cwd ctx)) p) #f)
+                ) ;if
+              ) ;base-path
+             ) ;
+          (if (not base-path)
+            unknown-write-target
+            (let* ((parent (path-parent base-path))
+                   (name (path-name base-path))
+                   (resolved-parent (path-resolve parent))
+                  ) ;
+              (path->string (path-join resolved-parent name))
+            ) ;let*
+          ) ;if
+        ) ;let
       ) ;let
     ) ;define
 
