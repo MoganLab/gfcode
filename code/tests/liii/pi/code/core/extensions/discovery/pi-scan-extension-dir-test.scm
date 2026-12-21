@@ -85,4 +85,18 @@
   (catch #t (lambda () (rmdir empty-dir)) (lambda args #f))
 ) ;let
 
+;; 4. 多文件扩展包下嵌套子目录的内部子库不得作为独立扩展被发现。
+(let* ((exts-dir (string-append (get-fixtures-dir) "/extensions"))
+       (found (pi-scan-extension-dir exts-dir))
+       (paths
+         (map (lambda (e) (cdr (assq 'path e))) found)
+       ) ;paths
+       (pkg-index (find (lambda (p) (string-ends? p "/nested-pkg/index.scm")) paths))
+       (internal (find (lambda (p) (string-contains? p "/nested-pkg/sub/internal.scm")) paths)
+       ) ;internal
+      ) ;
+  (check-true (and pkg-index #t))
+  (check-false internal)
+) ;let*
+
 (check-report)

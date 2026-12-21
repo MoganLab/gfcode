@@ -1,8 +1,8 @@
-# (gfcode guard command-sed)：sed 参数解析与写权限
+# (gfcode guard command sed)：sed 参数解析与写权限
 
 本模块把 `sed` 的参数静态解析为运行模式（普通读取 / 就地修改 / 带备份的就地修改），并据此产生写权限请求。它只做参数结构分析，不执行 sed、不读取 sed 脚本内部的 `w`/`W`/`s///w` 写入指令，不解析正则或替换文本语义。
 
-## 1. parse-sed
+## 1\. parse-sed
 
 ```scheme
 (parse-sed argv) ; => 关联列表
@@ -12,12 +12,12 @@
 
 返回带标签的关联列表：
 
-| 键              | 类型        | 含义                                     |
-| --------------- | ----------- | ---------------------------------------- |
-| `in-place?`     | 布尔        | 是否就地修改（`-i` / `--in-place`）。     |
-| `backup-suffix` | 字符串/\#f  | 备份后缀（`-i.bak` / `-i=.bak` 等）。    |
-| `scripts`       | 字符串列表  | 脚本（`-e`/`-f` 取值或首个非选项词）。    |
-| `files`         | 列表        | 输入文件，静态为字符串，动态为 `#f`。     |
+| 键              | 类型       | 含义                                   |
+| --------------- | ---------- | -------------------------------------- |
+| `in-place?`     | 布尔       | 是否就地修改（`-i` / `--in-place`）。  |
+| `backup-suffix` | 字符串/#f  | 备份后缀（`-i.bak` / `-i=.bak` 等）。  |
+| `scripts`       | 字符串列表 | 脚本（`-e`/`-f` 取值或首个非选项词）。 |
+| `files`         | 列表       | 输入文件，静态为字符串，动态为 `#f`。  |
 
 ### 就地修改选项识别
 
@@ -35,15 +35,15 @@
 
 首个非选项词作脚本，其余非选项词作输入文件。`-e`/`-f` 的取值作脚本。`--` 之后全为操作数。
 
-## 2. sed-permissions
+## 2\. sed-permissions
 
 ```scheme
 (sed-permissions parsed) ; => 权限请求列表
 ```
 
 - 普通读取模式：返回 `'()`（无写操作）。
-- 就地修改模式：每个输入文件产生一条 `(write PATH)` 请求；带备份后缀时额外产生 `(write "FILE.bak")`。
-- 输入文件为动态（`#f`）时标记为 `(write unknown-write-target)`，交由 `(gfcode guard policy)` fail-closed。
-- 就地修改但无输入文件时标记为 `unknown-write-target`（标准输入就地修改无意义）。
+- 就地修改模式：每个输入文件产生一条写权限记录；带备份后缀时额外产生备份文件记录。
+- 输入文件为动态（`#f`）时记录的 `path` 为 `'unknown-write-target`，交由 `(gfcode guard policy)` fail-closed。
+- 就地修改但无输入文件时 `path` 为 `'unknown-write-target`（标准输入就地修改无意义）。
 
-权限请求格式与 cp 等命令一致，由 walker 统一转换为写目标后参与路径规则裁决。
+权限请求为 `sh-guard-permission` 记录（`kind` 固定 `'write`，`path` 为字符串或 `'unknown-write-target`），由 walker 统一转换为写目标后参与路径规则裁决。

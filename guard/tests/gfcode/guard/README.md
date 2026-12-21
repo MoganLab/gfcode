@@ -29,8 +29,8 @@
 | `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
 | `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
 | `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
-| `(gfcode guard command-sed)`  | sed 参数解析与就地修改写权限                   | [command-sed/README.md](command-sed/README.md)   |
-| `(gfcode guard command-cp)`   | cp 参数解析与复制目的地写权限                  | [command-cp/README.md](command-cp/README.md)     |
+| `(gfcode guard command sed)`  | sed 参数解析与就地修改写权限                   | [command/sed/README.md](command/sed/README.md)   |
+| `(gfcode guard command cp)`   | cp 参数解析与复制目的地写权限                  | [command/cp/README.md](command/cp/README.md)     |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -49,8 +49,8 @@
 
 除 Shell 重定向外，walker 对已接入命令解析其自身的文件写入语义，提取写目标后与重定向写目标统一参与路径规则裁决：
 
-- `sed`：就地修改（`-i` / `--in-place`）的原文件与备份文件；普通读取无写目标。详见 [command-sed/README.md](command-sed/README.md)。
-- `cp`：复制目的地（末参数或 `-t` / `--target-directory`）；源文件读取不受限。详见 [command-cp/README.md](command-cp/README.md)。
+- `sed`：就地修改（`-i` / `--in-place`）的原文件与备份文件；普通读取无写目标。详见 [command/sed/README.md](command/sed/README.md)。
+- `cp`：复制目的地（末参数或 `-t` / `--target-directory`）；源文件读取不受限。详见 [command/cp/README.md](command/cp/README.md)。
 
 命令写目标与重定向写目标各成独立 invocation，任一越界即整体 block；无法静态确定的写目标标记为 `unknown-write-target`，fail-closed。未接入命令仍按原行为（仅重定向写目标）。
 

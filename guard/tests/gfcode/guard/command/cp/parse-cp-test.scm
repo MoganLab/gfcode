@@ -14,7 +14,7 @@
 ;; ----
 ;; 关联列表，含 target-directory、no-target?、sources 三个键。
 
-(import (scheme base) (liii check) (gfcode guard command-cp))
+(import (scheme base) (liii check) (gfcode guard command cp))
 (check-set-mode! 'report-failed)
 
 (define (ref parsed key)
