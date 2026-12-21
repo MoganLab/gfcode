@@ -1,5 +1,5 @@
 ;; questionnaire-definition
-;; 构造内置提问工具定义。
+;; 构造 question 工具定义：模型工具名、questions 数组 schema 与执行过程。
 ;;
 ;; 语法
 ;; ----
@@ -11,13 +11,19 @@
 ;;
 ;; 返回值
 ;; ----
-;; 具有 questions 数组 schema 和执行过程的工具定义。
+;; 具有 questions 数组 schema 和执行过程的工具定义；对模型暴露名 question，
+;; 执行模式为 'sequential。
+
+(set! *load-path* (append (list "." "..") *load-path*))
+
 (import (liii check)
   (liii json)
   (liii pi ai tools definition)
-  (liii pi code core tools questionnaire)
+  (gfcode question questionnaire)
 ) ;import
+
 (check-set-mode! 'report-failed)
+
 (let* ((def (questionnaire-definition))
        (schema (pi-tool-definition-parameters def))
        (questions (json-ref (json-ref schema "properties") "questions"))

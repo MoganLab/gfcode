@@ -14,7 +14,9 @@
 ;; 从会话检查匹配的问答、执行提示及完成卡。
 
 (set! *load-path*
-  (append '("../code" "../agent" "../ai" "../gfsh" "../bash") *load-path*)
+  (append '("../code" "../agent" "../ai" "../gfsh" "../bash" "../question")
+    *load-path*
+  ) ;append
 ) ;set!
 (import (scheme base)
   (liii path)
@@ -91,6 +93,20 @@
   (dynamic-wind (lambda () #t)
     (lambda ()
       (check (cdr (assq 'status (pi-load-extension "gfcode/plan-mode/index.scm" reg)))
+        =>
+        'ok
+      ) ;check
+      (check
+        (cdr
+          (assq 'status
+            (pi-load-extension (if (file-exists? "question/gfcode/question/index.scm")
+                                 "question/gfcode/question/index.scm"
+                                 "../question/gfcode/question/index.scm"
+                               ) ;if
+              reg
+            ) ;pi-load-extension
+          ) ;assq
+        ) ;cdr
         =>
         'ok
       ) ;check

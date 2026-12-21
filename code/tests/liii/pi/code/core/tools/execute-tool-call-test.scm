@@ -1,79 +1,72 @@
 ;; execute-tool-call
-;; 执行内置问卷并关联原工具调用。
+;; 核心工具执行分发：按工具名解析定义并执行，未注册工具返回错误结果。
+;; 工具自身的执行行为由各 domain 测试覆盖；此处只验证核心分发与异常收敛。
 ;;
 ;; 语法
 ;; ----
-;; (execute-tool-call name args :config cfg)
+;; (execute-tool-call name args . opts)
 ;;
 ;; 参数
 ;; ----
-;; name：工具名；args：问题；cfg：可选问答端口。
+;; name：工具名；args：工具参数；opts：含 :config 的选项。
 ;;
 ;; 返回值
 ;; ----
-;; 内容和 JSON details；不可回答、无 UI 或取消时明确结算。
+;; pi-tool-result?；未注册工具为错误结果，注册工具透传执行返回值。
+
 (import (scheme base)
   (liii check)
-  (liii json)
   (liii pi code core tools)
-  (liii pi agent tools)
-  (liii pi ai message)
+  (liii pi code core extensions)
+  (liii pi ai tools result)
 ) ;import
+
 (check-set-mode! 'report-failed)
 
-(define qs
-  (string->json "{\"questions\":[{\"id\":\"scope\",\"prompt\":\"Scope?\",\"options\":[{\"label\":\"Local\",\"value\":\"local-only\"}],\"allowOther\":false},{\"id\":\"note\",\"label\":\"备注\",\"prompt\":\"Note?\",\"options\":[]}]}"
-  ) ;string->json
-) ;define
+;; 1. 未注册工具返回错误结果，不抛异常
+(let ((res (execute-tool-call "no_such_tool" #())))
+  (check-true (pi-tool-result? res))
+  (check (pi-tool-result-is-error res) => #t)
+) ;let
 
-(define (ask args port)
-  (pi-execute-one-tool-call (pi-tool-call-block "original" "question" args)
-    #f
-    1
-    (list (cons 'execute-tool-call execute-tool-call)
-      (cons 'questionnaire-port port)
-    ) ;list
-  ) ;pi-execute-one-tool-call
-) ;define
-(check-true (pi-tool-definition? (get-tool-definition "question")))
-(check-true (pair? (member "question" PI_ALL_TOOL_NAMES)))
-(let* ((msg (ask qs (lambda (questions) #(0 "  hello  "))))
-       (d (pi-tool-result-message-details msg))
+;; 2. 注册扩展工具后核心分发并透传执行结果
+(let* ((api (make-extension-api))
+       (tool (make-extension-tool-def "echo"
+               "echo back"
+               '((type . "object"))
+               (lambda (args) (pi-tool-result "ok" #f))
+             ) ;make-extension-tool-def
+       ) ;tool
       ) ;
-  (check (pi-tool-result-message-tool-call-id msg) => "original")
-  (check (json-ref (vector-ref (json-ref d "questions") 0) "label") => "Q1")
-  (check (json-ref (vector-ref (json-ref d "questions") 1) "label") => "备注")
-  (check (json-ref d "answers")
-    =>
-    (string->json "[{\"id\":\"scope\",\"value\":\"local-only\",\"label\":\"Local\",\"wasCustom\":false,\"index\":1},{\"id\":\"note\",\"value\":\"hello\",\"label\":\"hello\",\"wasCustom\":true}]"
-    ) ;string->json
-  ) ;check
+  (register-tool! api tool)
+  (with-extension-registry api
+    (lambda ()
+      (let ((res (execute-tool-call "echo" #())))
+        (check-true (pi-tool-result? res))
+        (check (pi-tool-result-is-error res) => #f)
+      ) ;let
+    ) ;lambda
+  ) ;with-extension-registry
 ) ;let*
-(for-each
-  (lambda (port)
-    (check (json-ref (pi-tool-result-message-details (ask qs port)) "cancelled")
-      =>
-      #t
-    ) ;check
-  ) ;lambda
-  (list #f
-    (lambda args #f)
-    (lambda args (error "port failed"))
-    (lambda args #("forbidden" "ok"))
-    (lambda args #(0 " "))
-  ) ;list
-) ;for-each
 
-(for-each
-  (lambda (raw)
-    (let ((msg (ask (string->json raw) (lambda args (error "unexpected UI")))))
-      (check (pi-tool-result-message-is-error msg) => #t)
-      (check (json-ref (pi-tool-result-message-details msg) "questions") => #())
-    ) ;let
-  ) ;lambda
-  '("{\"questions\":[]}"
-    "{\"questions\":[{\"id\":\"x\",\"prompt\":\"?\",\"options\":[]},{\"id\":\"x\",\"prompt\":\"?\",\"options\":[]}]}"
-    "{\"questions\":[{\"id\":\"x\",\"prompt\":\"?\",\"options\":[],\"allowOther\":false}]}")
-) ;for-each
+;; 3. 工具执行抛错时核心收敛为错误结果，不中断调用方
+(let* ((api (make-extension-api))
+       (tool (make-extension-tool-def "boom"
+               "always fails"
+               '((type . "object"))
+               (lambda (args) (error 'boom "exec failed"))
+             ) ;make-extension-tool-def
+       ) ;tool
+      ) ;
+  (register-tool! api tool)
+  (with-extension-registry api
+    (lambda ()
+      (let ((res (execute-tool-call "boom" #())))
+        (check-true (pi-tool-result? res))
+        (check (pi-tool-result-is-error res) => #t)
+      ) ;let
+    ) ;lambda
+  ) ;with-extension-registry
+) ;let*
 
 (check-report)

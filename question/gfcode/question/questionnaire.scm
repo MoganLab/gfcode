@@ -1,4 +1,10 @@
-(define-library (liii pi code core tools questionnaire)
+;;
+;; Goldfish Scheme port Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+(define-library (gfcode question questionnaire)
   (import (scheme base)
     (liii json)
     (liii list)
@@ -160,7 +166,7 @@
         "Ask the user one or more questions, with choices and optional custom answers."
         (object-schema `(("questions" . ,(array-schema q-schema))) #("questions"))
         execute
-        "Ask the user"
+        "Ask the user one or more questions"
         '()
         ;; 交互式工具：所在批次整批串行，避免与其他工具并发抓占 UI
         'sequential

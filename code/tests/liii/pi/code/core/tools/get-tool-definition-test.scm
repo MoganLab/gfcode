@@ -36,6 +36,7 @@
 ) ;let
 
 ;; 2. 解耦验证：在未注册扩展工具时，原硬编码的扩展工具不再默认返回定义
+(check (get-tool-definition "question") => #f)
 (check (get-tool-definition "web_search") => #f)
 (check (get-tool-definition "tdd_status") => #f)
 (check (get-tool-definition "tdd_advance") => #f)
