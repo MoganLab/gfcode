@@ -5,6 +5,7 @@
     "version": "2026.12.20",
     "description": "Pi coding agent for Goldfish Scheme"
   },
+  "goldfish-version": ">=18.11.84",
   "domains": {
     "ai": {
       "root": "ai/",
