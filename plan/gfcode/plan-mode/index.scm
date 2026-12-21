@@ -29,21 +29,36 @@
         ) ;define
         (register-flag! api
           (make-extension-flag-def "--plan"
-            "Start in read-only plan mode; any positional text becomes the first message"
+            "Start in autoplan mode; any positional text becomes the first message"
             :key 'plan
           ) ;make-extension-flag-def
         ) ;register-flag!
         (register-flag! api
           (make-extension-flag-def "--auto"
-            "With --plan, skip the plan review and decision menu and execute the plan automatically"
+            "With --plan, enter autoplan (now the default; kept for compatibility)"
             :key 'auto
+          ) ;make-extension-flag-def
+        ) ;register-flag!
+        (register-flag! api
+          (make-extension-flag-def "--no-autoplan"
+            "With --plan, enter the original manual plan mode (preview and decision menu)"
+            :key 'no-autoplan
           ) ;make-extension-flag-def
         ) ;register-flag!
         (register-validator! api
           (lambda (parsed . ignored)
-            (let ((plan (pi-args-ref parsed 'plan)) (auto (pi-args-ref parsed 'auto)))
+            (let ((plan (pi-args-ref parsed 'plan))
+                  (auto (pi-args-ref parsed 'auto))
+                  (no-autoplan (pi-args-ref parsed 'no-autoplan))
+                 ) ;
               (when (and auto (not plan))
                 (error 'pi-arg-error "--auto requires --plan")
+              ) ;when
+              (when (and no-autoplan (not plan))
+                (error 'pi-arg-error "--no-autoplan requires --plan")
+              ) ;when
+              (when (and auto no-autoplan)
+                (error 'pi-arg-error "--auto and --no-autoplan are mutually exclusive")
               ) ;when
             ) ;let
           ) ;lambda
@@ -52,7 +67,9 @@
           (lambda (cfg parsed)
             (when parsed
               (set! flag (pi-args-ref parsed 'plan))
-              (set! auto (pi-args-ref parsed 'auto))
+              (set! auto
+                (and (pi-args-ref parsed 'plan) (not (pi-args-ref parsed 'no-autoplan)))
+              ) ;set!
             ) ;when
             cfg
           ) ;lambda

@@ -67,9 +67,11 @@ Both reuse the same model switch path as `/model`, so the footer updates immedia
 
 ## Plan templates
 
-Enter read-only plan mode with `/plan` or `gf pi --plan`. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
+Enter autoplan mode with `/plan` or `gf pi --plan`. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
 
 Both `/plan` and `gf pi --plan` accept the task text as an argument. The text after `/plan` (or the positional arguments after `--plan`) becomes the first user message, sent after plan mode is active: `/plan design a login system` or `gf pi --plan "design a login system"`.
+
+`gf pi --plan` now defaults to autoplan: the plan is produced without asking for clarification and, once a valid plan is generated, runs automatically (skipping the preview window and decision menu). Add `--no-autoplan` to get the original manual plan mode, which previews the plan and asks you how to proceed. `--auto` is kept for compatibility and matches the new default; `--auto` and `--no-autoplan` are mutually exclusive and both require `--plan`.
 
 During planning, `/plan` switches to regular plan mode and `/plan --auto` switches to autoplan; `/plan --quit` exits plan mode. A repeat of the current mode keeps the existing plan and stays in plan mode. You can switch or quit while the model is still generating: the change takes effect at the next checkpoint (between turns, or when the generated plan finishes) and never interrupts or auto-executes the in-flight generation. Switching keeps the existing plan, todo progress, and your manual model selection.
 
