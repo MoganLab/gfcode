@@ -3,39 +3,20 @@
   (import (scheme base)
     (scheme process-context)
     (scheme write)
-    (only (liii path) path-name)
-    (only (liii string)
-      string-split
-      string-remove-suffix
-      string-starts?
-      string-trim-both
-    ) ;only
     (only (liii sys) stdin-tty? stdout-tty?)
     (only (liii time) sleep)
     (liii tui alt-screen)
     (liii tui component)
     (liii tui terminal)
-    (only (liii pi code utils shell) sanitize-display-text)
-    (gfcode view git)
-    (gfcode view file)
-    (gfcode view preview)
-    (gfcode view diff-preview)
+    (gfcode view reader)
   ) ;import
   (begin
-    (define usage "Usage: gf view <file>\n       gf view --ref <ref>\n")
-
-    (define (show-document term make-preview title text . extra-args)
+    ;; 交互式全屏阅读：CLI 自行管理终端事件循环（备用屏 + raw 模式），
+    ;; 直到阅读器组件回调 on-finish。退出后恢复光标与终端。
+    (define (show-document term content)
       (let* ((screen (make-alt-screen term))
              (done? #f)
-             (lines (string-split (string-remove-suffix text "\n") "\n"))
-             (preview
-               (apply make-preview
-                 (append (list term title lines (lambda (result) (set! done? #t)))
-                   (list :height 'full :standalone? #t)
-                   extra-args
-                 ) ;append
-               ) ;apply
-             ) ;preview
+             (preview (make-view-reader term content (lambda (result) (set! done? #t))))
             ) ;
         (define (render!)
           (alt-screen-render! screen
@@ -76,69 +57,32 @@
       status
     ) ;define
 
-    (define (view-document term make-preview title text)
-      (if term
-        (show-document term make-preview title text)
-        (display (sanitize-display-text text))
-      ) ;if
-      0
-    ) ;define
-    (define (view-ref ref term)
-      (let-values (((text err) (read-git-diff ref)))
-        (cond (err (fail err 1))
-              ((string=? text "") (display "No diff.\n") 0)
-              (term (show-document term
-                      make-diff-preview
-                      (string-append "Git Diff: " ref)
-                      text
-                      :toplevel (git-toplevel)
-                    ) ;show-document
-                0
-              ) ;term
-              (else (display (sanitize-display-text text)) 0)
-        ) ;cond
-      ) ;let-values
-    ) ;define
-
-    (define (view-file file term)
-      (let-values (((text err) (read-view-file file)))
-        (if text
-          (view-document term make-file-preview (path-name file) text)
-          (fail err 1)
-        ) ;if
-      ) ;let-values
-    ) ;define
-
     (define* (run-view-cli args (terminal #f))
-      (cond
-       ((or (equal? args '("-h")) (equal? args '("--help")))
-        (display usage)
-        (display "Read a file or a highlighted Git diff without editing.\n")
-        (display "  --ref <ref>  Compare the working tree to a Git ref (e.g. main or HEAD).\n"
-        ) ;display
-        (display "               If unchanged, print 'No diff.' and exit without opening the reader.\n"
-        ) ;display
-        (display "Syntax highlighting is applied when highlight supports the file type.\n"
-        ) ;display
-        (display "Non-terminal input or output: print plain text.\n")
-        (display "In the diff viewer: ↑/↓ switch files, j/k scroll, v view file, q/Esc quit.\n"
-        ) ;display
-        (display "  Space or PageDown (PgDn): page down; PageUp (PgUp): page up.\n")
-        0
-       ) ;
-       ((and (pair? args) (string=? (car args) "--ref"))
-        (if
-          (or (not (= (length args) 2))
-            (string=? (string-trim-both (cadr args)) "")
-            (string-starts? (cadr args) "-")
-          ) ;or
-          (fail "--ref requires a single Git reference" 2)
-          (view-ref (cadr args) terminal)
-        ) ;if
-       ) ;
-       ((not (= (length args) 1)) (display usage *stderr*) 2)
-       (else (view-file (car args) terminal))
-      ) ;cond
+      (let ((parsed (parse-view-args args)))
+        (cond ((view-args-help? parsed) (display view-usage-text) (display view-help-text) 0)
+              ((view-args-error parsed) (fail (view-args-error parsed) 2))
+              (else
+                (let* ((content (view-content parsed)) (status (vector-ref content 0)))
+                  (cond ((eq? status 'error) (fail (vector-ref content 3) 1))
+                        ((eq? status 'no-diff) (display "No diff.\n") 0)
+                        ((eq? status 'ok)
+                         (if terminal
+                           (begin
+                             (show-document terminal content)
+                             0
+                           ) ;begin
+                           (begin
+                             (view-plain-text content)
+                             0
+                           ) ;begin
+                         ) ;if
+                        ) ;
+                        (else 0)
+                  ) ;cond
+                ) ;let*
+              ) ;else
+        ) ;cond
+      ) ;let
     ) ;define*
 
     (define (main)
