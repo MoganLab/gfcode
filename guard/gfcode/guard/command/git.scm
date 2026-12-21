@@ -103,6 +103,33 @@
       ) ;list
     ) ;define
 
+    ;; 处理子命令前的全局选项/子命令首词，返回更新后的累加态。
+    (define (handle-pre-subcommand arg rest c-dirs git-dir-arg work-tree-arg sub-args)
+      (if (not (string? arg))
+        (finish c-dirs git-dir-arg work-tree-arg #f rest)
+        (if (takes-value? arg)
+          (consume-value-option arg rest c-dirs git-dir-arg work-tree-arg sub-args)
+          (if (and (string-starts? arg "--") (not (string-contains? arg "=")))
+            (parse-loop rest c-dirs git-dir-arg work-tree-arg #f sub-args)
+            (parse-loop rest c-dirs git-dir-arg work-tree-arg arg sub-args)
+          ) ;if
+        ) ;if
+      ) ;if
+    ) ;define
+
+    ;; 消费取值型全局选项（-C / -c / --git-dir / --work-tree 等）。
+    (define (consume-value-option arg rest c-dirs git-dir-arg work-tree-arg sub-args)
+      (let* ((pair (take-value arg rest)) (v (car pair)))
+        (parse-loop (cdr pair)
+          (if (short-C? arg) (cons v c-dirs) c-dirs)
+          (if (is-git-dir-opt? arg) v git-dir-arg)
+          (if (is-work-tree-opt? arg) v work-tree-arg)
+          #f
+          sub-args
+        ) ;parse-loop
+      ) ;let*
+    ) ;define
+
     (define (parse-loop args c-dirs git-dir-arg work-tree-arg subcommand sub-args)
       (cond ((null? args) (finish c-dirs git-dir-arg work-tree-arg subcommand sub-args))
             ((and (not subcommand) (string? (car args)) (string=? (car args) "--"))
@@ -112,26 +139,13 @@
              ) ;if
             ) ;
             ((not subcommand)
-             (let ((arg (car args)) (rest (cdr args)))
-               (if (not (string? arg))
-                 (finish c-dirs git-dir-arg work-tree-arg #f rest)
-                 (if (takes-value? arg)
-                   (let* ((pair (take-value arg rest)) (v (car pair)))
-                     (parse-loop (cdr pair)
-                       (if (short-C? arg) (cons v c-dirs) c-dirs)
-                       (if (is-git-dir-opt? arg) v git-dir-arg)
-                       (if (is-work-tree-opt? arg) v work-tree-arg)
-                       #f
-                       sub-args
-                     ) ;parse-loop
-                   ) ;let*
-                   (if (and (string-starts? arg "--") (not (string-contains? arg "=")))
-                     (parse-loop rest c-dirs git-dir-arg work-tree-arg #f sub-args)
-                     (parse-loop rest c-dirs git-dir-arg work-tree-arg arg sub-args)
-                   ) ;if
-                 ) ;if
-               ) ;if
-             ) ;let
+             (handle-pre-subcommand (car args)
+               (cdr args)
+               c-dirs
+               git-dir-arg
+               work-tree-arg
+               sub-args
+             ) ;handle-pre-subcommand
             ) ;
             (else (parse-loop (cdr args)
                     c-dirs
@@ -243,6 +257,51 @@
       ) ;let
     ) ;define
 
+    ;; 把 find-git-upward 的 'dir 结果解析为 (work-tree . git-dir)。
+    (define (dir-info->located info)
+      (let* ((gd (path-resolve (to-path (cdr info)))) (wt (path-parent gd)))
+        (cons (path->string wt) (path->string gd))
+      ) ;let*
+    ) ;define
+
+    ;; 把 find-git-upward 的 'file 结果解析为 (work-tree . git-dir)，work-tree 相对 cwd。
+    (define (file-info->located info cwd)
+      (let ((wt (cadr info)) (gd (caddr info)))
+        (cons (resolve-relative wt cwd) (path->string (path-resolve (to-path gd))))
+      ) ;let
+    ) ;define
+
+    ;; 从 base 向上查找 .git 并解析为 (work-tree . git-dir)，失败为 (#f . #f)。
+    (define (upward-locate base cwd)
+      (let ((info (find-git-upward base)))
+        (cond ((not info) (cons #f #f))
+              ((eq? (car info) 'dir) (dir-info->located info))
+              ((eq? (car info) 'file) (file-info->located info cwd))
+              (else (cons #f #f))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    ;; 仅显式 --work-tree：git-dir 取其下 .git（或向上查找）。
+    (define (locate-by-work-tree wt-arg cwd)
+      (let ((wt (resolve-relative wt-arg cwd)))
+        (let ((info (find-git-upward wt)))
+          (if (not info)
+            (cons #f #f)
+            (let ((gd
+                    (if (eq? (car info) 'dir)
+                      (path-resolve (to-path (cdr info)))
+                      (path-resolve (to-path (caddr info)))
+                    ) ;if
+                  ) ;gd
+                 ) ;
+              (cons (path->string (path-resolve (to-path wt))) (path->string gd))
+            ) ;let
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
     ;; 返回 (work-tree . git-dir)，定位失败为 (#f . #f)。
     (define (locate-repo parsed cwd)
       (let ((c-dirs (git-c-dirs parsed))
@@ -269,43 +328,9 @@
                  ) ;let*
                 ) ;
                 ;; 仅显式 --work-tree：git-dir 取其下 .git（或向上查找）。
-                ((string? wt-arg)
-                 (let ((wt (resolve-relative wt-arg cwd)))
-                   (let ((info (find-git-upward wt)))
-                     (cond ((not info) (cons #f #f))
-                           ((eq? (car info) 'dir)
-                            (let ((gd (path-resolve (to-path (cdr info)))))
-                              (cons (path->string (path-resolve (to-path wt))) (path->string gd))
-                            ) ;let
-                           ) ;
-                           ((eq? (car info) 'file)
-                            (let ((gd (path-resolve (to-path (caddr info)))))
-                              (cons (path->string (path-resolve (to-path wt))) (path->string gd))
-                            ) ;let
-                           ) ;
-                           (else (cons #f #f))
-                     ) ;cond
-                   ) ;let
-                 ) ;let
-                ) ;
+                ((string? wt-arg) (locate-by-work-tree wt-arg cwd))
                 ;; 未显式指定：从 -C 后的目录向上查找 .git。
-                (else
-                  (let ((info (find-git-upward base)))
-                    (cond ((not info) (cons #f #f))
-                          ((eq? (car info) 'dir)
-                           (let* ((gd (path-resolve (to-path (cdr info)))) (wt (path-parent gd)))
-                             (cons (path->string wt) (path->string gd))
-                           ) ;let*
-                          ) ;
-                          ((eq? (car info) 'file)
-                           (let ((wt (cadr info)) (gd (caddr info)))
-                             (cons (resolve-relative wt cwd) (path->string (path-resolve (to-path gd))))
-                           ) ;let
-                          ) ;
-                          (else (cons #f #f))
-                    ) ;cond
-                  ) ;let
-                ) ;else
+                (else (upward-locate base cwd))
               ) ;cond
             ) ;if
           ) ;let
