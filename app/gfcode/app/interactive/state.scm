@@ -134,6 +134,8 @@
     %pi-app-plan-snapshot-set!
     %pi-app-plan-pause-pending?
     %pi-app-plan-pause-pending?-set!
+    pi-app-plan-control-chan
+    %pi-app-plan-control-chan-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -222,6 +224,7 @@
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
+        plan-control-chan
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -371,6 +374,9 @@
       (plan-pause-pending? %pi-app-plan-pause-pending?
         %pi-app-plan-pause-pending?-set!
       ) ;plan-pause-pending?
+      ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令，
+      ;; lifecycle 在 before_agent_start 与 agent_end 前排空应用
+      (plan-control-chan pi-app-plan-control-chan %pi-app-plan-control-chan-set!)
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

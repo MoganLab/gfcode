@@ -10,10 +10,10 @@
     pi-app-submit-initial! pi-app-drain-queue! pi-app-add-user-message!
     pi-app-add-tool-result! pi-app-add-assistant-text! pi-app-add-retry-message!
     pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-poll-events!
-    pi-app-working pi-app-working-tick! pi-app-thinking-level
-    pi-app-supports-thinking? pi-app-cycle-thinking! pi-app-bash-mode?
-    pi-app-active-selector pi-app-slash-command-menu pi-app-handle-input!
-    pi-app-default-thinking-level pi-app-tools-expanded?
+    pi-app-plan-control-chan pi-app-working pi-app-working-tick!
+    pi-app-thinking-level pi-app-supports-thinking? pi-app-cycle-thinking!
+    pi-app-bash-mode? pi-app-active-selector pi-app-slash-command-menu
+    pi-app-handle-input! pi-app-default-thinking-level pi-app-tools-expanded?
     pi-app-toggle-tool-output! pi-app-bash-jobs-chan pi-app-run-bash!
     pi-app-provider pi-app-model pi-app-models %pi-app-job-payload pi-app-footer
     pi-app-available-thinking-levels pi-app-resume-command?
@@ -305,6 +305,8 @@
              ;; 独立于 jobs-chan 的“最新请求选择”通道（latest-wins）：
              ;; /model 与 /thinking 发布完整选择快照，Worker 请求前排空应用最后一项
              (request-selection-chan (make-chan 16))
+             ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令
+             (plan-control-chan (make-chan 16))
              (actual-record-sink (%make-pi-record-sink record-sink jobs-chan))
              (app (%make-pi-app actual-term
                     screen
@@ -380,6 +382,7 @@
                     session-file
                     #f
                     #f
+                    plan-control-chan
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))
@@ -400,9 +403,18 @@
         ;; 无自定义 handler 时启动后台 agent worker
         (unless handler
           (%pi-worker-spawn! "display" %pi-display-worker display-jobs event-chan)
-          (%pi-worker-spawn! "agent" pi-tui-agent-worker jobs-chan event-chan
-            abort-chan session-file steering-chan follow-up-chan
-            request-selection-chan display-jobs ui-answers
+          (%pi-worker-spawn! "agent"
+            pi-tui-agent-worker
+            jobs-chan
+            event-chan
+            abort-chan
+            session-file
+            steering-chan
+            follow-up-chan
+            request-selection-chan
+            display-jobs
+            ui-answers
+            (pi-app-plan-control-chan app)
           ) ;%pi-worker-spawn!
         ) ;unless
         ;; 无注入执行器时启动后台 bash worker
