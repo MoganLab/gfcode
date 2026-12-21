@@ -1,6 +1,7 @@
 ;; pi-slash-command-matches
 ;; 扩展命令补全：默认注册表中的扩展命令动态混入斜杠菜单并参与模糊匹配，
-;; 按去斜杠后的规范名去重（"/review" 与 "review" 合并为单个 review 条目）。
+;; 按去斜杠后的规范名去重（"/review" 与 "review" 合并为单个 review 条目），
+;; 与内置命令同名时仅保留内置命令。
 ;;
 ;; 语法
 ;; ----
@@ -92,6 +93,17 @@
 
   ;; 5. 无匹配时不留空菜单：/zzz 命中不到任何命令时返回 #f
   (check-false (pi-slash-command-matches "/zzz"))
+
+  ;; 带或不带斜杠的同名扩展都不应改变内置 /fast 的候选列表
+  (let ((matches (pi-slash-command-matches "/fast")))
+    (register-command! registry
+      (make-extension-command-def "fast" "Extension fast" review-handler)
+    ) ;register-command!
+    (register-command! registry
+      (make-extension-command-def "/fast" "Extension alias" review-handler)
+    ) ;register-command!
+    (check (pi-slash-command-matches "/fast") => matches)
+  ) ;let
 
   (set-default-extension-registry! #f)
 ) ;let*

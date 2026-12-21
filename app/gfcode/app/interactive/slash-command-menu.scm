@@ -60,7 +60,12 @@
         (if (not reg)
           '()
           (let loop
-            ((rest (extension-registry-commands-list reg)) (seen '()) (out '()))
+            ((rest (extension-registry-commands-list reg))
+             (seen
+               (map (lambda (cmd) (cdr (assoc 'name cmd))) %commands)
+             ) ;seen
+             (out '())
+            ) ;
             (if (null? rest)
               (reverse out)
               (let* ((cmd (car rest))
