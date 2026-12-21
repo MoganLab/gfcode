@@ -124,18 +124,19 @@
                       (pi-app-flash! app "Quitting plan mode after the current generation.")
                     ) ;if
                   ) ;let
-                  (begin
-                    (catch #t
-                      (lambda () (chan-try-send! chan (cons 'switch auto?)))
-                      (lambda args #f)
-                    ) ;catch
-                    (pi-app-flash! app
-                      (if auto?
-                        "Switching to autoplan after the current generation."
-                        "Switching to plan after the current generation."
-                      ) ;if
-                    ) ;pi-app-flash!
-                  ) ;begin
+                  (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
+                    (if (not ok)
+                      (pi-app-flash! app
+                        "Plan control (switch) could not be delivered; the channel may be closed."
+                      ) ;pi-app-flash!
+                      (pi-app-flash! app
+                        (if auto?
+                          "Switching to autoplan after the current generation."
+                          "Switching to plan after the current generation."
+                        ) ;if
+                      ) ;pi-app-flash!
+                    ) ;if
+                  ) ;let
                 ) ;if
                 (editor-set-text! (pi-app-editor app) "")
                 (pi-app-render! app)
