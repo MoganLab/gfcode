@@ -8,7 +8,7 @@
 
 ### 工具列表
 
-- `planning-tools` - 从工具列表筛出规划态允许的只读工具（UX 层隐藏 edit/write）
+- `planning-tools` - 从工具列表筛出规划态允许的只读工具（UX 层隐藏 edit/write）；自动模式（`auto?` 为真）额外排除 `questionnaire`
 
 ### 计划解析
 

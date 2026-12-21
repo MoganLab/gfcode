@@ -18,14 +18,20 @@
 ;; string
 ;; 加载标记 "plan-mode-loaded"。
 ;; /plan 命令携带正文时经 handler 贯通到会话 toggle 事件，进入规划态并发送正文。
+;; --auto 布尔标志仅配合 --plan 生效：注册 validator 校验组合，
+;; 单独使用 --auto 抛 pi-arg-error；配置增强器把 plan 与 auto 两个标志
+;; 传入会话，auto 时以自动模式新建规划态。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
   (liii string)
   (liii path)
+  (liii error)
+  (liii pi ai message)
   (liii pi code core extensions)
   (liii pi code core extensions loader)
+  (liii pi code cli args query)
 ) ;import
 (check-set-mode! 'report-failed)
 (let* ((api (make-extension-api))
@@ -79,6 +85,101 @@
   ) ;
   (check-true (equal? active '("read")))
   (check user-sends => '("分析登录流程"))
+) ;let*
+
+;; --auto 标志与 validator：单独使用 --auto 报错，配合 --plan 通过。
+(let* ((api (make-extension-api))
+       (reg (extension-api-registry api))
+       (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
+       (validators (extension-registry-validators reg))
+       (run-validator
+         (lambda (parsed) (for-each (lambda (v) (v parsed)) validators) #t)
+       ) ;run-validator
+      ) ;
+  (check (eq? (cdr (assq 'status res)) 'ok) => #t)
+  ;; --plan 与 --auto 同时开启：校验通过
+  (check (run-validator (list (cons 'plan #t) (cons 'auto #t))) => #t)
+  ;; 仅 --plan：通过
+  (check (run-validator (list (cons 'plan #t))) => #t)
+  ;; 仅 --auto：抛 pi-arg-error
+  (check-catch 'pi-arg-error (run-validator (list (cons 'auto #t))))
+  ;; 两者都关闭：通过
+  (check (run-validator '()) => #t)
+) ;let*
+
+;; /plan --auto 任务：跳过预览与问卷，直接进入执行态。
+(let* ((api (make-extension-api))
+       (reg (extension-api-registry api))
+       (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
+       (active '("edit" "read" "extra" "questionnaire"))
+       (user-sends '())
+       (sends '())
+       (previews 0)
+       (questionnaires 0)
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda (type . rest) (set! sends (append sends (list type))))
+           ) ;cons
+           (cons 'send-user-message!
+             (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
+           ) ;cons
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((preview) (set! previews (+ previews 1)) #t)
+                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (ctx (make-extension-context
+              :session-id #f
+              :cwd        "."
+              :model      #f
+              :registry   reg
+              :extra      extra
+              :notify     #f
+              :has-ui     #t
+            ) ;make-extension-context
+       ) ;ctx
+       (command (find-extension-command reg "/plan"))
+      ) ;
+  (check (eq? (cdr (assq 'status res)) 'ok) => #t)
+  ;; 模拟 CLI --plan --auto：运行配置增强器把 plan 与 auto 标志传入会话
+  (for-each
+    (lambda (aug) (aug '() (list (cons 'plan #t) (cons 'auto #t))))
+    (extension-registry-augmenters-list reg)
+  ) ;for-each
+  (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
+  ;; /plan --auto 任务：--auto 不作为正文，仅发送任务本身
+  ((extension-command-def-handler command)
+   "--auto 实现登录"
+   (list (cons 'extension-context ctx))
+  ) ;
+  (check user-sends => '("实现登录"))
+  ;; 自动模式进入规划态时排除 questionnaire
+  (check (member "questionnaire" active) => #f)
+  ;; 生成计划后不预览、不问卷，直接执行
+  (pi-emit! ctx
+    'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect"))
+                :stop-reason "stop"
+              ) ;pi-assistant-message
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;pi-emit!
+  (check previews => 0)
+  (check questionnaires => 0)
+  (check sends => '("plan-todo-list" "plan-mode-execute"))
 ) ;let*
 
 (check-report)

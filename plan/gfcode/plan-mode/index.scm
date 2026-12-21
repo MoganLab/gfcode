@@ -1,13 +1,15 @@
 (define-library (gfcode plan-mode index)
   (export extension)
   (import (scheme base)
+    (liii error)
+    (liii string)
     (liii pi code core extensions)
     (liii pi code cli args query)
     (gfcode plan-mode lifecycle)
   ) ;import
   (begin
     (define (extension api . ignored)
-      (let ((flag #f) (sessions '()))
+      (let ((flag #f) (auto #f) (sessions '()))
         (define (session ctx)
           (cdr (assq ctx sessions))
         ) ;define
@@ -31,13 +33,34 @@
             :key 'plan
           ) ;make-extension-flag-def
         ) ;register-flag!
+        (register-flag! api
+          (make-extension-flag-def "--auto"
+            "With --plan, skip the plan review and decision menu and execute the plan automatically"
+            :key 'auto
+          ) ;make-extension-flag-def
+        ) ;register-flag!
+        (register-validator! api
+          (lambda (parsed . ignored)
+            (let ((plan (pi-args-ref parsed 'plan)) (auto (pi-args-ref parsed 'auto)))
+              (when (and auto (not plan))
+                (error 'pi-arg-error "--auto requires --plan")
+              ) ;when
+            ) ;let
+          ) ;lambda
+        ) ;register-validator!
         (register-config-augmenter! api
-          (lambda (cfg parsed) (when parsed (set! flag (pi-args-ref parsed 'plan))) cfg)
+          (lambda (cfg parsed)
+            (when parsed
+              (set! flag (pi-args-ref parsed 'plan))
+              (set! auto (pi-args-ref parsed 'auto))
+            ) ;when
+            cfg
+          ) ;lambda
         ) ;register-config-augmenter!
         (pi-on! api
           'session_start
           (lambda (p ctx)
-            (set! sessions (cons (cons ctx (make-plan-session ctx flag)) sessions))
+            (set! sessions (cons (cons ctx (make-plan-session ctx flag auto)) sessions))
           ) ;lambda
         ) ;pi-on!
         (for-each
