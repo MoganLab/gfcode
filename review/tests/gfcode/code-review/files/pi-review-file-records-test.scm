@@ -13,9 +13,15 @@
 ;; 返回值
 ;; ----
 ;; list?
-;; 包含 path、content 与 language 字段的字典列表。
+;; 包含 path、content 与 language 字段的字典列表。文件不存在时内容为空。
+;; 文件内容按 Unicode 码点截断，超出上限时追加换行和 [truncated]。
 
-(import (liii check) (liii string) (gfcode code-review files))
+(import (liii check)
+  (liii string)
+  (liii path)
+  (liii tempfile)
+  (gfcode code-review files)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -58,5 +64,29 @@
 ) ;let
 
 (check (pi-review-file-records '()) => '())
+
+;; 第 4000 个码点恰好是中文或 emoji，超过上限才追加截断标记。
+
+(define (check-boundary last-char)
+  (let ((prefix (string-append (make-string 3999 #\a) last-char)))
+    (with-temp-file
+      (lambda (file)
+        (define (read-content text)
+          (path-write-text file text)
+          (cdr
+            (assq 'content (car (pi-review-file-records (list file))))
+          ) ;cdr
+        ) ;define
+        (check (read-content prefix) => prefix)
+        (check (read-content (string-append prefix "尾"))
+          =>
+          (string-append prefix "\n[truncated]")
+        ) ;check
+      ) ;lambda
+    ) ;with-temp-file
+  ) ;let
+) ;define
+
+(for-each check-boundary '("中" "🌟"))
 
 (check-report)
