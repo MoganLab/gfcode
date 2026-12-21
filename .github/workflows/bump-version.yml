@@ -3,16 +3,12 @@ name: Bump Version
 # 版本号 CI：把 gfproject.json 的 package.version 更新为当天日期（Asia/Shanghai 时区）。
 # 如果文件里的版本号已经是今天，则不修改文件、不产生提交。
 # 版本格式沿用现有约定：YYYY.M.D（月、日不补零），例如 2026.11.24。
-# 定时设置参考 scoop-goldfish/.github/workflows/auto-update.yml：
-# GitHub 定时任务实测延迟 2~4 小时，避开整点高峰。
+# 后续迭代节奏放缓，改为手动触发，按需更新版本号。
 
 on:
-  schedule:
-    # 每天 10:00 UTC（北京时间 18:00）运行一次。
-    - cron: '0 10 * * *'
   workflow_dispatch:
 
-# 同一天多次触发（定时 + 手动）只允许一个 run 实际执行，避免并发提交。
+# 同一天多次手动触发只允许一个 run 实际执行，避免并发提交。
 concurrency:
   group: bump-version
   cancel-in-progress: false
@@ -20,7 +16,7 @@ concurrency:
 jobs:
   bump-version:
     runs-on: ubuntu-latest
-    # 只允许在 main 分支触发（定时任务默认跑在默认分支，手动触发可选分支，需显式限制）
+    # 只允许在 main 分支触发（手动触发可选分支，需显式限制）
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
