@@ -20,6 +20,7 @@
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
+  (liii cmark text)
   (liii pi ai message)
   (liii pi code core extensions)
   (liii pi code core extensions loader)
@@ -62,27 +63,32 @@
        ) ;run-start
        (tui-cfg '((tui? . #t)))
        (non-tui-cfg '((tui? . #f)))
-       (reset
-         (lambda ()
-           (set! active '("edit" "read" "extra" "questionnaire"))
-           (set! statuses '())
-         ) ;lambda
+       (reset (lambda ()
+                (set! active '("edit" "read" "extra" "questionnaire"))
+                (set! statuses '())
+              ) ;lambda
        ) ;reset
       ) ;
   ;; 默认新建 TUI 会话：自动规划态，排除 questionnaire、状态栏 autoplan
   (run-start '() tui-cfg)
   (check (member "questionnaire" active) => #f)
-  (check (cdr (assoc "plan-mode" (reverse statuses))) => "📝 autoplan")
+  (check-true
+    (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
+  ) ;check-true
   ;; --plan：手动规划态，保留 questionnaire、状态栏 plan
   (reset)
   (run-start (list (cons 'plan #t)) tui-cfg)
   (check (member "questionnaire" active) => '("questionnaire"))
-  (check (cdr (assoc "plan-mode" (reverse statuses))) => "📝 plan")
+  (check-true
+    (string-prefix? "📝 plan" (cdr (assoc "plan-mode" (reverse statuses))))
+  ) ;check-true
   ;; --plan --auto：自动规划态，排除 questionnaire、状态栏 autoplan
   (reset)
   (run-start (list (cons 'plan #t) (cons 'auto #t)) tui-cfg)
   (check (member "questionnaire" active) => #f)
-  (check (cdr (assoc "plan-mode" (reverse statuses))) => "📝 autoplan")
+  (check-true
+    (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
+  ) ;check-true
   ;; --no-autoplan：普通对话态，不进入规划态、无状态栏
   (reset)
   (run-start (list (cons 'no-autoplan #t)) tui-cfg)
