@@ -56,6 +56,15 @@
       ) ;list
     ) ;define
 
+    (define (%set-aio-node-cursor cursor node-index)
+      (list (cons 'provider (%ref cursor 'provider))
+        (cons 'model (%ref cursor 'model))
+        (cons 'tab (%ref cursor 'tab))
+        (cons 'chain (%ref cursor 'chain))
+        (cons 'node node-index)
+      ) ;list
+    ) ;define
+
     (define (%aio-tab? cursor)
       (let ((tab (%ref cursor 'tab)))
         (or (eq? tab 'all-in-one) (equal? tab 1))
@@ -292,6 +301,9 @@
                   (set! message (cadr r))
                   (when (caddr r)
                     (reload!)
+                    (when (and (pair? aio-act) (eq? (car aio-act) 'promote-slot))
+                      (set! cursor (%set-aio-node-cursor cursor 0))
+                    ) ;when
                   ) ;when
                 ) ;let
               ) ;aio-act

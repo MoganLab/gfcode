@@ -408,4 +408,30 @@
   ) ;let
 ) ;let*
 
+;; 18. all-in-one 置顶后选中项跟随：选第二个节点按空格置顶，节点成为 #1，
+;;     且右侧预览仍跟随该节点（而非原第一位的节点），settings/chain 顺序写对。
+(let* ((dir (make-dir "aio-promote-follow"))
+       (vt (make-virtual-terminal :width 120 :height 24))
+      ) ;
+  (path-write-text (path->string (path-join (path dir) (path "all-in-one.json")))
+    "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"name\":\"快速\",\"nodes\":[{\"provider\":\"google\",\"model\":\"gemini-3.8-flash\",\"thinkingLevel\":\"medium\"},{\"provider\":\"minimax-cn\",\"model\":\"MiniMax-M3.1-Flash\",\"thinkingLevel\":\"medium\"}]},{\"id\":\"best\",\"name\":\"高质量\",\"nodes\":[]}]}"
+  ) ;path-write-text
+  ;; 2 进 all-in-one 页 → 进入节点列 → 下移到第 2 个节点 → space 置顶
+  (for-each (lambda (k) (virtual-terminal-push-key! vt k))
+    (list "2" 'right 'down " " 'q)
+  ) ;for-each
+  (check (pi-config-run dir :terminal vt :env '()) => 'chat)
+  (let ((aio-json (path-read-text (path-join dir "all-in-one.json")))
+        (screen (string-join (virtual-terminal-screen vt) "\n"))
+       ) ;
+    ;; 节点顺序：minimax-cn 置顶到首位，google 退到第二
+    (check (string-contains aio-json "MiniMax-M3.1-Flash") => #t)
+    (check (string-contains aio-json "[{\"provider\":\"minimax-cn\"") => #t)
+    ;; 预览跟随被置顶的节点（#1 minimax-cn/M3.1-Flash），不再停留在原第一的 google
+    (check (string-contains screen "preview · #1") => #t)
+    (check (string-contains screen "MiniMax-M3.1-Flash") => #t)
+    (check (string-contains screen "preview · #2") => #f)
+  ) ;let
+) ;let*
+
 (check-report)
