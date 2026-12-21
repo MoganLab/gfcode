@@ -9,7 +9,8 @@
     (scheme char)
     (liii string)
     (liii list)
-    (only (liii base) string->byte-vector)
+    (liii unicode)
+    (only (liii base) string->byte-vector byte-vector->string)
     (liii pi ai tools trunc-result)
   ) ;import
   (export PI_DEFAULT_MAX_LINES PI_DEFAULT_MAX_BYTES PI_GREP_MAX_LINE_LENGTH
@@ -176,9 +177,24 @@
     ) ;define
 
     (define (%truncate-tail-overflow line max-bytes total-lines total-bytes)
-      (let* ((sub-len (min max-bytes (string-length line)))
-             (sub-line (substring line (- (string-length line) sub-len) (string-length line))
-             ) ;sub-line
+      (let* ((bv (string->byte-vector line))
+             (len (bytevector-length bv))
+             (start (max 0 (- len max-bytes)))
+             (cut-start
+               (let loop
+                 ((i start))
+                 (cond ((>= i len) len)
+                       ((let ((b (bytevector-u8-ref bv i)))
+                          (and (>= b 128) (<= b 191))
+                        ) ;let
+                        (loop (+ i 1))
+                       ) ;
+                       (else i)
+                 ) ;cond
+               ) ;let
+             ) ;cut-start
+             (sub-bv (bytevector-copy bv cut-start len))
+             (sub-line (utf8-replace-invalid (byte-vector->string sub-bv)))
             ) ;
         (%trunc-result sub-line
           #t
