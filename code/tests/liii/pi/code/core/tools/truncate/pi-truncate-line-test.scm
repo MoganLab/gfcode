@@ -17,7 +17,7 @@
   (liii unicode)
   (only (liii base) byte-vector->string)
   (liii pi code core tools)
-)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -44,7 +44,9 @@
 ) ;let*
 
 ;; 非法 UTF-8 字节输入：非法序列替换为 U+FFFD，不抛错
-(let* ((bad (string-append (make-string 50 #\a) (byte-vector->string #u8(128 129)))))
+(let* ((bad (string-append (make-string 50 #\a) (byte-vector->string (bytevector 128 129)))
+       ) ;bad
+      ) ;
   (let-values (((line truncated?) (pi-truncate-line bad 60)))
     (check truncated? => #f)
     (check (string-length line) => 56)
