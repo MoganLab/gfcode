@@ -215,4 +215,51 @@
   (check-true (pair? (member "err.txt" (map target-name calls))))
 ) ;let
 
+;; ---- rm ----
+
+;; rm 单个删除目标：目录项变更写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm a.txt") "/ws")))
+  (check (length calls) => 1)
+  (check (field (car calls) 'command) => "rm")
+  (check (field (car calls) 'write-target) => (cons 'entry "/ws/a.txt"))
+) ;let
+
+;; rm 选项被跳过，操作数仍是写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm -rf build") "/ws")))
+  (check (length calls) => 1)
+  (check (field (car calls) 'command) => "rm")
+  (check (field (car calls) 'write-target) => (cons 'entry "/ws/build"))
+) ;let
+
+;; rm 多个删除目标：每个操作数各一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm a b c") "/ws")))
+  (check (length calls) => 3)
+  (check-true (pair? (member "a" (map target-name calls))))
+  (check-true (pair? (member "b" (map target-name calls))))
+  (check-true (pair? (member "c" (map target-name calls))))
+) ;let
+
+;; rm 删除工作区外路径：写目标落在 ws 父目录下。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm ../outside") "/ws")))
+  (check (length calls) => 1)
+  (check (target-name (car calls)) => "outside")
+) ;let
+
+;; rm 动态删除目标：unknown-write-target。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm $FILE"))))
+  (check (field (car calls) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; rm 无操作数：unknown-write-target（fail-closed）。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm"))))
+  (check (field (car calls) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; rm 命令写目标与重定向写目标同时存在：删除目标 + 重定向各成一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "rm a 2> err.txt") "/ws")))
+  (check (length calls) => 2)
+  (check-true (pair? (member "a" (map target-name calls))))
+  (check-true (pair? (member "err.txt" (map target-name calls))))
+) ;let
+
 (check-report)

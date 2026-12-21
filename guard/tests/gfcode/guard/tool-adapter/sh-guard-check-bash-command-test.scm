@@ -1,5 +1,5 @@
 ;; sh-guard-check-bash-command
-;; 默认策略下 sed / cp 命令自身写目标的工作区写保护与临时目录放行。
+;; 默认策略下 sed / cp / mv / rm 命令自身写目标的工作区写保护与临时目录放行。
 ;;
 ;; 语法
 ;; ----
@@ -197,6 +197,33 @@
 ;; 动态目的地：fail-closed。
 (check (effect (check-bash "mv a.txt $DEST" ws default-policy)) => 'block)
 
+;; ---- rm 删除目标 ----
+
+;; 工作区内删除：放行。
+(check (effect (check-bash "rm -rf tmp" ws default-policy)) => 'allow)
+
+;; 删除工作区外文件：拦截。
+(check (effect (check-bash "rm -rf ../outside" ws default-policy)) => 'block)
+(check (ids (check-bash "rm -rf ../outside" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+;; 多个删除目标其一越界：整体 block。
+(check (effect (check-bash "rm a ../outside b" ws default-policy)) => 'block)
+
+;; 全部在工作区内：放行。
+(check (effect (check-bash "rm a b c" ws default-policy)) => 'allow)
+
+;; 动态删除目标：fail-closed。
+(check (effect (check-bash "rm $FILE" ws default-policy)) => 'block)
+
+;; rm 无操作数：unknown-write-target，fail-closed。
+(check (effect (check-bash "rm" ws default-policy)) => 'block)
+
+;; rm 带重定向写目标：删除目标在工作区内仍被越界重定向拦截。
+(check (effect (check-bash "rm a 2> ../err.txt" ws default-policy)) => 'block)
+
 ;; ---- 命令写目标与重定向写目标混合 ----
 
 ;; 命令写目标工作区内、重定向目标工作区外：block。
@@ -253,6 +280,16 @@
   ) ;check
 ) ;let
 
+;; 临时目录内删除：放行。
+(let ((tmp-file (path->string (path-join (path tmpdir-probe-root) "trash.txt"))))
+  (check
+    (effect (check-bash (string-append "rm " (bash-path tmp-file)) ws default-policy)
+    ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
 (check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
 
 ;; 符号链接重命名：mv 源是目录项变更，不应跟随 referent。
@@ -275,6 +312,8 @@
       =>
       'allow
     ) ;check
+    ;; 删除指向工作区外的符号链接本身：按目录项裁决，不跟随 referent，放行。
+    (check (effect (check-bash "rm link" workspace default-policy)) => 'allow)
     (when (path-exists? (path root))
       (rmtree root #t)
     ) ;when
