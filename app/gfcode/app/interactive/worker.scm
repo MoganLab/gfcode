@@ -637,6 +637,25 @@
         ;; 输出提示行由此投递回主线程渲染为聊天区状态行（同属会话级注入模式）
         (pi-extension-notify-set! (lambda (msg) (pi-tui-send-event! event-chan (list 'tps_report msg)) #t)
         ) ;pi-extension-notify-set!
+        ;; 新建 TUI 会话在首条消息前先绑定扩展运行时并触发 session_start，
+        ;; 让 plan-mode 等扩展能在启动期就推送状态栏（如 📝 autoplan）。bind
+        ;; 内部会 emit session_start，因此无需再单独 emit。恢复会话由主线程
+        ;; 已持有 session-file，首轮消息时会绑定并触发，此处仅新建会话补充。
+        (unless (or initial-session-file
+                  (pi-args-ref parsed 'continue)
+                  (pi-args-ref parsed 'resume)
+                  (pi-args-ref parsed 'session-file)
+                ) ;or
+          (catch #t
+            (lambda ()
+              (bind-extension-runtime cfg
+                (pi-worker-ensure-session-file! parsed cfg sfile-box)
+                (pi-args-ref parsed 'add-dirs '())
+              ) ;bind-extension-runtime
+            ) ;lambda
+            (lambda args #f)
+          ) ;catch
+        ) ;unless
         (let loop
           ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
           (let ((job (chan-recv! jobs-chan)))
