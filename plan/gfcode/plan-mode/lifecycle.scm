@@ -315,7 +315,9 @@
         (cond
          ((planning? state)
           (string-append base
-            "\nPlan mode: investigate only; never modify files. "
+            "\nPlan mode: investigate only; never modify files in the workspace. "
+            "You may use write / edit, but only inside the system temporary directory. "
+            "Use $TMP if you must draft a plan or temporary notes. "
             (if auto?
               (string-append "Auto mode: make reasonable assumptions and do not ask the user "
                 "for clarification or wait for confirmation; produce the plan now. "

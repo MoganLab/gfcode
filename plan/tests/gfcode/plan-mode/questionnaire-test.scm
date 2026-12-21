@@ -56,7 +56,7 @@
     (set! calls (+ calls 1))
     (case calls
      ((1)
-      (check tools => '("questionnaire" "read"))
+      (check tools => '("write" "questionnaire" "read"))
       (check (string-contains? sp "Use questionnaire") => #t)
       (ask "initial")
      ) ;
@@ -70,7 +70,7 @@
      ) ;
      ((3) (ask "refine"))
      ((4)
-      (check tools => '("questionnaire" "read"))
+      (check tools => '("write" "questionnaire" "read"))
       (check (string-contains? sp "use it to refine the plan") => #t)
       (pi-assistant-message
         (list (pi-text-block (string-append "Plan:\n1. Inspect file: " (answer msgs "refine"))

@@ -85,7 +85,7 @@
    "分析登录流程"
    (list (cons 'extension-context ctx))
   ) ;
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
   (check user-sends => '("分析登录流程"))
 ) ;let*
 

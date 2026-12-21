@@ -4,11 +4,11 @@
 ;; Licensed under the MIT License
 ;;
 
-;; 规划态的只读约束：与 code-review 对齐，不再在 tool_call 里自研 bash
+;; 规划态的写入约束：与 code-review 对齐，不再在 tool_call 里自研 bash
 ;; 白名单拦截，而是在 planning 态开启 guard 临时叠加层，在默认三层 policy
 ;; 之上追加“工作区内禁止 edit / write”两条内置规则，状态切换时 pop 恢复。
-;; 工作区外与系统临时目录仍可写（与 review 一致）；bash 不再硬拦截，
-;; 由规划态提示词约束。
+;; 工作区与其他外部目录不可写，仅系统临时目录可写（与 review 一致）；
+;; bash 不再硬拦截，由规划态提示词约束。
 
 (define-library (gfcode plan-mode policy)
   (import (scheme base) (gfcode guard overlay))
