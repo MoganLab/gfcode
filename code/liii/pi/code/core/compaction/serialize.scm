@@ -10,6 +10,7 @@
     (liii string)
     (liii list)
     (liii pi ai message)
+    (only (liii unicode) utf8-string-length utf8-substring)
   ) ;import
   (export pi-truncate-for-summary pi-serialize-conversation pi-content->text)
   (begin
@@ -112,14 +113,16 @@
     ) ;define
 
     (define (pi-truncate-for-summary text max-chars)
-      (if (<= (string-length text) max-chars)
-        text
-        (string-append (substring text 0 max-chars)
-          "\n\n[... "
-          (number->string (- (string-length text) max-chars))
-          " more characters truncated]"
-        ) ;string-append
-      ) ;if
+      (let ((len (utf8-string-length text)))
+        (if (<= len max-chars)
+          text
+          (string-append (utf8-substring text 0 max-chars)
+            "\n\n[... "
+            (number->string (- len max-chars))
+            " more characters truncated]"
+          ) ;string-append
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%assistant-parts content text)

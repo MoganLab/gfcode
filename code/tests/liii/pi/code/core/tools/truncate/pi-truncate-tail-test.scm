@@ -15,6 +15,7 @@
 
 (import (liii pi ai tools trunc-result)
   (liii check)
+  (liii unicode)
   (liii pi code core session-manager)
   (liii pi code core tools)
 ) ;import
@@ -41,6 +42,20 @@
   (check (pi-trunc-result-truncated res) => #t)
   (check (pi-trunc-result-truncated-by res) => 'bytes)
   (check (pi-trunc-result-content res) => "67890\nabcde")
+) ;let*
+
+;; 单行多字节字符超过 max-bytes：按字节截取尾部，须落在完整字符边界，
+;; 结果为合法 UTF-8 且 out-bytes 不超过 max-bytes。
+(let* ((line (make-string 100 #\中))
+       (res (pi-truncate-tail line 1000 50))
+       (out (pi-trunc-result-content res))
+      ) ;
+  (check (pi-trunc-result-truncated res) => #t)
+  (check (pi-trunc-result-truncated-by res) => 'bytes)
+  (check (pi-trunc-result-last-line-partial? res) => #t)
+  (check (pi-trunc-result-output-lines res) => 1)
+  (check (utf8-replace-invalid out) => out)
+  (check (<= (pi-trunc-result-output-bytes res) 50) => #t)
 ) ;let*
 
 (check-report)
