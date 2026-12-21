@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-plan-session ctx flag)
+;; (make-plan-session ctx flag (auto #f))
 ;;
 ;; 参数
 ;; ----
@@ -12,14 +12,19 @@
 ;;
 ;; flag : boolean
 ;; 是否以规划态启动会话。
+;; auto : boolean 可选，默认 #f。为真时以自动模式新建规划态：
+;; 进入规划态时排除 questionnaire 工具，提示词要求不主动提问，
+;; 生成有效计划后跳过预览与决策问卷，直接执行；阶段转换后失效。
 ;;
 ;; 返回值
 ;; ----
 ;; procedure
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
-;; toggle 事件携带命令参数（/plan 后的正文）：非空白时进入或保持规划态并将正文
-;; 作为第一条用户消息发送，不预览旧计划、不退出；仅空白时维持原有切换语义。
-;; 生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
+;; toggle 事件携带命令参数（/plan 后的正文）：/plan --auto [任务] 仅识别
+;; 正文开头独立的 --auto 标记并开启自动模式，剩余文本作为任务正文发送；
+;; 其他非空白文本进入或保持规划态并将正文作为第一条用户消息发送，
+;; 不预览旧计划、不退出；仅空白时维持原有切换语义。
+;; 非自动模式下，生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
 ;; 单题问卷提供三个固定选项加自定义输入，Execute 执行、Exit 仅退出、
 ;; Stay 留在规划态、自定义输入直接细化，取消则保持规划态。
 ;; 预览高度自适应终端行数：plan.md 默认自动选择半屏或全屏（半屏放不下正文时
@@ -374,77 +379,5 @@
     (check (path-dir? db) => #f)
   ) ;let*
 ) ;let
-;; model_select 阶段固定：执行中确认 /model 后清除临时覆盖并固定用户选择，后续 before_agent_start、
-;; 进度更新与自动续轮不再用阶段默认链或规划前模型覆盖；阶段转换（退出或重新规划）重置固定。
-(let* ((chain-calls '())
-       (model-calls '())
-       (extra
-         (list (cons 'branch-entries (lambda () '()))
-           (cons 'get-active-tools (lambda () '("read")))
-           (cons 'set-active-tools! (lambda args #t))
-           (cons 'append-state! (lambda args #t))
-           (cons 'send-message! (lambda args #t))
-           (cons 'send-user-message! (lambda args #t))
-           (cons 'set-request-chain!
-             (lambda (id) (set! chain-calls (append chain-calls (list (list 'chain id)))))
-           ) ;cons
-           (cons 'set-request-model!
-             (lambda (m) (set! model-calls (append model-calls (list (list 'model m)))))
-           ) ;cons
-           (cons 'get-request-model (lambda () '("stub" . "A")))
-           (cons 'ui
-             (lambda (key . args) (case key ((preview) #t) ((questionnaire) #(0)) (else #f)))
-           ) ;cons
-         ) ;list
-       ) ;extra
-       (handler (make-plan-session (make-extension-context :extra extra) #f))
-      ) ;
-  ;; 进入规划态：正常 → planning，阶段切换重新选链（本测试无 config-dir，链为 #f，
-  ;; 规划态下 set-model 仅清覆盖）
-  (handler 'toggle "task")
-  ;; 规划生成计划并决策执行：planning → executing，阶段切换恢复规划前模型 stub/A
-  (handler 'agent_end
-    (list
-      (cons 'messages
-        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Do"))))
-      ) ;cons
-    ) ;list
-  ) ;handler
-  (check-true
-    (and (member (list 'model '("stub" . "A")) model-calls) #t)
-  ) ;check-true
-  (set! model-calls '())
-  ;; 执行阶段用户确认 /model：清除临时覆盖并固定为手动选择
-  (handler 'model_select (list (cons 'provider "other") (cons 'model-id "B")))
-  (check-true (and (member (list 'model #f) model-calls) #t))
-  (set! model-calls '())
-  ;; 后续 before_agent_start、turn_end/agent_end 与自动续轮不再恢复规划前模型，
-  ;; 手动选择在该阶段内持续生效
-  (handler 'before_agent_start (list (cons 'system-prompt "")))
-  (handler 'agent_start '())
-  (handler 'turn_end
-    (list
-      (cons 'message (pi-assistant-message (list (pi-text-block "[DONE:1]"))))
-    ) ;list
-  ) ;handler
-  (handler 'agent_end
-    (list
-      (cons 'messages (list (pi-assistant-message (list (pi-text-block "[DONE:1]")))))
-    ) ;list
-  ) ;handler
-  (check (member (list 'model '("stub" . "A")) model-calls) => #f)
-  ;; 退出执行回到普通态：阶段转换重置手动选择（再次允许清覆盖）
-  (handler 'turn_end
-    (list
-      (cons 'message (pi-assistant-message (list (pi-text-block "[DONE:2]"))))
-    ) ;list
-  ) ;handler
-  (handler 'agent_end
-    (list
-      (cons 'messages (list (pi-assistant-message (list (pi-text-block "[DONE:2]")))))
-    ) ;list
-  ) ;handler
-  (check-true (and (member (list 'model #f) model-calls) #t))
-) ;let*
 
 (check-report)

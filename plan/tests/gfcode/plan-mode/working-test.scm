@@ -12,6 +12,7 @@
 ;; 返回值
 ;; ----
 ;; Execute 逐步续跑且只完成一次；完成、中止或 Stay 后恢复空闲。
+;; check-plan-auto 验证 --plan --auto：生成计划后不弹预览与问卷，直接执行并续跑至完成。
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
             "../highlight")
@@ -143,5 +144,94 @@
 (check-plan-ui 0 "aborted")
 ;; Stay in plan mode（新菜单第 3 项，索引 2）：不执行，保留计划
 (check-plan-ui 2 "stop")
+
+;; --plan --auto：生成计划后跳过预览与决策问卷，直接执行至完成
+
+(define (check-plan-auto)
+  (let* ((reg (make-extension-registry))
+         (calls 0)
+         (app (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32)))
+         (events (pi-app-event-chan app))
+         (file (path->string (path-join (path-temp-dir) (uuid4))))
+        ) ;
+    (define (visible? text)
+      (any (lambda (line) (string-contains? line text))
+        (alt-screen-lines (pi-app-screen app))
+      ) ;any
+    ) ;define
+    (define (request p c msgs sp tools emit timeout)
+      (set! calls (+ calls 1))
+      (when (> calls 4)
+        (error "Unexpected model request")
+      ) ;when
+      (cond
+       ((= calls 1)
+        ;; 自动模式不提供 questionnaire 工具
+        (check (member "questionnaire" tools) => #f)
+        (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect file\n2. Report"))
+          :stop-reason "stop"
+        ) ;pi-assistant-message
+       ) ;
+       (else (pi-app-poll-events! app)
+         (let* ((step (- calls 1)) (text (format #f "[DONE:~D]" step)))
+           (pi-assistant-message (list (pi-text-block text)) :stop-reason "stop")
+         ) ;let*
+       ) ;else
+      ) ;cond
+    ) ;define
+    (define (cards)
+      (map (lambda (e) (json-ref e "customType"))
+        (filter (lambda (e) (equal? "custom_message" (json-ref e "type")))
+          (pi-read-session-entries file)
+        ) ;filter
+      ) ;map
+    ) ;define
+    (dynamic-wind (lambda () #t)
+      (lambda ()
+        (check (cdr (assq 'status (pi-load-extension "gfcode/plan-mode/index.scm" reg)))
+          =>
+          'ok
+        ) ;check
+        (for-each
+          (lambda (fn) (fn '() '((plan . #t) (auto . #t))))
+          (extension-registry-augmenters-list reg)
+        ) ;for-each
+        (pi-queue-set-busy! (pi-app-queue app))
+        (pi-tui-run-worker '((no-skills . #t) (no-auto-compact . #t))
+          (list '(provider . "deepseek")
+            '(model-id . "fixture")
+            '(models-store ("deepseek" ("models" (("id" . "fixture")))))
+            '(api-key . "test")
+            '(tools "read" "questionnaire")
+            (cons 'registry reg)
+            (cons 'config-dir (path-temp-dir))
+            (cons 'request-fn request)
+            (cons 'extension-ui
+              (cons (cons 'preview (lambda args #t))
+                (cons (cons 'questionnaire
+                        (lambda (qs) (error "Auto mode must not open questionnaire"))
+                      ) ;cons
+                  (make-extension-ui events #f)
+                ) ;cons
+              ) ;cons
+            ) ;cons
+          ) ;list
+          "plan"
+          events
+          file
+        ) ;pi-tui-run-worker
+        (pi-app-poll-events! app)
+        (check calls => 3)
+        (check (cards)
+          =>
+          '("plan-todo-list" "plan-mode-execute" "plan-mode-continue"
+            "plan-complete")
+        ) ;check
+      ) ;lambda
+      (lambda () (when (file-exists? file) (delete-file file)))
+    ) ;dynamic-wind
+  ) ;let*
+) ;define
+(check-plan-auto)
 
 (check-report)

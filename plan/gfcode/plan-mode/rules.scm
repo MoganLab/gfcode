@@ -1,15 +1,20 @@
 (define-library (gfcode plan-mode rules)
   (export plan-lines step-done? plan-complete? planning-tools)
-  (import (scheme base) (scheme char) (liii string) (liii list))
+  (import (scheme base) (scheme char) (liii string) (liii list) (liii base))
   (begin
-    (define (planning-tools tools)
-      (filter (lambda (n)
-                (member n '("read" "ls" "find" "grep" "bash" "questionnaire"
-                            "web_search"))
-              ) ;lambda
+    (define* (planning-tools tools (auto? #f))
+      (filter
+        (lambda (n)
+          (member n
+            (if auto?
+              '("read" "ls" "find" "grep" "bash" "web_search")
+              '("read" "ls" "find" "grep" "bash" "questionnaire" "web_search")
+            ) ;if
+          ) ;member
+        ) ;lambda
         tools
       ) ;filter
-    ) ;define
+    ) ;define*
     (define (numbered-step line)
       (let ((i (string-skip line char-numeric?)) (n (string-length line)))
         (and i

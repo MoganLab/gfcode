@@ -1,6 +1,7 @@
 (define-library (gfcode plan-mode lifecycle)
   (export make-plan-session)
   (import (scheme base)
+    (liii base)
     (liii error)
     (liii list)
     (only (liii path)
@@ -79,7 +80,7 @@
             (else #f)
       ) ;cond
     ) ;define
-    (define (make-plan-session ctx flag)
+    (define* (make-plan-session ctx flag (auto #f))
       (define (call key . args)
         (let ((entry (assq key (extension-context-extra ctx))))
           (unless (pair? entry)
@@ -111,6 +112,9 @@
       (define state
         (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
       ) ;define
+      ;; auto 仅在本次规划生效：进入执行、退出规划或暂停重新规划后由 commit! 清除。
+      ;; 以自动模式新建会话时开启；从历史快照恢复不自动执行旧计划。
+      (define auto? (and auto new-plan? (planning? state)))
       (define completed-at-start #f)
       (define plan-dir #f)
       (define (plan-file)
@@ -178,6 +182,12 @@
           ) ;when
           (unless (and (eq? (p state) (p next)) (eq? (e state) (e next)))
             (set! manual-model? #f)
+            ;; 自动执行是单次规划的行为：离开规划态（进入执行或退出）后失效，
+            ;; 不跨阶段延续；从普通态进入规划态时保留由 /plan --auto 置位的标记。
+            (when
+              (or (e next) (and (p state) (not (p next))))
+              (set! auto? #f)
+            ) ;when
           ) ;unless
           (set! state next)
           (sync-model!)
@@ -187,40 +197,63 @@
       ) ;define
       (define (toggle!-enter)
         (let ((next (toggle-plan state (tools) (ordinary-model))))
-          (call 'set-active-tools! (planning-tools (saved-tools next)))
+          (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
           (pi-plan-push-guard-policy!)
           (commit! next)
           #t
         ) ;let
       ) ;define
+      ;; /plan --auto [任务]：仅识别正文开头独立的 --auto 标记，
+      ;; 剩余部分作为任务正文（保留内部空格），避免误吞正文中的 --auto 字样。
+      ;; 无任务时仅开启自动模式，等待用户输入。
+      (define (parse-auto-arg text)
+        (let* ((s (if (string? text) text "")) (trim (string-trim-both s)))
+          (if (or (equal? trim "--auto") (string-prefix? "--auto " trim))
+            (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
+              (values #t (if (string-null? rest) #f rest))
+            ) ;let
+            (values #f trim)
+          ) ;if
+        ) ;let*
+      ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
-        (let ((text (and (string? args) (string-trim-both args))))
-          (cond ((equal? text plan-replan-arg) (replan!))
-                ((and text (not (string-null? text)))
-                 (unless (planning? state)
-                   (toggle!-enter)
-                 ) ;unless
-                 (call 'send-user-message! text 'follow-up #t)
-                 #t
-                ) ;
-                ((not (planning? state)) (toggle!-enter))
-                ((pair? (todos state)) (decide!))
-                (else (exit-plan!) #t)
-          ) ;cond
-        ) ;let
+        (let-values (((arg-auto? text) (parse-auto-arg (if (string? args) args ""))))
+          (when arg-auto?
+            (set! auto? #t)
+          ) ;when
+          (let ((text (and (string? text) (string-trim-both text))))
+            (cond ((equal? text plan-replan-arg) (replan!))
+                  ((and text (not (string-null? text)))
+                   (unless (planning? state)
+                     (toggle!-enter)
+                   ) ;unless
+                   (call 'send-user-message! text 'follow-up #t)
+                   #t
+                  ) ;
+                  ((not (planning? state)) (toggle!-enter))
+                  ((pair? (todos state)) (decide!))
+                  (else (exit-plan!) #t)
+            ) ;cond
+          ) ;let
+        ) ;let-values
       ) ;define
       (define (prompt base)
         (cond
          ((planning? state)
           (string-append base
             "\nPlan mode: investigate only; never modify files. "
-            (if (member "questionnaire" (tools))
-              (string-append "Use questionnaire to clarify requirements. "
-                "When the user submits an answer, use it to refine the plan now; "
-                "do not merely acknowledge it or wait for a separate request to continue. "
+            (if auto?
+              (string-append "Auto mode: make reasonable assumptions and do not ask the user "
+                "for clarification or wait for confirmation; produce the plan now. "
               ) ;string-append
-              "Ask for clarification in text if needed. "
+              (if (member "questionnaire" (tools))
+                (string-append "Use questionnaire to clarify requirements. "
+                  "When the user submits an answer, use it to refine the plan now; "
+                  "do not merely acknowledge it or wait for a separate request to continue. "
+                ) ;string-append
+                "Ask for clarification in text if needed. "
+              ) ;if
             ) ;if
             (plan-template-prompt (extension-context-cwd ctx))
             "Finish with Plan: on its own line and numbered steps."
@@ -274,7 +307,7 @@
       (define (replan!)
         (when (executing? state)
           (let ((next (pause-execution state)))
-            (call 'set-active-tools! (planning-tools (saved-tools next)))
+            (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
             (pi-plan-push-guard-policy!)
             (commit! next)
             (card!)
@@ -402,7 +435,7 @@
       ) ;define
       (sync-model!)
       (when (planning? state)
-        (call 'set-active-tools! (planning-tools (saved-tools state)))
+        (call 'set-active-tools! (planning-tools (saved-tools state) auto?))
         ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
         ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
         (pi-plan-push-guard-policy!)
@@ -445,7 +478,10 @@
               (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                 (when (pair? lines)
                   (commit! (accept-plan state lines text))
-                  (decide!)
+                  (if (and auto? (normal-stop? msg) (not (pi-aborted?)))
+                    (execute-plan!)
+                    (decide!)
+                  ) ;if
                 ) ;when
               ) ;let*
              ) ;
@@ -455,6 +491,6 @@
          ) ;
         ) ;case
       ) ;lambda
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library
