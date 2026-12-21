@@ -437,7 +437,7 @@
                 ((is-key? key "k") (scroll-body! -1))
                 ((is-key? key "v") (toggle-view!))
                 ((eq? key 'page-up) (page! -1))
-                ((or (eq? key 'page-down) (eq? key 'space)) (page! 1))
+                ((or (eq? key 'page-down) (eq? key 'space) (is-key? key " ")) (page! 1))
                 (else #f)
           ) ;cond
           #t
