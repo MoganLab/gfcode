@@ -52,6 +52,17 @@ gf help | grep pi
 
 编辑器需要提供 `editor-replace-range!` 的 Goldfish（最低已验证修订 `b045280c7`，原版 18.11.72 不支持）。
 
+## 快捷切换模型
+
+在 `gf pi` 中，`/model` 会打开模型选择器。若想更快地切到 `all-in-one` 链，可使用无参数快捷命令 `/fast` 和 `/best`：一次回车即切换，不打开选择器。
+
+| 命令    | 目标              |
+| ------- | ----------------- |
+| `/fast` | `all-in-one/fast` |
+| `/best` | `all-in-one/best` |
+
+两者复用与 `/model` 相同的切换路径，底栏立即更新，下一次请求使用新模型。若目标链未配置，gfcode 会闪现提示你运行 `gf pi config` 配置该链，并保持当前模型。请在 `gf pi config` 中设置 `all-in-one` 供应商及其 `fast` / `best` 链。
+
 ## 计划模板
 
 输入 `/plan` 或运行 `gf pi --plan` 进入只读规划态。不同用户写计划时使用的自然语言和组织内容的习惯各不相同，因此 gfcode 不内置 `plan.md` 模板。你可以用自己习惯的语言编写 Markdown，通过标题和简短说明告诉模型要写什么、怎么组织。[本仓库的中文模板](.gf/agent/plan.md) 仅是本项目的配置。

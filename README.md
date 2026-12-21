@@ -52,6 +52,17 @@ In `gf pi`, type `@name` to search from the launch directory. Enter accepts a fi
 
 The editor requires Goldfish with `editor-replace-range!` (minimum verified revision `b045280c7`; stock 18.11.72 is insufficient).
 
+## Quick model switching
+
+In `gf pi`, `/model` opens the model selector. To switch to the `all-in-one` chains faster, use the parameter-free shortcuts `/fast` and `/best` — one Enter switches immediately, without opening the selector:
+
+| Command | Target            |
+| ------- | ----------------- |
+| `/fast` | `all-in-one/fast` |
+| `/best` | `all-in-one/best` |
+
+Both reuse the same model switch path as `/model`, so the footer updates immediately and the next request uses the new model. If the target chain is not configured, gfcode shows a flash telling you to run `gf pi config` to configure it and keeps the current model. Set up the `all-in-one` provider and its `fast` / `best` chains there.
+
 ## Plan templates
 
 Enter read-only plan mode with `/plan` or `gf pi --plan`. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.

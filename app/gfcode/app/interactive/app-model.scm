@@ -66,8 +66,27 @@
       ) ;let*
     ) ;define
 
+    ;; /fast 与 /best 是无参数快捷命令：一次回车即切换到对应的 all-in-one 链，
+    ;; 不打开模型选择器。目标链未配置时提示用 gf pi config 配置，保持当前模型。
+    (define %model-quick-commands
+      (list (cons "/fast" "all-in-one/fast") (cons "/best" "all-in-one/best"))
+    ) ;define
+
+    (define (%quick-command-target text)
+      (let loop
+        ((rest %model-quick-commands))
+        (cond ((not (pair? rest)) #f)
+              ((equal? (car (car rest)) text) (cdr (car rest)))
+              (else (loop (cdr rest)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (pi-app-model-command? text)
-      (or (string=? text "/model") (string-starts? text "/model "))
+      (or (string=? text "/model")
+        (string-starts? text "/model ")
+        (and (%quick-command-target text) #t)
+      ) ;or
     ) ;define
 
     (define (%model-ref model key)
@@ -288,15 +307,29 @@
       ) ;let*
     ) ;define*
 
+    ;; /fast 与 /best 快捷切换：从模型目录精确匹配 all-in-one/<id>，
+    ;; 未配置时提示用 gf pi config 配置，保持当前模型，不打开选择器。
     ;; /model：无参数开选择器；精确引用直接切换；否则回退选择器并预填搜索词
     (define (pi-app-submit-model! app text)
       (editor-set-text! (pi-app-editor app) "")
-      (let* ((query (string-trim-both (substring text 6)))
-             (model (and (not (string-null? query)) (%find-exact-model query (pi-app-models app)))
-             ) ;model
-            ) ;
-        (if model (%apply-model! app model #f) (%show-model-selector! app query))
-      ) ;let*
+      (let ((quick (%quick-command-target text)))
+        (if quick
+          (let ((model (%find-exact-model quick (pi-app-models app))))
+            (if model
+              (%apply-model! app model #f)
+              (pi-app-flash! app
+                (string-append quick " is not configured. Run gf pi config to configure it.")
+              ) ;pi-app-flash!
+            ) ;if
+          ) ;let
+          (let* ((query (string-trim-both (substring text 6)))
+                 (model (and (not (string-null? query)) (%find-exact-model query (pi-app-models app)))
+                 ) ;model
+                ) ;
+            (if model (%apply-model! app model #f) (%show-model-selector! app query))
+          ) ;let*
+        ) ;if
+      ) ;let
     ) ;define
 
   ) ;begin

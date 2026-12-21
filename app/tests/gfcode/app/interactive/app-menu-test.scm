@@ -44,7 +44,7 @@
       (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
-    '("model" "thinking" "name" "compact" "session" "resume" "config" "login")
+    '("model" "fast" "best" "thinking" "name" "compact" "session" "resume")
   ) ;check
   (pi-app-render! app)
   (let ((plain (map strip-ansi (alt-screen-lines (pi-app-screen app)))))
@@ -55,12 +55,12 @@
       (check-true (string-contains? (list-ref plain (list-ref rows 0)) "/model"))
       (check-true (string-contains? (list-ref plain (list-ref rows 0)) "Select model")
       ) ;check-true
-      (check-true (string-contains? (list-ref plain (list-ref rows 1)) "/thinking"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 1)) "Set thinking level")
+      (check-true (string-contains? (list-ref plain (list-ref rows 1)) "/fast"))
+      (check-true (string-contains? (list-ref plain (list-ref rows 1)) "all-in-one/fast")
       ) ;check-true
-      (check-true (string-contains? (list-ref plain (list-ref rows 2)) "/name"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 3)) "/compact"))
-      (check-true (string-contains? (list-ref plain (list-ref rows 4)) "/session"))
+      (check-true (string-contains? (list-ref plain (list-ref rows 2)) "/best"))
+      (check-true (string-contains? (list-ref plain (list-ref rows 3)) "/thinking"))
+      (check-true (string-contains? (list-ref plain (list-ref rows 4)) "/name"))
       ;; 第六项及之后需要滚动，扩展命令也计入总数。
       (check-true
         (string-contains? (list-ref plain 37)
@@ -117,6 +117,8 @@
        (ed (pi-app-editor app))
       ) ;
   (component-handle-input ed "/")
+  (pi-app-handle-input! app 'down)
+  (pi-app-handle-input! app 'down)
   (pi-app-handle-input! app 'down)
   (pi-app-handle-input! app 'down)
   (pi-app-handle-input! app 'tab)
