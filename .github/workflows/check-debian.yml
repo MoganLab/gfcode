@@ -22,6 +22,7 @@ on:
       - 'app/**'
       - 'web-search/**'
       - 'plan/**'
+      - 'question/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -43,6 +44,7 @@ on:
       - 'app/**'
       - 'web-search/**'
       - 'plan/**'
+      - 'question/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -97,6 +99,7 @@ jobs:
           gf fmt --check view
           gf fmt --check web-search
           gf fmt --check plan
+          gf fmt --check question
           gf fmt --check tests
           gf fmt --check bash
           gf fmt --check gfsh

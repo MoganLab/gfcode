@@ -97,6 +97,14 @@
         "view"
       ],
       "mode": "r7rs"
+    },
+    "question": {
+      "root": "question/",
+      "depends-on": [
+        "agent",
+        "code"
+      ],
+      "mode": "r7rs"
     }
   },
   "tools": {

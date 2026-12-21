@@ -1,6 +1,7 @@
 ;; get-tool-definition execution-mode 路由
-;; questionnaire 等交互式内置工具声明 execution-mode 'sequential；
 ;; 普通内置工具默认 #f；扩展工具的 execution-mode 经注册表透传。
+;; question 工具已剥离为独立 domain 扩展，其 'sequential 模式由
+;; question domain 的扩展测试验证；此处只覆盖通用透传机制。
 ;;
 ;; 语法
 ;; ----
@@ -12,8 +13,8 @@
 ;;
 ;; 返回值
 ;; ----
-;; pi-tool-definition? 或 #f。questionnaire 的 execution-mode 为
-;; 'sequential；read/bash 为 #f；注册的扩展工具保留声明的 execution-mode。
+;; pi-tool-definition? 或 #f。read/bash 为 #f；注册的扩展工具保留声明的
+;; execution-mode（如 'sequential）。
 
 (import (liii check)
   (liii pi code core tools)
@@ -23,17 +24,11 @@
 
 (check-set-mode! 'report-failed)
 
-;; 1. questionnaire：交互式工具整批串行
-(let ((def (get-tool-definition "question")))
-  (check-true (pi-tool-definition? def))
-  (check (pi-tool-definition-execution-mode def) => 'sequential)
-) ;let
-
-;; 2. 普通内置工具默认 #f（跟随全局配置）
+;; 1. 普通内置工具默认 #f（跟随全局配置）
 (check (pi-tool-definition-execution-mode (get-tool-definition "read")) => #f)
 (check (pi-tool-definition-execution-mode (get-tool-definition "bash")) => #f)
 
-;; 3. 扩展工具声明 execution-mode 后经注册表透传
+;; 2. 扩展工具声明 execution-mode 后经注册表透传
 (let* ((api (make-extension-api))
        (tool (make-extension-tool-def "asker"
                "interactive ext tool"

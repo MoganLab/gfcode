@@ -29,7 +29,6 @@
         ("write" . "Create or overwrite files")
         ("edit"
          . "Make precise file edits with exact text replacement, including multiple disjoint edits in one call")
-        ("question" . "Ask the user one or more questions")
         ("ls" . "List directory contents")
         ("find" . "Find files by glob pattern (respects .gitignore)")
         ("grep" . "Search file contents for patterns (respects .gitignore)"))

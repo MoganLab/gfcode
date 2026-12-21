@@ -21,7 +21,6 @@
     (liii pi code core tools ls)
     (liii pi code core tools find)
     (liii pi code core tools grep)
-    (liii pi code core tools questionnaire)
     (liii pi code core extensions types)
     (liii pi code core extensions registry)
     ;; 只引错误格式化小工具；不整库引入 (liii pi agent tools)，
@@ -54,9 +53,7 @@
     ;; 并入默认集（见 config.scm 的 resolve-active-tools 与 registry 的
     ;; extension-registry-default-tool-names）——核心不写死扩展工具名
     (define PI_DEFAULT_TOOL_NAMES '("read" "bash" "edit" "write"))
-    (define PI_ALL_TOOL_NAMES
-      '("read" "bash" "edit" "write" "grep" "find" "ls" "question")
-    ) ;define
+    (define PI_ALL_TOOL_NAMES '("read" "bash" "edit" "write" "grep" "find" "ls"))
 
     (define (%apply-delta-item item current)
       (cond
@@ -218,7 +215,6 @@
               ((string=? name "ls") (%tool-def-ls))
               ((string=? name "find") (%tool-def-find))
               ((string=? name "grep") (%tool-def-grep))
-              ((string=? name "question") (questionnaire-definition))
               (else
                 ;; 与 config.scm/flow.scm 的回退语义一致：优先取动态作用域注册表
                 ;; （with-extension-registry），缺失时回退默认注册表。TUI worker
