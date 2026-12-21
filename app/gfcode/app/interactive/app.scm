@@ -383,6 +383,7 @@
                     #f
                     #f
                     plan-control-chan
+                    #f
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))

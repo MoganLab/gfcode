@@ -136,6 +136,8 @@
     %pi-app-plan-pause-pending?-set!
     pi-app-plan-control-chan
     %pi-app-plan-control-chan-set!
+    %pi-app-plan-mode-pending
+    %pi-app-plan-mode-pending-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -224,7 +226,7 @@
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
-        plan-control-chan
+        plan-control-chan plan-mode-pending
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -377,6 +379,11 @@
       ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令，
       ;; lifecycle 在 before_agent_start 与 agent_end 前排空应用
       (plan-control-chan pi-app-plan-control-chan %pi-app-plan-control-chan-set!)
+      ;; 前台临时切换状态：空闲态即时提交 /plan、/plan --auto 切换后置位，
+      ;; 状态栏据此显示 “plan → autoplan” / “autoplan → plan” 过渡态；
+      ;; 收到 lifecycle 真实 plan-mode 状态刷新后由前台清除。值为
+      ;; 'to-auto / 'to-plan / #f
+      (plan-mode-pending %pi-app-plan-mode-pending %pi-app-plan-mode-pending-set!)
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

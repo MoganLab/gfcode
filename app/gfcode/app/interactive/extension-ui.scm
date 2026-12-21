@@ -1,5 +1,8 @@
 (define-library (gfcode app interactive extension-ui)
-  (export make-extension-ui handle-extension-ui!)
+  (export make-extension-ui
+    handle-extension-ui!
+    %pi-app-apply-plan-mode-transition!
+  ) ;export
   (import (scheme base)
     (liii go)
     (liii list)
@@ -30,6 +33,42 @@
           ) ;string-append
         ) ;if
       ) ;let
+    ) ;define
+
+    ;; 状态栏过渡态：把当前 plan-mode 状态行的模式名前缀改写为带方向的过渡文案，
+    ;; 保留 “ · ...” 操作提示与配色。plan-mode-pending 为 'to-auto / 'to-plan 时
+    ;; 分别生成 “plan → autoplan” / “autoplan → plan”。不改变 plan-mode-pending，
+    ;; 由真实状态刷新或异常结算清除。
+    (define (%pi-app-apply-plan-mode-transition! app)
+      (let* ((state (%pi-app-extension-ui app))
+             (entry (assoc '(status . "plan-mode") (vector-ref state 1)))
+             (pending (%pi-app-plan-mode-pending app))
+             (stored (and entry (string? (cdr entry)) (cdr entry)))
+            ) ;
+        (when (and pending stored)
+          (let* ((plain (strip-ansi stored)) (idx (string-position %plan-hint-sep plain)))
+            (when idx
+              (let* ((hint (substring plain idx (string-length plain)))
+                     (prefix (cond ((eq? pending 'to-auto) "📝 plan → autoplan")
+                                   ((eq? pending 'to-plan) "📝 autoplan → plan")
+                                   (else (substring plain 0 idx))
+                             ) ;cond
+                     ) ;prefix
+                     (v (string-append prefix %fg-dim hint %ansi-reset))
+                    ) ;
+                (vector-set! state
+                  1
+                  (cons (cons '(status . "plan-mode") v)
+                    (remove (lambda (p) (equal? '(status . "plan-mode") (car p)))
+                      (vector-ref state 1)
+                    ) ;remove
+                  ) ;cons
+                ) ;vector-set!
+              ) ;let*
+            ) ;when
+          ) ;let*
+        ) ;when
+      ) ;let*
     ) ;define
 
     (define* (make-extension-ui events answers (questionnaire-port #f))
@@ -179,8 +218,27 @@
          ((and (eq? key 'widget) (equal? title "plan-mode-preview"))
           (%pi-app-plan-snapshot-set! app value)
          ) ;
+         ((and (eq? key 'status) (equal? title "plan-mode") (string? value))
+          ;; 收到 lifecycle 真实 plan-mode 状态刷新：清除状态栏过渡态。
+          ;; 空闲态即时切换投递后置位的 plan-mode-pending 在此前驱过渡显示，
+          ;; 真实状态到达后由这里清除，恢复稳定文案。
+          (%pi-app-plan-mode-pending-set! app #f)
+          (let* ((id (cons key title))
+                 (v (%dim-plan-mode-status value))
+                 (items
+                   (remove (lambda (p) (equal? id (car p))) (vector-ref state 1))
+                 ) ;items
+                ) ;
+            (vector-set! state 1 (append items (list (cons id v))))
+          ) ;let*
+         ) ;
          ((memq key '(status widget))
           (let* ((id (cons key title))
+                 ;; plan-mode 状态移除（value 为 #f）时同步清除过渡态
+                 (_ (when (and (eq? key 'status) (equal? title "plan-mode") (not value))
+                      (%pi-app-plan-mode-pending-set! app #f)
+                    ) ;when
+                 ) ;_
                  (v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))
                       (%dim-plan-mode-status value)
                       value

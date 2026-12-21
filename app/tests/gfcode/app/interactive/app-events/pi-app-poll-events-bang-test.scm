@@ -20,6 +20,7 @@
   (liii string)
   (liii go)
   (liii tui)
+  (liii pi agent queue)
   (liii pi code core session-stats)
   (gfcode app interactive app)
   (gfcode app interactive state)
@@ -44,6 +45,28 @@
   (check (pi-session-token-stats-cache-read (pi-app-tokens app)) => 1900)
   (check (pi-session-token-stats-input (pi-app-tokens app)) => 100)
   (check-true (string-contains (pi-footer-stats (%pi-app-footer app)) "CH95.0%"))
+) ;let*
+
+;; 3. agent_settled（aborted）清除残留的状态栏过渡态
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  (pi-queue-set-busy! (pi-app-queue app))
+  (%pi-app-plan-mode-pending-set! app 'to-auto)
+  (chan-send! ch (list 'agent_settled #t))
+  (pi-app-poll-events! app)
+  (check (%pi-app-plan-mode-pending app) => #f)
+) ;let*
+
+;; 4. error 事件清除残留的状态栏过渡态
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  (pi-queue-set-busy! (pi-app-queue app))
+  (%pi-app-plan-mode-pending-set! app 'to-plan)
+  (chan-send! ch (list 'error "boom"))
+  (pi-app-poll-events! app)
+  (check (%pi-app-plan-mode-pending app) => #f)
 ) ;let*
 
 (check-report)

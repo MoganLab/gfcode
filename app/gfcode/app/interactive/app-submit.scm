@@ -75,6 +75,38 @@
       ) ;let
     ) ;define
 
+    ;; 从 plan-mode 状态栏文案判断当前是否自动规划态：文案含 “autoplan” 即是。
+    (define (%pi-app-plan-mode-autop? app)
+      (let ((entry (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
+            ) ;entry
+           ) ;
+        (and entry (string? (cdr entry)) (string-contains? (cdr entry) "autoplan"))
+      ) ;let
+    ) ;define
+
+    ;; 空闲态即时提交 /plan、/plan --auto 切换模式成功投递后置位过渡态：
+    ;; 据目标模式与当前模式是否不同，写入 'to-auto / 'to-plan / #f。
+    ;; 仅在目标与当前不同时置位，重复同模式不显示切换箭头。
+    (define (%pi-app-record-plan-switch! app command-name args)
+      (when (or (equal? command-name "plan") (equal? command-name "/plan"))
+        (let* ((trim (string-trim (if (string? args) args "")))
+               (quit? (or (equal? trim "--quit") (string-starts? trim "--quit ")))
+               (auto? (or (equal? trim "--auto") (string-starts? trim "--auto ")))
+               (current-autop? (%pi-app-plan-mode-autop? app))
+              ) ;
+          (cond (quit? (%pi-app-plan-mode-pending-set! app #f))
+                ;; 目标与当前不同：置位过渡态
+                ((and auto? (not current-autop?)) (%pi-app-plan-mode-pending-set! app 'to-auto))
+                ((and (not auto?) current-autop?) (%pi-app-plan-mode-pending-set! app 'to-plan))
+                (else (%pi-app-plan-mode-pending-set! app #f))
+          ) ;cond
+          (when (%pi-app-plan-mode-pending app)
+            (%pi-app-apply-plan-mode-transition! app)
+          ) ;when
+        ) ;let*
+      ) ;when
+    ) ;define
+
     ;; 向规划控制通道写入一条控制消息。
     ;; chan-try-send! 返回 #t 成功、#f 表示超时（通道满），在通道已关闭或
     ;; 类型错误时抛 value-error/type-error。任一失败都落盘日志并返回 #f，
@@ -169,6 +201,11 @@
              ;; agent_settled 事件经 pi-queue-finish-task! 解除
              (pi-queue-set-busy! (pi-app-queue app))
              (working-reset! (pi-app-working app))
+             ;; 空闲态即时提交 /plan、/plan --auto 切换成功投递后置位
+             ;; 状态栏过渡态；job 为 (extension_command name args)
+             (when (eq? (car job) 'extension_command)
+               (%pi-app-record-plan-switch! app (cadr job) (caddr job))
+             ) ;when
            ) ;lambda
            (lambda (tag . err) (pi-app-flash! app "Failed to start command."))
          ) ;catch

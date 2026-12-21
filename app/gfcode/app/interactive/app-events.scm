@@ -404,6 +404,8 @@
     (define (pi-app-poll-events! app)
       (let ((ch (pi-app-event-chan app)) (q (pi-app-queue app)) (has-event #f))
         (define (settle!)
+          (%pi-app-close-thinking-card! app)
+          (%pi-app-close-assistant-card! app)
           (when (pi-app-drain-queue! app)
             (set! has-event #f)
           ) ;when
@@ -416,20 +418,18 @@
               (case (car ev)
                     ;; aborted 时先显示提示，再解除 busy 锁定。
                     ((agent_settled)
-                     (%pi-app-close-thinking-card! app)
-                     (%pi-app-close-assistant-card! app)
                      (pi-app-reset-recovery-card! app)
                      (when (and (> (length ev) 1) (cadr ev))
                        (pi-app-add-assistant-text! app "Aborted")
                      ) ;when
+                     (%pi-app-plan-mode-pending-set! app #f)
                      (pi-queue-finish-task! q)
                      (%pi-app-settle-diff! app)
                      (settle!)
                     ) ;
                     ((error)
-                     (%pi-app-close-thinking-card! app)
-                     (%pi-app-close-assistant-card! app)
                      (pi-app-add-tool-result! app "error" '() 'error (cadr ev))
+                     (%pi-app-plan-mode-pending-set! app #f)
                      (pi-queue-finish-task! q)
                      (settle!)
                     ) ;

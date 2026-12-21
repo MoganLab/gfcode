@@ -64,4 +64,21 @@
   ) ;let
 ) ;let*
 
+;; 状态栏过渡态清理：收到真实 plan-mode 状态刷新或移除时清除 plan-mode-pending
+(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
+  (%pi-app-plan-mode-pending-set! app 'to-auto)
+  (check (%pi-app-plan-mode-pending app) => 'to-auto)
+  ;; 真实状态到达：清除 pending
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan: switch to plan mode (Q&A + approval)"
+  ) ;handle-extension-ui!
+  (check (%pi-app-plan-mode-pending app) => #f)
+  ;; 再次置位后以 #f 移除状态：同样清除 pending
+  (%pi-app-plan-mode-pending-set! app 'to-plan)
+  (handle-extension-ui! app 'status "plan-mode" #f)
+  (check (%pi-app-plan-mode-pending app) => #f)
+) ;let
+
 (check-report)
