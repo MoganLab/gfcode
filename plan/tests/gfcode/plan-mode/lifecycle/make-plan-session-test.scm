@@ -92,7 +92,7 @@
         ) ;list
       ) ;handler
     ) ;define
-    (check active => '("read"))
+    (check active => '("edit" "read"))
     (end "Plan:\n1. Examine README")
     (check previews => 1)
     (when preview
@@ -149,10 +149,10 @@
        ) ;extra
        (handler (make-plan-session (make-extension-context :extra extra) #t))
       ) ;
-  (check active => '("read"))
+  (check active => '("edit" "read"))
   ;; 尚无计划：/plan 保持规划态（新行为：仅切换模式，不退出）
   (handler 'toggle '())
-  (check active => '("read"))
+  (check active => '("edit" "read"))
   (handler 'todos '())
 ) ;let*
 
@@ -215,7 +215,7 @@
   (check-true (equal? active '("edit" "read" "extra")))
   ;; 此时再手动 /plan（normal 态无计划）会重新进入规划态
   (handler 'toggle '())
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
 ) ;let*
 
 ;; /plan 带正文：从 normal 态进入规划态并发送正文作为第一条用户消息
@@ -238,15 +238,15 @@
       ) ;
   ;; normal 态带正文：进入规划态并发送一次正文
   (handler 'toggle "分析登录流程")
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
   (check user-sends => '("分析登录流程"))
   ;; 再次带正文（已在规划态）：保持规划态，直接发送，不预览旧计划
   (handler 'toggle "补充异常处理")
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
   (check user-sends => '("分析登录流程" "补充异常处理"))
   ;; 仅空白参数等同无参数：规划态无计划时保持规划态（新行为）
   (handler 'toggle "   ")
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
 ) ;let*
 
 ;; /plan 带多词正文：保留内部空格
@@ -268,7 +268,7 @@
       ) ;
   (handler 'toggle "review the login flow")
   (check user-sends => '("review the login flow"))
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
 ) ;let*
 
 ;; /plan 带正文且已有计划：保持规划态并发送正文，不触发预览问卷
@@ -308,13 +308,13 @@
   ) ;handler
   (check previews => 1)
   (check questionnaires => 1)
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
   ;; 已有计划时带正文输入 /plan：不预览、不弹问卷，直接发送正文
   (handler 'toggle "细化第一步")
   (check previews => 1)
   (check questionnaires => 1)
   (check user-sends => '("细化第一步"))
-  (check-true (equal? active '("read")))
+  (check-true (equal? active '("edit" "read")))
 ) ;let*
 
 (define decision 2)

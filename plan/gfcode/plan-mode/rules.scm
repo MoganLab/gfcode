@@ -7,8 +7,9 @@
         (lambda (n)
           (member n
             (if auto?
-              '("read" "ls" "find" "grep" "bash" "web_search")
-              '("read" "ls" "find" "grep" "bash" "questionnaire" "web_search")
+              '("read" "edit" "write" "ls" "find" "grep" "bash" "web_search")
+              '("read" "edit" "write" "ls" "find" "grep" "bash" "questionnaire"
+                "web_search")
             ) ;if
           ) ;member
         ) ;lambda
