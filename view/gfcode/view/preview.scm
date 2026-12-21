@@ -84,7 +84,7 @@
       ) ;if
     ) ;define
 
-    (define (frame title body position width standalone? rows)
+    (define (frame title body position width standalone? rows cancellable?)
       (define (styled color text)
         (string-append color (truncate-to-width text width) %ansi-reset)
       ) ;define
@@ -101,7 +101,10 @@
                 body
                 (list (styled %fg-output
                         (string-append position
-                          "  q/Esc quit  j/k ↑↓ scroll  Space/PgDn page  Tab size"
+                          (if cancellable?
+                            "  q/Esc quit  j/k ↑↓ scroll  Space/PgDn page  Tab size"
+                            "  j/k ↑↓ scroll  Space/PgDn page  Tab size"
+                          ) ;if
                         ) ;string-append
                       ) ;styled
                 ) ;list
@@ -115,7 +118,10 @@
                   body
                   (list (car (wrapped %fg-dim position)) "")
                   (wrapped %fg-output
-                    " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
+                    (if cancellable?
+                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
+                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue"
+                    ) ;if
                   ) ;wrapped
                   (list "" border)
                 ) ;append
@@ -124,7 +130,9 @@
       ) ;cond
     ) ;define
 
-    (define (make-read-only-preview term title render-lines on-finish height standalone?)
+    (define (make-read-only-preview term title render-lines on-finish height
+              standalone? cancellable?
+            ) ;make-read-only-preview
       (let ((layout (cached-layout render-lines))
             (label (sanitize-display-text title))
             (last-width #f)
@@ -164,6 +172,7 @@
                 w
                 standalone?
                 rows
+                cancellable?
               ) ;frame
             ) ;let
           ) ;let*
@@ -191,8 +200,8 @@
         ) ;define
         (define (input comp key)
           (cond ((eq? key 'enter) (on-finish #t))
-                ((memq key '(escape ctrl-c)) (on-finish #f))
-                ((and standalone? (member key '("q" #\q q))) (on-finish #f))
+                ((and cancellable? (memq key '(escape ctrl-c))) (on-finish #f))
+                ((and standalone? cancellable? (member key '("q" #\q q))) (on-finish #f))
                 (else (navigate! key))
           ) ;cond
           #t
@@ -207,6 +216,7 @@
                on-finish
                (height 'half)
                (standalone? #f)
+               (cancellable? #t)
              ) ;make-markdown-preview
       (make-read-only-preview term
         title
@@ -214,6 +224,7 @@
         on-finish
         height
         standalone?
+        cancellable?
       ) ;make-read-only-preview
     ) ;define*
 
@@ -225,6 +236,7 @@
                on-finish
                (height 'full)
                (standalone? #t)
+               (cancellable? #t)
              ) ;make-file-preview
       (make-read-only-preview term
         filename
@@ -232,6 +244,7 @@
         on-finish
         height
         standalone?
+        cancellable?
       ) ;make-read-only-preview
     ) ;define*
 
