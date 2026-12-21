@@ -87,7 +87,8 @@
   (mark-planning! app)
   (chan-close! (pi-app-plan-control-chan app))
   (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
-  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered"))
+  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+  ) ;check-true
 ) ;let*
 
 ;; 规划态 + 忙碌 + /plan --quit：写入 (quit)
@@ -104,7 +105,8 @@
   (mark-planning! app)
   (chan-close! (pi-app-plan-control-chan app))
   (check (pi-app-try-plan-control! app (plan-command) "--quit") => #t)
-  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered"))
+  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+  ) ;check-true
 ) ;let*
 
 ;; 非 /plan 命令：不接管
