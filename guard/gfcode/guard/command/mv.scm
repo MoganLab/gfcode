@@ -37,10 +37,19 @@
     (define (parse-loop args target-directory target-given? no-target? sources)
       (cond ((null? args) (finish target-directory target-given? no-target? sources))
             ((not (string? (car args)))
-             (parse-loop (cdr args) target-directory target-given? no-target? (cons (car args) sources))
+             (parse-loop (cdr args)
+               target-directory
+               target-given?
+               no-target?
+               (cons (car args) sources)
+             ) ;parse-loop
             ) ;
             ((string=? (car args) "--")
-             (finish target-directory target-given? no-target? (append sources (reverse (cdr args))))
+             (finish target-directory
+               target-given?
+               no-target?
+               (append sources (reverse (cdr args)))
+             ) ;finish
             ) ;
             ((option=? (car args) "-t")
              (if (pair? (cdr args))
@@ -79,7 +88,12 @@
             ((string-starts? (car args) "-")
              (parse-loop (cdr args) target-directory target-given? no-target? sources)
             ) ;
-            (else (parse-loop (cdr args) target-directory target-given? no-target? (cons (car args) sources))
+            (else (parse-loop (cdr args)
+                    target-directory
+                    target-given?
+                    no-target?
+                    (cons (car args) sources)
+                  ) ;parse-loop
             ) ;else
       ) ;cond
     ) ;define
@@ -120,30 +134,27 @@
             (sources (mv-sources parsed))
            ) ;
         (let ((source-perms
-                (map (lambda (s)
-                       (write-permission (if (string? s) s 'unknown-write-target)))
-                  sources)
+                (map
+                  (lambda (s) (write-permission (if (string? s) s 'unknown-write-target)))
+                  sources
+                ) ;map
               ) ;source-perms
              ) ;
-          (cond ((string? target-dir)
-                 (cons (write-permission target-dir) source-perms))
-                (target-given?
-                 (cons (write-permission 'unknown-write-target) source-perms))
-                ((null? sources)
-                 (list (write-permission 'unknown-write-target)))
+          (cond ((string? target-dir) (cons (write-permission target-dir) source-perms))
+                (target-given? (cons (write-permission 'unknown-write-target) source-perms))
+                ((null? sources) (list (write-permission 'unknown-write-target)))
                 ((null? (cdr sources))
-                 (list (write-permission 'unknown-write-target) (car source-perms)))
+                 (list (write-permission 'unknown-write-target) (car source-perms))
+                ) ;
                 (else
-                 (let* ((rev (reverse sources))
-                        (dest (car rev))
-                        (srcs (reverse (cdr rev)))
-                       ) ;
-                   (cons (write-permission (if (string? dest) dest 'unknown-write-target))
-                     (map (lambda (s)
-                            (write-permission (if (string? s) s 'unknown-write-target)))
-                       srcs)
-                   ) ;cons
-                 ) ;let*
+                  (let* ((rev (reverse sources)) (dest (car rev)) (srcs (reverse (cdr rev))))
+                    (cons (write-permission (if (string? dest) dest 'unknown-write-target))
+                      (map
+                        (lambda (s) (write-permission (if (string? s) s 'unknown-write-target)))
+                        srcs
+                      ) ;map
+                    ) ;cons
+                  ) ;let*
                 ) ;else
           ) ;cond
         ) ;let
