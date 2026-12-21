@@ -33,12 +33,18 @@
   (cdr (assq key invocation))
 ) ;define
 
+(define (write-target-path inv)
+  (let ((t (field inv 'write-target)))
+    (if (and (pair? t) (eq? (car t) 'entry)) (cdr t) t)
+  ) ;let
+) ;define
+
 (define (target-name inv)
-  (path-name (path (field inv 'write-target)))
+  (path-name (path (write-target-path inv)))
 ) ;define
 
 (define (target-parent-name inv)
-  (path-name (path-parent (path (field inv 'write-target))))
+  (path-name (path-parent (path (write-target-path inv))))
 ) ;define
 
 ;; sed 普通读取：无写目标。
@@ -157,6 +163,17 @@
   (check (field (car calls) 'command) => "mv")
   (check-true (pair? (member "b.txt" (map target-name calls))))
   (check-true (pair? (member "a.txt" (map target-name calls))))
+) ;let
+
+;; mv 源为目录项变更（entry target），目的地为普通写。
+(let ((calls (sh-guard-walk (bash->sh-stem "mv a.txt b.txt") "/ws")))
+  (check-true
+    (pair?
+      (member (cons 'entry "/ws/a.txt")
+        (map (lambda (c) (field c 'write-target)) calls)
+      ) ;member
+    ) ;pair?
+  ) ;check-true
 ) ;let
 
 ;; mv 从工作区外移入：源越界，目的地在内。

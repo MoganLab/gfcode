@@ -9,8 +9,8 @@
   (export parse-mv mv-permissions)
   (begin
 
-    (define (write-permission path)
-      (make-sh-guard-permission 'write path)
+    (define (write-permission path entry?)
+      (make-sh-guard-permission 'write path entry?)
     ) ;define
 
     (define (finish target-directory target-given? no-target? sources backup? suffix)
@@ -273,7 +273,7 @@
            ) ;
         (let ((source-perms
                 (map
-                  (lambda (s) (write-permission (if (string? s) s 'unknown-write-target)))
+                  (lambda (s) (write-permission (if (string? s) s 'unknown-write-target) #t))
                   sources
                 ) ;map
               ) ;source-perms
@@ -281,6 +281,7 @@
                 (lambda (dest)
                   (if backup?
                     (list (write-permission (if (string? dest) (string-append dest suffix) 'unknown-write-target)
+                            #f
                           ) ;write-permission
                     ) ;list
                     '()
@@ -291,23 +292,24 @@
           (cond
            ((string? target-dir)
             (append (backup-perms target-dir)
-              (cons (write-permission target-dir) source-perms)
+              (cons (write-permission target-dir #f) source-perms)
             ) ;append
            ) ;
            (target-given? (append (backup-perms #f)
-                            (cons (write-permission 'unknown-write-target) source-perms)
+                            (cons (write-permission 'unknown-write-target #f) source-perms)
                           ) ;append
            ) ;target-given?
            ((null? sources)
             (if backup?
-              (list (write-permission 'unknown-write-target))
-              (list (write-permission 'unknown-write-target))
+              (list (write-permission 'unknown-write-target #f))
+              (list (write-permission 'unknown-write-target #f))
             ) ;if
            ) ;
            ((null? (cdr sources))
             (append (backup-perms #f)
-              (list (write-permission 'unknown-write-target)
+              (list (write-permission 'unknown-write-target #f)
                 (write-permission (if (string? (car sources)) (car sources) 'unknown-write-target)
+                  #t
                 ) ;write-permission
               ) ;list
             ) ;append
@@ -315,9 +317,9 @@
            (else
              (let* ((rev (reverse sources)) (dest (car rev)) (srcs (reverse (cdr rev))))
                (append (backup-perms dest)
-                 (cons (write-permission (if (string? dest) dest 'unknown-write-target))
+                 (cons (write-permission (if (string? dest) dest 'unknown-write-target) #f)
                    (map
-                     (lambda (s) (write-permission (if (string? s) s 'unknown-write-target)))
+                     (lambda (s) (write-permission (if (string? s) s 'unknown-write-target) #t))
                      srcs
                    ) ;map
                  ) ;cons

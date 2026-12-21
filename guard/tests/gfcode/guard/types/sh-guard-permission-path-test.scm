@@ -18,14 +18,24 @@
 (import (scheme base) (liii check) (gfcode guard types))
 (check-set-mode! 'report-failed)
 
-(check (sh-guard-permission-path (make-sh-guard-permission 'write "a.txt"))
+(check (sh-guard-permission-path (make-sh-guard-permission 'write "a.txt" #f))
   =>
   "a.txt"
 ) ;check
-(check (sh-guard-permission-path (make-sh-guard-permission 'write 'unknown-write-target)
+(check (sh-guard-permission-path (make-sh-guard-permission 'write 'unknown-write-target #f)
        ) ;sh-guard-permission-path
   =>
   'unknown-write-target
+) ;check
+
+;; entry? 字段默认由构造器显式提供，记录目录项变更标记。
+(check (sh-guard-permission-entry? (make-sh-guard-permission 'write "a.txt" #t))
+  =>
+  #t
+) ;check
+(check (sh-guard-permission-entry? (make-sh-guard-permission 'write "a.txt" #f))
+  =>
+  #f
 ) ;check
 
 (check-report)

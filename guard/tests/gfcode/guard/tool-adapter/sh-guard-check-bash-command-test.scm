@@ -255,4 +255,30 @@
 
 (check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
 
+;; 符号链接重命名：mv 源是目录项变更，不应跟随 referent。
+;; 工作区内符号链接指向工作区外，重命名该链接本身应放行。
+(unless (os-windows?)
+  (let* ((root
+           (path->string (path-join (path (path-temp-dir)) "gf-guard-mv-symlink"))
+         ) ;root
+         (workspace (path->string (path-join (path root) "ws")))
+         (outside (path->string (path-join (path root) "outside")))
+         (link (path->string (path-join (path workspace) "link")))
+        ) ;
+    (when (path-exists? (path root))
+      (rmtree root #t)
+    ) ;when
+    (path-mkdir workspace :parents #t :exist-ok #t)
+    (path-mkdir outside :parents #t :exist-ok #t)
+    (os-call (string-append "ln -s " outside " " link))
+    (check (effect (check-bash "mv link newname" workspace default-policy))
+      =>
+      'allow
+    ) ;check
+    (when (path-exists? (path root))
+      (rmtree root #t)
+    ) ;when
+  ) ;let*
+) ;unless
+
 (check-report)

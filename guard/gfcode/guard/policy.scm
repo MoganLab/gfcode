@@ -203,6 +203,10 @@
         ;; 无写操作 -> %no-target（路径规则不命中）；无法确定 -> #f（fail-closed：
         ;; block 命中、allow 不命中，与符号链接落点不可解析一致）。
         (cond ((eq? target 'unknown-write-target) (cons invocation #f))
+              ((and (pair? target) (eq? (car target) 'entry) (string? (cdr target)))
+               ;; 目录项变更（如 mv 源）：按词法路径裁决，不跟随最终符号链接，
+               ;; 不做 link-free 物理校验。
+               (cons invocation (resolve-against (cdr target) cwd)))
               ((not (string? target)) (cons invocation %no-target))
               (else (cons invocation (physical-path target cwd)))
         ) ;cond

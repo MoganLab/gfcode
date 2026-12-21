@@ -10,7 +10,7 @@
   (begin
 
     (define (write-permission path)
-      (make-sh-guard-permission 'write path)
+      (make-sh-guard-permission 'write path #f)
     ) ;define
 
     (define (option=? s opt)
