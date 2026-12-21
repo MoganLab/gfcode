@@ -18,6 +18,7 @@
     (gfcode guard command cp)
     (gfcode guard command mv)
     (gfcode guard command rm)
+    (gfcode guard command git)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -142,12 +143,13 @@
       ) ;let*
     ) ;define
 
-    (define (command-permissions command args)
+    (define (command-permissions command args ctx)
       (let ((cmd (command-basename command)))
         (cond ((string=? cmd "sed") (sed-permissions (parse-sed args)))
               ((string=? cmd "cp") (cp-permissions (parse-cp args)))
               ((string=? cmd "mv") (mv-permissions (parse-mv args)))
               ((string=? cmd "rm") (rm-permissions (parse-rm args)))
+              ((string=? cmd "git") (git-permissions (parse-git args) (ctx-cwd ctx)))
               (else '())
         ) ;cond
       ) ;let
@@ -188,7 +190,7 @@
         ) ;unless
         (let* ((static-args (map (lambda (w) (static-word w ctx)) args))
                (nested (append-map (lambda (w) (walk-word w ctx)) args))
-               (perms (if (string? command) (command-permissions command static-args) '()))
+               (perms (if (string? command) (command-permissions command static-args ctx) '()))
                (targets (permission-targets perms ctx))
               ) ;
           (cons (list (cons 'tool "bash")
