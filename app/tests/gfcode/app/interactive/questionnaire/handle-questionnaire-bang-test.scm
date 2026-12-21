@@ -25,6 +25,12 @@
   (gfcode app interactive questionnaire)
 ) ;import
 (check-set-mode! 'report-failed)
+
+(define (view-of app)
+  (string-join (map strip-ansi (component-render (pi-app-active-selector app) 80))
+    "\n"
+  ) ;string-join
+) ;define
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (a (make-chan 1))
        (b (make-chan 1))
@@ -203,6 +209,103 @@
   ;; 回答框在第二问题页中，硬件光标位于该回答框插入点
   (check (terminal-cursor vterm) => '(2 18))
   (pi-app-handle-input! app 'escape)
+) ;let*
+
+;; 输入模式 Esc 返回选择模式：进入自定义回答框后按 Esc 应放弃输入并回到
+;; 选项列表，而不是取消整个问卷。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"颜色\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\",\"description\":\"cool\"}],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "escback" reply qs)
+  ;; 进入自定义回答框
+  (pi-app-handle-input! app 'down)
+  (pi-app-handle-input! app 'enter)
+  (check-true (string-contains? (view-of app) "Your answer:"))
+  ;; Esc 返回选择模式：放弃输入，问卷仍激活
+  (pi-app-handle-input! app 'escape)
+  (check-false (eq? (pi-app-active-selector app) #f))
+  (check-false (chan-try-recv! reply #f))
+  (check-false (string-contains? (view-of app) "Your answer:"))
+  ;; 返回后可重新选择固定选项并正常提交
+  (pi-app-handle-input! app 'up)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-try-recv! reply #f) => '("escback" #(0)))
+) ;let*
+
+;; 已输入文字未提交时 Esc 放弃输入返回选择模式，后续可重新进入输入并提交。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"颜色\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\"}],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "escdiscard" reply qs)
+  (pi-app-handle-input! app 'down)
+  (pi-app-handle-input! app 'enter)
+  (for-each (lambda (k) (pi-app-handle-input! app k)) '(#\x #\y))
+  ;; Esc 放弃 xy，返回选择模式
+  (pi-app-handle-input! app 'escape)
+  (check-false (chan-try-recv! reply #f))
+  (check-false (string-contains? (view-of app) "Your answer:"))
+  ;; 重新进入输入框，输入并提交
+  (pi-app-handle-input! app 'enter)
+  (pi-app-handle-input! app #\z)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-try-recv! reply #f) => '("escdiscard" #("z")))
+) ;let*
+
+;; 多题问卷：第二题输入模式 Esc 返回选择后，第一题答案仍保留，可正常提交。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"颜色\",\"prompt\":\"Color?\",\"options\":[{\"label\":\"Blue\"}],\"allowOther\":false},{\"label\":\"理由\",\"prompt\":\"Why?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "multiback" reply qs)
+  ;; 第一题选中 Blue 后自动跳到第二题
+  (pi-app-handle-input! app 'enter)
+  ;; 第二题进入自定义输入
+  (pi-app-handle-input! app 'enter)
+  (pi-app-handle-input! app #\a)
+  ;; Esc 返回第二题选择模式（放弃 a）
+  (pi-app-handle-input! app 'escape)
+  (check-false (chan-try-recv! reply #f))
+  ;; 返回提交页，第一题答案仍为 Blue
+  (pi-app-handle-input! app 'right)
+  (check-true (string-contains? (view-of app) "■ 颜色"))
+  (check-true (string-contains? (view-of app) "理由: Unanswered"))
+  ;; 回到第二题重新输入并提交
+  (pi-app-handle-input! app 'left)
+  (pi-app-handle-input! app 'enter)
+  (pi-app-handle-input! app #\b)
+  (pi-app-handle-input! app 'enter)
+  ;; 提交
+  (pi-app-handle-input! app 'right)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-try-recv! reply #f) => '("multiback" #(0 "b")))
+) ;let*
+
+;; 纯文本单题：无预设选项时 Esc 仍取消整个问卷（不返回选择模式）。
+(let* ((vterm (make-virtual-terminal :width 80 :height 24))
+       (app (make-pi-app :terminal vterm))
+       (reply (make-chan 1))
+       (qs (string->json "[{\"label\":\"Q\",\"prompt\":\"P?\",\"options\":[],\"allowOther\":true}]"
+           ) ;string->json
+       ) ;qs
+      ) ;
+  (handle-questionnaire! app "purecancel" reply qs)
+  (pi-app-handle-input! app 'enter)
+  (pi-app-handle-input! app #\x)
+  ;; 纯文本单题 Esc 取消整个问卷
+  (pi-app-handle-input! app 'escape)
+  (check-false (pi-app-active-selector app))
+  (check (chan-try-recv! reply #f) => '("purecancel" #f))
 ) ;let*
 
 (check-report)

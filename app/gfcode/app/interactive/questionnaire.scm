@@ -185,9 +185,16 @@
                      (question-lines width)
                    ) ;if
                  ) ;body
-                 (hint (cond (ed "Enter to save")
+                 (can-back?
+                   (and ed (or (> (vector-length (opts)) 0) (> n 1)))
+                 ) ;can-back?
+                 (hint (cond (ed (if can-back?
+                                   "Enter to save • Esc back • Ctrl+C cancel"
+                                   "Enter to save • Esc cancel"
+                                 ) ;if
+                             ) ;ed
                              ((= tab n) "Enter to submit")
-                             (else "↑↓ select • Enter confirm")
+                             (else "↑↓ select • Enter confirm • Esc cancel")
                        ) ;cond
                  ) ;hint
                 ) ;
@@ -209,7 +216,6 @@
                   (string-append " "
                     (if (and (> n 1) (not ed)) "Tab/←→ navigate • " "")
                     hint
-                    " • Esc cancel"
                   ) ;string-append
                 ) ;muted
                 width
@@ -258,15 +264,19 @@
         ) ;define
         (define (handle-key key)
           (pi-app-selection-clear! app)
-          (cond ((memq key '(escape ctrl-c)) (finish #f))
-                ((eq? key 'enter) (enter))
-                (ed (component-handle-input ed key))
-                ((eq? key 'left) (move (- tab 1)))
-                ((and (> n 1) (eq? key 'tab)) (move (modulo (+ tab 1) (+ n 1))))
-                ((and (> n 1) (eq? key 'right)) (move (+ tab 1)))
-                ((= tab n) #t)
-                ((eq? key 'up) (set! idx (max 0 (- idx 1))))
-                ((eq? key 'down) (set! idx (min (- (option-count) 1) (+ idx 1))))
+          (cond
+           ((and ed (eq? key 'escape) (or (> (vector-length (opts)) 0) (> n 1)))
+            (set! ed #f)
+           ) ;
+           ((memq key '(escape ctrl-c)) (finish #f))
+           ((eq? key 'enter) (enter))
+           (ed (component-handle-input ed key))
+           ((eq? key 'left) (move (- tab 1)))
+           ((and (> n 1) (eq? key 'tab)) (move (modulo (+ tab 1) (+ n 1))))
+           ((and (> n 1) (eq? key 'right)) (move (+ tab 1)))
+           ((= tab n) #t)
+           ((eq? key 'up) (set! idx (max 0 (- idx 1))))
+           ((eq? key 'down) (set! idx (min (- (option-count) 1) (+ idx 1))))
           ) ;cond
         ) ;define
         (define (input comp key)
