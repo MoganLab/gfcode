@@ -44,7 +44,7 @@
       (take (select-list-items (pi-app-slash-command-menu app)) 8)
     ) ;map
     =>
-    '("model" "fast" "best" "thinking" "name" "compact" "session" "resume")
+    '("model" "fast" "best" "thinking" "name" "compact" "session" "view")
   ) ;check
   (pi-app-render! app)
   (let ((plain (map strip-ansi (alt-screen-lines (pi-app-screen app)))))

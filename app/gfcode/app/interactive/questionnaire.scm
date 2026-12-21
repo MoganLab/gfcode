@@ -20,6 +20,7 @@
     (liii tui component)
     (liii tui mouse)
     (gfcode app interactive app-mouse)
+    (gfcode app interactive app-view)
     (gfcode app interactive state)
   ) ;import
   (begin
@@ -57,6 +58,8 @@
           (pi-app-selection-clear! app)
           (%pi-app-active-selector-set! app #f)
           (send value)
+          ;; 后台问卷完成后，若 /view 阅读器被挂起则恢复
+          (pi-app-restore-view! app)
           #t
         ) ;define
         (define (q)
@@ -276,7 +279,21 @@
           #t
         ) ;define
         (cond ((chan-closed? reply) #f)
-              ((pi-app-active-selector app) (send #f))
+              ((pi-app-active-selector app)
+               (cond
+                ((pi-app-view-active? app)
+                 ;; /view 阅读器激活时，暂存阅读器再展示问卷
+                 (pi-app-suspend-view! app)
+                 (pi-app-selection-clear! app)
+                 (move 0)
+                 (let ((comp (make-component :render render :handle-input input)))
+                   (component-data-set! comp (list 'questionnaire id finish cursor-position))
+                   (%pi-app-active-selector-set! app comp)
+                 ) ;let
+                ) ;
+                (else (send #f))
+               ) ;cond
+              ) ;
               (else (pi-app-selection-clear! app)
                 (move 0)
                 (let ((comp (make-component :render render :handle-input input)))
