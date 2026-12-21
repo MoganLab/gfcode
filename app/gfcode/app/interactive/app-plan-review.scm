@@ -102,7 +102,12 @@
 
     (define (pi-app-open-plan-review! app lines on-choice)
       (define (install! comp)
-        (component-data-set! comp (list 'plan-review on-choice))
+        (component-data-set! comp
+          (if (read-only-preview? comp)
+            (list 'plan-review on-choice 'read-only-preview)
+            (list 'plan-review on-choice)
+          ) ;if
+        ) ;component-data-set!
         (%pi-app-active-selector-set! app comp)
       ) ;define
       (define (finish result)
@@ -116,7 +121,8 @@
                   "plan.md"
                   lines
                   after-preview
-                  :height 'full
+                  :height       'full
+                  :cancellable? #f
                 ) ;make-markdown-preview
       ) ;install!
     ) ;define

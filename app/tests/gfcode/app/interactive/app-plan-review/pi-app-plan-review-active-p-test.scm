@@ -47,12 +47,16 @@
   (check-false (pi-app-plan-review-active? app))
 ) ;let
 
-;; 队列忙碌且有快照：打开回看后返回 #t，Esc 关闭后恢复 #f
+;; 队列忙碌且有快照：打开回看后返回 #t；预览不可取消（Esc 被忽略）
+;; 仍返回 #t，Enter 进入菜单后 Esc 返回对话才恢复 #f
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (%pi-app-plan-snapshot-set! app '("# 计划" "Plan:"))
   (check (pi-app-try-plan-review! app (plan-command) "") => #t)
   (check-true (pi-app-plan-review-active? app))
+  (pi-app-handle-input! app 'escape)
+  (check-true (pi-app-plan-review-active? app))
+  (pi-app-handle-input! app 'enter)
   (pi-app-handle-input! app 'escape)
   (check-false (pi-app-plan-review-active? app))
 ) ;let*

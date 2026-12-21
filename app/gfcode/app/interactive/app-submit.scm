@@ -37,6 +37,7 @@
     (gfcode app interactive working)
     (liii pi code core skills format)
     (liii pi code core extensions)
+    (liii pi ai log)
   ) ;import
   (begin
 
@@ -74,6 +75,31 @@
       ) ;let
     ) ;define
 
+    ;; 向规划控制通道写入一条控制消息。
+    ;; chan-try-send! 返回 #t 成功、#f 表示超时（通道满），在通道已关闭或
+    ;; 类型错误时抛 value-error/type-error。任一失败都落盘日志并返回 #f，
+    ;; 成功返回 #t。失败绝不静默吞掉。
+    (define (%plan-control-send! chan message kind-label)
+      (catch #t
+        (lambda ()
+          (let ((ok (chan-try-send! chan message)))
+            (or ok
+              (begin
+                (pi-log-error! (string-append "plan-control " kind-label " not sent: channel full (timeout)")
+                ) ;pi-log-error!
+                #f
+              ) ;begin
+            ) ;or
+          ) ;let
+        ) ;lambda
+        (lambda (tag . err)
+          (pi-log-error! (string-append "plan-control " kind-label " not sent: " (symbol->string tag))
+          ) ;pi-log-error!
+          #f
+        ) ;lambda
+      ) ;catch
+    ) ;define
+
     ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
     ;; 无 --auto -> (switch . #f)；带任务正文时控制指令后随正文写入。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
@@ -90,22 +116,29 @@
             (and chan
               (begin
                 (if quit?
-                  (catch #t (lambda () (chan-try-send! chan '(quit))) (lambda args #f))
-                  (catch #t
-                    (lambda () (chan-try-send! chan (cons 'switch auto?)))
-                    (lambda args #f)
-                  ) ;catch
+                  (let ((ok (%plan-control-send! chan '(quit) "quit")))
+                    (if (not ok)
+                      (pi-app-flash! app
+                        "Plan control (quit) could not be delivered; the channel may be closed."
+                      ) ;pi-app-flash!
+                      (pi-app-flash! app "Quitting plan mode after the current generation.")
+                    ) ;if
+                  ) ;let
+                  (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
+                    (if (not ok)
+                      (pi-app-flash! app
+                        "Plan control (switch) could not be delivered; the channel may be closed."
+                      ) ;pi-app-flash!
+                      (pi-app-flash! app
+                        (if auto?
+                          "Switching to autoplan after the current generation."
+                          "Switching to plan after the current generation."
+                        ) ;if
+                      ) ;pi-app-flash!
+                    ) ;if
+                  ) ;let
                 ) ;if
                 (editor-set-text! (pi-app-editor app) "")
-                (pi-app-flash! app
-                  (if quit?
-                    "Quitting plan mode after the current generation."
-                    (if auto?
-                      "Switching to autoplan after the current generation."
-                      "Switching to plan after the current generation."
-                    ) ;if
-                  ) ;if
-                ) ;pi-app-flash!
                 (pi-app-render! app)
                 #t
               ) ;begin
@@ -211,8 +244,8 @@
                           ) ;command
                          ) ;
                      (and command
-                       (or (pi-app-try-plan-control! app command (cdr parsed-command))
-                         (pi-app-try-plan-review! app command (cdr parsed-command))
+                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                         (pi-app-try-plan-control! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
                      ) ;and

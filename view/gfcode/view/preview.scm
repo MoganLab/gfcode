@@ -1,6 +1,6 @@
 (define-library (gfcode view preview)
   (export make-markdown-preview make-file-preview cached-layout wrapped-layout
-    file-render-lines-from-name
+    file-render-lines-from-name read-only-preview?
   ) ;export
   (import (scheme base)
     (liii list)
@@ -206,7 +206,19 @@
           ) ;cond
           #t
         ) ;define
-        (make-component :render render :handle-input input)
+        (let ((comp (make-component :render render :handle-input input)))
+          (component-data-set! comp '(read-only-preview))
+          comp
+        ) ;let
+      ) ;let
+    ) ;define
+
+    ;; 主循环据此区分只读预览与其它选择器：预览激活时 Esc 只交给预览处理，
+    ;; 不触发全局任务中止。plan.md 回看在 install! 时把 'read-only-preview
+    ;; 一并写入 component-data，故此处统一用 memq 判定。
+    (define (read-only-preview? comp)
+      (let ((data (and (component? comp) (component-data comp))))
+        (and (pair? data) (memq 'read-only-preview data) #t)
       ) ;let
     ) ;define
 

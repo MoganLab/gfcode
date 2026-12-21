@@ -81,12 +81,32 @@
   (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #t))
 ) ;let*
 
+;; 控制通道已关闭时，--auto 发送失败：仍接管（#t）但 flash 提示失败而非误导性成功
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (chan-close! (pi-app-plan-control-chan app))
+  (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
+  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+  ) ;check-true
+) ;let*
+
 ;; 规划态 + 忙碌 + /plan --quit：写入 (quit)
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
   (check (pi-app-try-plan-control! app (plan-command) "--quit") => #t)
   (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(quit))
+) ;let*
+
+;; 控制通道已关闭时，--quit 发送失败：仍接管（#t）但 flash 提示失败而非误导性成功
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (chan-close! (pi-app-plan-control-chan app))
+  (check (pi-app-try-plan-control! app (plan-command) "--quit") => #t)
+  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+  ) ;check-true
 ) ;let*
 
 ;; 非 /plan 命令：不接管
