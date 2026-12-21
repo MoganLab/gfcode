@@ -34,8 +34,13 @@
 
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
-            ((memq (car word) '(sh-ref sh-tilde sh-cmd sh-proc-in)) #t)
-            ((eq? (car word) 'sh-concat) (any dynamic-word? (cdr word)))
+            ((pair? word)
+             (case (car word)
+                   ((sh-ref sh-tilde sh-cmd sh-proc-in) #t)
+                   ((sh-concat) (any dynamic-word? (cdr word)))
+                   (else #t)
+             ) ;case
+            ) ;
             (else #t)
       ) ;cond
     ) ;define
