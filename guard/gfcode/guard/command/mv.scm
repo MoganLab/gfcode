@@ -25,15 +25,6 @@
       ) ;list
     ) ;define
 
-    ;; 短选项集群（如 -fi、-nT）中是否包含某个字母。
-    ;; cluster 形如 "-fi"，letter 为单个字符；长选项（--foo）不在集群内。
-    (define (cluster-has? arg letter)
-      (and (string-starts? arg "-")
-        (not (string-starts? arg "--"))
-        (string-contains? (string-remove-prefix arg "-") letter)
-      ) ;and
-    ) ;define
-
     (define (parse-loop args target-directory target-given? no-target? sources)
       (cond ((null? args) (finish target-directory target-given? no-target? sources))
             ((not (string? (car args)))
@@ -51,20 +42,6 @@
                (append sources (reverse (cdr args)))
              ) ;finish
             ) ;
-            ((option=? (car args) "-t")
-             (if (pair? (cdr args))
-               (parse-loop (cddr args) (cadr args) #t no-target? sources)
-               (finish target-directory #t no-target? sources)
-             ) ;if
-            ) ;
-            ((string-starts? (car args) "-t")
-             (parse-loop (cdr args)
-               (string-remove-prefix (car args) "-t")
-               #t
-               no-target?
-               sources
-             ) ;parse-loop
-            ) ;
             ((string-starts? (car args) "--target-directory=")
              (parse-loop (cdr args)
                (string-remove-prefix (car args) "--target-directory=")
@@ -79,14 +56,17 @@
                (finish target-directory #t no-target? sources)
              ) ;if
             ) ;
-            ((or (string=? (car args) "-T")
-               (string=? (car args) "--no-target-directory")
-               (cluster-has? (car args) "T")
-             ) ;or
+            ((string=? (car args) "--no-target-directory")
              (parse-loop (cdr args) target-directory target-given? #t sources)
             ) ;
             ((string-starts? (car args) "-")
-             (parse-loop (cdr args) target-directory target-given? no-target? sources)
+             (parse-short-cluster (car args)
+               (cdr args)
+               target-directory
+               target-given?
+               no-target?
+               sources
+             ) ;parse-short-cluster
             ) ;
             (else (parse-loop (cdr args)
                     target-directory
@@ -96,6 +76,49 @@
                   ) ;parse-loop
             ) ;else
       ) ;cond
+    ) ;define
+
+    (define (parse-short-cluster arg rest target-directory target-given? no-target? sources)
+      (let ((letters (string-remove-prefix arg "-")))
+        (if (string=? letters "")
+          (parse-loop rest target-directory target-given? no-target? sources)
+          (let* ((head (string-ref letters 0))
+                 (tail (substring letters 1 (string-length letters)))
+                ) ;
+            (cond
+             ((string=? (string head) "t")
+              (if (string=? tail "")
+                (if (pair? rest)
+                  (parse-loop (cdr rest) (car rest) #t no-target? sources)
+                  (finish target-directory #t no-target? sources)
+                ) ;if
+                (parse-loop rest tail #t no-target? sources)
+              ) ;if
+             ) ;
+             ((string=? (string head) "T")
+              (if (string=? tail "")
+                (parse-loop rest target-directory target-given? #t sources)
+                (parse-short-cluster (string-append "-" tail)
+                  rest
+                  target-directory
+                  target-given?
+                  #t
+                  sources
+                ) ;parse-short-cluster
+              ) ;if
+             ) ;
+             (else (parse-short-cluster (string-append "-" tail)
+                     rest
+                     target-directory
+                     target-given?
+                     no-target?
+                     sources
+                   ) ;parse-short-cluster
+             ) ;else
+            ) ;cond
+          ) ;let*
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (parse-mv argv)

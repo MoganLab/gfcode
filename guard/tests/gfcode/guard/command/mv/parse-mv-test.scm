@@ -56,6 +56,18 @@
   (check (ref p 'sources) => '("a" "b"))
 ) ;let
 
+(let ((p (parse-mv '("-vtoutT" "a"))))
+  (check (ref p 'target-directory) => "outT")
+  (check (ref p 'target-given?) => #t)
+  (check (ref p 'no-target?) => #f)
+  (check (ref p 'sources) => '("a"))
+) ;let
+
+(let ((p (parse-mv '("-fvt" "out" "a" "b"))))
+  (check (ref p 'target-directory) => "out")
+  (check (ref p 'sources) => '("a" "b"))
+) ;let
+
 ;; --target-directory=DIR：长形式。
 (let ((p (parse-mv '("--target-directory=dest" "a"))))
   (check (ref p 'target-directory) => "dest")

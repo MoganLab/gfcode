@@ -81,6 +81,13 @@
   '("../dest" "a" "b")
 ) ;check
 
+(check (map perm-path (mv-permissions (parse-mv '("-vtout" "a")))) => '("out" "a"))
+(check
+  (map perm-path (mv-permissions (parse-mv '("-vt" "../out" "a" "b"))))
+  =>
+  '("../out" "a" "b")
+) ;check
+
 ;; --target-directory= 长形式。
 (check
   (map perm-path (mv-permissions (parse-mv '("--target-directory=../dest" "a"))))
