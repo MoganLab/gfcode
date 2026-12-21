@@ -35,6 +35,7 @@
   (liii subprocess run)
   (gfcode view preview)
   (gfcode view diff-preview)
+  (gfcode view file)
   (gfcode view diff-list)
   (gfcode view git)
   (gfcode view theme)
