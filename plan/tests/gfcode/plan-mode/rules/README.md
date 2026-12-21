@@ -8,7 +8,7 @@
 
 ### 工具列表
 
-- `planning-tools` - 从工具列表筛出规划态允许的工具（保留 write / edit，实际写入由 guard 限制在临时目录）；自动模式（`auto?` 为真）额外排除 `questionnaire`
+- `planning-tools` - 从工具列表筛出规划态允许的工具（保留 write / edit，实际写入由 guard 限制在临时目录）；自动模式（`auto?` 为真）额外排除 `question`
 
 ### 计划解析
 

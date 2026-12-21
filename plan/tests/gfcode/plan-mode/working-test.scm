@@ -166,8 +166,8 @@
       ) ;when
       (cond
        ((= calls 1)
-        ;; 自动模式不提供 questionnaire 工具
-        (check (member "questionnaire" tools) => #f)
+        ;; 自动模式不提供 question 工具
+        (check (member "question" tools) => #f)
         (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect file\n2. Report"))
           :stop-reason "stop"
         ) ;pi-assistant-message
@@ -202,15 +202,13 @@
             '(model-id . "fixture")
             '(models-store ("deepseek" ("models" (("id" . "fixture")))))
             '(api-key . "test")
-            '(tools "read" "questionnaire")
+            '(tools "read" "question")
             (cons 'registry reg)
             (cons 'config-dir (path-temp-dir))
             (cons 'request-fn request)
             (cons 'extension-ui
               (cons (cons 'preview (lambda args #t))
-                (cons (cons 'questionnaire
-                        (lambda (qs) (error "Auto mode must not open questionnaire"))
-                      ) ;cons
+                (cons (cons 'questionnaire (lambda (qs) (error "Auto mode must not open question")))
                   (make-extension-ui events #f)
                 ) ;cons
               ) ;cons

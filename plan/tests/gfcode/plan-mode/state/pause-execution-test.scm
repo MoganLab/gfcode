@@ -17,7 +17,7 @@
 (import (scheme base) (liii check) (gfcode plan-mode state))
 (check-set-mode! 'report-failed)
 
-(define tools '("read" "edit" "questionnaire"))
+(define tools '("read" "edit" "question"))
 
 (define markdown "# 路线\nPlan:\n1. 检查\n2. 验证")
 

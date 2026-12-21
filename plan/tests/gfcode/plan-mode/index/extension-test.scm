@@ -150,7 +150,7 @@
 (let* ((api (make-extension-api))
        (reg (extension-api-registry api))
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
-       (active '("edit" "read" "extra" "questionnaire"))
+       (active '("edit" "read" "extra" "question"))
        (user-sends '())
        (sends '())
        (previews 0)
@@ -202,8 +202,8 @@
    (list (cons 'extension-context ctx))
   ) ;
   (check user-sends => '("实现登录"))
-  ;; 自动模式进入规划态时排除 questionnaire
-  (check (member "questionnaire" active) => #f)
+  ;; 自动模式进入规划态时排除 question
+  (check (member "question" active) => #f)
   ;; 生成计划后不预览、不问卷，直接执行
   (pi-emit! ctx
     'agent_end
@@ -221,12 +221,12 @@
   (check sends => '("plan-todo-list" "plan-mode-execute"))
 ) ;let*
 
-;; --plan：手动规划态，进入规划态保留 questionnaire，生成有效计划后
+;; --plan：手动规划态，进入规划态保留 question，生成有效计划后
 ;; 走预览与决策问卷（选 Execute 索引 0 直接执行）。
 (let* ((api (make-extension-api))
        (reg (extension-api-registry api))
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
-       (active '("edit" "read" "extra" "questionnaire"))
+       (active '("edit" "read" "extra" "question"))
        (sends '())
        (previews 0)
        (questionnaires 0)
@@ -253,13 +253,13 @@
        (ctx (make-extension-context :extra extra :registry reg :has-ui #t))
       ) ;
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
-  ;; 仅 --plan：增强器置 flag #t、auto #f，进入手动规划态保留 questionnaire
+  ;; 仅 --plan：增强器置 flag #t、auto #f，进入手动规划态保留 question
   (for-each
     (lambda (aug) (aug '((tui? . #t)) (list (cons 'plan #t))))
     (extension-registry-augmenters-list reg)
   ) ;for-each
   (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
-  (check (member "questionnaire" active) => (member "questionnaire" active))
+  (check (member "question" active) => (member "question" active))
   ;; 生成有效计划后预览并弹问卷（选 Execute 直接执行）
   (pi-emit! ctx
     'agent_end
@@ -282,7 +282,7 @@
 (let* ((api (make-extension-api))
        (reg (extension-api-registry api))
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
-       (active '("edit" "read" "extra" "questionnaire"))
+       (active '("edit" "read" "extra" "question"))
        (statuses '())
        (extra
          (list (cons 'branch-entries (lambda () '()))
@@ -312,7 +312,7 @@
     (extension-registry-augmenters-list reg)
   ) ;for-each
   (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
-  (check (member "questionnaire" active) => (member "questionnaire" active))
+  (check (member "question" active) => (member "question" active))
   (check (assoc "plan-mode" statuses) => #f)
 ) ;let*
 

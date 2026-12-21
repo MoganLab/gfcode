@@ -12,8 +12,8 @@
 ;;
 ;; 返回值
 ;; ----
-;; 仅 --plan：手动规划态，保留 questionnaire、状态栏显示 plan。
-;; --plan --auto：自动规划态，排除 questionnaire、状态栏显示 autoplan。
+;; 仅 --plan：手动规划态，保留 question、状态栏显示 plan。
+;; --plan --auto：自动规划态，排除 question、状态栏显示 autoplan。
 ;; --no-autoplan：普通对话态，不进入规划态。
 ;; 默认新建 TUI 会话（无 plan/no-autoplan）：自动规划态，状态栏 autoplan。
 
@@ -32,7 +32,7 @@
        (reg (extension-api-registry api))
        (_ (pi-load-extension "gfcode/plan-mode/index.scm" api))
        (statuses '())
-       (active '("edit" "read" "extra" "questionnaire"))
+       (active '("edit" "read" "extra" "question"))
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -64,45 +64,45 @@
        (tui-cfg '((tui? . #t)))
        (non-tui-cfg '((tui? . #f)))
        (reset (lambda ()
-                (set! active '("edit" "read" "extra" "questionnaire"))
+                (set! active '("edit" "read" "extra" "question"))
                 (set! statuses '())
               ) ;lambda
        ) ;reset
       ) ;
-  ;; 默认新建 TUI 会话：自动规划态，排除 questionnaire、状态栏 autoplan
+  ;; 默认新建 TUI 会话：自动规划态，排除 question、状态栏 autoplan
   (run-start '() tui-cfg)
-  (check (member "questionnaire" active) => #f)
+  (check (member "question" active) => #f)
   (check-true
     (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
-  ;; --plan：手动规划态，保留 questionnaire、状态栏 plan
+  ;; --plan：手动规划态，保留 question、状态栏 plan
   (reset)
   (run-start (list (cons 'plan #t)) tui-cfg)
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   (check-true
     (string-prefix? "📝 plan" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
-  ;; --plan --auto：自动规划态，排除 questionnaire、状态栏 autoplan
+  ;; --plan --auto：自动规划态，排除 question、状态栏 autoplan
   (reset)
   (run-start (list (cons 'plan #t) (cons 'auto #t)) tui-cfg)
-  (check (member "questionnaire" active) => #f)
+  (check (member "question" active) => #f)
   (check-true
     (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
   ;; --no-autoplan：普通对话态，不进入规划态、无状态栏
   (reset)
   (run-start (list (cons 'no-autoplan #t)) tui-cfg)
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   (check (assoc "plan-mode" statuses) => #f)
   ;; 非交互模式默认不自动规划：保留全部工具、无状态栏
   (reset)
   (run-start '() non-tui-cfg)
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   (check (assoc "plan-mode" statuses) => #f)
   ;; 恢复会话（--continue）不自动规划
   (reset)
   (run-start (list (cons 'continue #t)) tui-cfg)
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   (check (assoc "plan-mode" statuses) => #f)
 ) ;let*
 

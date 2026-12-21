@@ -50,7 +50,7 @@
   ) ;define
   (define extra
     (list (cons 'branch-entries (lambda () '()))
-      (cons 'get-active-tools (lambda () '("read" "questionnaire")))
+      (cons 'get-active-tools (lambda () '("read" "question")))
       (cons 'set-active-tools! (lambda args #t))
       (cons 'append-state! (lambda args #t))
       (cons 'send-message! (lambda args #t))
@@ -97,7 +97,7 @@
     (check (string-contains? planning user) => #f)
     (check (string-contains? planning "natural language and structure") => #t)
     (check (string-contains? planning "never modify files") => #t)
-    (check (string-contains? planning "Use questionnaire") => #t)
+    (check (string-contains? planning "Use question") => #t)
     (check (string-contains? planning
              "Finish with Plan: on its own line and numbered steps."
            ) ;string-contains?

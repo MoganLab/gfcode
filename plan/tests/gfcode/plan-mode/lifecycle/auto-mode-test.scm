@@ -15,7 +15,7 @@
 ;; 返回值
 ;; ----
 ;; /plan [--auto] [--quit] [任务] 识别开头独立的 --quit 与 --auto 标记：
-;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 questionnaire、提示词
+;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词
 ;; 不主动提问、生成有效计划后直接执行）。plan ↔ autoplan 双向切换保留已有
 ;; 计划、待办进度与手动模型；同模式重复输入保持状态不预览不退出。
 ;; 自动模式仅在本次规划生效，阶段转换后失效。规划态状态栏文案区分普通
@@ -40,8 +40,8 @@
 ) ;define
 
 ;; /plan --auto 任务：识别开头的 --auto 标记并开启自动模式，
-;; 进入规划态时排除 questionnaire，生成计划后不预览、不问卷，直接执行。
-(let* ((active '("edit" "read" "extra" "questionnaire"))
+;; 进入规划态时排除 question，生成计划后不预览、不问卷，直接执行。
+(let* ((active '("edit" "read" "extra" "question"))
        (user-sends '())
        (sends '())
        (previews 0)
@@ -71,8 +71,8 @@
        ;; 以自动模式新建会话（flag #t，auto #t）
        (handler (make-plan-session (make-extension-context :extra extra) #t #t))
       ) ;
-  ;; 自动模式进入规划态时排除 questionnaire
-  (check (member "questionnaire" active) => #f)
+  ;; 自动模式进入规划态时排除 question
+  (check (member "question" active) => #f)
   ;; /plan --auto 实现登录：--auto 不作为正文，仅发送任务本身
   (handler 'toggle "--auto 实现登录")
   (check user-sends => '("实现登录"))
@@ -93,7 +93,7 @@
 ) ;let*
 
 ;; /plan --auto 无任务正文：仅开启自动模式，不发送消息
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (user-sends '())
        (sends '())
        (previews 0)
@@ -123,11 +123,11 @@
        ;; 非自动启动的会话：通过 /plan --auto 在运行时开启自动模式
        (handler (make-plan-session (make-extension-context :extra extra) #f))
       ) ;
-  (check-true (equal? active '("edit" "read" "questionnaire")))
+  (check-true (equal? active '("edit" "read" "question")))
   (handler 'toggle "--auto")
   (check user-sends => '())
-  ;; 运行时开启自动模式同样排除 questionnaire
-  (check (member "questionnaire" active) => #f)
+  ;; 运行时开启自动模式同样排除 question
+  (check (member "question" active) => #f)
   ;; 生成有效计划后自动执行，不预览、不问卷
   (handler 'agent_end
     (list
@@ -144,7 +144,7 @@
 
 ;; 自动模式不跨阶段延续：执行完成后再次进入规划态时不再自动执行，
 ;; 恢复为预览 + 决策问卷的普通流程。
-(let* ((active '("edit" "read" "extra" "questionnaire"))
+(let* ((active '("edit" "read" "extra" "question"))
        (sends '())
        (previews 0)
        (questionnaires 0)
@@ -207,7 +207,7 @@
 
 ;; 状态栏文案：autoplan 态显示 autoplan-status，plan 态显示 plan-status（见文件顶部常量），
 ;; 进入执行态显示进度，退出后清除；运行时 /plan --auto 切换自动模式也及时刷新。
-(let* ((active '("edit" "read" "extra" "questionnaire"))
+(let* ((active '("edit" "read" "extra" "question"))
        (sends '())
        (statuses '())
        (previews 0)
@@ -272,7 +272,7 @@
 ) ;let*
 
 ;; 启动期自动模式（gf pi --plan --auto）：会话一进入规划态即显示 autoplan。
-(let* ((active '("edit" "read" "extra" "questionnaire"))
+(let* ((active '("edit" "read" "extra" "question"))
        (statuses '())
        (extra
          (list (cons 'branch-entries (lambda () '()))
@@ -304,7 +304,7 @@
 
 ;; 双向切换 plan ↔ autoplan 与 /plan --quit 退出：规划态中 /plan --auto 切到
 ;; autoplan、/plan 切回 plan、/plan --quit 退出；同模式重复输入保持状态。
-(let* ((active '("edit" "read" "extra" "questionnaire"))
+(let* ((active '("edit" "read" "extra" "question"))
        (statuses '())
        (sends '())
        (user-sends '())
@@ -342,14 +342,14 @@
   ) ;define
   ;; 初始为普通规划态
   (check (status) => plan-status)
-  ;; /plan --auto 切到 autoplan：排除 questionnaire、刷新状态栏
+  ;; /plan --auto 切到 autoplan：排除 question、刷新状态栏
   (handler 'toggle "--auto")
   (check (status) => autoplan-status)
-  (check (member "questionnaire" active) => #f)
-  ;; /plan 切回 plan：恢复 questionnaire、刷新状态栏
+  (check (member "question" active) => #f)
+  ;; /plan 切回 plan：恢复 question、刷新状态栏
   (handler 'toggle "")
   (check (status) => plan-status)
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   ;; 同模式重复 /plan --auto：保持 autoplan
   (handler 'toggle "--auto")
   (check (status) => autoplan-status)
@@ -361,12 +361,12 @@
   ;; /plan --quit 退出规划态，恢复全部工具，状态栏清除
   (handler 'toggle "--quit")
   (check (status) => #f)
-  (check-true (equal? active '("edit" "read" "extra" "questionnaire")))
+  (check-true (equal? active '("edit" "read" "extra" "question")))
 ) ;let*
 
 ;; 切换模式保留已有计划、待办进度与手动模型：plan 有计划时 /plan --auto
 ;; 切到 autoplan 后再切回，计划仍在，/plan --auto --quit 不会误执行旧计划。
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (sends '())
        (previews 0)
        (questionnaires 0)
@@ -415,13 +415,13 @@
   (check questionnaires => 2)
   ;; /plan --quit 退出：恢复全部工具，不执行计划
   (handler 'toggle "--quit")
-  (check-true (equal? active '("edit" "read" "questionnaire")))
+  (check-true (equal? active '("edit" "read" "question")))
   (check sends => '())
 ) ;let*
 
 ;; 带正文切换模式：/plan --auto 任务 在 plan 态切到 autoplan 并发送正文，
 ;; /plan 任务 在 autoplan 态切回 plan 并发送正文。
-(let* ((active '("edit" "read" "questionnaire"))
+(let* ((active '("edit" "read" "question"))
        (user-sends '())
        (extra
          (list (cons 'branch-entries (lambda () '()))
@@ -439,11 +439,11 @@
       ) ;
   ;; plan 态下 /plan --auto 补充异常：切到 autoplan 并发送正文
   (handler 'toggle "--auto 补充异常")
-  (check (member "questionnaire" active) => #f)
+  (check (member "question" active) => #f)
   (check user-sends => '("补充异常"))
   ;; autoplan 态下 /plan 继续细化：切回 plan 并发送正文
   (handler 'toggle "继续细化")
-  (check (member "questionnaire" active) => '("questionnaire"))
+  (check (member "question" active) => '("question"))
   (check user-sends => '("补充异常" "继续细化"))
 ) ;let*
 

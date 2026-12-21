@@ -8,7 +8,7 @@
           (member n
             (if auto?
               '("read" "edit" "write" "ls" "find" "grep" "bash" "web_search")
-              '("read" "edit" "write" "ls" "find" "grep" "bash" "questionnaire"
+              '("read" "edit" "write" "ls" "find" "grep" "bash" "question"
                 "web_search")
             ) ;if
           ) ;member

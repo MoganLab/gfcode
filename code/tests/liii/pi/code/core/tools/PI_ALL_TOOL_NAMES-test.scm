@@ -19,7 +19,7 @@
 
 ;; 工具名单表内容断言
 (check (length PI_ALL_TOOL_NAMES) => 8)
-(check-true (pair? (member "questionnaire" PI_ALL_TOOL_NAMES)))
+(check-true (pair? (member "question" PI_ALL_TOOL_NAMES)))
 (check (car PI_ALL_TOOL_NAMES) => "read")
 (check-true (not (not (member "bash" PI_ALL_TOOL_NAMES))))
 

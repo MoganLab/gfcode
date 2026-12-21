@@ -27,7 +27,7 @@
 ) ;define
 
 (define (ask args port)
-  (pi-execute-one-tool-call (pi-tool-call-block "original" "questionnaire" args)
+  (pi-execute-one-tool-call (pi-tool-call-block "original" "question" args)
     #f
     1
     (list (cons 'execute-tool-call execute-tool-call)
@@ -35,8 +35,8 @@
     ) ;list
   ) ;pi-execute-one-tool-call
 ) ;define
-(check-true (pi-tool-definition? (get-tool-definition "questionnaire")))
-(check-true (pair? (member "questionnaire" PI_ALL_TOOL_NAMES)))
+(check-true (pi-tool-definition? (get-tool-definition "question")))
+(check-true (pair? (member "question" PI_ALL_TOOL_NAMES)))
 (let* ((msg (ask qs (lambda (questions) #(0 "  hello  "))))
        (d (pi-tool-result-message-details msg))
       ) ;

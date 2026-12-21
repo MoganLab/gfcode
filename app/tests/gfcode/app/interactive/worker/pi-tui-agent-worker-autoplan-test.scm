@@ -13,7 +13,7 @@
 ;; 返回值
 ;; ------
 ;; 未指定。关闭任务通道后退出；同一会话只触发一次 session_start，
-;; 自动规划阶段保留 edit / write 工具、仅排除 questionnaire，写入路径
+;; 自动规划阶段保留 edit / write 工具、仅排除 question，写入路径
 ;; 由 guard 叠加层限制在系统临时目录；规划结束后只移除规划阶段添加的只读规则。
 
 (set! *load-path* (append '("../plan" "../guard" "plan" "guard") *load-path*))
@@ -63,10 +63,10 @@
       (check starts => 1)
       (check (chan-try-recv! events #f) => '(agent_settled #f))
       ;; 规划阶段保留 edit / write 工具（写入路径由 guard 限制），
-      ;; 仅排除交互用的 questionnaire
+      ;; 仅排除交互用的 question
       (check-true (pair? (member "edit" (get 'get-active-tools))))
       (check-true (pair? (member "write" (get 'get-active-tools))))
-      (check (member "questionnaire" (get 'get-active-tools)) => #f)
+      (check (member "question" (get 'get-active-tools)) => #f)
       (check (sh-guard-overlay-rule-ids)
         =>
         (append pi-plan-readonly-rule-ids '("outer"))

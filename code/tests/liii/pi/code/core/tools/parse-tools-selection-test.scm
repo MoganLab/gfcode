@@ -34,10 +34,7 @@
   =>
   '("read" "bash" "edit" "write" "web_search")
 ) ;check
-(check (parse-tools-selection "-questionnaire")
-  =>
-  '("read" "bash" "edit" "write")
-) ;check
+(check (parse-tools-selection "-question") => '("read" "bash" "edit" "write"))
 (check (parse-tools-selection "web_search") => '("web_search"))
 (check (parse-tools-selection "+grep" '("read" "bash" "edit" "write"
                                         "web_search"))

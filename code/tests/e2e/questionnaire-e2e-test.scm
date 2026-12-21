@@ -33,7 +33,7 @@
 (define (run-fake events finished)
   (let ((calls 0)
         (observed #f)
-        (cfg (list '(tools "questionnaire")
+        (cfg (list '(tools "question")
                (cons 'execute-tool-call execute-tool-call)
                (cons 'questionnaire-port (make-questionnaire-port events))
              ) ;list
@@ -43,7 +43,7 @@
       (set! calls (+ calls 1))
       (if (= calls 1)
         (pi-assistant-message (list (pi-tool-call-block "ask-1"
-                                      "questionnaire"
+                                      "question"
                                       (string->json "{\"questions\":[{\"id\":\"x\",\"prompt\":\"Pick\",\"options\":[{\"value\":\"v\",\"label\":\"Choice\"}]}]}"
                                       ) ;string->json
                                     ) ;pi-tool-call-block

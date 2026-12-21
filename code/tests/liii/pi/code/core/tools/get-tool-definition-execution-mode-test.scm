@@ -24,7 +24,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 1. questionnaire：交互式工具整批串行
-(let ((def (get-tool-definition "questionnaire")))
+(let ((def (get-tool-definition "question")))
   (check-true (pi-tool-definition? def))
   (check (pi-tool-definition-execution-mode def) => 'sequential)
 ) ;let
