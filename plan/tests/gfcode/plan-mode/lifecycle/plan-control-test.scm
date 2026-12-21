@@ -68,7 +68,10 @@
   ;; 生成期间（before_agent_start 前）写入 (switch . #t) 切到 autoplan
   (chan-try-send! control (cons 'switch #t))
   (handler 'before_agent_start '((system-prompt . "base")))
-  (check (status) => "📝 autoplan")
+  (check (status)
+    =>
+    "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+  ) ;check
   (check (member "questionnaire" active) => #f)
   ;; 生成结束：autoplan 有效计划直接执行（不预览不问卷）
   (handler 'agent_end

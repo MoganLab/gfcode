@@ -187,7 +187,12 @@
       (define (render!)
         (ui 'status
           "plan-mode"
-          (cond ((planning? state) (if auto? "📝 autoplan" "📝 plan"))
+          (cond ((planning? state)
+                 (if auto?
+                   "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+                   "📝 plan · /plan --auto: plan and run without questions or approval · /plan --quit: exit plan mode"
+                 ) ;if
+                ) ;
                 ((executing? state)
                  (format #f "📋 ~D/~D" (count cdr (todos state)) (length (todos state)))
                 ) ;
