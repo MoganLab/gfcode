@@ -218,13 +218,17 @@
       ) ;let
     ) ;define
 
+    (define (%path-under? path dir)
+      (let ((prefix (string-append dir "/")))
+        (string-starts? path prefix)
+      ) ;let
+    ) ;define
+
     (define (%filter-package-files root files package-dirs)
       (filter
         (lambda (p)
           (or (%package-index-path? root p)
-            (not
-              (member (%normalize-path (path-parent (path p))) package-dirs)
-            ) ;not
+            (not (any (lambda (d) (%path-under? p d)) package-dirs))
           ) ;or
         ) ;lambda
         files

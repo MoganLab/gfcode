@@ -19,6 +19,8 @@
     sh-guard-violation-dynamic? make-sh-guard-decision sh-guard-decision?
     sh-guard-decision-effect sh-guard-decision-risk sh-guard-decision-violations
     sh-guard-decision-parse-error make-sh-guard-allow make-sh-guard-block
+    make-sh-guard-permission sh-guard-permission? sh-guard-permission-kind
+    sh-guard-permission-path
   ) ;export
   (begin
 
@@ -68,6 +70,13 @@
       (risk sh-guard-decision-risk)
       (violations sh-guard-decision-violations)
       (parse-error sh-guard-decision-parse-error)
+    ) ;define-record-type
+
+    (define-record-type <sh-guard-permission>
+      (make-sh-guard-permission kind path)
+      sh-guard-permission?
+      (kind sh-guard-permission-kind)
+      (path sh-guard-permission-path)
     ) ;define-record-type
 
     (define (make-sh-guard-allow)

@@ -19,6 +19,7 @@ gf doc pi-default-builtin-extensions-dir
 ## 函数分类索引
 
 ### 扩展发现
-- `pi-scan-extension-dir` - 扫描扩展目录，返回其中的扩展入口脚本路径
+
+- `pi-scan-extension-dir` - 扫描扩展目录，返回其中的扩展入口脚本路径。多文件扩展包目录下任意深度子目录中的 `.scm` 均为内部子库，不作为独立扩展发现
 - `pi-discover-extensions` - 按内置、用户级、项目级与显式路径合并发现扩展
 - `pi-default-builtin-extensions-dir` - 获取内置扩展目录的默认位置

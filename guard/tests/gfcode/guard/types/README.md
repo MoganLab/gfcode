@@ -143,7 +143,23 @@ decision
 - `sh-guard-decision-violations decision`
 - `sh-guard-decision-parse-error decision`
 
-## 6\. 三者的最小关系示例
+## 6\. sh-guard-permission：一次写权限请求
+
+`sh-guard-permission` 表示已接入命令（如 `cp`、`sed -i`）解析参数后产生的一次写权限请求。命令模块构造它，walker 把其中可静态确定的 `path` 解析为写目标后参与路径规则裁决。
+
+| 字段   | 类型                             | 含义                                                                        |
+| ------ | -------------------------------- | --------------------------------------------------------------------------- |
+| `kind` | symbol                           | 权限类型，目前固定为 `'write`。                                             |
+| `path` | 字符串或 `'unknown-write-target` | 写目标路径；动态参数无法静态确定时为 `'unknown-write-target`，fail-closed。 |
+
+构造函数与访问器：
+
+- `make-sh-guard-permission kind path`
+- `sh-guard-permission? value`
+- `sh-guard-permission-kind permission`
+- `sh-guard-permission-path permission`
+
+## 7\. 三者的最小关系示例
 
 ```scheme
 (define rule
