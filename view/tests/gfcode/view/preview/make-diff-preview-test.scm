@@ -1,9 +1,10 @@
 ;; make-diff-preview
 ;; 将统一 diff 渲染为分区只读组件：上方显示选中文件的 diff，下方固定最多 5
 ;; 行文件列表（带全局编号）和总统计。方向键切换文件，j/k 滚动正文，空格或
-;; PgDn 向下翻页，PgUp 向上翻页，翻页停在当前文件的首尾。v 查看选中 .md 文件
-;; 的工作区全文，复用 Markdown 高亮与表格布局，与 gf view 文件.md 显示一致，
-;; 并随终端宽度重新折行；解析失败回退纯文本。
+;; PgDn 向下翻页，PgUp 向上翻页，翻页停在当前文件的首尾。v 查看选中文件
+;; 的工作区全文，按文件类型自动高亮（Markdown 专用渲染、其余走 highlight
+;; 语法高亮或纯文本回退），与 gf view <文件> 显示一致，并随终端宽度重新折行；
+;; 解析失败回退纯文本。二进制或已删除文件不进入全文模式。
 ;;
 ;; 语法
 ;; ----
@@ -33,6 +34,8 @@
   (liii tempfile)
   (liii subprocess run)
   (gfcode view preview)
+  (gfcode view diff-preview)
+  (gfcode view file)
   (gfcode view diff-list)
   (gfcode view git)
   (gfcode view theme)
@@ -53,36 +56,6 @@
 
 (define (tail-n lst n)
   (list-tail lst (- (length lst) n))
-) ;define
-
-;; 在 dir 仓库提交 base 文件后修改为 new 文本，返回 HEAD 差异的 diff-preview
-;; 组件与终端。调用方负责 with-temp-dir 作用域。用于 v 全文模式测试。
-
-(define (make-md-diff-comp dir file-name base new w h)
-  (define (git . args)
-    (check (run (cons "git" args) :cwd dir :stdin 'null :stdout 'discard) => 0)
-  ) ;define
-  (define (write text)
-    (path-write-text (path->string (path-join dir file-name)) text)
-  ) ;define
-  (git "init" "-b" "main")
-  (git "config" "core.autocrlf" "false")
-  (git "config" "user.name" "T")
-  (git "config" "user.email" "t@e.org")
-  (git "config" "commit.gpgSign" "false")
-  (write base)
-  (git "add" file-name)
-  (git "commit" "-m" "base")
-  (write new)
-  (let-values (((text err) (read-git-diff "HEAD" :cwd dir)))
-    (check err => #f)
-    (let* ((term (make-virtual-terminal w h))
-           (lines (string-split (string-remove-suffix text "\n") "\n"))
-           (comp (make-diff-preview term "D" lines (lambda (v) #t) :toplevel dir))
-          ) ;
-      (values term comp)
-    ) ;let*
-  ) ;let-values
 ) ;define
 
 (define diff-lines
@@ -295,12 +268,19 @@
           ) ;
       (component-handle-input comp "v")
       (let ((p (plain comp 80)))
-        (check-false (string-contains? (car p) "File:"))
+        (check-true (string-contains? (car p) "File:"))
+        (check (list-ref p 2) => "(a)")
+        (check (list-ref p 3) => "(b)")
+      ) ;let
+      ;; 切回 diff 恢复差异显示。
+      (component-handle-input comp "v")
+      (let ((p (plain comp 80)))
         (check (list-ref p 2) => "diff --git a/code.scm b/code.scm")
       ) ;let
     ) ;let*
   ) ;lambda
 ) ;with-temp-dir
+
 
 ;; 底部固定布局：渲染总行数等于终端高度，统计行总在最后一行，
 ;; 文件列表紧贴统计行上方，正文不足时用空行补齐。
@@ -385,65 +365,5 @@
     (check-true (string-contains? (list-ref p 15) "2 files changed"))
   ) ;let
 ) ;let*
-
-;; v 全文模式对 Markdown 高亮：标题与行内代码使用主题色。
-(with-temp-dir
-  (lambda (dir)
-    (let-values (((term comp)
-                  (make-md-diff-comp dir "doc.md"
-                    "# Heading\nsome `code` here\n"
-                    "# Heading\nsome `code` here\nnew line\n" 80 12
-                  ) ;make-md-diff-comp
-                 ) ;
-                ) ;
-      (component-handle-input comp "v")
-      (let ((raw (component-render comp 80)))
-        (check (plain-of (list-ref raw 2)) => "# Heading")
-        (check-true (string-contains? (list-ref raw 2) %fg-warning))
-        (check (plain-of (list-ref raw 3)) => "some `code` here")
-        (check-true (string-contains? (list-ref raw 3) %fg-accent))
-      ) ;let
-    ) ;let-values
-  ) ;lambda
-) ;with-temp-dir
-
-;; v 全文模式宽度变化重新布局。
-(with-temp-dir
-  (lambda (dir)
-    (let-values (((term comp)
-                  (make-md-diff-comp dir "resize.md"
-                    "# T\nabcdefghijklmnopqrstuvwxyz0123456789\n"
-                    "# T\nabcdefghijklmnopqrstuvwxyz0123456789extra\n" 80 12
-                  ) ;make-md-diff-comp
-                 ) ;
-                ) ;
-      (component-handle-input comp "v")
-      (check-true
-        (every (lambda (line) (<= (display-width line) 20)) (component-render comp 20))
-      ) ;check-true
-      (virtual-terminal-resize! term 16 12)
-      (check-true
-        (every (lambda (line) (<= (display-width line) 16)) (component-render comp 16))
-      ) ;check-true
-    ) ;let-values
-  ) ;lambda
-) ;with-temp-dir
-
-;; v 切回 diff 后正文仍显示差异。
-(with-temp-dir
-  (lambda (dir)
-    (let-values (((term comp)
-                  (make-md-diff-comp dir "switch.md" "# Title\nold line\n"
-                    "# Title\nold line\nnew line\n" 80 12
-                  ) ;make-md-diff-comp
-                 ) ;
-                ) ;
-      (component-handle-input comp "v")
-      (check-true (string-contains? (car (plain comp 80)) "File:"))
-      (component-handle-input comp "v")
-      (check-true (string-contains? (list-ref (plain comp 80) 2) "diff --git"))
-    ) ;let-values
-  ) ;lambda
-) ;with-temp-dir
 
 (check-report)

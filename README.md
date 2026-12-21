@@ -38,13 +38,13 @@ Verify:
 gf help | grep pi
 ```
 
-## Read Markdown and Git diffs in the terminal
+## Read text files and Git diffs in the terminal
 
-`gf view README.md` opens a Markdown file in a read-only viewer without starting the agent.
+`gf view README.md` opens a file in a read-only viewer without starting the agent. Any text file is accepted: when highlight supports the file type, syntax highlighting is applied automatically (Markdown, Scheme, Python, C/C++, JavaScript, JSON, YAML, and many more); otherwise the file is shown as plain text. Binary files are not supported.
 
 `gf view --ref main` shows a highlighted diff against `main`. Like `git diff main`, it includes committed, staged, and unstaged changes but not untracked files. Use `--ref HEAD` to see just the tracked changes since the latest commit. If there are no differences, the command prints `No diff.` and exits successfully without opening the viewer.
 
-The diff viewer shows one file at a time. Use `↑` / `↓` to switch files; the top area shows the selected file's diff and the bottom shows a numbered file list (at most five rows) plus a total change summary such as `16 files changed, 562 insertions(+), 54 deletions(-)`. Scroll the file diff with `j` / `k`, page down with Space or `PgDn`, and page up with `PgUp`. Press `v` to view the selected Markdown (`.md`) file in full from the working tree, and press `v` again to return to its diff. Press `q`, `Esc`, or `Enter` to quit. If either stdin or stdout is not a terminal, the command prints the Markdown source or diff as plain text with terminal control sequences removed.
+The diff viewer shows one file at a time. Use `↑` / `↓` to switch files; the top area shows the selected file's diff and the bottom shows a numbered file list (at most five rows) plus a total change summary such as `16 files changed, 562 insertions(+), 54 deletions(-)`. Scroll the file diff with `j` / `k`, page down with Space or `PgDn`, and page up with `PgUp`. Press `v` to view the selected file in full from the working tree with the same syntax highlighting as opening it directly, and press `v` again to return to its diff. Binary or deleted files keep the diff view. Press `q`, `Esc`, or `Enter` to quit. If either stdin or stdout is not a terminal, the command prints the file source or diff as plain text with terminal control sequences removed.
 
 ## Paths in the interactive editor
 

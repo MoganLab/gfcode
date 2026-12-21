@@ -42,7 +42,7 @@
 
 (let-values (((out err status) (invoke "--help")))
   (check status => 0)
-  (check-true (string-contains? out "gf view <file.md>"))
+  (check-true (string-contains? out "gf view <file>"))
   (check-true (string-contains? out "gf view --ref <ref>"))
 ) ;let-values
 (let-values (((out err status) (invoke "README.md")))
@@ -50,9 +50,16 @@
   (check-true (string-contains? out "# gfcode"))
   (check-false (string-contains? out "\x1b;["))
 ) ;let-values
+;; JSON 文件现可读，返回 0，输出纯文本不含 ANSI。
 (let-values (((out err status) (invoke "gfproject.json")))
-  (check status => 2)
-  (check-true (string-contains? err ".md"))
+  (check status => 0)
+  (check-true (string-contains? out "\"package\""))
+  (check-false (string-contains? out "\x1b;["))
+) ;let-values
+;; 二进制文件返回 1。仓库根目录没有二进制文件，用不存在路径测试读取失败。
+(let-values (((out err status) (invoke "no-such-file.xyz")))
+  (check status => 1)
+  (check-true (string-contains? err "cannot read file"))
 ) ;let-values
 
 (let-values (((out err status) (invoke "--ref")))

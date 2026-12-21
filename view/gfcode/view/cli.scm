@@ -1,10 +1,9 @@
 (define-library (gfcode view cli)
   (export main run-view-cli)
   (import (scheme base)
-    (scheme char)
     (scheme process-context)
     (scheme write)
-    (only (liii path) path-file? path-name path-read-text path-suffix)
+    (only (liii path) path-name)
     (only (liii string)
       string-split
       string-remove-suffix
@@ -18,10 +17,12 @@
     (liii tui terminal)
     (only (liii pi code utils shell) sanitize-display-text)
     (gfcode view git)
+    (gfcode view file)
     (gfcode view preview)
+    (gfcode view diff-preview)
   ) ;import
   (begin
-    (define usage "Usage: gf view <file.md>\n       gf view --ref <ref>\n")
+    (define usage "Usage: gf view <file>\n       gf view --ref <ref>\n")
 
     (define (show-document term make-preview title text . extra-args)
       (let* ((screen (make-alt-screen term))
@@ -82,7 +83,6 @@
       ) ;if
       0
     ) ;define
-
     (define (view-ref ref term)
       (let-values (((text err) (read-git-diff ref)))
         (cond (err (fail err 1))
@@ -101,27 +101,24 @@
     ) ;define
 
     (define (view-file file term)
-      (let ((text
-              (guard (e ((file-error? e) #f))
-                (and (path-file? file) (path-read-text file))
-              ) ;guard
-            ) ;text
-           ) ;
+      (let-values (((text err) (read-view-file file)))
         (if text
-          (view-document term make-markdown-preview (path-name file) text)
-          (fail (string-append "cannot read file: " (sanitize-display-text file)) 1)
+          (view-document term make-file-preview (path-name file) text)
+          (fail err 1)
         ) ;if
-      ) ;let
+      ) ;let-values
     ) ;define
 
     (define* (run-view-cli args (terminal #f))
       (cond
        ((or (equal? args '("-h")) (equal? args '("--help")))
         (display usage)
-        (display "Read a Markdown file or a highlighted Git diff without editing.\n")
+        (display "Read a file or a highlighted Git diff without editing.\n")
         (display "  --ref <ref>  Compare the working tree to a Git ref (e.g. main or HEAD).\n"
         ) ;display
         (display "               If unchanged, print 'No diff.' and exit without opening the reader.\n"
+        ) ;display
+        (display "Syntax highlighting is applied when highlight supports the file type.\n"
         ) ;display
         (display "Non-terminal input or output: print plain text.\n")
         (display "In the diff viewer: ↑/↓ switch files, j/k scroll, v view file, q/Esc quit.\n"
@@ -140,9 +137,6 @@
         ) ;if
        ) ;
        ((not (= (length args) 1)) (display usage *stderr*) 2)
-       ((not (string-ci=? (path-suffix (car args)) ".md"))
-        (fail "expected a Markdown (.md) file" 2)
-       ) ;
        (else (view-file (car args) terminal))
       ) ;cond
     ) ;define*
