@@ -348,6 +348,33 @@
       ) ;let
     ) ;define
 
+    ;; while 条件每轮迭代重新求值且可能有写副作用，故每次定点转换均先分析
+    ;; cond（收集其调用并传播 cwd/变量副作用），再分析体。循环退出状态 =
+    ;; 合并(收敛后状态, 初始基准)：体可能迭代 0 次（条件不成立），两者不一致时
+    ;; 合并为未知（cwd/变量 fail-closed）。未收敛（达迭代上限）由 walk-loop-fixpoint
+    ;; 显式 fail-closed。
+    (define (walk-while parts ctx)
+      (unless (= (length parts) 2)
+        (analysis-error "invalid sh-while node")
+      ) ;unless
+      (let ((cond-node (car parts)) (body-node (cadr parts)) (initial (ctx-snapshot ctx)))
+        (let ((step-fn
+                (lambda (state ctx)
+                  (ctx-restore! ctx state)
+                  (let ((cond-invs (walk-node cond-node ctx)))
+                    (cons (append cond-invs (walk-node body-node ctx)) (ctx-snapshot ctx))
+                  ) ;let
+                ) ;lambda
+              ) ;step-fn
+             ) ;
+          (let ((step-invs (walk-loop-fixpoint step-fn initial ctx)))
+            (ctx-join-snapshots! ctx (list (ctx-snapshot ctx) initial))
+            step-invs
+          ) ;let
+        ) ;let
+      ) ;let
+    ) ;define
+
     ;; sh-and/sh-or 操作数顺序执行但 B 是否运行依赖 A 的成败，静态无法
     ;; 判定。A 从入口顺序分析；B 从 A 的终态分析（其写目标按 A 后的 cwd/变量
     ;; 解析），与 sh-seq 同。终态则保守合并：B 运行后状态或 A 后状态（B 被跳过），
@@ -581,36 +608,7 @@
                ) ;let
              ) ;let
             ) ;
-            ((sh-while)
-             (unless (= (length (cdr ast)) 2)
-               (analysis-error "invalid sh-while node")
-             ) ;unless
-             (let ((parts (cdr ast)))
-               ;; while 体可能迭代 0 次或多次，终态不确定。cond 在当前 shell
-               ;; 执行副作用外泄；体从 cond 后态定点分析（每轮从上一轮终态分析，
-               ;; 收集各可达状态下的写目标），未收敛则终态 cwd/变量未知（fail-closed），
-               ;; 0 次迭代则终态为 cond 后态。
-               (let ((cond-invs (walk-node (car parts) ctx)))
-                 (let ((base (ctx-snapshot ctx)))
-                   (let ((body-fn
-                           (lambda (state ctx)
-                             (ctx-restore! ctx state)
-                             (cons (walk-node (cadr parts) ctx) (ctx-snapshot ctx))
-                           ) ;lambda
-                         ) ;body-fn
-                        ) ;
-                     ;; 循环退出状态 = 合并(体后收敛状态, cond 后基准状态)：
-                     ;; 体可能迭代 0 次（条件不成立），故不能仅取体后状态。
-                     ;; 两者不一致时合并为未知（cwd/变量 fail-closed）。
-                     (let ((body-invs (walk-loop-fixpoint body-fn base ctx)))
-                       (ctx-join-snapshots! ctx (list (ctx-snapshot ctx) base))
-                       (append cond-invs body-invs)
-                     ) ;let
-                   ) ;let
-                 ) ;let
-               ) ;let
-             ) ;let
-            ) ;
+            ((sh-while) (walk-while (cdr ast) ctx))
             ((sh-case) (walk-case (cdr ast) ctx))
             ((sh-out sh-append sh-err sh-in) (walk-redirect (car ast) (cdr ast) ctx))
             ((sh-for) (walk-for (cdr ast) ctx))
