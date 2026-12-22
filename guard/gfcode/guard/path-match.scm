@@ -17,7 +17,9 @@
     (liii string)
     (srfi srfi-13)
   ) ;import
-  (export expand-tmpdir resolve-against parts-prefix? physical-path prefix-path)
+  (export expand-tmpdir resolve-against resolve-entry-against parts-prefix?
+    physical-path prefix-path
+  ) ;export
   (begin
 
     ;; @tmpdir 特殊前缀：规则 pathPrefix 以整段 token "@tmpdir" 开头时，展开为当前
@@ -74,6 +76,25 @@
           (path-resolve expanded)
           (path-resolve (path-join (path base) expanded))
         ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 目录项变更（如 mv 源、touch -h 链接本身）：解析父目录但保留最终项名，
+    ;; 不跟随最终符号链接。与 resolve-against 共用相对/绝对/含 ~ 的规范化，
+    ;; 但对最终分量只做词法保留，使指向工作区外的链接按目录项词法路径裁决。
+    ;; 父目录仍走 path-resolve：父级中的链接物理解析后才能稳定判断前缀归属。
+    (define (resolve-entry-against raw base)
+      (let ((expanded (path-expanduser (path raw))))
+        (let ((abs-path (if (path-absolute? expanded) expanded (path-join (path base) expanded))
+              ) ;abs-path
+             ) ;
+          (let ((name (path-name abs-path)))
+            (if (string=? name "..")
+              (path-resolve abs-path)
+              (path-join (path-resolve (path-parent abs-path)) (path name))
+            ) ;if
+          ) ;let
+        ) ;let
       ) ;let
     ) ;define
 

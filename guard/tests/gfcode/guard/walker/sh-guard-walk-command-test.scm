@@ -47,6 +47,12 @@
   (path-name (path-parent (path (write-target-path inv))))
 ) ;define
 
+(define (entry-target? inv)
+  (let ((t (field inv 'write-target)))
+    (and (pair? t) (eq? (car t) 'entry))
+  ) ;let
+) ;define
+
 ;; sed 普通读取：无写目标。
 (let ((calls (sh-guard-walk (bash->sh-stem "sed -n 1p a.txt") "/ws")))
   (check (length calls) => 1)
@@ -351,6 +357,91 @@
 (let ((calls (sh-guard-walk (bash->sh-stem "find src -delete 2> err.log") "/ws")))
   (check (length calls) => 2)
   (check-true (pair? (member "err.log" (map target-name calls))))
+) ;let
+
+;; ---- touch ----
+
+;; touch 单个操作数：写目标解析为 cwd 下绝对路径，默认跟随符号链接。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch a.txt") "/ws")))
+  (check (length calls) => 1)
+  (check (field (car calls) 'command) => "touch")
+  (check (target-name (car calls)) => "a.txt")
+  (check (target-parent-name (car calls)) => "ws")
+) ;let
+
+;; touch 多个操作数：每个文件一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch a b c") "/ws")))
+  (check (length calls) => 3)
+  (check-true (pair? (member "a" (map target-name calls))))
+  (check-true (pair? (member "b" (map target-name calls))))
+  (check-true (pair? (member "c" (map target-name calls))))
+) ;let
+
+;; touch 选项被跳过，操作数仍是写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch -a -c a.txt") "/ws")))
+  (check (length calls) => 1)
+  (check (target-name (car calls)) => "a.txt")
+) ;let
+
+;; touch -d 取值被跳过，不误判为操作数。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch -d yesterday a.txt") "/ws")))
+  (check (length calls) => 1)
+  (check (target-name (car calls)) => "a.txt")
+) ;let
+
+;; touch -r 参考文件被跳过，不计入写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch -r ref a.txt") "/ws")))
+  (check (length calls) => 1)
+  (check (target-name (car calls)) => "a.txt")
+) ;let
+
+;; touch -h：写目标为目录项变更（entry target），不跟随最终符号链接。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch -h link") "/ws")))
+  (check (length calls) => 1)
+  (check (entry-target? (car calls)) => #t)
+  (check (target-name (car calls)) => "link")
+  (check (target-parent-name (car calls)) => "ws")
+) ;let
+
+;; touch 默认形式：写目标为普通写（非 entry），按写穿透路径解析。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch link") "/ws")))
+  (check (entry-target? (car calls)) => #f)
+  (check (target-name (car calls)) => "link")
+  (check (target-parent-name (car calls)) => "ws")
+) ;let
+
+;; touch 删除工作区外路径：写目标落在 ws 父目录下。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch ../outside") "/ws")))
+  (check (target-name (car calls)) => "outside")
+) ;let
+
+;; touch 动态操作数：unknown-write-target。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch $FILE"))))
+  (check (field (car calls) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; touch 无操作数：unknown-write-target（fail-closed）。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch"))))
+  (check (field (car calls) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; touch --help：无写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch --help") "/ws")))
+  (check (field (car calls) 'write-target) => #f)
+) ;let
+
+;; touch 命令写目标与重定向写目标同时存在：各成一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "touch a.txt 2> err.txt") "/ws")))
+  (check (length calls) => 2)
+  (check-true (pair? (member "a.txt" (map target-name calls))))
+  (check-true (pair? (member "err.txt" (map target-name calls))))
+) ;let
+
+;; find -exec touch 展开为独立 invocation；{} 替换为起点绝对路径。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -exec touch {} +") "/ws")))
+  (check (length calls) => 2)
+  (check (field (list-ref calls 1) 'command) => "touch")
+  (check (target-name (list-ref calls 1)) => "src")
 ) ;let
 
 (check-report)

@@ -204,9 +204,10 @@
         ;; block 命中、allow 不命中，与符号链接落点不可解析一致）。
         (cond ((eq? target 'unknown-write-target) (cons invocation #f))
               ((and (pair? target) (eq? (car target) 'entry) (string? (cdr target)))
-               ;; 目录项变更（如 mv 源）：按词法路径裁决，不跟随最终符号链接，
-               ;; 不做 link-free 物理校验。
-               (cons invocation (resolve-against (cdr target) cwd))
+               ;; 目录项变更（如 mv 源、touch -h 链接本身）：按词法路径裁决，
+               ;; 不跟随最终符号链接，不做 link-free 物理校验。父目录仍物理解析，
+               ;; 最终分量只词法保留。
+               (cons invocation (resolve-entry-against (cdr target) cwd))
               ) ;
               ((not (string? target)) (cons invocation %no-target))
               (else (cons invocation (physical-path target cwd)))
