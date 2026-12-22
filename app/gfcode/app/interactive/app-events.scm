@@ -82,7 +82,6 @@
       (%pi-app-invalidate-scroll! app)
       (container-add! (%pi-app-chat app) (make-status-card msg))
     ) ;define
-
     (define (%pi-app-close-thinking-card! app)
       (%pi-app-thinking-card-set! app #f)
     ) ;define
@@ -96,7 +95,6 @@
       ) ;let
       (%pi-app-assistant-card-set! app #f)
     ) ;define
-
     (define (%pi-app-handle-assistant-delta! app delta)
       (when (and (string? delta) (not (string-null? delta)))
         (let ((card (pi-app-assistant-card app)))
@@ -116,7 +114,6 @@
         ) ;let
       ) ;when
     ) ;define
-
     (define (%pi-app-handle-thinking-line! app line)
       (%pi-app-invalidate-scroll! app)
       (let ((card (pi-app-thinking-card app)))
