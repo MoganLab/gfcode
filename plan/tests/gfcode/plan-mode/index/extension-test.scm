@@ -153,7 +153,12 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
+                ((custom)
+                 (when (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(0)
+                 ) ;when
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -226,7 +231,11 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
+                ((custom)
+                 (equal? (car args) "questionnaire")
+                 (set! questionnaires (+ questionnaires 1))
+                 #(0)
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
