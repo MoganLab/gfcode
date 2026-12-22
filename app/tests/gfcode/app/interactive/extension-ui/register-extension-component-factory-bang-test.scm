@@ -20,7 +20,9 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let ((factory (make-extension-component-factory "reg-test-factory" :make (lambda (a d) 'c))))
+(let ((factory (make-extension-component-factory "reg-test-factory" :make (lambda (a d) 'c))
+      ) ;factory
+     ) ;
   (register-extension-component-factory! factory)
   ;; 不抛错即完成注册；具体解析在 handle-extension-custom! 测试中验证
   (check-true (extension-component-factory? factory))

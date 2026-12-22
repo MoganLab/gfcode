@@ -15,13 +15,15 @@
 ;; procedure 或 #f
 ;; 按键处理过程。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((h (lambda (k) #t))) (check (extension-component-handle-input (make-extension-component :handle-input h)) => h))
+(let ((h (lambda (k) #t)))
+  (check (extension-component-handle-input (make-extension-component :handle-input h))
+    =>
+    h
+  ) ;check
+) ;let
 
 (check-report)

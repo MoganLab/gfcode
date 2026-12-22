@@ -15,13 +15,13 @@
 ;; any
 ;; 工具调用 ID，缺省为 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (tool-render-context-tool-call-id (make-tool-render-context :tool-call-id "c1")) => "c1")
+(check (tool-render-context-tool-call-id (make-tool-render-context :tool-call-id "c1"))
+  =>
+  "c1"
+) ;check
 
 (check-report)

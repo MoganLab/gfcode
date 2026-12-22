@@ -36,13 +36,21 @@
       (cons "label" "Q1")
       (cons "allowOther" 'false)
       (cons "options"
-        (vector
-          (list (cons "value" "full") (cons "label" "full") (cons "description" "d"))
-          (list (cons "value" "core") (cons "label" "core")))))))
+        (vector (list (cons "value" "full") (cons "label" "full") (cons "description" "d"))
+          (list (cons "value" "core") (cons "label" "core"))
+        ) ;vector
+      ) ;cons
+    ) ;list
+  ) ;vector
+) ;define
 
 (define comp #f)
+
 (define received #f)
-(define (done v) (set! received v))
+
+(define (done v)
+  (set! received v)
+) ;define
 
 (set! comp (make-questionnaire-component qs done))
 (check-true (extension-component? comp))

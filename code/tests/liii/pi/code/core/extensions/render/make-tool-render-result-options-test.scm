@@ -15,10 +15,7 @@
 ;; tool-render-result-options
 ;; 新建的渲染选项记录。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 

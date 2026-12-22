@@ -15,13 +15,16 @@
 ;; procedure 或 #f
 ;; 组件构造过程。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((mk (lambda args (quote comp)))) (check (extension-component-factory-make (make-extension-component-factory "q" :make mk)) => mk))
+(let ((mk (lambda args 'comp)))
+  (check (extension-component-factory-make (make-extension-component-factory "q" :make mk)
+         ) ;extension-component-factory-make
+    =>
+    mk
+  ) ;check
+) ;let
 
 (check-report)

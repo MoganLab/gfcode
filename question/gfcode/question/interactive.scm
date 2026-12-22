@@ -223,11 +223,7 @@
         ) ;define
         (define (enter)
           (cond
-           ((= tab n)
-            (when (every (lambda (x) x) (vector->list answers))
-              (done answers)
-            ) ;when
-           ) ;
+           ((= tab n) (when (every (lambda (x) x) (vector->list answers)) (done answers)))
            (ed
              (let ((s (string-trim-both (editor-text ed))))
                (unless (string-null? s)
@@ -257,8 +253,8 @@
         ) ;define
         (move 0)
         (make-extension-component
-          :render render
-          :handle-input (lambda (key) (handle-key key) #t)
+          :render          render
+          :handle-input    (lambda (key) (handle-key key) #t)
           :cursor-position cursor-position
         ) ;make-extension-component
       ) ;let*

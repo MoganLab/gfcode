@@ -15,13 +15,12 @@
 ;; procedure 或 #f
 ;; 渲染过程。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((r (lambda (w) 'lines))) (check (extension-component-render (make-extension-component :render r)) => r))
+(let ((r (lambda (w) 'lines)))
+  (check (extension-component-render (make-extension-component :render r)) => r)
+) ;let
 
 (check-report)

@@ -15,13 +15,14 @@
 ;; list
 ;; 可序列化参数。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (extension-custom-request-args (make-extension-custom-request "f" "facs" (list 1 2))) => (list 1 2))
+(check (extension-custom-request-args (make-extension-custom-request "f" "facs" (list 1 2))
+       ) ;extension-custom-request-args
+  =>
+  (list 1 2)
+) ;check
 
 (check-report)

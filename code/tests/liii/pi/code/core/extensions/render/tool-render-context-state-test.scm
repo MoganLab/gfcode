@@ -15,10 +15,7 @@
 ;; any
 ;; 共享状态，缺省为 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 

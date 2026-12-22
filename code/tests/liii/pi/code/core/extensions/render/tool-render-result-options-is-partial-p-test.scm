@@ -14,13 +14,14 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (tool-render-result-options-is-partial? (make-tool-render-result-options :is-partial? #t)) => #t)
+(check (tool-render-result-options-is-partial? (make-tool-render-result-options :is-partial? #t)
+       ) ;tool-render-result-options-is-partial?
+  =>
+  #t
+) ;check
 
 (check-report)

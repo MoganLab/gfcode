@@ -14,13 +14,12 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check-true (extension-component? (make-extension-component :render (lambda (w) '()))))
+(check-true
+  (extension-component? (make-extension-component :render (lambda (w) '())))
+) ;check-true
 
 (check-report)

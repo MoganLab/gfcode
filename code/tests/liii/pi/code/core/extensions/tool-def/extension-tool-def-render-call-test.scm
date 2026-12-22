@@ -15,10 +15,7 @@
 ;; any
 ;; render-call 过程或 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions tool-def)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions tool-def))
 
 (check-set-mode! 'report-failed)
 

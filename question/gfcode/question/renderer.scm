@@ -8,13 +8,11 @@
 ;; 的 renderCall / renderResult。从工具结果中提取 details.answers /
 ;; details.cancelled 生成可读摘要；缺 details 时返回 #f 交通用文本降级。
 (define-library (gfcode question renderer)
-  (export format-question-call-segments format-question-result-lines
-    extract-result-text)
-  (import (scheme base)
-    (liii string)
-    (liii json)
-    (liii list)
-  ) ;import
+  (export format-question-call-segments
+    format-question-result-lines
+    extract-result-text
+  ) ;export
+  (import (scheme base) (liii string) (liii json) (liii list))
   (begin
 
     ;; 兼容 #t/#f 与符号 'true/'false（questionnaire.scm 直接用符号，
@@ -155,24 +153,20 @@
     (define* (get-tool-arg key args (default #f))
       (if (not (list? args))
         default
-        (let ((pair (find (lambda (p)
-                            (and (pair? p)
-                              (or (equal? (car p) key)
-                                (and (symbol? key)
-                                  (string? (car p))
-                                  (string=? (symbol->string key) (car p))
-                                ) ;and
-                                (and (string? key)
-                                  (symbol? (car p))
-                                  (string=? key (symbol->string (car p)))
-                                ) ;and
-                              ) ;or
-                            ) ;and
-                          ) ;lambda
-                   args
-                 ) ;find
-             ) ;pair
-          ) ;
+        (let ((pair
+                (find
+                  (lambda (p)
+                    (and (pair? p)
+                      (or (equal? (car p) key)
+                        (and (symbol? key) (string? (car p)) (string=? (symbol->string key) (car p)))
+                        (and (string? key) (symbol? (car p)) (string=? key (symbol->string (car p))))
+                      ) ;or
+                    ) ;and
+                  ) ;lambda
+                  args
+                ) ;find
+              ) ;pair
+             ) ;
           (if pair (cdr pair) default)
         ) ;let
       ) ;if

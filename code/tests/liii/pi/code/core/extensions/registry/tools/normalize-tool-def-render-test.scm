@@ -26,8 +26,14 @@
 ;; record 直接返回时保留渲染器
 (let* ((rc (lambda (args theme ctx) 'c))
        (rr (lambda (result opts theme ctx) 'r))
-       (tool (make-extension-tool-def "t" "d" '() (lambda (a c) 1)
-                :render-call rc :render-result rr))
+       (tool (make-extension-tool-def "t"
+               "d"
+               '()
+               (lambda (a c) 1)
+               :render-call   rc
+               :render-result rr
+             ) ;make-extension-tool-def
+       ) ;tool
        (norm (normalize-tool-def tool))
       ) ;
   (check (eq? norm tool) => #t)
@@ -38,14 +44,15 @@
 ;; alist 注册解析 render-call / render-result
 (let* ((rc (lambda (args theme ctx) 'c2))
        (rr (lambda (result opts theme ctx) 'r2))
-       (tool (normalize-tool-def
-               (list (cons 'name "calc")
-                 (cons 'description "desc")
-                 (cons 'execute (lambda (a c) 1))
-                 (cons 'render-call rc)
-                 (cons 'render-result rr)
-               ) ;list
-             ) ;normalize-tool-def
+       (tool
+         (normalize-tool-def
+           (list (cons 'name "calc")
+             (cons 'description "desc")
+             (cons 'execute (lambda (a c) 1))
+             (cons 'render-call rc)
+             (cons 'render-result rr)
+           ) ;list
+         ) ;normalize-tool-def
        ) ;tool
       ) ;
   (check-true (extension-tool-def? tool))
@@ -54,13 +61,11 @@
 ) ;let*
 
 ;; alist 缺渲染器字段时为 #f
-(let ((tool (normalize-tool-def
-              (list (cons 'name "n")
-                (cons 'description "d")
-                (cons 'execute (lambda (a c) 1))
-              ) ;list
-            ) ;normalize-tool-def
-       ) ;tool
+(let ((tool
+        (normalize-tool-def
+          (list (cons 'name "n") (cons 'description "d") (cons 'execute (lambda (a c) 1)))
+        ) ;normalize-tool-def
+      ) ;tool
      ) ;
   (check-false (extension-tool-def-render-call tool))
   (check-false (extension-tool-def-render-result tool))

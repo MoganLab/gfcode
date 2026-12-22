@@ -14,13 +14,11 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check-true (extension-component-factory? (make-extension-component-factory "f")))
+(check-true (extension-component-factory? (make-extension-component-factory "f"))
+) ;check-true
 
 (check-report)

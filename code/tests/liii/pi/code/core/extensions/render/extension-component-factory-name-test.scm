@@ -15,13 +15,13 @@
 ;; string
 ;; 工厂名。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (extension-component-factory-name (make-extension-component-factory "q")) => "q")
+(check (extension-component-factory-name (make-extension-component-factory "q"))
+  =>
+  "q"
+) ;check
 
 (check-report)

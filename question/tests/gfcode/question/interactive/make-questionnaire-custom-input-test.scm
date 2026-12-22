@@ -25,17 +25,27 @@
 (check-set-mode! 'report-failed)
 
 ;; allowOther 默认 #t：只有 1 个选项时，下移一次到 "Type something"
+
 (define qs
-  (vector (list (cons "id" "note")
-            (cons "prompt" "Note?")
-            (cons "label" "备注")
-            (cons "options" (vector (list (cons "value" "a") (cons "label" "A")))))))
+  (vector
+    (list (cons "id" "note")
+      (cons "prompt" "Note?")
+      (cons "label" "备注")
+      (cons "options" (vector (list (cons "value" "a") (cons "label" "A"))))
+    ) ;list
+  ) ;vector
+) ;define
 
 (define received #f)
-(define (done v) (set! received v))
+
+(define (done v)
+  (set! received v)
+) ;define
+
 (define comp (make-questionnaire-component qs done))
 
 ;; 下移选中自定义输入项，回车打开编辑框
+
 (define handle-input (extension-component-handle-input comp))
 (handle-input 'down)
 (handle-input 'enter)
@@ -43,6 +53,7 @@
 (handle-input #\h)
 (handle-input #\i)
 ;; 打开输入框后光标位置应非默认 '(0 0) 或仍落在合法坐标
+
 (define cp ((extension-component-cursor-position comp) 80))
 (check-true (and (pair? cp) (number? (car cp)) (number? (cadr cp))))
 (handle-input 'enter)

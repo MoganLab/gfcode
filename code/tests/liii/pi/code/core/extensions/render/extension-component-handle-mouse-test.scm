@@ -15,13 +15,15 @@
 ;; procedure 或 #f
 ;; 鼠标处理过程。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((h (lambda (ev) #t))) (check (extension-component-handle-mouse (make-extension-component :handle-mouse h)) => h))
+(let ((h (lambda (ev) #t)))
+  (check (extension-component-handle-mouse (make-extension-component :handle-mouse h))
+    =>
+    h
+  ) ;check
+) ;let
 
 (check-report)

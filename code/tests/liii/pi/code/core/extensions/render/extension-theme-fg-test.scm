@@ -15,13 +15,12 @@
 ;; procedure 或 #f
 ;; 前景配色过程。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((fg (lambda (role text) text))) (check (extension-theme-fg (make-extension-theme :fg fg)) => fg))
+(let ((fg (lambda (role text) text)))
+  (check (extension-theme-fg (make-extension-theme :fg fg)) => fg)
+) ;let
 
 (check-report)

@@ -31,11 +31,19 @@
 
 ;; 挂载扩展自定义组件：触发 done 结算并清除活动选择器
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-       (answers (vector-ref (%pi-app-extension-ui app) 0)))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+      ) ;
   (register-extension-component-factory!
     (make-extension-component-factory "dismiss-test-factory"
-      :make (lambda (args done)
-              (make-extension-component :render (lambda (w) '("d")) :handle-input (lambda (k) #t)))))
+      :make
+      (lambda (args done)
+        (make-extension-component
+          :render       (lambda (w) '("d"))
+          :handle-input (lambda (k) #t)
+        ) ;make-extension-component
+      ) ;lambda
+    ) ;make-extension-component-factory
+  ) ;register-extension-component-factory!
   (handle-extension-custom! app "d1" "dismiss-test-factory" '())
   (check-true (not (eq? (pi-app-active-selector app) #f)))
   (check (dismiss-extension-custom! app) => #t)

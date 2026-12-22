@@ -12,14 +12,13 @@
 
 (define-library (liii pi code core extensions render)
   (import (scheme base) (liii base) (liii error))
-  (export make-tool-render-context tool-render-context?
-    tool-render-context-args tool-render-context-tool-call-id
-    tool-render-context-invalidate tool-render-context-state
-    tool-render-context-cwd tool-render-context-execution-started?
-    tool-render-context-args-complete? tool-render-context-is-partial?
-    tool-render-context-expanded? tool-render-context-show-images?
-    tool-render-context-is-error? tool-render-context-duration-ms
-    tool-render-context-output-pad
+  (export make-tool-render-context tool-render-context? tool-render-context-args
+    tool-render-context-tool-call-id tool-render-context-invalidate
+    tool-render-context-state tool-render-context-cwd
+    tool-render-context-execution-started? tool-render-context-args-complete?
+    tool-render-context-is-partial? tool-render-context-expanded?
+    tool-render-context-show-images? tool-render-context-is-error?
+    tool-render-context-duration-ms tool-render-context-output-pad
     make-tool-render-result-options tool-render-result-options?
     tool-render-result-options-expanded? tool-render-result-options-is-partial?
     make-extension-theme extension-theme? extension-theme-fg
@@ -28,12 +27,12 @@
     extension-component-invalidate extension-component-cursor-position
     make-extension-component-factory extension-component-factory?
     extension-component-factory-name extension-component-factory-source
-    extension-component-factory-make
-    make-extension-custom-request extension-custom-request?
-    extension-custom-request-id extension-custom-request-factory-name
-    extension-custom-request-args extension-custom-request-reply
-    make-extension-custom-response extension-custom-response?
-    extension-custom-response-id extension-custom-response-value
+    extension-component-factory-make make-extension-custom-request
+    extension-custom-request? extension-custom-request-id
+    extension-custom-request-factory-name extension-custom-request-args
+    extension-custom-request-reply make-extension-custom-response
+    extension-custom-response? extension-custom-response-id
+    extension-custom-response-value
   ) ;export
   (begin
 

@@ -17,19 +17,19 @@
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
-(import (scheme base)
-  (liii check)
-  (liii json)
-  (gfcode question renderer)
-) ;import
+(import (scheme base) (liii check) (liii json) (gfcode question renderer))
 
 (check-set-mode! 'report-failed)
 
 ;; 单题无标签：标题 + 题数（单数 question）
-(let* ((args (list (cons "questions"
-                  (vector (list (cons "id" "scope")
-                            (cons "prompt" "Scope?")
-                            (cons "options" (vector)))))))
+(let* ((args
+         (list
+           (cons "questions"
+             (vector (list (cons "id" "scope") (cons "prompt" "Scope?") (cons "options" (vector)))
+             ) ;vector
+           ) ;cons
+         ) ;list
+       ) ;args
        (segs (format-question-call-segments args))
       ) ;
   (check (car (car segs)) => 'bold)
@@ -38,16 +38,23 @@
 ) ;let*
 
 ;; 多题带标签：含 (标签列表)
-(let* ((args (list (cons "questions"
-                  (vector
-                    (list (cons "id" "scope")
-                      (cons "prompt" "Scope?")
-                      (cons "label" "范围")
-                      (cons "options" (vector)))
-                    (list (cons "id" "note")
-                      (cons "prompt" "Note?")
-                      (cons "label" "备注")
-                      (cons "options" (vector)))))))
+(let* ((args
+         (list
+           (cons "questions"
+             (vector (list (cons "id" "scope")
+                       (cons "prompt" "Scope?")
+                       (cons "label" "范围")
+                       (cons "options" (vector))
+                     ) ;list
+               (list (cons "id" "note")
+                 (cons "prompt" "Note?")
+                 (cons "label" "备注")
+                 (cons "options" (vector))
+               ) ;list
+             ) ;vector
+           ) ;cons
+         ) ;list
+       ) ;args
        (segs (format-question-call-segments args))
       ) ;
   (check (cadr segs) => (cons 'muted " 2 questions"))

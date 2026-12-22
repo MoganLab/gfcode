@@ -15,13 +15,16 @@
 ;; any
 ;; 回答通道，缺省为 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(let ((ch #f)) (check (extension-custom-request-reply (make-extension-custom-request "f" "fac" (quote ()) :reply ch)) => ch))
+(let ((ch #f))
+  (check (extension-custom-request-reply (make-extension-custom-request "f" "fac" '() :reply ch)
+         ) ;extension-custom-request-reply
+    =>
+    ch
+  ) ;check
+) ;let
 
 (check-report)

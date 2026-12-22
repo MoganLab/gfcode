@@ -15,30 +15,27 @@
 ;; tool-render-context
 ;; 新建的渲染上下文记录。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
 (let* ((invoked #f)
        (ctx (make-tool-render-context
-              :args '((q . 1))
-              :tool-call-id "call-1"
-              :invalidate (lambda () (set! invoked #t))
-              :state 'st
-              :cwd "/tmp"
+              :args               '((q . 1))
+              :tool-call-id       "call-1"
+              :invalidate         (lambda () (set! invoked #t))
+              :state              'st
+              :cwd                "/tmp"
               :execution-started? #t
-              :args-complete? #t
-              :is-partial? #f
-              :expanded? #t
-              :show-images? #f
-              :is-error? #f
-              :duration-ms 42
-              :output-pad 2
+              :args-complete?     #t
+              :is-partial?        #f
+              :expanded?          #t
+              :show-images?       #f
+              :is-error?          #f
+              :duration-ms        42
+              :output-pad         2
             ) ;make-tool-render-context
-       )
+       ) ;ctx
       ) ;
   (check-true (tool-render-context? ctx))
   (check (tool-render-context-args ctx) => '((q . 1)))

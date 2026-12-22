@@ -14,13 +14,11 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check-true (extension-custom-request? (make-extension-custom-request "f" "fac" (quote ()))))
+(check-true (extension-custom-request? (make-extension-custom-request "f" "fac" '()))
+) ;check-true
 
 (check-report)

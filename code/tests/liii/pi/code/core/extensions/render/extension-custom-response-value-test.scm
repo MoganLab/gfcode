@@ -15,13 +15,13 @@
 ;; any
 ;; 回传值，缺省为 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (extension-custom-response-value (make-extension-custom-response "r" :value 42)) => 42)
+(check (extension-custom-response-value (make-extension-custom-response "r" :value 42))
+  =>
+  42
+) ;check
 
 (check-report)

@@ -14,13 +14,14 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (tool-render-context-execution-started? (make-tool-render-context :execution-started? #t)) => #t)
+(check (tool-render-context-execution-started? (make-tool-render-context :execution-started? #t)
+       ) ;tool-render-context-execution-started?
+  =>
+  #t
+) ;check
 
 (check-report)

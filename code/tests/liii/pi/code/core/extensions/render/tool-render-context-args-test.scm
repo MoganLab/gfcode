@@ -15,13 +15,14 @@
 ;; any
 ;; 调用参数，缺省为 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (tool-render-context-args (make-tool-render-context :args '((q . 1)))) => '((q . 1)))
+(check
+  (tool-render-context-args (make-tool-render-context :args '((q . 1))))
+  =>
+  '((q . 1))
+) ;check
 
 (check-report)

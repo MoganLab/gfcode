@@ -15,10 +15,7 @@
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
-(import (scheme base)
-  (liii check)
-  (gfcode question questionnaire)
-) ;import
+(import (scheme base) (liii check) (gfcode question questionnaire))
 
 (check-set-mode! 'report-failed)
 

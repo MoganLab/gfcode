@@ -14,13 +14,14 @@
 ;; ----
 ;; #t/#f
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (tool-render-result-options-expanded? (make-tool-render-result-options :expanded? #t)) => #t)
+(check (tool-render-result-options-expanded? (make-tool-render-result-options :expanded? #t)
+       ) ;tool-render-result-options-expanded?
+  =>
+  #t
+) ;check
 
 (check-report)

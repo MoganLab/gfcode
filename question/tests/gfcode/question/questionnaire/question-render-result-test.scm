@@ -15,17 +15,19 @@
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
-(import (scheme base)
-  (liii check)
-  (gfcode question questionnaire)
-) ;import
+(import (scheme base) (liii check) (gfcode question questionnaire))
 
 (check-set-mode! 'report-failed)
 
-(let ((lines (question-render-result
-              (list (cons 'details
-                     (list (cons "answers" #()) (cons "cancelled" 'true))))
-              #f #f #f)))
+(let ((lines
+        (question-render-result
+          (list (cons 'details (list (cons "answers" #()) (cons "cancelled" 'true))))
+          #f
+          #f
+          #f
+        ) ;question-render-result
+      ) ;lines
+     ) ;
   (check lines => '("Cancelled"))
 ) ;let
 

@@ -17,10 +17,7 @@
 ;; extension-tool-def
 ;; 新建的工具定义记录；render-call/render-result 缺省为 #f，非法类型抛 type-error。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions tool-def)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions tool-def))
 
 (check-set-mode! 'report-failed)
 
@@ -37,10 +34,10 @@
                "d"
                '((type . "object"))
                (lambda (a c) 1)
-               :render-call rc
+               :render-call   rc
                :render-result rr
              ) ;make-extension-tool-def
-       )
+       ) ;tool
       ) ;
   (check (extension-tool-def-render-call tool) => rc)
   (check (extension-tool-def-render-result tool) => rr)

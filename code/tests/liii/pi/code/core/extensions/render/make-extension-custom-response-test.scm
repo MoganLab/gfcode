@@ -16,10 +16,7 @@
 ;; extension-custom-response
 ;; 新建的响应记录。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 

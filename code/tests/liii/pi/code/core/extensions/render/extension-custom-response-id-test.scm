@@ -15,13 +15,13 @@
 ;; string
 ;; 请求 ID。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 
-(check (extension-custom-response-id (make-extension-custom-response "r")) => "r")
+(check (extension-custom-response-id (make-extension-custom-response "r"))
+  =>
+  "r"
+) ;check
 
 (check-report)

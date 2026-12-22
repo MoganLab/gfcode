@@ -15,10 +15,7 @@
 ;; extension-theme
 ;; 新建的主题记录。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions render)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions render))
 
 (check-set-mode! 'report-failed)
 

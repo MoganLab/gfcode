@@ -22,8 +22,14 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((ext (make-extension-component :render (lambda (w) (list (number->string w))) :handle-input (lambda (k) #t)))
-       (comp (extension-component->component ext (lambda (v) #t))))
+(let* ((ext
+         (make-extension-component
+           :render       (lambda (w) (list (number->string w)))
+           :handle-input (lambda (k) #t)
+         ) ;make-extension-component
+       ) ;ext
+       (comp (extension-component->component ext (lambda (v) #t)))
+      ) ;
   (check-true (component? comp))
   (check (component-render comp 42) => '("42"))
   (check (car (component-data comp)) => 'extension-custom)

@@ -13,16 +13,17 @@
 ;; ----
 ;; string? 提取出的纯文本内容；缺内容时返回空串。
 
-(import (scheme base)
-  (liii check)
-  (gfcode question renderer)
-) ;import
+(import (scheme base) (liii check) (gfcode question renderer))
 
 (check-set-mode! 'report-failed)
 
 (check (extract-result-text "plain") => "plain")
 (check (extract-result-text '((text . "hi"))) => "hi")
-(check (extract-result-text (list (cons 'content #(((type . "text") (text . "body")))))) => "body")
+(check (extract-result-text (list (cons 'content #(((type . "text") (text . "body")))))
+       ) ;extract-result-text
+  =>
+  "body"
+) ;check
 (check (extract-result-text #()) => "")
 
 (check-report)
