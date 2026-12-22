@@ -277,7 +277,12 @@
                     ) ;if
                   ) ;attached
                  ) ;
-              (append target-calls attached)
+              (append target-calls
+                (if (and write-target (null? inner-invs))
+                  (list (bash-invocation #f '() #f '() (list write-target)))
+                  attached
+                ) ;if
+              ) ;append
             ) ;let
           ) ;let
         ) ;let
