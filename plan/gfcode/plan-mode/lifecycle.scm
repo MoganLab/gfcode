@@ -209,6 +209,17 @@
       (define set-chain (assq 'set-request-chain! extra))
       (define set-model (assq 'set-request-model! extra))
       (define manual-model? #f)
+      (define guard-owned? #f)
+      (define (push-guard!)
+        (pi-plan-push-guard-policy!)
+        (set! guard-owned? #t)
+      ) ;define
+      (define (pop-guard!)
+        (when guard-owned?
+          (pi-plan-pop-guard-policy!)
+          (set! guard-owned? #f)
+        ) ;when
+      ) ;define
       (define* (sync-model! (selected? #f))
         (when (and selected? (or (planning? state) (executing? state)))
           (set! manual-model? #t)
@@ -300,7 +311,7 @@
       (define (toggle!-enter)
         (let ((next (toggle-plan state (tools) (ordinary-model))))
           (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
-          (pi-plan-push-guard-policy!)
+          (push-guard!)
           (commit! next)
           #t
         ) ;let
@@ -467,7 +478,7 @@
       ) ;define
       (define (execute-plan!)
         (call 'set-active-tools! (saved-tools state))
-        (pi-plan-pop-guard-policy!)
+        (pop-guard!)
         (commit! (start-execution state))
         (card!)
         (call 'send-message!
@@ -479,16 +490,18 @@
         ) ;call
       ) ;define
       (define (exit-plan!)
-        (set! quit-requested? #f)
-        (call 'set-active-tools! (saved-tools state))
-        (pi-plan-pop-guard-policy!)
-        (commit! initial-state)
+        (when (or (planning? state) (executing? state))
+          (set! quit-requested? #f)
+          (call 'set-active-tools! (saved-tools state))
+          (pop-guard!)
+          (commit! initial-state)
+        ) ;when
       ) ;define
       (define (replan!)
         (when (executing? state)
           (let ((next (pause-execution state)))
             (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
-            (pi-plan-push-guard-policy!)
+            (push-guard!)
             (commit! next)
             (card!)
             (call 'send-message!
@@ -636,7 +649,7 @@
         (call 'set-active-tools! (planning-tools (saved-tools state) auto?))
         ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
         ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
-        (pi-plan-push-guard-policy!)
+        (push-guard!)
       ) ;when
       (when (and new-plan? (planning? state))
         (call 'append-state! "plan-mode" (snapshot state))
