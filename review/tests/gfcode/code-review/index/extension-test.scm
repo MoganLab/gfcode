@@ -56,6 +56,34 @@
   (check (extension-flow-def? (find-extension-flow api 'code-review)) => #t)
   (check (pair? (extension-registry-prompt-injectors-list api)) => #t)
   (check (pair? (extension-registry-validators-list api)) => #t)
+  (for-each
+    (lambda (evt) (check (pair? (extension-registry-get-listeners api evt)) => #t))
+    '(session_start turn_end agent_end review_fix_clear)
+  ) ;for-each
+) ;let*
+
+(let* ((api (make-extension-api))
+       (res (pi-load-extension (get-code-review-path) api))
+       (events '())
+       (ctx
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value . opts)
+                 (set! events (append events (list (list key title value))))
+                 #t
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;ctx
+       (h (lambda (evt payload) (pi-emit! ctx evt payload)))
+      ) ;
+  (check (eq? (cdr (assq 'status res)) 'ok) => #t)
+  (pi-emit! ctx 'review_fix_clear '())
+  (check events => '())
+  (check (pair? (extension-registry-get-listeners api 'turn_end)) => #t)
 ) ;let*
 
 (check-report)
