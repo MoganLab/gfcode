@@ -29,13 +29,17 @@
 (check-set-mode! 'report-failed)
 
 ;; 页脚统计行标识：上下文占用串里固定出现的 “/” 分隔符
+
 (define (%footer-stats-marker)
   "/1.0M (auto)"
 ) ;define
 
 ;; 在帧中查找应用页脚统计行（去 ANSI 后匹配）
+
 (define (footer-stats-line? frame)
-  (any (lambda (l) (string-contains? (strip-ansi l) (%footer-stats-marker))) frame)
+  (any (lambda (l) (string-contains? (strip-ansi l) (%footer-stats-marker)))
+    frame
+  ) ;any
 ) ;define
 
 ;; 普通聊天布局：页脚统计行可见
@@ -68,8 +72,11 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   ;; 先挂一个 plan-mode 扩展状态栏，确认全屏时它也被隐藏
-  (handle-extension-ui! app 'status "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode")
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+  ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   (let-values (((frame _) (pi-app-frame-lines app)))
     ;; 全屏预览帧不超出终端高度
@@ -77,25 +84,35 @@
     ;; 不含应用页脚统计行
     (check-false (footer-stats-line? frame))
     ;; 不含 plan-mode 扩展状态栏文本
-    (check-false (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-false
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-false
     ;; 预览自身内容仍在
-    (check-true (any (lambda (l) (string-contains? (strip-ansi l) "Line 1 of the plan")) frame))
+    (check-true
+      (any (lambda (l) (string-contains? (strip-ansi l) "Line 1 of the plan")) frame)
+    ) ;check-true
     (check-true (any (lambda (l) (string-contains? l "Enter continue")) frame))
   ) ;let-values
   ;; Tab 切到半屏：状态栏恢复
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-true (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-true
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-true
   ) ;let-values
   ;; 再 Tab 切回全屏：状态栏再次隐藏
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-false (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-false
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-false
   ) ;let-values
   ;; Enter 退出预览：状态栏恢复
   (component-handle-input (pi-app-active-selector app) 'enter)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-true (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-true
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-true
   ) ;let-values
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
@@ -106,11 +123,16 @@
        (answers (vector-ref (%pi-app-extension-ui app) 0))
        (lines '("only one" "two" "three"))
       ) ;
-  (handle-extension-ui! app 'status "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode")
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+  ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-true (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-true
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-true
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
@@ -122,13 +144,18 @@
        (answers (vector-ref (%pi-app-extension-ui app) 0))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
-  (handle-extension-ui! app 'status "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode")
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+  ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "Code Review" lines)
   ;; Code Review 默认半屏；Tab 切到全屏仍不隐藏应用状态栏
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-true (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-true
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-true
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
@@ -140,17 +167,24 @@
        (answers (vector-ref (%pi-app-extension-ui app) 0))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
-  (handle-extension-ui! app 'status "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode")
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+  ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   ;; 80×30 下 40 行自动全屏：状态栏隐藏
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-false (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-false
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-false
   ) ;let-values
   ;; 缩窄到 20 列：40 行仍超半屏 body 6，保持全屏，状态栏仍隐藏
   (virtual-terminal-resize! vterm 20 30)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (check-false (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame))
+    (check-false
+      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+    ) ;check-false
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
