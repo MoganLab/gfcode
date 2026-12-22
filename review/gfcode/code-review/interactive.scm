@@ -141,7 +141,9 @@
 
     (define* (pi-code-review-command args ctx (prepare pi-prepare-code-review))
       (define (ctx-ref key)
-        (let ((p (assq key ctx))) (and p (cdr p)))
+        (let ((p (assq key ctx)))
+          (and p (cdr p))
+        ) ;let
       ) ;define
       (define (merge-limits parsed)
         ;; 仅把 worker CLI 设置的执行限额透传进 parsed；#f 表示未设置、
@@ -151,9 +153,7 @@
           (if (null? keys)
             res
             (let ((v (ctx-ref (car keys))))
-              (loop (cdr keys)
-                (if v (cons (cons (car keys) v) res) res)
-              ) ;if
+              (loop (cdr keys) (if v (cons (cons (car keys) v) res) res))
             ) ;let
           ) ;if
         ) ;let
