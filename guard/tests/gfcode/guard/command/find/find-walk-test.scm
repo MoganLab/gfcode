@@ -27,32 +27,50 @@
   (gfcode guard command find)
   (gfcode guard walk-ctx)
   (gfcode guard command rm)
-)
+) ;import
 (check-set-mode! 'report-failed)
 
-(define (ref inv key) (cdr (assq key inv)))
+(define (ref inv key)
+  (cdr (assq key inv))
+) ;define
 
 (define (command-permissions command args ctx)
-  (if (string=? command "rm") (rm-permissions (parse-rm args)) '()))
+  (if (string=? command "rm") (rm-permissions (parse-rm args)) '())
+) ;define
 
-(define (permission-targets perms ctx) '())
+(define (permission-targets perms ctx)
+  '()
+) ;define
 
-(define (dw args) #f)
+(define (dw args)
+  #f
+) ;define
 
 (define ctx (make-ctx "/ws"))
 
 (define deps
-  (list (cons 'command-permissions command-permissions) (cons 'permission-targets permission-targets)
-    (cons 'make-ctx make-ctx) (cons 'ctx ctx) (cons 'set-unknown ctx-set-cwd-unknown!) (cons 'dynamic-word? dw)))
+  (list (cons 'command-permissions command-permissions)
+    (cons 'permission-targets permission-targets)
+    (cons 'make-ctx make-ctx)
+    (cons 'ctx ctx)
+    (cons 'set-unknown ctx-set-cwd-unknown!)
+    (cons 'dynamic-word? dw)
+  ) ;list
+) ;define
 
 ;; 只读 find：单条 invocation。
 (let ((invs (find-walk '("." "-name" "*.scm") '("." "-name" "*.scm") deps)))
   (check (length invs) => 1)
-  (check (ref (car invs) 'command) => "find"))
+  (check (ref (car invs) 'command) => "find")
+) ;let
 
 ;; find -exec rm {} +：自身 + 内嵌 rm invocation。
-(let ((invs (find-walk '("src" "-exec" "rm" "{}" "+") '("src" "-exec" "rm" "{}" "+") deps)))
+(let ((invs (find-walk '("src" "-exec" "rm" "{}" "+") '("src" "-exec" "rm" "{}"
+                                                        "+") deps)
+      ) ;invs
+     ) ;
   (check (length invs) => 2)
-  (check (ref (list-ref invs 1) 'command) => "rm"))
+  (check (ref (list-ref invs 1) 'command) => "rm")
+) ;let
 
 (check-report)
