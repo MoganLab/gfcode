@@ -6,6 +6,7 @@
     (liii go)
     (liii list)
     (only (liii path)
+      path-absolute?
       path-join
       path-file?
       path-read-text
@@ -181,7 +182,12 @@
       ;; 工作目录解析。后续有效计划覆盖同一文件；退出或执行完成后保留文件。
       (define (resolve-output-path raw)
         (if (and (string? raw) (string-suffix? ".md" raw))
-          (path->string (path-resolve (path-expanduser (path raw))))
+          (let ((p (path-expanduser (path raw))))
+            (path->string
+              (path-resolve (if (path-absolute? p) p (path-join (extension-context-cwd ctx) p))
+              ) ;path-resolve
+            ) ;path->string
+          ) ;let
           #f
         ) ;if
       ) ;define
