@@ -24,6 +24,7 @@
   (gfcode app interactive state)
   (gfcode app interactive run)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 (let* ((vt (make-virtual-terminal :width 90 :height 30))
@@ -83,7 +84,9 @@
       ) ;list
     ) ;for-each
     (check (pi-app-run app) => #t)
-    (check (chan-try-recv! (vector-ref (%pi-app-extension-ui app) 0) 'missing)
+    (check (chan-try-recv! (extension-ui-state-answers (%pi-app-extension-ui app))
+             'missing
+           ) ;chan-try-recv!
       =>
       "Refine"
     ) ;check

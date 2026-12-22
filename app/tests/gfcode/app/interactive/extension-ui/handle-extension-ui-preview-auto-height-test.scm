@@ -32,6 +32,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive render)
   (liii pi code utils shell)
 ) ;import
@@ -50,7 +51,7 @@
 ;; plan.md 自动高度：40 行超过半屏容量 6，直接用全屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -79,7 +80,7 @@
 ;; plan.md 自动高度：短计划（≤半屏 body）用半屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 6 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -106,7 +107,7 @@
 ;; plan.md 半屏临界：7 行超过半屏 body（6），自动选全屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 7 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -129,7 +130,7 @@
 ;; plan.md 折行触发全屏：原文 4 行但每行很长，折行后视觉行超过半屏 body
 (let* ((vt (make-virtual-terminal :width 20 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("aaaa aaaa aaaa aaaa aaaa" "bbbb bbbb bbbb bbbb bbbb"
                 "cccc cccc cccc cccc cccc" "dddd dddd dddd dddd dddd")
        ) ;lines
@@ -151,7 +152,7 @@
 ;; plan.md 终端缩放重新自动判断：先半屏，放大后仍半屏，再缩窄折行后转全屏
 (let* ((vt (make-virtual-terminal :width 80 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -167,7 +168,7 @@
 ;; plan.md 终端缩放重新自动判断：短计划半屏，放大终端后仍半屏，不变全屏
 (let* ((vt (make-virtual-terminal :width 20 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("short one" "short two" "short three"))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -189,7 +190,7 @@
 ;; 手动覆盖后终端缩放不再自动重判：先按 Tab 锁定半屏，再放大终端仍保持半屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)

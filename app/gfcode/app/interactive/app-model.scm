@@ -26,6 +26,7 @@
     (liii pi code config settings)
     (liii pi code config user-catalog)
     (gfcode app interactive state)
+    (gfcode app interactive extension-ui-state)
     (gfcode app interactive render)
     (gfcode app interactive views)
     (gfcode app interactive footer)
@@ -204,7 +205,7 @@
              (old-model (pi-app-model app))
              (provider (%model-ref model 'provider))
              (model-id (%model-ref model 'id))
-             (plan-mode? (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
+             (plan-mode? (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode")
              ) ;plan-mode?
              (changed? (not (and (equal? old-provider provider) (equal? old-model model-id)))
              ) ;changed?

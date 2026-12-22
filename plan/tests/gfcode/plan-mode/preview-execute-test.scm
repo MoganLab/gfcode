@@ -34,6 +34,7 @@
   (gfcode plan-mode lifecycle)
   (gfcode app interactive app)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive state)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -97,7 +98,7 @@
 
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 90 :height 32)))
        (events (pi-app-event-chan app))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (finished (make-chan 1))
       ) ;
   (go-call run-plan-session events answers finished)

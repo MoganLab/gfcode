@@ -50,6 +50,7 @@
     (gfcode app interactive worker)
     (gfcode app interactive worker-spawn)
     (gfcode app interactive extension-ui)
+    (gfcode app interactive extension-ui-state)
     (liii pi code core extensions render)
     (gfcode question interactive)
     (gfcode app interactive diff-worker)
@@ -390,7 +391,7 @@
                     display-jobs
                     #f
                     #f
-                    (vector ui-answers '())
+                    (make-extension-ui-state ui-answers)
                     0
                     session-dir
                     #f

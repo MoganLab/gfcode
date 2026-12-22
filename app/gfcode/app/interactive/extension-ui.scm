@@ -18,10 +18,9 @@
     (gfcode app interactive footer)
     (gfcode app interactive app-view)
     (gfcode app interactive state)
+    (gfcode app interactive extension-ui-state)
   ) ;import
   (begin
-    ;; plan-mode 状态栏：保留模式名称原色，仅弱化首个 “ · ” 起的操作提示，
-    ;; 对齐下方上下文信息的 dim 配色；末尾复位。
     (define %plan-hint-sep " · ")
 
     (define (%dim-plan-mode-status text)
@@ -165,7 +164,9 @@
     ) ;define
 
     (define (handle-extension-ui! app key title value)
-      (let* ((state (%pi-app-extension-ui app)) (answers (vector-ref state 0)))
+      (let* ((state (%pi-app-extension-ui app))
+             (answers (extension-ui-state-answers state))
+            ) ;
         (cond
          ((eq? key 'model-override)
           (let* ((model
@@ -189,18 +190,14 @@
           (%pi-app-plan-snapshot-set! app value)
          ) ;
          ((memq key '(status widget))
-          (let* ((id (cons key title))
-                 (v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))
-                      (%dim-plan-mode-status value)
-                      value
-                    ) ;if
-                 ) ;v
-                 (items
-                   (remove (lambda (p) (equal? id (car p))) (vector-ref state 1))
-                 ) ;items
-                ) ;
-            (vector-set! state 1 (if v (append items (list (cons id v))) items))
-          ) ;let*
+          (let ((v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))
+                     (%dim-plan-mode-status value)
+                     value
+                   ) ;if
+                ) ;v
+               ) ;
+            (extension-ui-state-set! state key title v)
+          ) ;let
          ) ;
          ((pi-app-active-selector app)
           (cond ((pi-app-view-active? app)
@@ -273,7 +270,7 @@
     ;; 处理通用 custom UI 请求：解析工厂，构造组件并挂载为活动选择器，
     ;; 用户完成后经 answers 回传原始答案向量或 #f。
     (define (handle-extension-custom! app id factory-name args)
-      (let* ((answers (vector-ref (%pi-app-extension-ui app) 0))
+      (let* ((answers (extension-ui-state-answers (%pi-app-extension-ui app)))
              (mk (%lookup-extension-component-factory factory-name))
             ) ;
         (cond ((not mk) (chan-send! answers #f 1000))

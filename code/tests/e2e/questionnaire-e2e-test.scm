@@ -30,6 +30,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode question interactive)
   (liii pi agent loop)
   (liii pi ai message)
@@ -109,7 +110,7 @@
 
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (events (make-chan 3))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (finished (make-chan 1))
       ) ;
   (go-call run-fake events answers finished)

@@ -26,12 +26,13 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" '("step"))
   (let ((rendered (component-render (pi-app-active-selector app) 60)))
@@ -56,7 +57,7 @@
 ;; Code Review 预览不可取消：Esc 与 Ctrl+C 被忽略，Enter 继续
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-ui! app
     'preview
@@ -92,7 +93,7 @@
 ;; 其他预览仍可取消：Esc 返回 #f 并关闭选择器
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-ui! app 'preview "Release Notes" '("- fix"))
   (component-handle-input (pi-app-active-selector app) 'escape)

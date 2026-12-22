@@ -24,6 +24,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive render)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -68,7 +69,7 @@
 ;; plan.md 自动全屏预览：应用页脚与扩展状态栏被隐藏
 (let* ((vterm (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vterm))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   ;; 先挂一个 plan-mode 扩展状态栏，确认全屏时它也被隐藏
@@ -120,7 +121,7 @@
 ;; plan.md 半屏预览（短计划）：不隐藏状态栏，扩展状态栏可见
 (let* ((vterm (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vterm))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("only one" "two" "three"))
       ) ;
   (handle-extension-ui! app
@@ -141,7 +142,7 @@
 ;; Code Review 预览全屏（非 plan.md）：不隐藏应用状态栏
 (let* ((vterm (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vterm))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app
@@ -164,7 +165,7 @@
 ;; 终端缩放：plan.md 预览从全屏缩放仍保持隐藏，半屏保持可见
 (let* ((vterm (make-virtual-terminal :width 80 :height 30))
        (app (make-pi-app :terminal vterm))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app

@@ -28,6 +28,7 @@
   (liii pi agent queue)
   (gfcode app interactive app)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive app-plan-review)
   (gfcode app interactive run)
   (gfcode app interactive state)
@@ -46,7 +47,7 @@
        (forced #f)
        (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
        (q (pi-app-queue app))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (pi-queue-set-busy! q)
   (handle-extension-ui! app 'preview "Release Notes" '("- fix"))
@@ -71,7 +72,7 @@
 (let* ((vt (make-virtual-terminal :width 80 :height 24))
        (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
        (q (pi-app-queue app))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (pi-queue-set-busy! q)
   (handle-extension-ui! app
