@@ -262,4 +262,95 @@
   (check-true (pair? (member "err.txt" (map target-name calls))))
 ) ;let
 
+;; ---- find ----
+
+;; 只读 find：无写目标，保留一条 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "find . -name *.scm") "/ws")))
+  (check (length calls) => 1)
+  (check (field (car calls) 'command) => "find")
+  (check (field (car calls) 'write-target) => #f)
+) ;let
+
+;; find -delete：以搜索起点作为目录项写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -name x -delete") "/ws")))
+  (check (length calls) => 1)
+  (check (target-name (car calls)) => "src")
+  (check (target-parent-name (car calls)) => "ws")
+) ;let
+
+;; find -delete 越出工作区。
+(let ((calls (sh-guard-walk (bash->sh-stem "find ../outside -delete") "/ws")))
+  (check (target-name (car calls)) => "outside")
+) ;let
+
+;; find -L 链接模式删除：目标不确定，fail-closed。
+(let ((calls (sh-guard-walk (bash->sh-stem "find -L src -delete") "/ws")))
+  (check (field (car calls) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; find -fprint 输出文件按 cwd 解析；/dev/stdout 不算写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "find . -fprint out.txt") "/ws")))
+  (check (target-name (car calls)) => "out.txt")
+) ;let
+(let ((calls (sh-guard-walk (bash->sh-stem "find . -fprint /dev/stdout") "/ws")))
+  (check (field (car calls) 'write-target) => #f)
+) ;let
+(let ((calls (sh-guard-walk (bash->sh-stem "find . -fprint $OUT") "/ws")))
+  (check-true
+    (pair?
+      (member 'unknown-write-target (map (lambda (c) (field c 'write-target)) calls))
+    ) ;pair?
+  ) ;check-true
+) ;let
+
+;; find -exec 展开为独立 invocation；{} 替换为起点绝对路径。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -exec rm {} +") "/ws")))
+  (check (length calls) => 2)
+  (check (field (list-ref calls 1) 'command) => "rm")
+  (check (target-name (list-ref calls 1)) => "src")
+) ;let
+
+;; 内嵌命令的静态越界目标与 {} 起点分别产生写目标。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -exec rm ../outside/a {} \\;") "/ws")
+      ) ;calls
+     ) ;
+  (let ((names (map target-name (cdr calls))))
+    (check-true (pair? (member "a" names)))
+    (check-true (pair? (member "src" names)))
+  ) ;let
+) ;let
+
+;; 多起点 {} 目标不能定到单一起点：unknown-write-target。
+(let ((calls (sh-guard-walk (bash->sh-stem "find a ../outside -exec rm {} +") "/ws"))
+     ) ;
+  (check (field (list-ref calls 1) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; -execdir 内嵌命令按 cwd 未知处理：相对静态写目标为 unknown。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -execdir rm sub/a \\;") "/ws")))
+  (check (field (list-ref calls 1) 'write-target) => 'unknown-write-target)
+) ;let
+
+;; -execdir 的绝对写目标不受 cwd 影响（绝对路径需跨平台构造）。
+(let ((abs-dir (string-append (if (os-windows?) "C:/ws" "/ws") "/b.txt")))
+  (let ((calls (sh-guard-walk (bash->sh-stem (string-append "find src -execdir rm " abs-dir " \\;"))
+                 "/ws"
+               ) ;sh-guard-walk
+        ) ;calls
+       ) ;
+    (check (target-name (list-ref calls 1)) => "b.txt")
+  ) ;let
+) ;let
+
+;; 内嵌 shell -c 拒绝分析。
+(check-catch 'sh-guard-analysis-error
+  (sh-guard-walk (bash->sh-stem "find . -exec sh -c 'rm a' \\;") "/ws")
+) ;check-catch
+
+;; find 重定向写目标与命令写目标各自成独立 invocation。
+(let ((calls (sh-guard-walk (bash->sh-stem "find src -delete 2> err.log") "/ws")))
+  (check (length calls) => 2)
+  (check-true (pair? (member "err.log" (map target-name calls))))
+) ;let
+
 (check-report)

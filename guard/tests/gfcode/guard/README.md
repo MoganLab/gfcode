@@ -34,6 +34,7 @@
 | `(gfcode guard command mv)`   | mv 参数解析与源/目的地写权限                   | [command/mv/README.md](command/mv/README.md)     |
 | `(gfcode guard command rm)`   | rm 参数解析与删除目标写权限                    | [command/rm/README.md](command/rm/README.md)     |
 | `(gfcode guard command git)`  | git 参数解析与工作树/元数据写权限              | [command/git/README.md](command/git/README.md)   |
+| `(gfcode guard command find)` | find 参数解析与搜索/内嵌命令写权限             | [command/find/README.md](command/find/README.md) |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -44,7 +45,7 @@
 开启临时叠加层时（如审查会话），叠加规则在三层合并结果之上生效，窗口结束后恢复。审查窗口内工作区写入被禁止，但 `@tmpdir` 下的临时副本仍由高优先级 allow 规则放行。
 
 - `block.edit.outside-workspace` / `block.write.outside-workspace`（priority 20）：拦截工作区（cwd）之外的 `edit` / `write`；
-- `block.bash.outside-workspace`（priority 20）：拦截通过 Bash 重定向（`>` / `>>` / `2>`）以及已接入命令自身写目标（`sed -i` 就地修改、`cp` 复制目的地、`mv` 源路径与目的地、`rm` 删除目标、`git switch` / `git checkout` 工作树与元数据目录）向工作区之外的文件写入；
+- `block.bash.outside-workspace`（priority 20）：拦截通过 Bash 重定向（`>` / `>>` / `2>`）以及已接入命令自身写目标（`sed -i` 就地修改、`cp` 复制目的地、`mv` 源路径与目的地、`rm` 删除目标、`git switch` / `git checkout` 工作树与元数据目录、`find` 删除起点/输出文件及 `-exec` 系列内嵌命令写目标）向工作区之外的文件写入；
 - `allow.edit.tmpdir` / `allow.write.tmpdir`（priority 30）：放行系统临时目录内的 `edit` / `write`。`pathPrefix` 取特殊 token `@tmpdir`，展开顺序 `TMPDIR` \> `TEMP` \> `TMP` \> `/tmp`；token 只在规则侧展开，工具入参路径不变。
 - `allow.bash.tmpdir`（priority 30）：放行系统临时目录内的 Bash 重定向写入与已接入命令的写目标。
 
@@ -57,6 +58,7 @@
 - `mv`：源路径与目的地都属于写操作（`mv` 会移除原路径）；源与目的地各成独立写目标，任一路径越界即整体 block。详见 [command/mv/README.md](command/mv/README.md)。
 - `rm`：删除目标（操作数）属于写操作（目录项变更，不跟随最终符号链接）；每个操作数各成独立写目标，任一越界即整体 block。详见 [command/rm/README.md](command/rm/README.md)。
 - `git`：`switch` / `checkout` 视为潜在工作树写入，按命令语义判断不关心实际文件变化；定位工作树根目录与 Git 元数据目录（`.git`）各成独立写目标，任一越界即整体 block。只读子命令（`status` / `log` / `diff` 等）无写目标。详见 [command/git/README.md](command/git/README.md)。
+- `find`：`-delete` 以搜索起点代表潜在删除范围（`-H`/`-L` 链接模式标为未知），`-fprint`/`-fprint0`/`-fprintf`/`-fls` 以输出文件为写目标；`-exec`/`-execdir`/`-ok`/`-okdir` 的内嵌命令展开为独立 invocation 复用各命令的写权限提取。只读搜索无写目标；`sh -c` 等二次 Shell、动态命令名和未闭合执行动作直接分析失败拦截。详见 [command/find/README.md](command/find/README.md)。
 
 命令写目标与重定向写目标各成独立 invocation，任一越界即整体 block；无法静态确定的写目标标记为 `unknown-write-target`，fail-closed。未接入命令仍按原行为（仅重定向写目标）。
 
