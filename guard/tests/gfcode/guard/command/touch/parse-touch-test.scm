@@ -159,8 +159,6 @@
 ) ;let
 
 ;; 无法识别的短选项抛 analysis-error（fail-closed）。
-(check-catch 'sh-guard-analysis-error
-  (parse-touch '("-Z" "a"))
-) ;check-catch
+(check-catch 'sh-guard-analysis-error (parse-touch '("-Z" "a")))
 
 (check-report)
