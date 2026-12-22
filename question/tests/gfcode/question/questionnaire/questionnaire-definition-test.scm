@@ -18,23 +18,25 @@
 
 (import (liii check)
   (liii json)
-  (liii pi ai tools definition)
+  (liii pi code core extensions)
   (gfcode question questionnaire)
 ) ;import
 
 (check-set-mode! 'report-failed)
 
 (let* ((def (questionnaire-definition))
-       (schema (pi-tool-definition-parameters def))
+       (schema (extension-tool-def-parameters def))
        (questions (json-ref (json-ref schema "properties") "questions"))
       ) ;
-  (check (pi-tool-definition-name def) => "question")
+  (check (extension-tool-def-name def) => "question")
   (check (json-ref schema "required") => #("questions"))
   (check (json-ref (json-ref questions "items") "required")
     =>
     #("id" "prompt" "options")
   ) ;check
-  (check-true (procedure? (pi-tool-definition-execute def)))
+  (check-true (procedure? (extension-tool-def-execute def)))
+  (check-true (procedure? (extension-tool-def-render-call def)))
+  (check-true (procedure? (extension-tool-def-render-result def)))
 ) ;let*
 
 (check-report)
