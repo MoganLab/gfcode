@@ -480,10 +480,20 @@
                ) ;let
              ) ;let
             ) ;
-            ((sh-not sh-bg)
+            ((sh-not)
              (unless (= (length (cdr ast)) 1)
                (analysis-error "invalid unary sh-stem node")
              ) ;unless
+             ;; ! 只取反退出状态，内层命令在当前 shell 执行，cd/变量副作用
+             ;; 外泄，故保留分析后的 ctx（与 sh-seq 同）。内层的 if/while 等
+             ;; 条件流已由其分支合并保守处理。
+             (walk-node (car (cdr ast)) ctx)
+            ) ;
+            ((sh-bg)
+             (unless (= (length (cdr ast)) 1)
+               (analysis-error "invalid unary sh-stem node")
+             ) ;unless
+             ;; & 后台子 shell 执行，cwd/变量不外泄到父 shell，恢复入口态。
              (let ((snap (ctx-snapshot ctx)))
                (let ((r (walk-node (car (cdr ast)) ctx)))
                  (ctx-restore! ctx snap)
