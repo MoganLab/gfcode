@@ -58,23 +58,31 @@
             (pi-effective-cfg-set! eff-box next)
           ) ;let*
         ) ;when
-        (when req-sel-chan
-          (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
-            (catch #t
-              (lambda ()
-                (let drain
-                  ()
-                  (when (pair? (chan-try-recv! req-sel-chan #f))
-                    (drain)
-                  ) ;when
-                ) ;let
-                (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
-              ) ;lambda
-              (lambda args #f)
-            ) ;catch
-          ) ;let
-        ) ;when
-        (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+        (let ((delivered?
+                (if req-sel-chan
+                  (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
+                    (catch #t
+                      (lambda ()
+                        (let drain
+                          ()
+                          (when (pair? (chan-try-recv! req-sel-chan #f))
+                            (drain)
+                          ) ;when
+                        ) ;let
+                        (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
+                      ) ;lambda
+                      (lambda args #f)
+                    ) ;catch
+                  ) ;let
+                  #t
+                ) ;if
+              ) ;delivered?
+             ) ;
+          (if delivered?
+            (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+            (pi-tui-send-event! event-chan (list 'model_restore_failed provider model-id))
+          ) ;if
+        ) ;let
       ) ;lambda
     ) ;define
 
