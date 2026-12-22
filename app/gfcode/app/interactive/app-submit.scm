@@ -105,6 +105,23 @@
     ;; 无 --auto -> (switch . #f)；--path xxx.md -> (path . "xxx.md")，
     ;; 独立使用，不与 --auto/--quit/任务正文组合；带任务正文时控制指令后随正文写入。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
+    (define (%plan-task-deliver! app text)
+      (let ((sent?
+              (catch #t
+                (lambda () (chan-send! (pi-app-follow-up-chan app) text 1000))
+                (lambda (tag . err) #f)
+              ) ;catch
+            ) ;sent?
+           ) ;
+        (when sent?
+          (%pi-app-follow-up-pending-set! app
+            (append (%pi-app-follow-up-pending app) (list text))
+          ) ;%pi-app-follow-up-pending-set!
+        ) ;when
+        sent?
+      ) ;let
+    ) ;define
+
     (define (pi-app-try-plan-control! app command args)
       (let ((name (extension-command-def-name command)))
         (and (or (equal? name "plan") (equal? name "/plan"))
@@ -116,6 +133,8 @@
                  ) ;quit?
                  (auto? (and (not path?) (or (equal? trim "--auto") (string-starts? trim "--auto ")))
                  ) ;auto?
+                 (orig-ed-text (editor-text (pi-app-editor app)))
+                 (fail-ed-text (if (string-null? orig-ed-text) trim orig-ed-text))
                  (chan (pi-app-plan-control-chan app))
                 ) ;
             (and chan
@@ -149,22 +168,51 @@
                         (pi-app-flash! app "Quitting plan mode after the current generation.")
                       ) ;if
                     ) ;let
-                    (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
-                      (if (not ok)
-                        (pi-app-flash! app
-                          "Plan control (switch) could not be delivered; the channel may be closed."
-                        ) ;pi-app-flash!
-                        (pi-app-flash! app
-                          (if auto?
-                            "Switching to autoplan after the current generation."
-                            "Switching to plan after the current generation."
-                          ) ;if
-                        ) ;pi-app-flash!
-                      ) ;if
-                    ) ;let
+                    (let* ((task
+                             (cond
+                               (auto? (string-trim (substring trim 6 (string-length trim))))
+                               ((not (or path? quit?)) trim)
+                               (else "")
+                             ) ;cond
+                           ) ;task
+                           (ok (%plan-control-send! chan (cons 'switch auto?) "switch"))
+                          ) ;
+                      (cond ((not ok)
+                             (pi-app-flash! app
+                               "Plan control (switch) could not be delivered; the channel may be closed."
+                             ) ;pi-app-flash!
+                             (editor-set-text! (pi-app-editor app) fail-ed-text)
+                            ) ;
+                            ((string-null? task)
+                             (pi-app-flash! app
+                               (if auto?
+                                 "Switching to autoplan after the current generation."
+                                 "Switching to plan after the current generation."
+                               ) ;if
+                             ) ;pi-app-flash!
+                             (editor-set-text! (pi-app-editor app) "")
+                            ) ;
+                            ((%plan-task-deliver! app task)
+                             (pi-app-flash! app
+                               (if auto?
+                                 "Switching to autoplan; task queued as follow-up."
+                                 "Switching to plan; task queued as follow-up."
+                               ) ;if
+                             ) ;pi-app-flash!
+                             (editor-set-text! (pi-app-editor app) "")
+                            ) ;
+                            (else (pi-app-flash! app
+                                    "Plan task could not be delivered; the follow-up channel may be closed."
+                                  ) ;pi-app-flash!
+                              (editor-set-text! (pi-app-editor app) fail-ed-text)
+                            ) ;else
+                      ) ;cond
+                    ) ;let*
                   ) ;if
                 ) ;if
-                (editor-set-text! (pi-app-editor app) "")
+                (when (or path? quit?)
+                  (editor-set-text! (pi-app-editor app) "")
+                ) ;when
                 (pi-app-render! app)
                 #t
               ) ;begin

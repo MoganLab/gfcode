@@ -156,4 +156,63 @@
   ) ;check
 ) ;let*
 
+;; 规划态 + 忙碌 + /plan --auto <task>：switch 后把 task 投递到 follow-up 并清空编辑器
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (editor-set-text! (pi-app-editor app) "/plan --auto build the login flow")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto build the login flow")
+    =>
+    #t
+  ) ;check
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #t))
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f)
+    =>
+    "build the login flow"
+  ) ;check
+  (check (%pi-app-follow-up-pending app) => '("build the login flow"))
+  (check (editor-text (pi-app-editor app)) => "")
+) ;let*
+
+;; 规划态 + 忙碌 + /plan <task>：switch 后把正文投递到 follow-up 并清空编辑器
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "fix the parser") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => "fix the parser")
+  (check (%pi-app-follow-up-pending app) => '("fix the parser"))
+) ;let*
+
+;; follow-up 投递失败（通道满返回 #f 或关闭抛异常）：保留编辑器内容且不写 pending
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (let ((fu (pi-app-follow-up-chan app)))
+    (do ((i 0 (+ i 1)))
+      ((= i 16))
+      (chan-send! fu i 10)
+    ) ;do
+    (editor-set-text! (pi-app-editor app) "/plan --auto task-a")
+    (check (pi-app-try-plan-control! app (plan-command) "--auto task-a") => #t)
+    (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
+    (check (%pi-app-follow-up-pending app) => '())
+    (chan-close! fu)
+    (check (pi-app-try-plan-control! app (plan-command) "task-b") => #t)
+    (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
+    (check (%pi-app-follow-up-pending app) => '())
+  ) ;let
+) ;let*
+
+;; 控制通道投递失败：不投递 follow-up，保留编辑器内容
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (chan-close! (pi-app-plan-control-chan app))
+  (editor-set-text! (pi-app-editor app) "/plan --auto task-c")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto task-c") => #t)
+  (check (editor-text (pi-app-editor app)) => "/plan --auto task-c")
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+) ;let*
+
 (check-report)
