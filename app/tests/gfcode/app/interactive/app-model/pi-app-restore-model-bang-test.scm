@@ -33,33 +33,58 @@
 (check-set-mode! 'report-failed)
 
 (define models
-  '(((provider . "stub") (id . "A") (name . "A") (thinking-levels "off" "high") (reasoning . #t))
-    ((provider . "other") (id . "B") (name . "B") (thinking-levels "off" "medium") (reasoning . #t))))
+  '(((provider . "stub")
+     (id . "A")
+     (name . "A")
+     (thinking-levels "off" "high")
+     (reasoning . #t))
+    ((provider . "other")
+     (id . "B")
+     (name . "B")
+     (thinking-levels "off" "medium")
+     (reasoning . #t)))
+) ;define
 
 (let* ((app (make-pi-app
               :terminal (make-virtual-terminal :width 100 :height 30)
               :provider "stub"
-              :model "A"
-              :models models))
-       (footer (pi-app-footer app)))
+              :model    "A"
+              :models   models
+            ) ;make-pi-app
+       ) ;app
+       (footer (pi-app-footer app))
+      ) ;
   (pi-footer-set-model-override! footer "all-in-one" "best" #t)
   (pi-app-restore-model! app "other" "B")
   (check (pi-app-provider app) => "other")
   (check (pi-app-model app) => "B")
-  (check (string-contains? (cadr (component-render footer 100)) "(other) B") => #t)
+  (check (string-contains? (cadr (component-render footer 100)) "(other) B")
+    =>
+    #t
+  ) ;check
   (check (string-contains? (cadr (component-render footer 100)) "best") => #f)
   (let ((sel (chan-try-recv! (pi-app-request-selection-chan app) #f)))
     (check (take sel 2) => '("other" "B"))
-    (check (memq 'model_select sel) => #f))
+    (check (memq 'model_select sel) => #f)
+  ) ;let
   (let ((job (chan-try-recv! (pi-app-jobs-chan app) #f)))
-    (check (and (pair? job) (eq? (car job) 'session_state)) => #t))
+    (check (and (pair? job) (eq? (car job) 'session_state)) => #t)
+  ) ;let
   (pi-app-restore-model! app "other" "B")
-  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f))
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+) ;let*
 
-(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-              :provider "stub" :model "A" :models models)))
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :provider "stub"
+             :model    "A"
+             :models   models
+           ) ;make-pi-app
+      ) ;app
+     ) ;
   (pi-app-restore-model! app "unknown" "M")
   (check (pi-app-provider app) => "unknown")
-  (check (pi-app-model app) => "M"))
+  (check (pi-app-model app) => "M")
+) ;let
 
 (check-report)

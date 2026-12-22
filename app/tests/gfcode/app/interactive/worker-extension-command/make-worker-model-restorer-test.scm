@@ -35,24 +35,39 @@
 (let* ((dir (path->string (path-temp-dir)))
        (ev-chan (make-chan 16))
        (req-chan (make-chan 16))
-       (base (list (cons 'config-dir dir) '(provider . "stub") '(model-id . "A") '(thinking-level . "medium")))
-       (eff-box (pi-make-effective-cfg-box (pi-cfg-merge base '((provider . "all-in-one") (model-id . "best")))))
-       (restorer (make-worker-model-restorer eff-box req-chan '() ev-chan base)))
+       (base (list (cons 'config-dir dir)
+               '(provider . "stub")
+               '(model-id . "A")
+               '(thinking-level . "medium")
+             ) ;list
+       ) ;base
+       (eff-box
+         (pi-make-effective-cfg-box (pi-cfg-merge base '((provider
+                                                           . "all-in-one")
+                                                         (model-id . "best")))
+         ) ;pi-make-effective-cfg-box
+       ) ;eff-box
+       (restorer (make-worker-model-restorer eff-box req-chan '() ev-chan base))
+      ) ;
   (chan-send! req-chan '("all-in-one" "best" #f #f) 1000)
   (restorer "stub" "A")
   (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'model-id) => "A")
   (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'provider) => "stub")
   (let ((sel (chan-try-recv! req-chan #f)))
     (check (take sel 2) => '("stub" "A"))
-    (check (chan-try-recv! req-chan #f) => #f))
+    (check (chan-try-recv! req-chan #f) => #f)
+  ) ;let
   (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A"))
   (restorer "all-in-one" "best")
   (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'provider) => "all-in-one")
-  (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'model-id) => "best"))
+  (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'model-id) => "best")
+) ;let*
 
 (let* ((ev-chan (make-chan 4))
-       (restorer (make-worker-model-restorer #f #f '() ev-chan '())))
+       (restorer (make-worker-model-restorer #f #f '() ev-chan '()))
+      ) ;
   (restorer "stub" "A")
-  (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A")))
+  (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A"))
+) ;let*
 
 (check-report)
