@@ -616,6 +616,11 @@
             ((sh-cmd sh-ref sh-tilde sh-concat sh-list sh-heredoc)
              (analysis-error "word node used as a command")
             ) ;
+            ((break continue)
+             ;; 循环控制改变实际退出点，静态分析尚不支持 break/continue；
+             ;; 抛分析错误使策略 fail-closed，而非当普通命令继续分析。
+             (analysis-error "break/continue not supported in guard analysis")
+            ) ;
             (else (walk-simple ast ctx))
       ) ;case
     ) ;define

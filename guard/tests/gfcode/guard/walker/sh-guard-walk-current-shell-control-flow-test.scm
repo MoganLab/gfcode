@@ -100,7 +100,7 @@
 ;; ---- sh-while ----
 
 ;; while 体 cd：迭代 0 次或多次终态不确定 -> 后续写目标 unknown。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; break; done; touch a.txt")
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; done; touch a.txt")
                "/ws"
              ) ;sh-guard-walk
       ) ;calls
@@ -112,7 +112,7 @@
 ) ;let
 
 ;; while 体不改变 cwd：终态一致 -> 后续写目标按原 cwd 解析。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; break; done; touch a.txt")
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; done; touch a.txt")
                "/ws"
              ) ;sh-guard-walk
       ) ;calls

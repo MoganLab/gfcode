@@ -96,7 +96,7 @@
 ) ;let
 
 ;; while 体 cd 发散：定点分析未收敛，后续写 unknown（fail-closed）。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; break; done; touch a.txt")
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; done; touch a.txt")
                "/ws"
              ) ;sh-guard-walk
       ) ;calls
@@ -108,7 +108,7 @@
 ) ;let
 
 ;; while 体不改变 cwd：定点收敛，后续写按原 cwd 解析。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; break; done; touch a.txt")
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; done; touch a.txt")
                "/ws"
              ) ;sh-guard-walk
       ) ;calls
@@ -119,7 +119,7 @@
 ) ;let
 
 ;; while 两轮 cd 后 touch：第二轮 touch 按第一轮后 cwd 解析到工作区外。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do touch x; cd ..; break; done")
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do touch x; cd ..; done")
                "/ws"
              ) ;sh-guard-walk
       ) ;calls
