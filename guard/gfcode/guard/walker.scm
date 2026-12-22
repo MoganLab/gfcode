@@ -36,9 +36,6 @@
       ) ;unless
     ) ;define
 
-    (define (any-dynamic args)
-      (any dynamic-word? args)
-    ) ;define
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
             ((pair? word)
@@ -98,6 +95,16 @@
           (walk-word word ctx)
           #f
         ) ;begin
+      ) ;if
+    ) ;define
+
+    ;; 单次遍历词节点，同时返回静态值与嵌套命令调用，避免二次递归
+    ;; 带来的指数级开销（深嵌命令替换场景）。静态词返回 (string . '())；
+    ;; 动态词返回 (#f . nested-calls)。
+    (define (word-once word ctx)
+      (if (or (string? word) (symbol? word))
+        (cons (if (symbol? word) (symbol->string word) word) '())
+        (cons #f (walk-word word ctx))
       ) ;if
     ) ;define
 
@@ -208,23 +215,30 @@
         (unless (and command (not (string-starts? command "$")))
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
-        (let* ((sargs (map (lambda (w) (static-word w ctx)) args))
-               (nested (append-map (lambda (w) (walk-word w ctx)) args))
-              ) ;
-          (if (and command (string=? (command-basename command) "find"))
-            (append (find-walk sargs args (find-deps ctx args)) nested)
-            (let ((perms (if (string? command) (command-permissions command sargs ctx) '())))
-              (cons (bash-invocation command
-                      sargs
-                      (any dynamic-word? args)
-                      perms
-                      (permission-targets perms ctx)
-                    ) ;bash-invocation
-                nested
-              ) ;cons
-            ) ;let
-          ) ;if
-        ) ;let*
+        ;; 每个词只遍历一次，同时收集静态值与嵌套调用，避免二次递归
+        ;; 造成的指数级开销（深嵌命令替换场景）。
+        (let ((pairs (map (lambda (w) (word-once w ctx)) args)))
+          (let ((sargs (map car pairs))
+                (nested (apply append (map cdr pairs)))
+                (dynamic-args?
+                  (any (lambda (p) (not (car p))) pairs)
+                ) ;dynamic-args?
+               ) ;
+            (if (and command (string=? (command-basename command) "find"))
+              (append (find-walk sargs args (find-deps ctx args)) nested)
+              (let ((perms (if (string? command) (command-permissions command sargs ctx) '())))
+                (cons (bash-invocation command
+                        sargs
+                        dynamic-args?
+                        perms
+                        (permission-targets perms ctx)
+                      ) ;bash-invocation
+                  nested
+                ) ;cons
+              ) ;let
+            ) ;if
+          ) ;let
+        ) ;let
       ) ;let
     ) ;define
 
