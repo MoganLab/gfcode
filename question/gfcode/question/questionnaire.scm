@@ -10,10 +10,12 @@
     (liii list)
     (liii string)
     (liii pi ai config runtime)
-    (liii pi ai tools definition)
     (liii pi code core tools read)
+    (liii pi code core extensions render)
+    (liii pi code core extensions tool-def)
+    (gfcode question renderer)
   ) ;import
-  (export questionnaire-definition)
+  (export questionnaire-definition question-render-call question-render-result)
   (begin
     (define (object-schema props required)
       `(("type" . "object") ("properties" . ,props) ("required" . ,required))
@@ -128,49 +130,66 @@
     (define (answer-text a)
       (string-append (text a "id") ": " (text a "value"))
     ) ;define
+    ;; 解析问卷 UI：只经通用 custom-ui（命名工厂前台构造组件）请求答案，
+    ;; 返回原始答案向量、#f(取消) 或 'no-ui。
+    (define (%resolve-choices qs custom-ui)
+      (if (procedure? custom-ui)
+        (let ((value (custom-ui "questionnaire" (list (vector->list qs)))))
+          (when
+            (and value (not (= (vector-length value) (vector-length qs))))
+            (error "Incomplete answers")
+          ) ;when
+          value
+        ) ;let
+        'no-ui
+      ) ;if
+    ) ;define
+
     (define (execute args . opts)
-      (let ((qs #())
-            (port (pi-cfg-ref (pi-keyword-value :config opts #f) 'questionnaire-port))
-           ) ;
+      (let ((qs #()) (cfg (pi-keyword-value :config opts #f)))
         (catch #t
           (lambda ()
             (set! qs (questions args))
-            (if (not port)
-              (result qs #() 'true "UI not available" #t)
-              (let ((choices (port qs)))
-                (if (not choices)
-                  (result qs #() 'true "User cancelled the questionnaire" #f)
-                  (begin
-                    (unless (= (vector-length choices) (vector-length qs))
-                      (error "Incomplete answers")
-                    ) ;unless
-                    (let ((answers (vector-map answer qs choices)))
-                      (result qs
-                        answers
-                        'false
-                        (string-join (map answer-text (vector->list answers)) "\n")
-                        #f
-                      ) ;result
-                    ) ;let
-                  ) ;begin
-                ) ;if
-              ) ;let
-            ) ;if
+            (let ((choices (%resolve-choices qs (pi-cfg-ref cfg 'custom-ui #f))))
+              (cond ((eq? choices 'no-ui) (result qs #() 'true "UI not available" #t))
+                    ((not choices) (result qs #() 'true "User cancelled the questionnaire" #f))
+                    (else
+                      (let ((answers (vector-map answer qs choices)))
+                        (result qs
+                          answers
+                          'false
+                          (string-join (map answer-text (vector->list answers)) "\n")
+                          #f
+                        ) ;result
+                      ) ;let
+                    ) ;else
+              ) ;cond
+            ) ;let
           ) ;lambda
           (lambda _ (result qs #() 'true "Invalid questionnaire or failed UI request" #t))
         ) ;catch
       ) ;let
     ) ;define
+    (define (question-render-call args theme ctx)
+      (format-question-call-segments args)
+    ) ;define
+
+    (define (question-render-result result options theme ctx)
+      (format-question-result-lines result)
+    ) ;define
+
     (define (questionnaire-definition)
-      (pi-tool-definition "question"
+      (make-extension-tool-def "question"
         "Ask the user one or more questions, with choices and optional custom answers."
         (object-schema `(("questions" . ,(array-schema q-schema))) #("questions"))
         execute
-        "Ask the user one or more questions"
-        '()
+        :snippet    "Ask the user one or more questions"
+        :guidelines '()
         ;; 交互式工具：所在批次整批串行，避免与其他工具并发抓占 UI
-        'sequential
-      ) ;pi-tool-definition
+        :execution-mode 'sequential
+        :render-call    question-render-call
+        :render-result  question-render-result
+      ) ;make-extension-tool-def
     ) ;define
   ) ;begin
 ) ;define-library

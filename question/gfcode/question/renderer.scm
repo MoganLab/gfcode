@@ -1,20 +1,18 @@
 ;;
-;; Copyright (C) 2026 The Goldfish Scheme Authors
+;; Goldfish Scheme port Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
-;; Licensed under the MIT License.
+;; Licensed under the MIT License
 ;;
 
-;; question 工具的专用渲染：调用标题与结果摘要（对齐 pi questionnaire
-;; 的 renderCall / renderResult）。从工具结果中提取 details.answers /
+;; question 工具的调用标题与结果摘要渲染：对齐 pi questionnaire
+;; 的 renderCall / renderResult。从工具结果中提取 details.answers /
 ;; details.cancelled 生成可读摘要；缺 details 时返回 #f 交通用文本降级。
-(define-library (gfcode app interactive question-renderer)
-  (export format-question-call-segments format-question-result-lines)
-  (import (scheme base)
-    (liii string)
-    (liii json)
-    (liii list)
-    (gfcode app interactive renderers-helpers)
-  ) ;import
+(define-library (gfcode question renderer)
+  (export format-question-call-segments
+    format-question-result-lines
+    extract-result-text
+  ) ;export
+  (import (scheme base) (liii string) (liii json) (liii list))
   (begin
 
     ;; 兼容 #t/#f 与符号 'true/'false（questionnaire.scm 直接用符号，
@@ -128,6 +126,51 @@
         ) ;if
       ) ;let
     ) ;define
+
+    ;; 从多种可能的工具返回结果结构中提取纯文本内容（与 app
+    ;; renderers-helpers 同义，插件内自备，避免反向依赖 app）
+    (define (extract-result-text res)
+      (cond ((string? res) res)
+            ((not res) "")
+            ((vector? res)
+             (if (> (vector-length res) 0) (extract-result-text (vector-ref res 0)) "")
+            ) ;
+            ((pair? res)
+             (let ((t (or (assoc 'text res) (assoc "text" res))))
+               (if t
+                 (if (pair? t) (cdr t) (object->string t))
+                 (let ((c (or (assoc 'content res) (assoc "content" res))))
+                   (if c (extract-result-text (cdr c)) (object->string res))
+                 ) ;let
+               ) ;if
+             ) ;let
+            ) ;
+            (else (object->string res))
+      ) ;cond
+    ) ;define
+
+    ;; 安全获取 alist 中的参数：兼容 string 与 symbol 键
+    (define* (get-tool-arg key args (default #f))
+      (if (not (list? args))
+        default
+        (let ((pair
+                (find
+                  (lambda (p)
+                    (and (pair? p)
+                      (or (equal? (car p) key)
+                        (and (symbol? key) (string? (car p)) (string=? (symbol->string key) (car p)))
+                        (and (string? key) (symbol? (car p)) (string=? key (symbol->string (car p))))
+                      ) ;or
+                    ) ;and
+                  ) ;lambda
+                  args
+                ) ;find
+              ) ;pair
+             ) ;
+          (if pair (cdr pair) default)
+        ) ;let
+      ) ;if
+    ) ;define*
 
   ) ;begin
 ) ;define-library

@@ -20,10 +20,15 @@
   (liii check)
   (liii string)
   (liii tui)
+  (liii pi code core extensions)
+  (gfcode question questionnaire)
   (gfcode app interactive views tool-card)
 ) ;import
 
 (check-set-mode! 'report-failed)
+
+;; 注册 question 插件工具定义，使工具卡片读取插件自带的 render-call/render-result
+(register-tool! (default-extension-registry) (questionnaire-definition))
 
 (define (plain card w)
   (string-join (map strip-ansi (component-render card w)) "\n")

@@ -40,6 +40,8 @@
                    (guides (cond ((assq 'guidelines def) => cdr) (else '())))
                    (dflt (cond ((assq 'default-active? def) => cdr) (else #f)))
                    (mode (cond ((assq 'execution-mode def) => cdr) (else #f)))
+                   (rcall (cond ((assq 'render-call def) => cdr) (else #f)))
+                   (rresult (cond ((assq 'render-result def) => cdr) (else #f)))
                   ) ;
                (make-extension-tool-def name
                  desc
@@ -49,6 +51,8 @@
                  :guidelines      guides
                  :default-active? dflt
                  :execution-mode  mode
+                 :render-call     rcall
+                 :render-result   rresult
                ) ;make-extension-tool-def
              ) ;let
             ) ;

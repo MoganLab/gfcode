@@ -1,78 +1,55 @@
-(define-library (gfcode app interactive questionnaire)
-  (export make-questionnaire-port handle-questionnaire! dismiss-questionnaire!)
+;;
+;; Goldfish Scheme port Copyright (C) 2026 The Goldfish Scheme Authors
+;;
+;; Licensed under the MIT License
+;;
+
+;; question 工具的交互问卷组件：由插件提供，经通用 custom UI 请求在前台
+;; 挂载。组件实现题目页、标签切换、选项、自定义输入、提交页与光标定位，
+;; 完成后通过 done 回调返回选项索引/自定义文本向量或 #f（取消）。
+;;
+;; 与原 app/gfcode/app/interactive/questionnaire.scm 的前台组件行为对齐，
+;; 但以 <extension-component> 记录形式暴露，不依赖 app 内部状态。
+(define-library (gfcode question interactive)
+  (export make-questionnaire-component)
   (import (scheme base)
-    (liii go)
-    (liii uuid)
     (liii json)
     (liii list)
     (liii string)
     (liii tui)
     (only (liii tui text-width) wrap-text)
     (liii unicode)
-    (only (gfcode app interactive views theme)
-      %fg-accent
-      %fg-added
-      %fg-title
-      %fg-warning
-      %fg-output
-      %ansi-reset
-    ) ;only
-    (liii tui component)
-    (liii tui mouse)
-    (gfcode app interactive app-mouse)
-    (gfcode app interactive app-view)
-    (gfcode app interactive state)
+    (liii pi code core extensions)
   ) ;import
   (begin
-    (define (make-questionnaire-port events)
-      (lambda (qs)
-        (let ((id (uuid4)) (reply (make-chan 1)))
-          ;; 无期限接收会挂起协程，dynamic-wind 的退出钩子会在挂起时提前关闭通道。
-          (let ((r (and (chan-send! events (list 'questionnaire id reply qs)) (chan-recv! reply))
-                ) ;r
-               ) ;
-            (chan-close! reply)
-            (chan-send! events (list 'questionnaire_end id))
-            (and (pair? r) (equal? id (car r)) (cadr r))
-          ) ;let
-        ) ;let
-      ) ;lambda
+
+    ;; 主题常量：与 (gfcode view theme) 的 pi dark 取值一致。question 域
+    ;; 不依赖 view，故内联；若宿主将来经 <extension-theme> 暴露命名角色，
+    ;; 再切换为 theme.fg 调用。
+    (define %fg-accent "\x1b;[38;2;167;152;215m")
+    (define %fg-added "\x1b;[38;2;104;183;141m")
+    (define %fg-title "\x1b;[1m\x1b;[38;2;222;224;225m")
+    (define %fg-warning "\x1b;[38;2;205;154;34m")
+    (define %fg-output "\x1b;[38;2;157;165;169m")
+    (define %ansi-reset "\x1b;[0m")
+
+    (define (paint color text)
+      (string-append color text %ansi-reset)
     ) ;define
-    (define (dismiss-questionnaire! app id)
-      (let* ((sel (pi-app-active-selector app)) (data (and sel (component-data sel))))
-        (when
-          (and (pair? data)
-            (eq? (car data) 'questionnaire)
-            (or (not id) (equal? id (cadr data)))
-          ) ;and
-          ((caddr data) #f)
-        ) ;when
-      ) ;let*
+
+    (define (muted text)
+      (paint %fg-output text)
     ) ;define
-    (define (handle-questionnaire! app id reply qs)
+
+    ;; 构造问卷组件：接收规范化题目向量与 done 回调，返回 <extension-component>。
+    ;; done 由前台在用户提交/取消时调用，参数为答案向量或 #f。
+    (define (make-questionnaire-component qs done)
       (let* ((n (vector-length qs)) (answers (make-vector n #f)) (tab 0) (idx 0) (ed #f))
-        (define (send value)
-          (catch #t (lambda () (chan-try-send! reply (list id value))) (lambda _ #f))
-        ) ;define
-        (define (finish value)
-          (pi-app-selection-clear! app)
-          (%pi-app-active-selector-set! app #f)
-          (send value)
-          ;; 后台问卷完成后，若 /view 阅读器被挂起则恢复
-          (pi-app-restore-view! app)
-          #t
-        ) ;define
         (define (q)
           (vector-ref qs tab)
         ) ;define
         (define (opts)
           (json-ref (q) "options")
-        ) ;define
-        (define (paint color text)
-          (string-append color text %ansi-reset)
-        ) ;define
-        (define (muted text)
-          (paint %fg-output text)
         ) ;define
         (define (option-count)
           (+ (vector-length (opts)) (if (json-ref-boolean (q) "allowOther" #t) 1 0))
@@ -156,7 +133,7 @@
         ) ;define
         (define (save v)
           (vector-set! answers tab v)
-          (if (= n 1) (finish answers) (move (+ tab 1)))
+          (if (= n 1) (done answers) (move (+ tab 1)))
         ) ;define
         (define (question-lines width)
           (let ((start (max 0 (- idx 9))))
@@ -177,7 +154,7 @@
             ) ;append
           ) ;let
         ) ;define
-        (define (render comp width)
+        (define (render width)
           (let* ((border (paint %fg-accent (utf8-make-string (max 1 width) #\─)))
                  (body
                    (if (= tab n)
@@ -229,7 +206,7 @@
         (define (cursor-position width)
           (let ((marker "\x1b;[7m"))
             (let loop
-              ((ls (render #f width)) (row 0))
+              ((ls (render width)) (row 0))
               (if (null? ls)
                 '(0 0)
                 (let ((line (car ls)))
@@ -246,11 +223,7 @@
         ) ;define
         (define (enter)
           (cond
-           ((= tab n)
-            (when (every (lambda (x) x) (vector->list answers))
-              (finish answers)
-            ) ;when
-           ) ;
+           ((= tab n) (when (every (lambda (x) x) (vector->list answers)) (done answers)))
            (ed
              (let ((s (string-trim-both (editor-text ed))))
                (unless (string-null? s)
@@ -263,12 +236,11 @@
           ) ;cond
         ) ;define
         (define (handle-key key)
-          (pi-app-selection-clear! app)
           (cond
            ((and ed (eq? key 'escape) (or (> (vector-length (opts)) 0) (> n 1)))
             (set! ed #f)
            ) ;
-           ((memq key '(escape ctrl-c)) (finish #f))
+           ((memq key '(escape ctrl-c)) (done #f))
            ((eq? key 'enter) (enter))
            (ed (component-handle-input ed key))
            ((eq? key 'left) (move (- tab 1)))
@@ -279,40 +251,14 @@
            ((eq? key 'down) (set! idx (min (- (option-count) 1) (+ idx 1))))
           ) ;cond
         ) ;define
-        (define (input comp key)
-          (cond ((mouse-event? key) (pi-app-handle-selection-mouse! app key))
-                ((and (eq? key 'ctrl-c) (pi-app-selection-active? app))
-                 (pi-app-copy-selection! app)
-                ) ;
-                (else (handle-key key))
-          ) ;cond
-          #t
-        ) ;define
-        (cond ((chan-closed? reply) #f)
-              ((pi-app-active-selector app)
-               (cond
-                ((pi-app-view-active? app)
-                 ;; /view 阅读器激活时，暂存阅读器再展示问卷
-                 (pi-app-suspend-view! app)
-                 (pi-app-selection-clear! app)
-                 (move 0)
-                 (let ((comp (make-component :render render :handle-input input)))
-                   (component-data-set! comp (list 'questionnaire id finish cursor-position))
-                   (%pi-app-active-selector-set! app comp)
-                 ) ;let
-                ) ;
-                (else (send #f))
-               ) ;cond
-              ) ;
-              (else (pi-app-selection-clear! app)
-                (move 0)
-                (let ((comp (make-component :render render :handle-input input)))
-                  (component-data-set! comp (list 'questionnaire id finish cursor-position))
-                  (%pi-app-active-selector-set! app comp)
-                ) ;let
-              ) ;else
-        ) ;cond
+        (move 0)
+        (make-extension-component
+          :render          render
+          :handle-input    (lambda (key) (handle-key key) #t)
+          :cursor-position cursor-position
+        ) ;make-extension-component
       ) ;let*
     ) ;define
+
   ) ;begin
 ) ;define-library

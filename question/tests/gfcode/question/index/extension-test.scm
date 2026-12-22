@@ -57,21 +57,23 @@
     =>
     "Ask the user one or more questions"
   ) ;check
+  (check-true (procedure? (extension-tool-def-render-call tool)))
+  (check-true (procedure? (extension-tool-def-render-result tool)))
 ) ;let*
 
 ;; 2. questionnaire-definition 直接构造的工具定义保持模型工具名与执行模式
 (let* ((def (questionnaire-definition))
-       (schema (pi-tool-definition-parameters def))
+       (schema (extension-tool-def-parameters def))
        (questions (json-ref (json-ref schema "properties") "questions"))
       ) ;
-  (check (pi-tool-definition-name def) => "question")
+  (check (extension-tool-def-name def) => "question")
   (check (json-ref schema "required") => #("questions"))
   (check (json-ref (json-ref questions "items") "required")
     =>
     #("id" "prompt" "options")
   ) ;check
-  (check (pi-tool-definition-execution-mode def) => 'sequential)
-  (check (pi-tool-definition-snippet def) => "Ask the user one or more questions")
+  (check (extension-tool-def-execution-mode def) => 'sequential)
+  (check (extension-tool-def-snippet def) => "Ask the user one or more questions")
 ) ;let*
 
 (check-report)

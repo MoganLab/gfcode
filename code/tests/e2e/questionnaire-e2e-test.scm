@@ -1,5 +1,6 @@
 ;; questionnaire-e2e
-;; 假模型的原工具调用经 worker channel 到达虚拟 TUI，回复继续同一 agent loop。
+;; 假模型的 question 工具调用经通用 custom UI 请求到达前台组件，
+;; 用户确认后通过扩展组件工厂回传答案并继续同一 agent loop。
 ;;
 ;; 语法
 ;; ----
@@ -7,24 +8,29 @@
 ;;
 ;; 参数
 ;; ----
-;; cfg：显式启用 question 扩展工具，经注册表绑定后分发；request：本地两步假模型。
+;; cfg：启用 question 扩展工具并配置 custom-ui 调度；request：本地两步假模型。
 ;;
 ;; 返回值
 ;; ----
 ;; 第二次请求含原 toolCallId 和用户选择；主编辑器焦点恢复。
+
 (set! *load-path*
   (append '("../app" "../highlight" "../view" "../question" "app" "highlight"
             "view" "question")
     *load-path*
   ) ;append
 ) ;set!
+
 (import (scheme base)
   (liii go)
   (liii check)
   (liii json)
   (liii tui)
+  (liii pi code core extensions render)
   (gfcode app interactive app)
-  (gfcode app interactive questionnaire)
+  (gfcode app interactive state)
+  (gfcode app interactive extension-ui)
+  (gfcode question interactive)
   (liii pi agent loop)
   (liii pi ai message)
   (liii pi code core tools)
@@ -32,25 +38,46 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(define (run-fake events finished)
-  (let* ((question-path (if (file-exists? "question/gfcode/question/index.scm")
-                          "question/gfcode/question/index.scm"
-                          "../question/gfcode/question/index.scm"
-                        ) ;if
-         ) ;question-path
-         (api (make-extension-api))
-        ) ;
-    (pi-load-extension question-path api)
+(define (question-path)
+  (if (file-exists? "question/gfcode/question/index.scm")
+    "question/gfcode/question/index.scm"
+    "../question/gfcode/question/index.scm"
+  ) ;if
+) ;define
+
+;; 前台注册 questionnaire 命名组件工厂
+(register-extension-component-factory!
+  (make-extension-component-factory "questionnaire"
+    :source "question"
+    :make
+    (lambda (args done)
+      (make-questionnaire-component (if (pair? args) (list->vector (car args)) #())
+        done
+      ) ;make-questionnaire-component
+    ) ;lambda
+  ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
+(define (run-fake events answers finished)
+  (let ((api (make-extension-api)))
+    (pi-load-extension (if (file-exists? "question/gfcode/question/index.scm")
+                         "question/gfcode/question/index.scm"
+                         "../question/gfcode/question/index.scm"
+                       ) ;if
+      api
+    ) ;pi-load-extension
     (with-extension-registry api
       (lambda ()
-        (let ((calls 0)
-              (observed #f)
-              (cfg (list '(tools "question")
-                     (cons 'execute-tool-call execute-tool-call)
-                     (cons 'questionnaire-port (make-questionnaire-port events))
-                   ) ;list
-              ) ;cfg
-             ) ;
+        (let* ((ui (make-extension-ui events answers))
+               (custom-dispatch (cdr (assq 'custom ui)))
+               (calls 0)
+               (observed #f)
+               (cfg (list '(tools "question")
+                      (cons 'execute-tool-call execute-tool-call)
+                      (cons 'custom-ui custom-dispatch)
+                    ) ;list
+               ) ;cfg
+              ) ;
           (define (request p c msgs sp tools emit timeout)
             (set! calls (+ calls 1))
             (if (= calls 1)
@@ -74,20 +101,22 @@
           ) ;define
           (run-agent-loop cfg (list (pi-user-message "ask")) "" #f 10 2 0 #f request)
           (chan-send! finished (cons calls observed))
-        ) ;let
+        ) ;let*
       ) ;lambda
     ) ;with-extension-registry
-  ) ;let*
+  ) ;let
 ) ;define
+
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (events (make-chan 3))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
        (finished (make-chan 1))
       ) ;
-  (go-call run-fake events finished)
-  (let ((request (chan-recv! events 15000 #f)))
-    (check (and request (car request)) => 'questionnaire)
-    (when request
-      (apply handle-questionnaire! app (cdr request))
+  (go-call run-fake events answers finished)
+  (let ((ev (chan-recv! events 15000 #f)))
+    (check (and (pair? ev) (car ev)) => 'extension_custom)
+    (when (and (pair? ev) (eq? (car ev) 'extension_custom))
+      (apply handle-extension-custom! app (cdr ev))
       (pi-app-handle-input! app 'enter)
     ) ;when
     (check (chan-recv! finished 15000 #f) => '(2 "ask-1" "v"))

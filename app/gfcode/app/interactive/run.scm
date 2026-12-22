@@ -18,7 +18,7 @@
     (liii tui clipboard)
     (liii pi agent queue)
     (gfcode app interactive state)
-    (gfcode app interactive questionnaire)
+    (gfcode app interactive extension-ui)
     (gfcode app interactive selection)
     (gfcode app interactive app)
     (gfcode app interactive worker-spawn)
@@ -405,7 +405,7 @@
             ;; 1. 先中止在途 agent 任务：worker 线程阻塞在 LLM HTTP 请求上，
             ;;    进程退出会 join go 线程池，不中止就会等到 provider 超时才退出
             ((%pi-app-completion-jobs app) 'close)
-            (dismiss-questionnaire! app #f)
+            (dismiss-extension-custom! app)
             (chan-close! (%pi-app-display-jobs app))
             (let ((settled (pi-app-abort-inflight! app)))
               ;; 2. 关闭鼠标事件上报（与进入时对称），
