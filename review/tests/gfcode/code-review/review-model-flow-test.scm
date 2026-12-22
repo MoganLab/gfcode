@@ -1,5 +1,6 @@
 ;; review 默认模型与生命周期恢复集成测试
 ;; 在真实 worker 任务与 TUI 应用状态下验证：
+;; - 同步执行 worker 时直接关闭审查预览，模型切换和状态更新仍通过真实 UI 事件传递。
 ;; - /review 默认请求 all-in-one/best，页脚显示 best，退出恢复进入前模型。
 ;; - review 中 /model 手动切换后，后续 review 请求使用所选模型，退出仍恢复原模型。
 ;; - 主审查与 fallback 共用同一生命周期，恢复发生在后续普通请求之前。
@@ -103,7 +104,9 @@
            ) ;make-pi-app
          ) ;app
          (events (pi-app-event-chan app))
-         (ui (make-extension-ui events #f))
+         (ui
+           (cons (cons 'preview (lambda (title lines) #f)) (make-extension-ui events #f))
+         ) ;ui
          (base (list '(provider . "stub")
                  '(model-id . "A")
                  '(api-key . "stub-key")
