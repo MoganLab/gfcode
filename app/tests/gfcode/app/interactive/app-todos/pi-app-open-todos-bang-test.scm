@@ -36,19 +36,26 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(define (strip s) (strip-ansi s))
+(define (strip s)
+  (strip-ansi s)
+) ;define
 
-(let ((vt (make-virtual-terminal :width 80 :height 24))
-      (app #f))
+(let ((vt (make-virtual-terminal :width 80 :height 24)) (app #f))
   (set! app (make-pi-app :terminal vt))
   (check-false (pi-app-open-todos! app))
   (let ((entries
-          (map (lambda (n)
-                 (list (cons 'id n)
-                   (cons 'title (if (= n 5) (make-string 40 #\长) (string-append "任务 " (number->string n))))
-                   (cons 'status (if (= n 3) 'in-progress 'pending))
-                   (cons 'description (if (= n 5) (make-string 45 #\详) #f))))
-            (iota 30 1))
+          (map
+            (lambda (n)
+              (list (cons 'id n)
+                (cons 'title
+                  (if (= n 5) (make-string 40 #\长) (string-append "任务 " (number->string n)))
+                ) ;cons
+                (cons 'status (if (= n 3) 'in-progress 'pending))
+                (cons 'description (if (= n 5) (make-string 45 #\详) #f))
+              ) ;list
+            ) ;lambda
+            (iota 30 1)
+          ) ;map
         ) ;entries
        ) ;
     (pi-app-sync-todos-snapshot! app entries)
@@ -57,13 +64,16 @@
     (check-true (pi-app-todos-active? app))
     (let-values (((frame _) (pi-app-frame-lines app)))
       (let ((lines (map strip frame)))
-      (check (length lines) => 24)
-      (check-true (any (lambda (l) (string-contains? l "#1")) lines))
-      (check-false (any (lambda (l) (string-contains? l "#30")) lines))
-      ;; 长中文标题不截断，后续行仍包含尾部字符
-      (check-true (any (lambda (l) (string-contains? l "长长")) lines))
-      (check-true (every (lambda (l) (<= (display-width l) 80)) lines))
-    ))
+        (check (length lines) => 24)
+        (check-true (any (lambda (l) (string-contains? l "#1")) lines))
+        (check-false (any (lambda (l) (string-contains? l "#30")) lines))
+        ;; 长中文标题不截断，后续行仍包含尾部字符
+        (check-true (any (lambda (l) (string-contains? l "长长")) lines))
+        (check-true
+          (every (lambda (l) (<= (display-width l) 80)) lines)
+        ) ;check-true
+      ) ;let
+    ) ;let-values
     ;; 翻页与滚动
     (pi-app-handle-input! app 'page-down)
     (pi-app-handle-input! app 'page-down)
@@ -77,8 +87,10 @@
     (virtual-terminal-resize! vt 40 20)
     (let-values (((narrow _) (pi-app-frame-lines app)))
       (check (length narrow) => 20)
-      (check-true (every (lambda (l) (<= (display-width l) 40)) narrow))
-    ) ;let
+      (check-true
+        (every (lambda (l) (<= (display-width l) 40)) narrow)
+      ) ;check-true
+    ) ;let-values
     (virtual-terminal-resize! vt 80 24)
     ;; Esc 返回对话，不中止后台任务
     (pi-app-handle-input! app 'escape)

@@ -49,11 +49,16 @@
 
 ;; 空闲、队列忙碌时都能接管；命令名兼容 todos 与 /todos
 (let* ((app (make-app)) (q (pi-app-queue app)))
-  (handle-extension-ui! app 'widget %todos-snapshot-widget-title
+  (handle-extension-ui! app
+    'widget
+    %todos-snapshot-widget-title
     '(((id . 7) (title . "高优先级") (status . pending)))
   ) ;handle-extension-ui!
   ;; 快照 Widget 不进入可见 Widget 集合
-  (check (extension-ui-state-ref (%pi-app-extension-ui app) 'widget "todos-snapshot") => #f)
+  (check (extension-ui-state-ref (%pi-app-extension-ui app) 'widget "todos-snapshot")
+    =>
+    #f
+  ) ;check
   (check (pi-app-try-todos! app (todos-cmd) "") => #t)
   (check-true (pi-app-todos-active? app))
   (pi-app-handle-input! app 'escape)
@@ -63,8 +68,13 @@
   (check-true (pi-app-todos-active? app))
   (pi-app-handle-input! app 'enter)
   (check (pi-app-try-todos! app (todos-cmd) "all") => #f)
-  (check (pi-app-try-todos! app (make-extension-command-def "plan" "p" (lambda args #t)) "")
-    => #f)
+  (check (pi-app-try-todos! app
+           (make-extension-command-def "plan" "p" (lambda args #t))
+           ""
+         ) ;pi-app-try-todos!
+    =>
+    #f
+  ) ;check
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
 ) ;let*
 
@@ -78,12 +88,14 @@
   (register-command! (default-extension-registry)
     (make-extension-command-def "todos"
       "Show plan steps"
-      (lambda args (vector-set! dispatched 0 'called) #t))
+      (lambda args (vector-set! dispatched 0 'called) #t)
+    ) ;make-extension-command-def
   ) ;register-command!
   (register-command! (default-extension-registry)
     (make-extension-command-def "/todos"
       "Show plan steps"
-      (lambda args (vector-set! dispatched 0 'called) #t))
+      (lambda args (vector-set! dispatched 0 'called) #t)
+    ) ;make-extension-command-def
   ) ;register-command!
   (pi-app-submit! app "/todos")
   ;; 无快照且空闲：进入 worker jobs-chan（extension_command 派发）

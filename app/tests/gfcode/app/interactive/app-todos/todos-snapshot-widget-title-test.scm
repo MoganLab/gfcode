@@ -16,4 +16,5 @@
 (import (scheme base) (liii check) (gfcode app interactive app-todos))
 (check-set-mode! 'report-failed)
 (check %todos-snapshot-widget-title => "todos-snapshot")
+
 (check-report)

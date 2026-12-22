@@ -40,8 +40,16 @@
   (%pi-app-todos-snapshot-set! app '())
   (check (pi-app-todos-snapshot app) => '())
   (%pi-app-todos-snapshot-set! app
-    '(((id . 5) (title . "修复布局") (status . pending) (severity . "High") (location . "render.scm:86") (description . "完整描述"))
-      ((id . 3) (title . "异常退出") (status . in-progress) (description . "第二项")))
+    '(((id . 5)
+       (title . "修复布局")
+       (status . pending)
+       (severity . "High")
+       (location . "render.scm:86")
+       (description . "完整描述"))
+      ((id . 3)
+       (title . "异常退出")
+       (status . in-progress)
+       (description . "第二项")))
   ) ;%pi-app-todos-snapshot-set!
   (let ((items (pi-app-todos-snapshot app)))
     (check (map todo-item-id items) => '(5 3))
@@ -55,7 +63,8 @@
     (append (%pi-app-todos-snapshot app)
       (list 'bad
         '((id . 0) (title . "零编号") (status . pending))
-        '((id . 2) (title . "坏状态") (status . bogus)))
+        '((id . 2) (title . "坏状态") (status . bogus))
+      ) ;list
     ) ;append
   ) ;%pi-app-todos-snapshot-set!
   (check (map todo-item-id (pi-app-todos-snapshot app)) => '(5 3))

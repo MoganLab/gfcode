@@ -51,7 +51,10 @@
 (let ((comp (make-read-only-preview (make-virtual-terminal 60 20)
               "Defaults"
               (lambda (w) '("only"))
-              (lambda (v) #t))))
+              (lambda (v) #t)
+            ) ;make-read-only-preview
+      ) ;comp
+     ) ;
   (check-false (preview-fullscreen? comp 60))
   (check-true (read-only-preview? comp))
 ) ;let

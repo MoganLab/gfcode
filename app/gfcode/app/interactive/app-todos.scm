@@ -52,11 +52,15 @@
     (define (pi-app-todos-snapshot app)
       (let ((snapshot (%pi-app-todos-snapshot app)))
         (if (and (list? snapshot) (pair? snapshot))
-          (fold-right (lambda (entry acc)
-                        (let ((item (%entry->todo-item entry)))
-                          (if item (cons item acc) acc)))
+          (fold-right
+            (lambda (entry acc)
+              (let ((item (%entry->todo-item entry)))
+                (if item (cons item acc) acc)
+              ) ;let
+            ) ;lambda
             '()
-            snapshot)
+            snapshot
+          ) ;fold-right
           '()
         ) ;if
       ) ;let
@@ -77,29 +81,29 @@
         (if (null? items)
           #f
           (let ((box (vector #f)))
-            (let* ((comp (make-read-only-preview (pi-app-term app)
-                            "Todos"
-                            (lambda (w) (todo-full-lines items w))
-                            (lambda (result)
-                              (when (eq? (pi-app-active-selector app)
-                                      (vector-ref box 0)
-                                    ) ;eq?
-                                (%pi-app-active-selector-set! app #f)
-                              ) ;when
-                              (pi-app-render! app)
-                              #t
-                            ) ;lambda
-                            'full
-                            #f
-                            #t
-                            #t
-                          ) ;make-read-only-preview
+            (let* ((comp
+                     (make-read-only-preview (pi-app-term app)
+                       "Todos"
+                       (lambda (w) (todo-full-lines items w))
+                       (lambda (result)
+                         (when (eq? (pi-app-active-selector app) (vector-ref box 0))
+                           (%pi-app-active-selector-set! app #f)
+                         ) ;when
+                         (pi-app-render! app)
+                         #t
+                       ) ;lambda
+                       'full
+                       #f
+                       #t
+                       #t
+                     ) ;make-read-only-preview
                    ) ;comp
                    (data (component-data comp))
-                   (mode-slot (find
-                                (lambda (x) (and (pair? x) (eq? (car x) 'preview-mode)))
-                                data
-                              ) ;find
+                   (mode-slot
+                     (find
+                       (lambda (x) (and (pair? x) (eq? (car x) 'preview-mode)))
+                       data
+                     ) ;find
                    ) ;mode-slot
                   ) ;
               (vector-set! box 0 comp)
@@ -139,9 +143,7 @@
     ) ;define
 
     (define (pi-app-try-todos! app command args)
-      (let ((name (if (string? command)
-                    command
-                    (extension-command-def-name command))))
+      (let ((name (if (string? command) command (extension-command-def-name command))))
         (and (or (equal? name "todos") (equal? name "/todos"))
           (string? args)
           (string-null? args)
