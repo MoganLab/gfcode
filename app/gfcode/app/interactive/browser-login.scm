@@ -43,11 +43,19 @@
                      ) ;lambda
                    ) ;pi-browser-oauth-login
                  ) ;lambda
-                 pi-browser-oauth-error-message
+                 (lambda (tag details)
+                   (case tag
+                    ((oauth-spawn-error oauth-port-error oauth-pipe-error) 'fallback)
+                    (else (pi-browser-oauth-error-message tag details))
+                   ) ;case
+                 ) ;lambda
                ) ;catch
              ) ;result
             ) ;
-        (chan-send! events (list 'browser_login id 'done result) 1000)
+        (if (eq? result 'fallback)
+          (chan-send! events (list 'browser_login id 'fallback dir) 1000)
+          (chan-send! events (list 'browser_login id 'done result) 1000)
+        ) ;if
       ) ;let*
     ) ;define
     (define (retry-open url)
@@ -148,7 +156,10 @@
               (catch #t
                 login!
                 (lambda (tag details)
-                  (string-append (pi-browser-oauth-error-message tag details)
+                  (string-append (if (eq? tag 'oauth-timeout)
+                                   "等待手动授权结果超时。"
+                                   (pi-browser-oauth-error-message tag details)
+                                 ) ;if
                     " 请重新发起登录。"
                   ) ;string-append
                 ) ;lambda
@@ -220,7 +231,7 @@
       ) ;case
     ) ;define
 
-    (define (%browser-login-event! app ev)
+    (define (%browser-login-event! app ev close!)
       (let* ((view (pi-app-active-selector app))
              (data (and view (component-data view)))
              (state (and (pair? data)
@@ -232,10 +243,19 @@
             ) ;
         (when (and state (equal? (browser-login-state-id state) (cadr ev)))
           (case (caddr ev)
-                ((waiting) ((browser-login-state-on-url state) (list-ref ev 3) (list-ref ev 4)))
-                (else (login-result! app ev))
+                ((fallback)
+                 (pi-app-flash! app
+                   "本地回调启动失败，已切换为手动授权。"
+                   3500
+                 ) ;pi-app-flash!
+                 (%show-headless-login! app (list-ref ev 3) close!)
+                ) ;
+                ((waiting)
+                 ((browser-login-state-on-url state) (list-ref ev 3) (list-ref ev 4))
+                 (pi-app-render! app)
+                ) ;
+                (else (login-result! app ev) (pi-app-render! app))
           ) ;case
-          (pi-app-render! app)
         ) ;when
       ) ;let*
     ) ;define

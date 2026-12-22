@@ -74,7 +74,9 @@
              (pi-app-scroll-bottom! app)
              (pi-app-render! app)
             ) ;
-            ((browser_login) (%browser-login-event! app ev))
+            ((browser_login)
+             (%browser-login-event! app ev (lambda () (pi-app-close-login! app)))
+            ) ;
             ((headless_login) (%headless-login-event! app ev))
       ) ;case
     ) ;define

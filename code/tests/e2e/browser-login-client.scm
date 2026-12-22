@@ -106,8 +106,11 @@
          (code (json-ref page "code"))
          (state (json-ref page "state"))
         ) ;
-    (unless (and (string-contains? (render) url) (equal? state (url-field url "state")))
-      (error "incomplete authorization link")
+    (unless (and (closed? url)
+              (string-contains? (render) url)
+              (equal? state (url-field url "state"))
+            ) ;and
+      (error "expected a complete authorization link without a running callback")
     ) ;unless
     (cond
      ((equal? action "headless-receipt")
@@ -135,16 +138,6 @@
       (paste! code)
       (key! 'tab)
       (paste! state)
-     ) ;
-     ((equal? action "headless-race")
-      (paste! receipt)
-      (http-get (string-append (url-field url "redirect_uri")
-                  "?state="
-                  state
-                  "&code=demo%2B1%2F%3D"
-                ) ;string-append
-        :timeout 3
-      ) ;http-get
      ) ;
      (else (paste! receipt))
     ) ;cond
@@ -301,10 +294,15 @@
          ) ;when
          (pi-app-handle-input! app 'enter)
          (handle! 'catalog_probe)
-         (when (string-starts? action "headless-")
+         (when (and (string-starts? action "headless-")
+                 (not (equal? action "headless-fallback"))
+               ) ;and
            (pi-app-handle-input! app 'down)
          ) ;when
          (pi-app-handle-input! app 'enter)
+         (when (equal? action "headless-fallback")
+           (wait-for! app (lambda () (headless-login? (pi-app-active-selector app))))
+         ) ;when
          (if (equal? action "tui")
            (wait-for! app (lambda () (not (pi-app-active-selector app))))
            (headless! app action)

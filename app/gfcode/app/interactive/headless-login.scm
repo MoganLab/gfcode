@@ -94,7 +94,7 @@
           (wrap-text (form-url form) width)
           '("正在准备授权链接…")
         ) ;if
-        (wrap-text "2. 登录并确认授权。若无法跳转回 gfcode，请从结果页粘贴 gf1.… 回执，或分别填写 code 和 state。"
+        (wrap-text "2. 登录并确认授权后，从结果页复制 gf1.… 回执并粘贴到下方，或分别填写 code 和 state。"
           width
         ) ;wrap-text
         '("")

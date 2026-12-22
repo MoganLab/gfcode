@@ -1,5 +1,5 @@
 ;; headless-login
-;; 通过虚拟终端、真实 worker、环回监听器和本地站点验证无图形化授权。
+;; 通过虚拟终端、真实 worker 和本地站点验证无图形化授权与回调启动失败兜底。
 ;;
 ;; 语法
 ;; ----
@@ -11,7 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 两种填回方式及与回调竞争时只换码和同步一次；拒绝、取消和超时保留旧凭证。
+;; 两种填回方式和普通 OAuth 兜底均只换码和同步一次；拒绝、取消和超时保留旧凭证。
 (import (scheme base)
   (liii check)
   (liii sys)
@@ -33,12 +33,13 @@
   (let* ((client (fixture "browser-login-client.scm"))
          (browser (string-append "\"" (executable) "\" \"" client "\""))
          (env `(("GF_CONFIG_DIR" . ,dir) ("BROWSER" . ,browser)))
-         (p (process-spawn (list (executable) client action)
-              :cwd    test-root
-              :env    env
-              :stdout 'pipe
-              :stderr 'stdout
-            ) ;process-spawn
+         (command
+           (if (equal? action "headless-fallback")
+             (list (executable) "-I" (path->string (path-join dir "app")) client action)
+             (list (executable) client action)
+           ) ;if
+         ) ;command
+         (p (process-spawn command :cwd test-root :env env :stdout 'pipe :stderr 'stdout)
          ) ;p
         ) ;
     (dynamic-wind (lambda () #f)
@@ -78,7 +79,12 @@
   (path-write-text (path-join dir "headless") "1")
   (success! "headless-receipt" 1)
   (success! "headless-fields" 2)
-  (success! "headless-race" 3)
+  ;; 在隔离的加载路径中保留真实授权逻辑，但缺少相邻的 loopback.scm，模拟取端口失败。
+  (let ((lib "app/gfcode/app/auth/browser-oauth.scm"))
+    (path-mkdir (path-parent (path-join dir lib)) :parents #t)
+    (check-true (path-copy (path-join test-root lib) (path-join dir lib)))
+    (success! "headless-fallback" 3)
+  ) ;let
   (let ((before (path-read-text auth)))
     (for-each
       (lambda (action)

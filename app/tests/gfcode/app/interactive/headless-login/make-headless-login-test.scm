@@ -68,6 +68,7 @@
 (headless-login-ready! view)
 (check (headless-login-url view) => url)
 (check-true (string-contains? (string-join (component-render view 80) "") url))
+(check-false (string-contains? (render) "若无法跳转"))
 (key! 'ctrl-y)
 (check copied => url)
 

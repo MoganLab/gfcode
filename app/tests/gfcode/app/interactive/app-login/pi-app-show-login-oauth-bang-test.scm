@@ -1,5 +1,6 @@
 ;; pi-app-show-login-oauth!
 ;; 启动 OAuth 设备码登录：挂占位组件，后台 go worker 跑设备授权与轮询，
+;; gfcode-go-cn 仅在本地回调启动失败时自动切换到手动授权，旧轮次的失败事件无效。
 ;; device_code/done 事件经 pi-app-poll-events! 上屏与落盘（stub 端到端）。
 ;;
 ;; 语法
@@ -13,7 +14,7 @@
 ;; 交互式应用实例。
 ;;
 ;; provider : string?
-;; 服务商 id（kimi-coding）。
+;; 服务商 id（kimi-coding 或 gfcode-go-cn）。
 ;;
 ;; opt-config-dir : (or string? path?)
 ;; 可选，配置目录。
@@ -183,6 +184,7 @@
         (pi-app-show-login-oauth! app "gfcode-go-cn" dir)
         (let ((new (pi-app-active-selector app)))
           (%login-event! app (list 'browser_login id 'waiting "unused" #f))
+          (%login-event! app (list 'browser_login id 'fallback dir))
           (%login-event! app (list 'browser_login id 'done #t))
           (check-true (eq? new (pi-app-active-selector app)))
           (check-false

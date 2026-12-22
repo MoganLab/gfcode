@@ -1,5 +1,5 @@
 ;; pi-browser-oauth-headless-login
-;; 无图形化授权只展示链接，手动输入和自动回调竞争本轮唯一一次换码。
+;; 无图形化授权不启动本地回调监听器，只接受手动提交结果。
 ;;
 ;; 语法
 ;; ----
@@ -14,15 +14,14 @@
 ;;
 ;; 返回值
 ;; ----
-;; 成功返回 #t；取消、超时、换码或保存失败抛错，所有退出路径释放监听器。
-(import (liii net)
-  (liii time)
-  (liii check)
+;; 成功返回 #t；取消、超时、换码或保存失败抛错。授权与换码使用同一轮的动态回调地址。
+(import (liii check)
+  (liii net)
   (liii tempfile)
   (liii path)
   (liii string)
-  (liii http)
   (liii uri record)
+  (liii pi ai auth oauth authorization-code)
   (gfcode app auth browser-oauth)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -38,6 +37,7 @@
 (with-temp-dir
   (lambda (dir)
     (define redirect #f)
+    (define challenge #f)
     (define state #f)
     (define attempts 0)
     (define invalid 0)
@@ -47,13 +47,20 @@
     (define cancelled #f)
     (define (notify! url)
       (set! redirect (field url "redirect_uri"))
+      (check-true (string-starts? redirect "http://127.0.0.1:"))
+      (check-true (string-ends? redirect "/callback"))
+      (let* ((addr (caddr (string-split redirect "/")))
+             (port (string->number (cadr (string-split addr ":"))))
+            ) ;
+        (check-true (and (integer? port) (<= 49152 port 65535)))
+        (check-catch 'net-error (net-conn-close (net-dial 'tcp addr)))
+      ) ;let*
+      (set! challenge (field url "code_challenge"))
       (set! state (field url "state"))
-    ) ;define
-    (define (closed!)
-      (check-catch 'net-error (net-dial 'tcp (caddr (string-split redirect "/"))))
     ) ;define
     (define (exchange! site code uri verifier)
       (check (list site code uri) => (list "https://example.org" "ok" redirect))
+      (check-true (equal? challenge (pi-oauth-pkce-challenge verifier)))
       (set! exchanged (+ exchanged 1))
       'credential
     ) ;define
@@ -67,9 +74,6 @@
     ) ;define
     (define (manual!)
       (list "" "ok" state)
-    ) ;define
-    (define (callback!)
-      (http-get (string-append redirect "?state=" state "&code=ok") :timeout 2)
     ) ;define
     (define* (login poll! (timeout 4000) (exchange exchange!) (save save!))
       (pi-browser-oauth-headless-login dir
@@ -100,36 +104,19 @@
       ) ;login
     ) ;check-true
     (check (list invalid exchanged saved synced) => '(2 1 1 1))
-    (closed!)
-    ;; 即使同一次轮询内两个来源均返回，也只能换码一次。
-    (check-true (login (lambda () (callback!) (manual!))))
+    (let ((previous state))
+      (check-true (login manual!))
+      (check-false (equal? state previous))
+    ) ;let
     (check (list exchanged saved synced) => '(2 2 2))
-    (closed!)
-    (set! attempts 0)
-    (check-true
-      (login (lambda ()
-               (when (zero? attempts)
-                 (callback!)
-               ) ;when
-               (set! attempts (+ attempts 1))
-               #f
-             ) ;lambda
-      ) ;login
-    ) ;check-true
-    (check (list exchanged saved synced) => '(3 3 3))
-    (closed!)
     (check-catch 'oauth-save-error (login manual! 4000 exchange! (lambda args #f)))
-    (closed!)
     (check-catch 'oauth-timeout (login (lambda () #f) 300))
-    (closed!)
     (check-catch 'oauth-cancelled (login (lambda () (set! cancelled #t) #f)))
-    (closed!)
     (set! cancelled #f)
     (check-catch 'oauth-cancelled
       (login manual! 4000 (lambda args (set! cancelled #t) 'late-credential))
     ) ;check-catch
-    (closed!)
-    (check (list exchanged saved synced) => '(4 3 3))
+    (check (list exchanged saved synced) => '(3 2 2))
   ) ;lambda
 ) ;with-temp-dir
 
