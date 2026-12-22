@@ -3,15 +3,18 @@
 ;;
 ;; 语法
 ;; ----
-;; (handle-extension-ui! app key title value)
+;; (handle-extension-ui! app key title value [options])
 ;;
 ;; 参数
 ;; ----
-;; app：交互应用；key：select/editor/status/widget；title 为标题或键，value 为选项、文本或 #f。
+;; app：交互应用；key：select/editor/status/widget；title 为标题或键；
+;; value 为选项、文本或 #f；options 为可选 alist，widget 请求识别
+;; (placement . aboveEditor)/(placement . belowEditor)，缺省或未知归入旧式布局，
+;; 其余 key 忽略 options。
 ;;
 ;; 返回值
 ;; ----
-;; 通过通道发送选择或文本；取消为 #f。状态与组件按键覆盖，传 #f 移除。
+;; 通过通道发送选择或文本；取消为 #f。状态与组件按键覆盖，传 #f 移除（无论是否带 placement）。
 ;; 执行计划时只展示待办项，plan-mode-preview 仅缓存全文供 /plan 回看。
 (import (scheme base)
   (liii check)

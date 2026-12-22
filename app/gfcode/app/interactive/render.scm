@@ -30,6 +30,7 @@
     (liii pi agent queue)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
+    (gfcode app interactive widget-render)
     (gfcode app interactive selection)
     (gfcode app interactive views)
     (gfcode app interactive views theme)
@@ -65,34 +66,6 @@
                   ) ;lambda
         items
       ) ;append-map
-    ) ;define
-
-    ;; 未跟随末尾时，在视口底部叠加“跳到最新消息”提示行
-    ;; （对齐上游 tui-alt-screen.ts 的 scrollToEndIndicator）
-    (define (%pi-scroll-hint-line width)
-      (let* ((label " ↓ Jump to latest message · Ctrl+End ")
-             (label-w (display-width label))
-            ) ;
-        (if (<= width label-w)
-          (let* ((cut (truncate-to-width label (max 0 width) ""))
-                 (cut-w (display-width cut))
-                 (pad (make-string (max 0 (- width cut-w)) #\space))
-                ) ;
-            (string-append %bg-pending %fg-title cut %ansi-reset pad)
-          ) ;let*
-          (let* ((left-pad (max 0 (quotient (- width label-w) 2)))
-                 (right-pad (max 0 (- width (+ left-pad label-w))))
-                ) ;
-            (string-append (make-string left-pad #\space)
-              %bg-pending
-              %fg-title
-              label
-              %ansi-reset
-              (make-string right-pad #\space)
-            ) ;string-append
-          ) ;let*
-        ) ;if
-      ) ;let*
     ) ;define
 
     ;; 在第 0 行右上角合成瞬态浮层提示（对齐上游 compositeFlashes）
@@ -166,17 +139,30 @@
              (ed (pi-app-editor app))
              (active-selector (pi-app-active-selector app))
              (input-component (or active-selector ed))
+             (ui-state (%pi-app-extension-ui app))
+             (fullscreen-preview? (and active-selector (preview-fullscreen? active-selector w))
+             ) ;fullscreen-preview?
+             ;; 旧式 Widget + Status + 应用页脚仍归入底部“页脚区”。
+             ;; 全屏预览隐藏全部扩展状态与 Widget，只保留预览接管屏幕。
              (footer-lines
-               (if (and active-selector (preview-fullscreen? active-selector w))
+               (if fullscreen-preview?
                  '()
-                 (append
-                   (append-map (lambda (p) (if (list? p) p (list p)))
-                     (extension-ui-state-values (%pi-app-extension-ui app))
-                   ) ;append-map
+                 (append (flat-line-list (extension-ui-state-status-values ui-state))
+                   (flat-line-list (extension-ui-state-widget-values ui-state 'legacy))
                    (%pi-split-lines (component-render (%pi-app-footer app) w))
                  ) ;append
                ) ;if
              ) ;footer-lines
+             (above-widget-lines (if fullscreen-preview?
+                                   '()
+                                   (widgets-visible-lines (extension-ui-state-widget-values ui-state 'above) w)
+                                 ) ;if
+             ) ;above-widget-lines
+             (below-widget-lines (if fullscreen-preview?
+                                   '()
+                                   (widgets-visible-lines (extension-ui-state-widget-values ui-state 'below) w)
+                                 ) ;if
+             ) ;below-widget-lines
              (menu (and (not active-selector) (pi-app-completion-menu app)))
              (menu-lines (completion-menu-lines app menu w))
              (n-footer (length footer-lines))
@@ -207,9 +193,11 @@
             ) ;unless
           ) ;let
         ) ;when
-        (let* ((pending-lines (pi-clip-pending-lines (%pi-split-lines (component-render pending-box w))
+        (let* ((n-above (length above-widget-lines))
+               (n-below (length below-widget-lines))
+               (pending-lines (pi-clip-pending-lines (%pi-split-lines (component-render pending-box w))
                                 rows
-                                n-footer
+                                (+ n-footer n-above n-below)
                                 n-menu
                                 w
                               ) ;pi-clip-pending-lines
@@ -218,7 +206,11 @@
                  (let* ((_
                           (unless active-selector
                             (editor-set-max-lines! ed
-                              (%pi-editor-max-lines rows n-footer n-menu (length pending-lines))
+                              (%pi-editor-max-lines rows
+                                (+ n-footer n-above n-below)
+                                n-menu
+                                (length pending-lines)
+                              ) ;%pi-editor-max-lines
                             ) ;editor-set-max-lines!
                           ) ;unless
                         ) ;_
@@ -235,7 +227,10 @@
                    ) ;if
                  ) ;let*
                ) ;ed-lines
-               (dock-lines (append pending-lines ed-lines menu-lines footer-lines))
+               (dock-lines (append pending-lines above-widget-lines ed-lines
+                             below-widget-lines menu-lines footer-lines
+                           ) ;append
+               ) ;dock-lines
                ;; 对话记录视口占据剩余空间；overlay（选择器）接管屏幕时允许为 0，
                ;; 使全屏预览可顶到屏幕顶部不留空行；其余场景至少保留 1 行对话
                (transcript-height
@@ -288,7 +283,8 @@
                    ) ;if
                  ) ;let*
                ) ;rendered-frame
-               (input-base (+ transcript-height (length pending-lines)))
+               (input-base (+ transcript-height (length pending-lines) (length above-widget-lines))
+               ) ;input-base
                (cur-pos
                  (if active-selector
                    (let ((pos (selector-position active-selector w)))

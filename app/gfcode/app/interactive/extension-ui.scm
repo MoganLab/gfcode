@@ -44,6 +44,18 @@
           ) ;and
         ) ;lambda
       ) ;define
+      ;; widget 适配器透传可选 options：旧调用继续发送 (title value)，
+      ;; 新调用追加 ((placement . aboveEditor)) 形成 (title value options)，
+      ;; 事件仍为 (extension_ui widget title value options)。
+      (define (widget-dispatch title value . options)
+        (and
+          (chan-send! events
+            (cons 'extension_ui (cons 'widget (cons title (cons value options))))
+            2000
+          ) ;chan-send!
+          #t
+        ) ;and
+      ) ;define
       ;; 通用 custom UI 请求：只跨通道携带请求 ID、工厂名与可序列化参数，
       ;; 事件为 (extension_custom id factory-name args)，回传原始答案值或 #f。
       ;; 记录实例不跨 go 会话传递（不同会话的类型标记不保证相等）。
@@ -59,7 +71,7 @@
         (cons 'preview (dispatch 'preview #t))
         (cons 'model-override (dispatch 'model-override #f))
         (cons 'status (dispatch 'status #f))
-        (cons 'widget (dispatch 'widget #f))
+        (cons 'widget widget-dispatch)
         (cons 'custom custom-dispatch)
       ) ;list
     ) ;define*
@@ -163,9 +175,13 @@
       ) ;%pi-app-active-selector-set!
     ) ;define
 
-    (define (handle-extension-ui! app key title value)
+    (define (handle-extension-ui! app key title value . rest)
       (let* ((state (%pi-app-extension-ui app))
              (answers (extension-ui-state-answers state))
+             ;; widget 请求可携带可选 options alist，其余请求忽略它
+             (options
+               (if (and (pair? rest) (pair? (car rest))) (car rest) '())
+             ) ;options
             ) ;
         (cond
          ((eq? key 'model-override)
@@ -196,7 +212,7 @@
                    ) ;if
                 ) ;v
                ) ;
-            (extension-ui-state-set! state key title v)
+            (extension-ui-state-set! state key title v options)
           ) ;let
          ) ;
          ((pi-app-active-selector app)
