@@ -64,8 +64,7 @@
     '(select editor preview)
     '((extension_ui select "choose" ("one" "two"))
       (extension_ui editor "title" "initial")
-      (extension_ui preview "notes" ("body"))
-     ) ;
+      (extension_ui preview "notes" ("body")))
     '("one" "" #t)
     '("one" "" #t)
   ) ;for-each
@@ -84,10 +83,7 @@
 ) ;let
 
 ;; 超时请求的迟到回复留在自己的通道，不会被下一次请求误收
-(let* ((events (make-chan 4))
-       (answers (make-chan 1))
-       (results (make-chan 4))
-      ) ;
+(let* ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
   (go (request-ui events answers results 'select 20))
   (let ((old-reply (list-ref (chan-recv! events 1000) 4)))
     (check (chan-recv! results 1000 'missing) => #f)

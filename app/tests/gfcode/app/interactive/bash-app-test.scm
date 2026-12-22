@@ -276,7 +276,8 @@
   ) ;do
   (pi-app-run-bash! app "echo full")
   (define (render-child c)
-    (string-join (map strip-ansi (component-render c 100)) "\n"))
+    (string-join (map strip-ansi (component-render c 100)) "\n")
+  ) ;define
   (define rendered (map render-child (pi-app-chat app)))
   (check-true (any (lambda (s) (string-contains? s "Failed to record bash result")) rendered)
   ) ;check-true

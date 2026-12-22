@@ -407,7 +407,7 @@
        (app
          (make-pi-app
            :terminal (make-virtual-terminal :width 80 :height 24)
-           :handler (lambda (a msg) #t)
+           :handler  (lambda (a msg) #t)
            :resume-sessions
            (lambda () (values (list info) (lambda () (list info))))
          ) ;make-pi-app

@@ -51,9 +51,7 @@
 
   ;; 无人回答超时：在指定超时后返回 #f，不永久挂起调用方
   (go (request-custom events answers results 20))
-  (let* ((ev (chan-recv! events 1000 #f))
-         (old-reply (list-ref ev 4))
-        ) ;
+  (let* ((ev (chan-recv! events 1000 #f)) (old-reply (list-ref ev 4)))
     (check (chan-recv! results 1000 'missing) => #f)
     ;; 迟到回复只进入原请求通道，不污染下一次请求
     (chan-send! old-reply "late" 1000)
