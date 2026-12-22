@@ -2,15 +2,19 @@
   (export extension)
   (import (scheme base)
     (liii error)
-    (liii string)
     (liii pi code core extensions)
     (liii pi code cli args query)
     (liii pi code config)
     (gfcode plan-mode lifecycle)
   ) ;import
   (begin
+    (define (md-suffix? s)
+      (let ((n (string-length s)))
+        (and (>= n 3) (string=? (substring s (- n 3) n) ".md"))
+      ) ;let
+    ) ;define
     (define (extension api . ignored)
-      (let ((flag #f) (auto #f) (sessions '()))
+      (let ((flag #f) (auto #f) (path #f) (sessions '()))
         (define (session ctx)
           (cdr (assq ctx sessions))
         ) ;define
@@ -46,17 +50,32 @@
             :key 'no-autoplan
           ) ;make-extension-flag-def
         ) ;register-flag!
+        (register-flag! api
+          (make-extension-flag-def "--path"
+            "With --plan, write the generated plan Markdown to the given .md file"
+            :key        'plan-path
+            :takes-arg? #t
+          ) ;make-extension-flag-def
+        ) ;register-flag!
         (register-validator! api
           (lambda (parsed . ignored)
             (let ((plan (pi-args-ref parsed 'plan))
                   (auto (pi-args-ref parsed 'auto))
                   (no-autoplan (pi-args-ref parsed 'no-autoplan))
+                  (plan-path (pi-args-ref parsed 'plan-path))
                  ) ;
               (when (and auto (not plan))
                 (error 'pi-arg-error "--auto requires --plan")
               ) ;when
               (when (and no-autoplan plan)
                 (error 'pi-arg-error "--plan and --no-autoplan are mutually exclusive")
+              ) ;when
+              (when (and plan-path (not plan))
+                (error 'pi-arg-error "--path requires --plan")
+              ) ;when
+              (when
+                (and plan-path (or (not (string? plan-path)) (not (md-suffix? plan-path))))
+                (error 'pi-arg-error "--path requires a .md file")
               ) ;when
             ) ;let
           ) ;lambda
@@ -66,8 +85,10 @@
             (when parsed
               (let ((plan (pi-args-ref parsed 'plan))
                     (no-autoplan (pi-args-ref parsed 'no-autoplan))
+                    (plan-path (pi-args-ref parsed 'plan-path))
                     (tui? (pi-cfg-ref cfg 'tui?))
                    ) ;
+                (set! path plan-path)
                 (cond
                   ;; --plan：手动规划，--auto 叠加为自动
                   (plan (set! flag #t) (set! auto (pi-args-ref parsed 'auto)))
@@ -92,7 +113,9 @@
         (pi-on! api
           'session_start
           (lambda (p ctx)
-            (set! sessions (cons (cons ctx (make-plan-session ctx flag auto)) sessions))
+            (set! sessions
+              (cons (cons ctx (make-plan-session ctx flag auto path)) sessions)
+            ) ;set!
           ) ;lambda
         ) ;pi-on!
         (for-each

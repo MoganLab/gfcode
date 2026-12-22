@@ -101,7 +101,8 @@
     ) ;define
 
     ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
-    ;; 无 --auto -> (switch . #f)；带任务正文时控制指令后随正文写入。
+    ;; 无 --auto -> (switch . #f)；--path xxx.md -> (path . "xxx.md")，
+    ;; 独立使用，不与 --auto/--quit/任务正文组合；带任务正文时控制指令后随正文写入。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
     (define (pi-app-try-plan-control! app command args)
       (let ((name (extension-command-def-name command)))
@@ -109,34 +110,58 @@
           (%pi-app-planning? app)
           (pi-queue-busy? (pi-app-queue app))
           (let* ((trim (string-trim (if (string? args) args "")))
-                 (quit? (or (equal? trim "--quit") (string-starts? trim "--quit ")))
-                 (auto? (or (equal? trim "--auto") (string-starts? trim "--auto ")))
+                 (path? (or (equal? trim "--path") (string-starts? trim "--path ")))
+                 (quit? (and (not path?) (or (equal? trim "--quit") (string-starts? trim "--quit ")))
+                 ) ;quit?
+                 (auto? (and (not path?) (or (equal? trim "--auto") (string-starts? trim "--auto ")))
+                 ) ;auto?
                  (chan (pi-app-plan-control-chan app))
                 ) ;
             (and chan
               (begin
-                (if quit?
-                  (let ((ok (%plan-control-send! chan '(quit) "quit")))
+                (if path?
+                  (let* ((raw (string-trim (substring trim 6 (string-length trim))))
+                         (ok (if (string-null? raw) #f (%plan-control-send! chan (cons 'path raw) "path"))
+                         ) ;ok
+                        ) ;
                     (if (not ok)
                       (pi-app-flash! app
-                        "Plan control (quit) could not be delivered; the channel may be closed."
-                      ) ;pi-app-flash!
-                      (pi-app-flash! app "Quitting plan mode after the current generation.")
-                    ) ;if
-                  ) ;let
-                  (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
-                    (if (not ok)
-                      (pi-app-flash! app
-                        "Plan control (switch) could not be delivered; the channel may be closed."
+                        (if (string-null? raw)
+                          "--path requires a .md file."
+                          "Plan control (path) could not be delivered; the channel may be closed."
+                        ) ;if
                       ) ;pi-app-flash!
                       (pi-app-flash! app
-                        (if auto?
-                          "Switching to autoplan after the current generation."
-                          "Switching to plan after the current generation."
+                        (if (string-null? raw)
+                          "--path requires a .md file."
+                          "Plan output path will be set after the current generation."
                         ) ;if
                       ) ;pi-app-flash!
                     ) ;if
-                  ) ;let
+                  ) ;let*
+                  (if quit?
+                    (let ((ok (%plan-control-send! chan '(quit) "quit")))
+                      (if (not ok)
+                        (pi-app-flash! app
+                          "Plan control (quit) could not be delivered; the channel may be closed."
+                        ) ;pi-app-flash!
+                        (pi-app-flash! app "Quitting plan mode after the current generation.")
+                      ) ;if
+                    ) ;let
+                    (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
+                      (if (not ok)
+                        (pi-app-flash! app
+                          "Plan control (switch) could not be delivered; the channel may be closed."
+                        ) ;pi-app-flash!
+                        (pi-app-flash! app
+                          (if auto?
+                            "Switching to autoplan after the current generation."
+                            "Switching to plan after the current generation."
+                          ) ;if
+                        ) ;pi-app-flash!
+                      ) ;if
+                    ) ;let
+                  ) ;if
                 ) ;if
                 (editor-set-text! (pi-app-editor app) "")
                 (pi-app-render! app)

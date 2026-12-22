@@ -109,6 +109,40 @@
   ) ;check-true
 ) ;let*
 
+;; 规划态 + 忙碌 + /plan --path xxx.md：写入 (path . "xxx.md")，独立于 --auto/--quit
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "--path docs/plan.md")
+    =>
+    #t
+  ) ;check
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f)
+    =>
+    '(path . "docs/plan.md")
+  ) ;check
+) ;let*
+
+;; /plan --path 空参数：不发送，flash 提示需要 .md 文件，仍接管
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "--path ") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check-true (string-contains? (pi-app-flash-message app) "--path requires a .md file.")
+  ) ;check-true
+) ;let*
+
+;; /plan --path 与 --auto/--quit 互斥：--path 优先，不写入 switch 或 quit
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (check (pi-app-try-plan-control! app (plan-command) "--path a.md") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(path . "a.md"))
+  ;; 无后续 switch/quit 消息
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+) ;let*
+
 ;; 非 /plan 命令：不接管
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
