@@ -157,11 +157,14 @@
         (define (notify-delivered messages)
           (let ((notify (pi-cfg-ref cfg 'extension-user-delivered #f)))
             (when (and (procedure? notify) (pair? messages))
-              (for-each (lambda (m)
-                          (let ((text (pi-user-message-content m)))
-                            (when (string? text) (notify text))
-                          ) ;let
-                        ) ;lambda
+              (for-each
+                (lambda (m)
+                  (let ((text (pi-user-message-content m)))
+                    (when (string? text)
+                      (notify text)
+                    ) ;when
+                  ) ;let
+                ) ;lambda
                 messages
               ) ;for-each
             ) ;when

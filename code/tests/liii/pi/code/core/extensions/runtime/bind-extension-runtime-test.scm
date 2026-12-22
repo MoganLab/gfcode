@@ -175,10 +175,12 @@
 ;; 注入的 extension-user-delivered 回调在扩展 follow-up 被取出投递时按文本通知，
 ;; 供 TUI worker 同步移除 pending 显示并上屏用户消息
 (let* ((delivered '())
-       (base (list (cons 'extension-user-delivered
-                   (lambda (text) (set! delivered (append delivered (list text))))
-                 ) ;cons
-               ) ;list
+       (base
+         (list
+           (cons 'extension-user-delivered
+             (lambda (text) (set! delivered (append delivered (list text))))
+           ) ;cons
+         ) ;list
        ) ;base
        (cfg (bind-extension-runtime base #f))
        (ctx (pi-cfg-ref cfg 'extension-context))
