@@ -24,9 +24,7 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "a" "A1")
   (extension-ui-state-set! state 'status "b" "B")
   (extension-ui-state-set! state 'status "a" "A2")
@@ -34,18 +32,14 @@
   (check (extension-ui-state-values state) => '("B" "A2"))
 ) ;let*
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "plan-mode" "📝 plan")
   (extension-ui-state-set! state 'widget "plan-mode" '("1. ☐ 步骤"))
   (check (extension-ui-state-ref state 'status "plan-mode") => "📝 plan")
   (check (extension-ui-state-ref state 'widget "plan-mode") => '("1. ☐ 步骤"))
 ) ;let*
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "a" "A")
   (extension-ui-state-set! state 'status "a" #f)
   (check (extension-ui-state-ref state 'status "a") => #f)

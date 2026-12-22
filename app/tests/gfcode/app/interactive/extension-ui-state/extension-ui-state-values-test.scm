@@ -20,26 +20,23 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (check (extension-ui-state-values state) => '())
 ) ;let*
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "a" "A")
   (extension-ui-state-set! state 'status "b" "B")
   (check (extension-ui-state-values state) => '("A" "B"))
 ) ;let*
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "plan-mode" "📝 plan")
   (extension-ui-state-set! state 'widget "plan-mode" '("1. ☐ 步骤"))
-  (check (extension-ui-state-values state) => (list "📝 plan" '("1. ☐ 步骤")))
+  (check (extension-ui-state-values state)
+    =>
+    (list "📝 plan" '("1. ☐ 步骤"))
+  ) ;check
 ) ;let*
 
 (check-report)

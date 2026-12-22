@@ -20,9 +20,7 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (check-true (extension-ui-state? state))
 ) ;let*
 

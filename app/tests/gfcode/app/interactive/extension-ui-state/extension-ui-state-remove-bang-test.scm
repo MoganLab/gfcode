@@ -22,17 +22,13 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'status "a" "A")
   (extension-ui-state-remove! state 'status "missing")
   (check (extension-ui-state-values state) => '("A"))
 ) ;let*
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "progress" '("one"))
   (extension-ui-state-remove! state 'widget "progress")
   (extension-ui-state-remove! state 'widget "progress")
