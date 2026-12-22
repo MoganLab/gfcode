@@ -11,7 +11,8 @@
 ;;
 ;; 返回值
 ;; ----
-;; 未显式返回；用户完成或取消后向前台回答通道回传原始答案向量或 #f。
+;; 未显式返回；用户完成或取消后向前台回答通道回传原始答案向量或 #f；
+;; 工厂抛异常或返回非 <extension-component> 值时回传 #f，清理活动选择器并显示提示。
 
 (import (scheme base)
   (liii check)
@@ -70,6 +71,38 @@
   (handle-extension-custom! app "c3" "no-such-factory" '())
   (check (chan-recv! answers 100 #f) => #f)
   (check (pi-app-active-selector app) => #f)
+) ;let*
+
+(register-extension-component-factory!
+  (make-extension-component-factory "test-throwing-factory"
+    :make (lambda (args done) (error "boom"))
+  ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
+(register-extension-component-factory!
+  (make-extension-component-factory "test-invalid-factory"
+    :make (lambda (args done) "not-a-component")
+  ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
+;; 工厂抛异常：回传 #f，不遗留 active selector，并显示可读错误提示
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+      ) ;
+  (check (handle-extension-custom! app "c4" "test-throwing-factory" '()) => #t)
+  (check (chan-recv! answers 1000 'timeout) => #f)
+  (check (pi-app-active-selector app) => #f)
+  (check-true (string? (pi-app-flash-message app)))
+) ;let*
+
+;; 工厂返回非法组件：回传 #f，不遗留 active selector
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (answers (vector-ref (%pi-app-extension-ui app) 0))
+      ) ;
+  (check (handle-extension-custom! app "c5" "test-invalid-factory" '()) => #t)
+  (check (chan-recv! answers 1000 'timeout) => #f)
+  (check (pi-app-active-selector app) => #f)
+  (check-true (string? (pi-app-flash-message app)))
 ) ;let*
 
 (check-report)

@@ -301,13 +301,32 @@
         (pi-app-restore-view! app)
         #t
       ) ;define
-      (let ((extcomp (mk args done)))
-        (if (extension-component? extcomp)
-          (let ((comp (extension-component->component extcomp done)))
-            (%pi-app-active-selector-set! app comp)
-          ) ;let
-          (done #f)
-        ) ;if
+      (let ((result
+              (catch #t
+                (lambda ()
+                  (let ((extcomp (mk args done)))
+                    (if (extension-component? extcomp)
+                      (list 'ok (extension-component->component extcomp done))
+                      (list 'invalid extcomp)
+                    ) ;if
+                  ) ;let
+                ) ;lambda
+                (lambda (tag . err-args) (list 'error tag err-args))
+              ) ;catch
+            ) ;result
+           ) ;
+        (cond ((eq? (car result) 'ok) (%pi-app-active-selector-set! app (cadr result)))
+              ((eq? (car result) 'error)
+               (pi-app-flash! app
+                 (string-append "Extension custom UI factory error: "
+                   (object->string (cdr result))
+                 ) ;string-append
+                 5000
+               ) ;pi-app-flash!
+               (done #f)
+              ) ;
+              (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
+        ) ;cond
       ) ;let
     ) ;define
 
