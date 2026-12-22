@@ -238,6 +238,86 @@
   'allow
 ) ;check
 
+;; ---- find 搜索与删除 ----
+
+;; 只读 find 不受约束，即使从工作区外读取。
+(check (effect (check-bash "find . -name '*.scm'" ws default-policy)) => 'allow)
+(check (effect (check-bash "find ../outside -type f" ws default-policy))
+  =>
+  'allow
+) ;check
+
+;; 工作区内删除与输出放行；工作区外拦截。
+(check (effect (check-bash "find . -maxdepth 2 -delete" ws default-policy))
+  =>
+  'allow
+) ;check
+(check (effect (check-bash "find .. -name tmp -prune -o -delete" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (check-bash "find .. -delete" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+
+(check (effect (check-bash "find . -fprint list.txt" ws default-policy))
+  =>
+  'allow
+) ;check
+(check (effect (check-bash "find . -fprint ../list.txt" ws default-policy))
+  =>
+  'block
+) ;check
+(check (effect (check-bash "find . -fprintf ../list.txt '%p\n'" ws default-policy))
+  =>
+  'block
+) ;check
+(check (effect (check-bash "find . -fprint /dev/stdout" ws default-policy))
+  =>
+  'allow
+) ;check
+
+;; 动态起点或 -L 链接模式下的删除 fail-closed。
+(check (effect (check-bash "find $ROOT -delete" ws default-policy)) => 'block)
+(check (effect (check-bash "find -L . -delete" ws default-policy)) => 'block)
+
+;; -exec 内嵌 rm/cp/mv 受同一套写保护。
+(check (effect (check-bash "find . -name '*.tmp' -exec rm {} +" ws default-policy))
+  =>
+  'allow
+) ;check
+(check (effect (check-bash "find ../outside -name '*.tmp' -exec rm {} +" ws default-policy)
+       ) ;effect
+  =>
+  'block
+) ;check
+(check (effect (check-bash "find . -exec cp {} ../outside/copy \\;" ws default-policy))
+  =>
+  'block
+) ;check
+(check (effect (check-bash "find $ROOT -exec rm {} +" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; -execdir 相对 {} 以外未知 cwd 下的相对写目标 fail-closed。
+(check (effect (check-bash "find . -execdir rm sub/a \\;" ws default-policy))
+  =>
+  'block
+) ;check
+
+;; 内嵌 shell -c 不支持，按 analysis.error 拦截。
+(check (effect (check-bash "find . -exec sh -c 'rm x' \\;" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (check-bash "find . -exec sh -c 'rm x' \\;" ws default-policy))
+  =>
+  '("analysis.error")
+) ;check
+
+
 ;; ---- 系统临时目录放行 ----
 
 (define saved-tmpdir (getenv "TMPDIR"))
@@ -245,6 +325,23 @@
 (define tmpdir-probe-root
   (path->string (path-join (path (path-temp-dir)) "gf-guard-bash-command-probe"))
 ) ;define
+;; 临时目录内 find 删除与输出：放行。
+(let ((tmp-dir (bash-path tmpdir-probe-root)))
+  (check (effect (check-bash (string-append "find " tmp-dir " -delete") ws default-policy)
+         ) ;effect
+    =>
+    'allow
+  ) ;check
+  (check (effect (check-bash (string-append "find " tmp-dir " -fprint " tmp-dir "/list.txt")
+                   ws
+                   default-policy
+                 ) ;check-bash
+         ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
 (check-true (putenv "TMPDIR" tmpdir-probe-root))
 
 ;; 临时目录内 sed 就地修改：放行。
@@ -285,6 +382,23 @@
   (check
     (effect (check-bash (string-append "rm " (bash-path tmp-file)) ws default-policy)
     ) ;effect
+    =>
+    'allow
+  ) ;check
+) ;let
+
+;; 临时目录内 find 删除与输出：放行。
+(let ((tmp-dir (bash-path tmpdir-probe-root)))
+  (check (effect (check-bash (string-append "find " tmp-dir " -delete") ws default-policy)
+         ) ;effect
+    =>
+    'allow
+  ) ;check
+  (check (effect (check-bash (string-append "find " tmp-dir " -fprint " tmp-dir "/list.txt")
+                   ws
+                   default-policy
+                 ) ;check-bash
+         ) ;effect
     =>
     'allow
   ) ;check

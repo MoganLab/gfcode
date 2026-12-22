@@ -19,6 +19,7 @@
     (gfcode guard command mv)
     (gfcode guard command rm)
     (gfcode guard command git)
+    (gfcode guard command find)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -34,6 +35,9 @@
       ) ;unless
     ) ;define
 
+    (define (any-dynamic args)
+      (any dynamic-word? args)
+    ) ;define
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
             ((pair? word)
@@ -150,6 +154,7 @@
               ((string=? cmd "mv") (mv-permissions (parse-mv args)))
               ((string=? cmd "rm") (rm-permissions (parse-rm args)))
               ((string=? cmd "git") (git-permissions (parse-git args) (ctx-cwd ctx)))
+              ((string=? cmd "find") (find-permissions (parse-find args)))
               (else '())
         ) ;cond
       ) ;let
@@ -183,25 +188,40 @@
       ) ;append-map
     ) ;define
 
+    (define (find-deps ctx args)
+      (list (cons 'command-permissions command-permissions)
+        (cons 'permission-targets permission-targets)
+        (cons 'make-ctx (lambda (c) (ctx-snapshot c)))
+        (cons 'ctx ctx)
+        (cons 'set-unknown ctx-set-cwd-unknown!)
+        (cons 'dynamic-word? (lambda (a) (any dynamic-word? a)))
+        (cons 'resolve
+          (lambda (s) (let ((p (resolve-entry-path-string s ctx))) (and (string? p) p)))
+        ) ;cons
+      ) ;list
+    ) ;define
+
     (define (make-invocation head args ctx)
       (let ((command (or (static-word head ctx) (tilde-command-name head))))
         (unless (and command (not (string-starts? command "$")))
           (analysis-error "dynamic command name cannot be analyzed safely")
         ) ;unless
-        (let* ((static-args (map (lambda (w) (static-word w ctx)) args))
+        (let* ((sargs (map (lambda (w) (static-word w ctx)) args))
                (nested (append-map (lambda (w) (walk-word w ctx)) args))
-               (perms (if (string? command) (command-permissions command static-args ctx) '()))
-               (targets (permission-targets perms ctx))
               ) ;
-          (cons (list (cons 'tool "bash")
-                  (cons 'command command)
-                  (cons 'args static-args)
-                  (cons 'dynamic-command? #f)
-                  (cons 'dynamic-args? (any dynamic-word? args))
-                  (cons 'write-target targets)
-                ) ;list
-            nested
-          ) ;cons
+          (if (and command (string=? (command-basename command) "find"))
+            (append (find-walk sargs args (find-deps ctx args)) nested)
+            (let ((perms (if (string? command) (command-permissions command sargs ctx) '())))
+              (cons (bash-invocation command
+                      sargs
+                      (any dynamic-word? args)
+                      perms
+                      (permission-targets perms ctx)
+                    ) ;bash-invocation
+                nested
+              ) ;cons
+            ) ;let
+          ) ;if
         ) ;let*
       ) ;let
     ) ;define
@@ -257,7 +277,12 @@
                     ) ;if
                   ) ;attached
                  ) ;
-              (append target-calls attached)
+              (append target-calls
+                (if (and write-target (null? inner-invs))
+                  (list (bash-invocation #f '() #f '() (list write-target)))
+                  attached
+                ) ;if
+              ) ;append
             ) ;let
           ) ;let
         ) ;let
@@ -322,11 +347,8 @@
         (analysis-error "invalid sh-set node")
       ) ;unless
       (let ((calls (walk-word (cadr nodes) ctx)))
-        ;; 跟踪可静态确定的赋值；动态值不记录，后续引用回退到 getenv。
         (let ((v (expand-word-to-string (cadr nodes) ctx)))
-          (when (string? v)
-            (ctx-put-var! ctx (car nodes) v)
-          ) ;when
+          (ctx-put-var! ctx (car nodes) v)
         ) ;let
         calls
       ) ;let

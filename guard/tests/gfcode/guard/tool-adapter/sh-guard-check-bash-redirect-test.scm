@@ -265,4 +265,21 @@
   (rmtree root #t)
 ) ;let*
 
+;; 终止性 env 选项不产生 invocation，但重定向写仍发生：
+;; 工作区外写目标应被拦截，工作区内放行。
+(check (effect (check-bash "env --version > ../outside.txt" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (check-bash "env --version > ../outside.txt" ws default-policy))
+  =>
+  '("block.bash.outside-workspace")
+) ;check
+(check (effect (check-bash "env --help > inside.txt" ws default-policy))
+  =>
+  'allow
+) ;check
+;; 动态重定向目标：fail-closed 拦截。
+(check (effect (check-bash "env --version > $OUT" ws default-policy)) => 'block)
+
 (check-report)
