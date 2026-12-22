@@ -222,19 +222,52 @@
     ) ;define
 
     (define (%run-auto-review result cfg sfile event-chan)
+      (define (%report-error text)
+        (pi-tui-send-event! event-chan (list 'extension_command_error text))
+      ) ;define
+      (define (%report-notice text)
+        (pi-tui-send-event! event-chan (list 'extension_command_notice text))
+      ) ;define
       (define (emit-report kind payload)
         (cond
          ((eq? kind 'review)
-          (persist-new-messages! sfile
-            '()
-            (list (pi-assistant-message (list (pi-text-block payload))))
-          ) ;persist-new-messages!
-          (pi-tui-send-event! event-chan (list 'extension_command_report payload))
+          (if (string? payload)
+            (begin
+              (persist-new-messages! sfile
+                '()
+                (list (pi-assistant-message (list (pi-text-block payload))))
+              ) ;persist-new-messages!
+              (pi-tui-send-event! event-chan (list 'extension_command_report payload))
+            ) ;begin
+            (%report-error (string-append "Auto review produced a non-string report: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
          ) ;
          ((eq? kind 'error)
-          (pi-tui-send-event! event-chan (list 'extension_command_error payload))
+          (if (string? payload)
+            (pi-tui-send-event! event-chan (list 'extension_command_error payload))
+            (%report-error (string-append "Auto review reported a non-string error: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
          ) ;
-         (else (pi-tui-send-event! event-chan (list 'extension_command_notice payload)))
+         ((eq? kind 'info)
+          (if (string? payload)
+            (%report-notice payload)
+            (%report-error (string-append "Auto review produced a non-string info message: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
+         ) ;
+         (else (%report-error (string-append "Auto review sent an unsupported report kind: "
+                                (object->string kind)
+                              ) ;string-append
+               ) ;%report-error
+         ) ;else
         ) ;cond
       ) ;define
       (let ((runner (review-auto-request-runner result))
