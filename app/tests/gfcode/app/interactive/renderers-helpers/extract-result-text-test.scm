@@ -15,7 +15,7 @@
 ;; string?
 ;; 提取出的纯文本结果。
 
-(import (scheme base) (liii check) (gfcode app interactive renderers))
+(import (scheme base) (liii check) (gfcode app interactive renderers-helpers))
 
 (check-set-mode! 'report-failed)
 
