@@ -31,6 +31,7 @@
   (liii path)
   (liii shutil)
   (liii json)
+  (liii tempfile)
   (liii gfsh parser)
   (gfcode guard config)
   (gfcode guard tool-adapter)
@@ -66,6 +67,21 @@
     ) ;let
     p
   ) ;if
+) ;define
+
+;; 单引号 shell 引用：路径用单引号包襄，内嵌单引号以 '"'"' 转义。
+
+(define (sh-quote p)
+  (define (quote-char c)
+    (if (char=? c #\') "'\"'\"'" (string c))
+  ) ;define
+  (string-append "'"
+    (let loop
+      ((cs (string->list p)) (acc ""))
+      (if (null? cs) acc (loop (cdr cs) (string-append acc (quote-char (car cs)))))
+    ) ;let
+    "'"
+  ) ;string-append
 ) ;define
 
 ;; 内置默认策略：edit/write/bash 工作区外写保护 + 临时目录放行。
@@ -115,58 +131,64 @@
 ;; --help 不产生写目标：放行。
 (check (effect (check-bash "touch --help" ws default-policy)) => 'allow)
 
-;; 临时目录内 touch：放行。
+;; 临时目录内 touch：放行。使用 make-temp-dir 创建独占目录，避免删除
+;; 预存在的固定目录；dynamic-wind 保证异常/断言失败也恢复 TMPDIR 与清理。
 (let ((saved-tmpdir (getenv "TMPDIR"))
-      (tmpdir-root
-        (path->string (path-join (path (path-temp-dir)) "gf-guard-touch"))
-      ) ;tmpdir-root
+      (tmpdir-root (make-temp-dir "gf-guard-touch-"))
      ) ;
-  (when (path-exists? (path tmpdir-root))
-    (rmtree tmpdir-root #t)
-  ) ;when
-  (path-mkdir tmpdir-root :parents #t :exist-ok #t)
-  (check-true (putenv "TMPDIR" tmpdir-root))
-  (let ((tmp-file (path->string (path-join (path tmpdir-root) "stamp.txt"))))
-    (check
-      (effect (check-bash (string-append "touch " (bash-path tmp-file)) ws default-policy)
-      ) ;effect
-      =>
-      'allow
-    ) ;check
-  ) ;let
-  (check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
-  (when (path-exists? (path tmpdir-root))
-    (rmtree tmpdir-root #t)
-  ) ;when
+  (dynamic-wind (lambda () (check-true (putenv "TMPDIR" tmpdir-root)))
+    (lambda ()
+      (let ((tmp-file (path->string (path-join (path tmpdir-root) "stamp.txt"))))
+        (check
+          (effect (check-bash (string-append "touch " (bash-path tmp-file)) ws default-policy)
+          ) ;effect
+          =>
+          'allow
+        ) ;check
+      ) ;let
+    ) ;lambda
+    (lambda ()
+      (if (string? saved-tmpdir)
+        (check-true (putenv "TMPDIR" saved-tmpdir))
+        (check-true (unsetenv "TMPDIR"))
+      ) ;if
+      (when (path-exists? (path tmpdir-root))
+        (rmtree tmpdir-root #t)
+      ) ;when
+    ) ;lambda
+  ) ;dynamic-wind
 ) ;let
 
 ;; 符号链接边界：默认跟随最终符号链接，指向工作区外则拦截；
-;; -h 只改链接本身，工作区内链接指向外部也放行。
+;; -h 只改链接本身，工作区内链接指向外部也放行。使用 make-temp-dir 创建
+;; 独占目录，路径经 sh-quote 引用并校验 ln 退出码，dynamic-wind 保证异常也清理。
 (unless (os-windows?)
-  (let* ((root
-           (path->string (path-join (path (path-temp-dir)) "gf-guard-touch-symlink"))
-         ) ;root
+  (let* ((root (make-temp-dir "gf-guard-touch-symlink-"))
          (workspace (path->string (path-join (path root) "ws")))
          (outside (path->string (path-join (path root) "outside")))
          (link (path->string (path-join (path workspace) "link")))
         ) ;
-    (when (path-exists? (path root))
-      (rmtree root #t)
-    ) ;when
-    (path-mkdir workspace :parents #t :exist-ok #t)
-    (path-mkdir outside :parents #t :exist-ok #t)
-    (os-call (string-append "ln -s " outside " " link))
-    ;; -h 只改链接本身：按目录项裁决，不跟随 referent，放行。
-    (check (effect (check-bash "touch -h link" workspace default-policy)) => 'allow)
-    ;; 默认 touch 跟随最终符号链接，指向工作区外则拦截。
-    (check (effect (check-bash "touch link" workspace default-policy)) => 'block)
-    (check (ids (check-bash "touch link" workspace default-policy))
-      =>
-      '("block.bash.outside-workspace")
-    ) ;check
-    (when (path-exists? (path root))
-      (rmtree root #t)
-    ) ;when
+    (dynamic-wind
+      (lambda ()
+        (path-mkdir workspace :parents #t :exist-ok #t)
+        (path-mkdir outside :parents #t :exist-ok #t)
+        (check-true
+          (zero? (os-call (string-append "ln -s " (sh-quote outside) " " (sh-quote link)))
+          ) ;zero?
+        ) ;check-true
+      ) ;lambda
+      (lambda ()
+        ;; -h 只改链接本身：按目录项裁决，不跟随 referent，放行。
+        (check (effect (check-bash "touch -h link" workspace default-policy)) => 'allow)
+        ;; 默认 touch 跟随最终符号链接，指向工作区外则拦截。
+        (check (effect (check-bash "touch link" workspace default-policy)) => 'block)
+        (check (ids (check-bash "touch link" workspace default-policy))
+          =>
+          '("block.bash.outside-workspace")
+        ) ;check
+      ) ;lambda
+      (lambda () (when (path-exists? (path root)) (rmtree root #t)))
+    ) ;dynamic-wind
   ) ;let*
 ) ;unless
 
