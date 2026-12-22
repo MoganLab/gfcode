@@ -22,6 +22,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -54,7 +55,7 @@
 ) ;register-extension-component-factory!
 
 ;; Enter 完成：挂载选择器并回传原始答案
-(let* ((app (make-test-app)) (answers (vector-ref (%pi-app-extension-ui app) 0)))
+(let* ((app (make-test-app)) (answers (extension-ui-state-answers (%pi-app-extension-ui app))))
   (handle-extension-custom! app "c1" "test-custom-factory" '(1 2))
   (check-true (not (eq? (pi-app-active-selector app) #f)))
   (pi-app-handle-input! app 'enter)
@@ -63,7 +64,7 @@
 ) ;let*
 
 ;; Esc 取消：回传 #f
-(let* ((app (make-test-app)) (answers (vector-ref (%pi-app-extension-ui app) 0)))
+(let* ((app (make-test-app)) (answers (extension-ui-state-answers (%pi-app-extension-ui app))))
   (handle-extension-custom! app "c2" "test-custom-factory" '())
   (pi-app-handle-input! app 'escape)
   (check (chan-recv! answers 100 #f) => #f)
@@ -71,7 +72,7 @@
 ) ;let*
 
 ;; 未知工厂名：直接回传 #f，不挂载组件
-(let* ((app (make-test-app)) (answers (vector-ref (%pi-app-extension-ui app) 0)))
+(let* ((app (make-test-app)) (answers (extension-ui-state-answers (%pi-app-extension-ui app))))
   (handle-extension-custom! app "c3" "no-such-factory" '())
   (check (chan-recv! answers 100 #f) => #f)
   (check (pi-app-active-selector app) => #f)
@@ -90,7 +91,7 @@
 ) ;register-extension-component-factory!
 
 ;; 工厂抛异常：回传 #f，不遗留 active selector，并显示可读错误提示
-(let* ((app (make-test-app)) (answers (vector-ref (%pi-app-extension-ui app) 0)))
+(let* ((app (make-test-app)) (answers (extension-ui-state-answers (%pi-app-extension-ui app))))
   (check (handle-extension-custom! app "c4" "test-throwing-factory" '()) => #t)
   (check (chan-recv! answers 1000 'timeout) => #f)
   (check (pi-app-active-selector app) => #f)
@@ -98,7 +99,7 @@
 ) ;let*
 
 ;; 工厂返回非法组件：回传 #f，不遗留 active selector
-(let* ((app (make-test-app)) (answers (vector-ref (%pi-app-extension-ui app) 0)))
+(let* ((app (make-test-app)) (answers (extension-ui-state-answers (%pi-app-extension-ui app))))
   (check (handle-extension-custom! app "c5" "test-invalid-factory" '()) => #t)
   (check (chan-recv! answers 1000 'timeout) => #f)
   (check (pi-app-active-selector app) => #f)

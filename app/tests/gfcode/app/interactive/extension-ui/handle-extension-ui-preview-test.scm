@@ -14,8 +14,7 @@
 ;; ----
 ;; #t；Enter 返回 #t。plan.md 与 Code Review 预览忽略 Esc/Ctrl+C，只能 Enter 继续；
 ;; 其他预览 Esc/ctrl-c 返回 #f 并关闭选择器。
-;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。
-;; 直接从行流收集正文，保留原文空行；解析失败时以纯文本显示。
+;; Markdown 预览使用流式解析，不受 128 行与 16KB 的全量解析限制。直接从行流收集正文，保留原文空行；解析失败时以纯文本显示。
 ;; j/k 与 ↑↓ 等价、空格与 PgDn 等价；可视高度按终端行数自适应。
 ;; 高度档位三态：plan.md 默认 auto（半屏放得下则半屏、否则全屏，终端尺寸变化重判）；
 ;; Tab 后转为手动在半屏/全屏两档切换，关闭重开恢复 auto；其它预览默认半屏。
@@ -32,6 +31,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive render)
   (liii pi code utils shell)
 ) ;import
@@ -39,7 +39,7 @@
 
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -71,7 +71,7 @@
 
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" '("only one line"))
   ;; plan.md 预览不可取消：Esc/Ctrl+C 被忽略，Enter 继续
@@ -88,7 +88,7 @@
 ;; 已有选择器激活时，新的 preview 请求立即以 #f 应答，不抢占当前交互
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-ui! app 'select "first" '("a" "b"))
   (handle-extension-ui! app 'preview "plan.md" '("line"))
@@ -111,7 +111,7 @@
 ;; 全屏滚动到接近底部：渲染总行数与首屏一致
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -136,7 +136,7 @@
 ;; 半屏滚动到接近底部（手动切到半屏）：渲染总行数与首屏一致，高度不随 j/↓ 变化
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -167,7 +167,7 @@
 ;; 短内容首屏即全部可见：indicator 占位行仍在，滚动后高度不变
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("only one" "two" "three"))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -186,7 +186,7 @@
 ;; Tab 切换半屏/全屏后再滚动：两档高度各自恒定
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -217,7 +217,7 @@
 ;; 小终端下半屏 body 不低于 1 行（target 保底 6 → body=max(1,-3)=1 实际负，保底 1）
 (let* ((vt (make-virtual-terminal :width 60 :height 8))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 20 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -229,7 +229,7 @@
 ;; j/k 与方向键等价：j 下移、k 上移（字符按键按字符串到达）
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -269,7 +269,7 @@
 ;; 帧内包含预览上边框（含 ─ 边框字符），不超出终端高度
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -288,7 +288,7 @@
 ;; 非 plan.md 预览（如 Code Review）保持默认半屏，Tab 在半屏/全屏两档切换
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "Code Review" lines)
@@ -305,7 +305,7 @@
 ;; Markdown 高亮：预览正文经 markdown 解析后上色（标题/代码/列表/表格）
 (let* ((vt (make-virtual-terminal :width 80 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (md (string-join (list "# Title"
                           "Some **bold** text with `(liii tui)` inline code."
                           "1. ☐ **切换到 `main` 分支，拉取最新代码**"
@@ -382,7 +382,7 @@
 
 (let* ((vt (make-virtual-terminal :width 80 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (define (open-preview lines)
     (handle-extension-ui! app 'preview "plan.md" lines)

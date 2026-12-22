@@ -21,6 +21,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -31,7 +32,7 @@
 
 ;; 挂载扩展自定义组件：触发 done 结算并清除活动选择器
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (register-extension-component-factory!
     (make-extension-component-factory "dismiss-test-factory"

@@ -29,6 +29,7 @@
     (only (liii tui component) component-data)
     (liii pi agent queue)
     (gfcode app interactive state)
+    (gfcode app interactive extension-ui-state)
     (gfcode app interactive selection)
     (gfcode app interactive views)
     (gfcode app interactive views theme)
@@ -45,8 +46,6 @@
   ) ;import
   (begin
 
-    ;; 编辑器可视行预算：不超过终端高度的 1/3，
-    ;; 且必须给对话记录视口留出至少 1 行
     (define %pi-editor-chrome-lines 1)
 
     (define (%pi-editor-max-lines rows footer-lines menu-lines pending-lines)
@@ -172,8 +171,8 @@
                  '()
                  (append
                    (append-map
-                     (lambda (p) (if (list? (cdr p)) (cdr p) (list (cdr p))))
-                     (vector-ref (%pi-app-extension-ui app) 1)
+                     (lambda (p) (if (list? p) p (list p)))
+                     (extension-ui-state-values (%pi-app-extension-ui app))
                    ) ;append-map
                    (%pi-split-lines (component-render (%pi-app-footer app) w))
                  ) ;append

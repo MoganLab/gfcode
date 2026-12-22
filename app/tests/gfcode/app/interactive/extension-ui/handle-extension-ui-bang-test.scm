@@ -22,11 +22,12 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (state (%pi-app-extension-ui app))
-       (answers (vector-ref state 0))
+       (answers (extension-ui-state-answers state))
       ) ;
   (define (highlighted? label)
     (let ((line (string-append %fg-accent " → " label %ansi-reset)))
@@ -48,19 +49,19 @@
   (check (chan-try-recv! answers 'missing) => #f)
   (handle-extension-ui! app 'widget "progress" '("one"))
   (handle-extension-ui! app 'widget "progress" '("two"))
-  (check (map cdr (vector-ref state 1)) => '(("two")))
+  (check (extension-ui-state-values state) => '(("two")))
   (handle-extension-ui! app 'widget "progress" #f)
-  (check (vector-ref state 1) => '())
+  (check (extension-ui-state-values state) => '())
   (let ((todos '("1. ☐ 检查文件" "2. ☐ 运行测试"))
         (plan '("# 计划" "说明" "Plan:" "1. 检查文件" "2. 运行测试"))
        ) ;
     (handle-extension-ui! app 'widget "plan-mode" todos)
     (handle-extension-ui! app 'widget "plan-mode-preview" plan)
-    (check (map cdr (vector-ref state 1)) => (list todos))
+    (check (extension-ui-state-values state) => (list todos))
     (check (%pi-app-plan-snapshot app) => plan)
     (handle-extension-ui! app 'widget "plan-mode-preview" #f)
     (check (%pi-app-plan-snapshot app) => #f)
-    (check (map cdr (vector-ref state 1)) => (list todos))
+    (check (extension-ui-state-values state) => (list todos))
   ) ;let
 ) ;let*
 

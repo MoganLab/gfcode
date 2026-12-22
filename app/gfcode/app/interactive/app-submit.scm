@@ -17,6 +17,7 @@
     (liii tui)
     (liii pi agent queue)
     (gfcode app interactive state)
+    (gfcode app interactive extension-ui-state)
     (gfcode app interactive thinking)
     (gfcode app interactive bash)
     (gfcode app interactive app-completion)
@@ -68,10 +69,10 @@
     ;; 规划态状态栏文案非空时表示处于规划中（📝 plan / 📝 autoplan）。
     ;; 生成期间前台据此识别 /plan、/plan --auto、/plan --quit 并写入规划控制通道。
     (define (%pi-app-planning? app)
-      (let ((entry (assoc '(status . "plan-mode") (vector-ref (%pi-app-extension-ui app) 1))
+      (let ((entry (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode")
             ) ;entry
            ) ;
-        (and entry (string? (cdr entry)) (not (string-null? (cdr entry))))
+        (and entry (string? entry) (not (string-null? entry)))
       ) ;let
     ) ;define
 

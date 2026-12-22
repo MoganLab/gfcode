@@ -26,6 +26,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
   (gfcode app interactive render)
   (liii pi code utils shell)
 ) ;import
@@ -45,7 +46,7 @@
 ;; 连续 down 越过末页后画面不动，最后一屏恒为 35-40 行，indicator 显示合计。
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -86,7 +87,7 @@
 ;; 短内容不可滚动：正文不超过一屏时 down/j/Space/PgDn 都无效，停在首屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("only one" "two" "three"))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -110,7 +111,7 @@
 ;; 空格与 PgDn 等价：每次向下翻一整屏，最后一屏不足一页时停在最末整屏
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -148,7 +149,7 @@
 ;; 空格按字符串到达：终端把空格字符传成 " " 字符串时仍触发翻页
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
@@ -168,7 +169,7 @@
 ;; 折行后滚动按视觉行：窄终端下长行折成多行，空格翻页逐视觉行推进
 (let* ((vt (make-virtual-terminal :width 20 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines '("aaaa aaaa aaaa aaaa aaaa" "bbbb bbbb bbbb bbbb bbbb"
                 "cccc cccc cccc cccc cccc" "dddd dddd dddd dddd dddd")
        ) ;lines
@@ -198,7 +199,7 @@
 ;; 切换半屏/全屏后滚动边界重新 clamp：到底后 Tab 切档，末行仍在且无空白
 (let* ((vt (make-virtual-terminal :width 60 :height 30))
        (app (make-pi-app :terminal vt))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)

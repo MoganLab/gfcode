@@ -22,6 +22,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -41,7 +42,7 @@
 ) ;define
 
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-custom! app "q1" "questionnaire" (list (list one-question)))
   (check-true (not (eq? (pi-app-active-selector app) #f)))
@@ -53,7 +54,7 @@
 
 ;; 确认路径：选中第 0 项并回车，done 回传 #(0)
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-       (answers (vector-ref (%pi-app-extension-ui app) 0))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (handle-extension-custom! app "q2" "questionnaire" (list (list one-question)))
   (pi-app-handle-input! app 'enter)
