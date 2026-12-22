@@ -1,0 +1,46 @@
+;; dismiss-extension-custom!
+;; 退出清理时结算仍挂载在屏幕上的扩展自定义组件。
+;;
+;; 语法
+;; ----
+;; (dismiss-extension-custom! app)
+;;
+;; 参数
+;; ----
+;; app : pi-app 交互应用实例。
+;;
+;; 返回值
+;; ----
+;; #t/#f 存在扩展自定义组件并触发其完成回调时返回 #t，否则返回 #f。
+
+(import (scheme base)
+  (liii check)
+  (liii go)
+  (liii tui)
+  (liii pi code core extensions render)
+  (gfcode app interactive app)
+  (gfcode app interactive state)
+  (gfcode app interactive extension-ui)
+) ;import
+(check-set-mode! 'report-failed)
+
+;; 无活动选择器：返回 #f
+(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
+  (check (dismiss-extension-custom! app) => #f)
+) ;let
+
+;; 挂载扩展自定义组件：触发 done 结算并清除活动选择器
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (answers (vector-ref (%pi-app-extension-ui app) 0)))
+  (register-extension-component-factory!
+    (make-extension-component-factory "dismiss-test-factory"
+      :make (lambda (args done)
+              (make-extension-component :render (lambda (w) '("d")) :handle-input (lambda (k) #t)))))
+  (handle-extension-custom! app "d1" "dismiss-test-factory" '())
+  (check-true (not (eq? (pi-app-active-selector app) #f)))
+  (check (dismiss-extension-custom! app) => #t)
+  (check (pi-app-active-selector app) => #f)
+  (check (chan-recv! answers 100 'no-msg) => #f)
+) ;let*
+
+(check-report)

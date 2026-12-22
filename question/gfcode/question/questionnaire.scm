@@ -130,38 +130,19 @@
     (define (answer-text a)
       (string-append (text a "id") ": " (text a "value"))
     ) ;define
-    ;; 解析问卷 UI：优先通用 custom-ui（命名工厂前台构造组件），
-    ;; 兼容旧端口路径。返回 (choices vector) | #f(取消) | 'no-ui。
-    (define (%resolve-choices qs custom-ui port)
-      (cond
-       ((procedure? custom-ui)
-        (let* ((req (make-extension-custom-request "questionnaire" (list (vector->list qs))))
-               (reply (custom-ui req))
-               (value (and (extension-custom-response? reply) (extension-custom-response-value reply))
-               ) ;value
-              ) ;
-          (if value
-            (begin
-              (unless (= (vector-length value) (vector-length qs))
-                (error "Incomplete answers")
-              ) ;unless
-              value
-            ) ;begin
-            #f
-          ) ;if
-        ) ;let*
-       ) ;
-       ((not port) 'no-ui)
-       (else
-         (let ((choices (port qs)))
-           (when
-             (and choices (not (= (vector-length choices) (vector-length qs))))
-             (error "Incomplete answers")
-           ) ;when
-           choices
-         ) ;let
-       ) ;else
-      ) ;cond
+    ;; 解析问卷 UI：只经通用 custom-ui（命名工厂前台构造组件）请求答案，
+    ;; 返回原始答案向量、#f(取消) 或 'no-ui。
+    (define (%resolve-choices qs custom-ui)
+      (if (procedure? custom-ui)
+        (let ((value (custom-ui "questionnaire" (list (vector->list qs)))))
+          (when
+            (and value (not (= (vector-length value) (vector-length qs))))
+            (error "Incomplete answers")
+          ) ;when
+          value
+        ) ;let
+        'no-ui
+      ) ;if
     ) ;define
 
     (define (execute args . opts)
@@ -169,10 +150,7 @@
         (catch #t
           (lambda ()
             (set! qs (questions args))
-            (let* ((custom-ui (pi-cfg-ref cfg 'custom-ui #f))
-                   (port (pi-cfg-ref cfg 'questionnaire-port #f))
-                   (choices (%resolve-choices qs custom-ui port))
-                  ) ;
+            (let ((choices (%resolve-choices qs (pi-cfg-ref cfg 'custom-ui #f))))
               (cond ((eq? choices 'no-ui) (result qs #() 'true "UI not available" #t))
                     ((not choices) (result qs #() 'true "User cancelled the questionnaire" #f))
                     (else
@@ -186,7 +164,7 @@
                       ) ;let
                     ) ;else
               ) ;cond
-            ) ;let*
+            ) ;let
           ) ;lambda
           (lambda _ (result qs #() 'true "Invalid questionnaire or failed UI request" #t))
         ) ;catch

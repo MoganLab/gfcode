@@ -7,8 +7,7 @@
 (define-library (gfcode app interactive renderers)
   (export format-tool-call format-tool-call-segments format-tool-result-lines
     extract-result-text format-bash-tool-result-lines format-tool-duration
-    get-tool-arg %clean-tool-display-text format-question-result-lines
-    format-question-call-segments
+    get-tool-arg %clean-tool-display-text
   ) ;export
   (import (scheme base)
     (liii string)
@@ -16,8 +15,8 @@
     (liii list)
     (liii tui text-width)
     (liii pi code utils shell)
+    (liii pi code core extensions)
     (gfcode app interactive renderers-helpers)
-    (gfcode app interactive question-renderer)
   ) ;import
   (begin
 
@@ -184,6 +183,14 @@
       ) ;let
     ) ;define
 
+    ;; 查找已注册工具定义：供 question 等插件工具经 render-call/render-result
+    ;; 渲染调用标题与结果摘要。
+    (define (%lookup-extension-tool-def name)
+      (let ((reg (or (current-extension-registry) (default-extension-registry))))
+        (and reg (find-extension-tool reg name))
+      ) ;let
+    ) ;define
+
     ;; 各内置工具的着色分段 (format-tool-call-segments name args)
     (define (format-tool-call-segments name args)
       (cond ((string=? name "bash") (format-bash-call-segments args))
@@ -194,8 +201,14 @@
             ((string=? name "find") (format-pattern-call-segments "find" args))
             ((string=? name "ls") (format-ls-call-segments args))
             ((string=? name "web_search") (format-web-search-call-segments args))
-            ((string=? name "question") (format-question-call-segments args))
-            (else (format-generic-call-segments name args))
+            (else
+              (let ((def (%lookup-extension-tool-def name)))
+                (if (and def (procedure? (extension-tool-def-render-call def)))
+                 ((extension-tool-def-render-call def) args #f #f)
+                 (format-generic-call-segments name args)
+                ) ;if
+              ) ;let
+            ) ;else
       ) ;cond
     ) ;define
 
@@ -327,11 +340,9 @@
     ;; 对齐上游各工具 renderResult：expanded? 为 #t 时全文输出（无截断提示）；
     ;; 否则按 max-lines 折叠，max-lines 为 0 时折叠态不显示任何输出行
     (define* (format-tool-result-lines name result (max-lines 5) (expanded? #f))
-      (let ((q-lines (if (string=? name "question") (format-question-result-lines result) #f)
-            ) ;q-lines
-           ) ;
-        (if q-lines
-          q-lines
+      (let ((def (%lookup-extension-tool-def name)))
+        (if (and def (procedure? (extension-tool-def-render-result def)))
+          (or ((extension-tool-def-render-result def) result #f #f #f) '())
           (if (or (not result) (and (string? result) (string-null? result)))
             '()
             (let* ((res-str (%clean-tool-display-text (extract-result-text result)))

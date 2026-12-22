@@ -18,7 +18,6 @@
     (liii pi agent queue)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui)
-    (gfcode app interactive questionnaire)
     (gfcode app interactive render)
     (gfcode app interactive views)
     (only (gfcode app interactive views assistant) %assistant-finalize!)
@@ -302,9 +301,8 @@
 
     (define (%pi-app-handle-event! app ev)
       (case (car ev)
-            ((questionnaire) (apply handle-questionnaire! app (cdr ev)))
-            ((questionnaire_end) (dismiss-questionnaire! app (cadr ev)))
             ((extension_ui) (apply handle-extension-ui! app (cdr ev)))
+            ((extension_custom) (apply handle-extension-custom! app (cdr ev)))
             ((bash_complete) (%pi-app-handle-bash-complete! app ev))
             ((session_name_changed session_name_error) (pi-app-handle-name-event! app ev))
             ((session_stats session_stats_error) (pi-app-handle-session-event! app ev))

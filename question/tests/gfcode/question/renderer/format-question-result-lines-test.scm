@@ -16,23 +16,33 @@
 
 (set! *load-path* (append (list "." "..") *load-path*))
 
-(import (scheme base)
-  (liii check)
-  (liii json)
-  (gfcode question renderer)
-) ;import
+(import (scheme base) (liii check) (liii json) (gfcode question renderer))
 
 (check-set-mode! 'report-failed)
 
 ;; 选项答案与自定义答案
-(let* ((result (list (cons 'content #(((type . "text") (text . "ok"))))
-                 (cons 'isError #f)
-                 (cons 'details
-                   (list (cons "questions" #())
-                     (cons "answers"
-                       #((("id" . "scope") ("value" . "full") ("label" . "full") ("wasCustom" . false) ("index" . 1))
-                         (("id" . "note") ("value" . "hi") ("label" . "hi") ("wasCustom" . true))))
-                     (cons "cancelled" 'false)))))
+(let* ((result
+         (list (cons 'content #(((type . "text") (text . "ok"))))
+           (cons 'isError #f)
+           (cons 'details
+             (list (cons "questions" #())
+               (cons "answers"
+                 #((("id" . "scope")
+                    ("value" . "full")
+                    ("label" . "full")
+                    ("wasCustom" . false)
+                    ("index" . 1))
+                   (("id" . "note")
+                    ("value" . "hi")
+                    ("label" . "hi")
+                    ("wasCustom" . true))
+                 ) ;#
+               ) ;cons
+               (cons "cancelled" 'false)
+             ) ;list
+           ) ;cons
+         ) ;list
+       ) ;result
        (lines (format-question-result-lines result))
       ) ;
   (check (car lines) => "✓ scope: 1. full")
@@ -40,9 +50,11 @@
 ) ;let*
 
 ;; 取消：显示 Cancelled
-(let* ((result (list (cons 'content #(((type . "text") (text . "c"))))
-                 (cons 'details
-                   (list (cons "answers" #()) (cons "cancelled" 'true)))))
+(let* ((result
+         (list (cons 'content #(((type . "text") (text . "c"))))
+           (cons 'details (list (cons "answers" #()) (cons "cancelled" 'true)))
+         ) ;list
+       ) ;result
        (lines (format-question-result-lines result))
       ) ;
   (check lines => '("Cancelled"))

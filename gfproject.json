@@ -26,7 +26,7 @@
     "app": {
       "root": "app/",
       "depends-on": [
-        "code", "agent", "ai", "highlight", "view"
+        "code", "agent", "ai", "highlight", "view", "question"
       ],
       "mode": "r7rs"
     },

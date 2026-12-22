@@ -54,7 +54,9 @@
         #f
         1
         (list (cons 'execute-tool-call execute-tool-call)
-          (cons 'questionnaire-port port)
+          (cons 'custom-ui
+            (and port (lambda (factory-name qargs) (port (list->vector (car qargs)))))
+          ) ;cons
         ) ;list
       ) ;pi-execute-one-tool-call
     ) ;lambda

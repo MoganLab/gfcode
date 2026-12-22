@@ -126,13 +126,21 @@
       ) ;if
     ) ;define
 
-    ;; 问卷选择器因依赖 app-mouse 而无法被本模块直接 import，
-    ;; 故通过 component-data 携带的 'questionnaire 标记与光标回调取坐标。
-    (define (%questionnaire-cursor-position comp w)
+    ;; 扩展自定义组件通过 component-data 携带 'extension-custom 标记与
+    ;; 光标回调取坐标，供整帧渲染把隐藏硬件光标对齐到同一单元格。
+    (define (%extension-custom-cursor-position comp w)
       (let ((d (component-data comp)))
-        (if (and (pair? d) (eq? (car d) 'questionnaire)) ((cadddr d) w) #f)
+        (if (and (pair? d) (eq? (car d) 'extension-custom))
+          (let ((cp-proc (cadr d)))
+            (if (procedure? cp-proc) (cp-proc w) #f)
+          ) ;let
+          #f
+        ) ;if
       ) ;let
     ) ;define
+
+    ;; 退出清理：若活动选择器为扩展自定义组件，触发其 done 回调结算 #f，
+    ;; 避免遗留挂起的后台请求。
 
     ;; 计算整帧内容与光标位置：
     ;; 返回 (values frame-lines cursor)
@@ -289,7 +297,7 @@
                                     ((login-device-code? active-selector)
                                      (login-device-code-cursor-position active-selector)
                                     ) ;
-                                    ((%questionnaire-cursor-position active-selector w))
+                                    ((%extension-custom-cursor-position active-selector w))
                                     (else '(6 2))
                               ) ;cond
                          ) ;pos

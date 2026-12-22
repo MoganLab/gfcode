@@ -44,10 +44,11 @@
     (gfcode app interactive worker-emit)
     (gfcode app interactive worker-extension-command)
     (gfcode app interactive extension-ui)
-    (gfcode app interactive questionnaire)
     (gfcode app interactive worker-model)
     (liii pi code modes flow)
     (liii pi code modes output)
+    (liii pi code core extensions render)
+    (gfcode question interactive)
   ) ;import
   (begin
 
@@ -602,20 +603,26 @@
              ) ;pi-tui-agent-worker
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
-             (questionnaire-port (make-questionnaire-port event-chan))
+             (extension-ui (make-extension-ui event-chan ui-answers))
+             (custom-dispatch (cdr (assq 'custom extension-ui)))
+             (questionnaire-factory
+               (make-extension-component-factory "questionnaire"
+                 :source "question"
+                 :make
+                 (lambda (args done)
+                   (make-questionnaire-component (if (pair? args) (list->vector (car args)) #())
+                     done
+                   ) ;make-questionnaire-component
+                 ) ;lambda
+               ) ;make-extension-component-factory
+             ) ;questionnaire-factory
+             (register-extension-component-factory! questionnaire-factory)
              (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
                     parsed
                   ) ;augment-pi-config
              ) ;cfg
-             (cfg (if ui-answers
-                    (pi-cfg-set cfg
-                      'extension-ui
-                      (make-extension-ui event-chan ui-answers questionnaire-port)
-                    ) ;pi-cfg-set
-                    cfg
-                  ) ;if
-             ) ;cfg
-             (cfg (pi-cfg-set cfg 'questionnaire-port questionnaire-port))
+             (cfg (if ui-answers (pi-cfg-set cfg 'extension-ui extension-ui) cfg))
+             (cfg (pi-cfg-set cfg 'custom-ui custom-dispatch))
              (cfg (if plan-control-chan (pi-cfg-set cfg 'plan-control-chan plan-control-chan) cfg)
              ) ;cfg
              (sfile-box (vector initial-session-file))

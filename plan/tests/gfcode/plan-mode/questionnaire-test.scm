@@ -120,7 +120,7 @@
           (cons 'tools original)
           (cons 'request-fn request)
           (cons 'execute-tool-call execute-tool-call)
-          (cons 'questionnaire-port (lambda args #(0)))
+          (cons 'custom-ui (lambda (factory-name qargs) #(0)))
           (cons 'extension-ui
             (list (cons 'preview (lambda args #t))
               (cons 'questionnaire
