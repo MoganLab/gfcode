@@ -61,7 +61,9 @@
              (cons 'get-active-tools (lambda () '("read" "bash")))
              (cons 'set-active-tools! (lambda args #t))
              (cons 'append-state!
-               (lambda (key data) (vector-set! snapshots 0 (cons data (vector-ref snapshots 0))))
+               (lambda (key data)
+                 (vector-set! snapshots 0 (cons data (vector-ref snapshots 0)))
+               ) ;lambda
              ) ;cons
              (cons 'send-message!
                (lambda (type text . rest)
@@ -74,14 +76,8 @@
                  (case key
                   ((preview) #t)
                   ((custom) (and (vector-ref decision 0) (vector (vector-ref decision 0))))
-                  ((notify)
-                   (vector-set! notices 0 (cons (car args) (vector-ref notices 0)))
-                   #t
-                  ) ;
-                  ((widget status)
-                   (apply handle-extension-ui! app key args)
-                   #t
-                  ) ;
+                  ((notify) (vector-set! notices 0 (cons (car args) (vector-ref notices 0))) #t)
+                  ((widget status) (apply handle-extension-ui! app key args) #t)
                   (else #f)
                  ) ;case
                ) ;lambda
@@ -97,30 +93,45 @@
        ((app) app)
        ((ui-state) ui-state)
        ((execute)
-         (vector-set! decision 0 0)
-         (handler 'toggle "")
-         (vector-set! decision 0 #f)
-       ) ;(execute)
+        (vector-set! decision 0 0)
+        (handler 'toggle "")
+        (vector-set! decision 0 #f)
+       ) ;
        ((widget) (extension-ui-state-ref ui-state 'widget (car args)))
        ((snapshot) (%pi-app-todos-snapshot app))
        ((sends) (vector-ref sends 0))
        ((notices) (vector-ref notices 0))
-       ((latest-snapshot) (and (pair? (vector-ref snapshots 0)) (car (vector-ref snapshots 0))))
+       ((latest-snapshot)
+        (and (pair? (vector-ref snapshots 0)) (car (vector-ref snapshots 0)))
+       ) ;
       ) ;case
     ) ;lambda
   ) ;let*
 ) ;define*
 
 (define (start-plan! h steps)
-  (let ((text (string-append "Plan:\n"
-                (string-join (map (lambda (s n) (string-append (number->string n) ". " s))
-                               steps (iota (length steps) 1)) "\n"))))
+  (let ((text
+          (string-append "Plan:\n"
+            (string-join
+              (map (lambda (s n) (string-append (number->string n) ". " s))
+                steps
+                (iota (length steps) 1)
+              ) ;map
+              "\n"
+            ) ;string-join
+          ) ;string-append
+        ) ;text
+       ) ;
     (end (h 'handler) text)
   ) ;let
 ) ;define
 
 (define many-steps
-  (map (lambda (n) (string-append "步骤" (number->string n) " 保留完整中文描述")) (iota 8 1))
+  (map (lambda (n)
+         (string-append "步骤" (number->string n) " 保留完整中文描述")
+       ) ;lambda
+    (iota 8 1)
+  ) ;map
 ) ;define
 
 (define h (make-harness))
@@ -133,7 +144,10 @@
 (check (h 'snapshot) => #f)
 
 ((h 'handler) 'todos '())
-(check (string-contains? (car (h 'notices)) "1. ☐ 步骤1 保留完整中文描述") => #t)
+(check (string-contains? (car (h 'notices)) "1. ☐ 步骤1 保留完整中文描述")
+  =>
+  #t
+) ;check
 (check (h 'snapshot) => #f)
 
 (h 'execute)
@@ -141,7 +155,8 @@
 (check (car (%pi-app-plan-snapshot (h 'app))) => "Plan:")
 
 (let ((widget (h 'widget "plan-mode")))
-  (check (extension-widget-placement (extension-ui-state-widget-ref (h 'ui-state) "plan-mode"))
+  (check (extension-widget-placement (extension-ui-state-widget-ref (h 'ui-state) "plan-mode")
+         ) ;extension-widget-placement
     =>
     'above
   ) ;check
@@ -152,8 +167,13 @@
 
 (let ((snap (h 'snapshot)))
   (check (length snap) => 8)
-  (check (map (lambda (e) (cdr (assq 'id e))) snap) => (iota 8 1))
-  (check (map (lambda (e) (cdr (assq 'status e))) snap)
+  (check
+    (map (lambda (e) (cdr (assq 'id e))) snap)
+    =>
+    (iota 8 1)
+  ) ;check
+  (check
+    (map (lambda (e) (cdr (assq 'status e))) snap)
     =>
     '(pending pending pending pending pending pending pending pending)
   ) ;check
@@ -163,7 +183,8 @@
 ((h 'handler) 'agent_start '())
 ((h 'handler) 'turn_end (list (cons 'message (assistant "[DONE:1]"))))
 (let ((snap (h 'snapshot)))
-  (check (map (lambda (e) (cdr (assq 'status e))) snap)
+  (check
+    (map (lambda (e) (cdr (assq 'status e))) snap)
     =>
     '(done pending pending pending pending pending pending pending)
   ) ;check
@@ -173,34 +194,54 @@
 (pi-app-submit! (h 'app) "/todos")
 (check (pi-app-todos-active? (h 'app)) => #t)
 (check (chan-try-recv! (pi-app-jobs-chan (h 'app)) #f) => #f)
-(let ((preview-text (string-join (map strip-ansi (component-render (pi-app-active-selector (h 'app)) 80)) "\n")))
+(let ((preview-text
+        (string-join
+          (map strip-ansi (component-render (pi-app-active-selector (h 'app)) 80))
+          "\n"
+        ) ;string-join
+      ) ;preview-text
+     ) ;
   (check (string-contains? preview-text "步骤8 保留完整中文描述") => #t)
 ) ;let
 (pi-app-handle-input! (h 'app) 'escape)
 (check (pi-app-todos-active? (h 'app)) => #f)
 
 (let ((widget-lines (map strip-ansi (h 'widget "plan-mode"))))
-  (check (every (lambda (line) (<= (display-width line) 120)) widget-lines) => #t)
+  (check
+    (every (lambda (line) (<= (display-width line) 120)) widget-lines)
+    =>
+    #t
+  ) ;check
   (check (any (lambda (line) (string-contains? line "#1")) widget-lines) => #t)
 ) ;let
 (let ((term (pi-app-term (h 'app))))
   (virtual-terminal-resize! term 40 24)
   (%pi-app-handle-resize! (h 'app))
   (let-values (((raw-frame _) (pi-app-frame-lines (h 'app))))
-    (check (any (lambda (line) (string-contains? (strip-ansi line) "#1")) raw-frame) => #t)
+    (check
+      (any (lambda (line) (string-contains? (strip-ansi line) "#1")) raw-frame)
+      =>
+      #t
+    ) ;check
   ) ;let-values
   (virtual-terminal-resize! term 80 24)
   (%pi-app-handle-resize! (h 'app))
 ) ;let
 
 (let* ((snap (h 'latest-snapshot))
-       (entries (list (list (cons "type" "custom") (cons "customType" "plan-mode") (cons "data" snap))))
+       (entries (list (list (cons "type" "custom") (cons "customType" "plan-mode") (cons "data" snap))
+                ) ;list
+       ) ;entries
        (restored (make-harness entries))
       ) ;
   (check (length (restored 'snapshot)) => 8)
-  (check (cdr (assq 'status (car (restored 'snapshot)))) => 'done)
-  (check (extension-widget-placement
-           (extension-ui-state-widget-ref (restored 'ui-state) "plan-mode"))
+  (check
+    (cdr (assq 'status (car (restored 'snapshot))))
+    =>
+    'done
+  ) ;check
+  (check (extension-widget-placement (extension-ui-state-widget-ref (restored 'ui-state) "plan-mode")
+         ) ;extension-widget-placement
     =>
     'above
   ) ;check
@@ -209,8 +250,16 @@
 ((h 'handler) 'toggle plan-replan-arg)
 (check (h 'widget "plan-mode") => #f)
 (check (h 'snapshot) => #f)
-(check (assoc "plan-todo-list" (reverse (h 'sends))) => '("plan-todo-list" "1. ✓ 步骤1 保留完整中文描述\n2. ☐ 步骤2 保留完整中文描述\n3. ☐ 步骤3 保留完整中文描述\n4. ☐ 步骤4 保留完整中文描述\n5. ☐ 步骤5 保留完整中文描述\n6. ☐ 步骤6 保留完整中文描述\n7. ☐ 步骤7 保留完整中文描述\n8. ☐ 步骤8 保留完整中文描述"))
-(check (string-contains? (car (last (h 'sends))) "plan-mode-replan") => #t)
+(check (assoc "plan-todo-list" (reverse (h 'sends)))
+  =>
+  '("plan-todo-list"
+    "1. ✓ 步骤1 保留完整中文描述\n2. ☐ 步骤2 保留完整中文描述\n3. ☐ 步骤3 保留完整中文描述\n4. ☐ 步骤4 保留完整中文描述\n5. ☐ 步骤5 保留完整中文描述\n6. ☐ 步骤6 保留完整中文描述\n7. ☐ 步骤7 保留完整中文描述\n8. ☐ 步骤8 保留完整中文描述")
+) ;check
+(check
+  (string-contains? (car (last (h 'sends))) "plan-mode-replan")
+  =>
+  #t
+) ;check
 
 (define exiting (make-harness))
 (start-plan! exiting '("One" "Two"))
@@ -233,6 +282,9 @@
 (check (pi-app-todos-active? (completing 'app)) => #f)
 (check (completing 'widget "plan-mode") => #f)
 (check (completing 'snapshot) => #f)
-(check (assoc "plan-complete" (completing 'sends)) => '("plan-complete" "Plan complete!\n1. ✓ Only step"))
+(check (assoc "plan-complete" (completing 'sends))
+  =>
+  '("plan-complete" "Plan complete!\n1. ✓ Only step")
+) ;check
 
 (check-report)
