@@ -104,10 +104,11 @@
 
 (define (exercise confirm?)
   (define sent #f)
-  (define (ui key title value)
+  (define (ui key title . rest)
     (case key
      ((preview) confirm?)
-     ((select) (car value))
+     ((select) (car (car rest)))
+     (else #t)
     ) ;case
   ) ;define
   (define host
@@ -143,6 +144,7 @@
   (check (cdr sent) => '(follow-up #t))
   (check-true (string-contains? (car sent) "included"))
   (check-false (string-contains? (car sent) "excluded"))
+  (check-true (string-contains? (car sent) "[FIX:"))
 ) ;let
 
 (check-report)
