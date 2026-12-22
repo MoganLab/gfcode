@@ -133,6 +133,27 @@
   ) ;check-true
 ) ;let*
 
+;; /plan --path 非 .md 后缀：不发送控制消息，flash 提示需要 .md 文件，
+;; 保留编辑器原有内容，也不改动后续路径
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (for-each
+    (lambda (args)
+      (editor-set-text! (pi-app-editor app) (string-append "/plan " args))
+      (check (pi-app-try-plan-control! app (plan-command) args) => #t)
+      (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+      (check (editor-text (pi-app-editor app)) => (string-append "/plan " args))
+      (check (pi-app-flash-message app) => "--path requires a .md file.")
+    ) ;lambda
+    '("--path notes.txt" "--path   notes.txt   " "--path foo.md.txt" "--path .md")
+  ) ;for-each
+  ;; 带两端空白的合法 .md 路径：trim 后投递
+  (editor-set-text! (pi-app-editor app) "/plan --path  docs/a.md  ")
+  (check (pi-app-try-plan-control! app (plan-command) "--path  docs/a.md  ") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(path . "docs/a.md"))
+) ;let*
+
 ;; /plan --path 与 --auto/--quit 互斥：--path 优先，不写入 switch 或 quit
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)

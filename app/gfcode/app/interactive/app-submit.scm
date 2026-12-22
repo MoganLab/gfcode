@@ -31,6 +31,7 @@
     (gfcode app interactive app-login)
     (gfcode app interactive app-exit)
     (gfcode app interactive app-plan-review)
+    (only (gfcode app interactive plan-constants) plan-md-path?)
     (gfcode app interactive app-todos)
     (gfcode app interactive app-view)
     (gfcode app interactive app-bash)
@@ -108,22 +109,22 @@
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
 
     (define (%plan-path-control! app chan trim)
-      (let* ((raw (string-trim (substring trim 6 (string-length trim))))
-             (ok (and (not (string-null? raw))
-                   (%plan-control-send! chan (cons 'path raw) "path")
-                 ) ;and
-             ) ;ok
-            ) ;
-        (cond ((string-null? raw) (pi-app-flash! app "--path requires a .md file."))
-              (ok (pi-app-flash! app "Plan output path will be set after the current generation.")
-              ) ;ok
-              (else (pi-app-flash! app
-                      "Plan control (path) could not be delivered; the channel may be closed."
-                    ) ;pi-app-flash!
-              ) ;else
-        ) ;cond
-        (editor-set-text! (pi-app-editor app) "")
-      ) ;let*
+      (let ((raw (string-trim-both (substring trim 6 (string-length trim)))))
+        (if (not (plan-md-path? raw))
+          (pi-app-flash! app "--path requires a .md file.")
+          (let ((ok (%plan-control-send! chan (cons 'path raw) "path")))
+            (if ok
+              (begin
+                (pi-app-flash! app "Plan output path will be set after the current generation.")
+                (editor-set-text! (pi-app-editor app) "")
+              ) ;begin
+              (pi-app-flash! app
+                "Plan control (path) could not be delivered; the channel may be closed."
+              ) ;pi-app-flash!
+            ) ;if
+          ) ;let
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%plan-quit-control! app chan)

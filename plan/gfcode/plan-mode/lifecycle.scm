@@ -34,6 +34,7 @@
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
     (gfcode plan-mode policy)
+    (only (gfcode app interactive plan-constants) plan-md-path?)
   ) ;import
   (begin
     (define (make-plan-dir)
@@ -185,9 +186,10 @@
       ;; 因此不限制目标位置，也不受 planning 态 guard 写边界影响。CLI --path
       ;; 经配置增强器传入；TUI /plan --path 经 toggle! 设置。相对路径按会话
       ;; 工作目录解析。后续有效计划覆盖同一文件；退出或执行完成后保留文件。
+      ;; 与前台共用 plan-md-path? 校验：去两端空白后非空且以 .md 结尾。
       (define (resolve-output-path raw)
-        (if (and (string? raw) (string-suffix? ".md" raw))
-          (path->string (path-resolve (path-expanduser (path raw))))
+        (if (plan-md-path? raw)
+          (path->string (path-resolve (path-expanduser (path (string-trim-both raw)))))
           #f
         ) ;if
       ) ;define
