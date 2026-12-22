@@ -76,7 +76,8 @@
                   ((preview) (set! previews (+ previews 1)) preview)
                   ((custom)
                    (and (equal? (car args) "questionnaire")
-                     (set! questionnaires (+ questionnaires 1)) (if answer (vector answer) #f)
+                     (set! questionnaires (+ questionnaires 1))
+                     (if answer (vector answer) #f)
                    ) ;and
                   ) ;
                   ((notify) (set! notice (car args)))
@@ -198,7 +199,8 @@
                 ((preview) (set! previews (+ previews 1)) #t)
                 ((custom)
                  (and (equal? (car args) "questionnaire")
-                   (set! questionnaires (+ questionnaires 1)) #(1)
+                   (set! questionnaires (+ questionnaires 1))
+                   #(1)
                  ) ;and
                 ) ;
                 (else #f)
@@ -298,7 +300,8 @@
                 ((preview) (set! previews (+ previews 1)) #t)
                 ((custom)
                  (and (equal? (car args) "questionnaire")
-                   (set! questionnaires (+ questionnaires 1)) #(2)
+                   (set! questionnaires (+ questionnaires 1))
+                   #(2)
                  ) ;and
                 ) ;
                 (else #f)
