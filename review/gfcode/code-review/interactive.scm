@@ -140,6 +140,24 @@
     ) ;define
 
     (define* (pi-code-review-command args ctx (prepare pi-prepare-code-review))
+      (define (ctx-ref key)
+        (let ((p (assq key ctx))) (and p (cdr p)))
+      ) ;define
+      (define (merge-limits parsed)
+        ;; 仅把 worker CLI 设置的执行限额透传进 parsed；#f 表示未设置、
+        ;; 保持 run-session-flow 的缺省回退
+        (let loop
+          ((keys '(timeout session-timeout max-turns)) (res parsed))
+          (if (null? keys)
+            res
+            (let ((v (ctx-ref (car keys))))
+              (loop (cdr keys)
+                (if v (cons (cons (car keys) v) res) res)
+              ) ;if
+            ) ;let
+          ) ;if
+        ) ;let
+      ) ;define
       (let* ((options (pi-parse-review-args args))
              (error-message (cdr (assoc 'error options)))
              (config (cdr (or (assoc 'config ctx) '(#f))))
@@ -147,17 +165,19 @@
         (if error-message
           (make-review-error error-message)
           (let* ((auto? (cdr (assoc 'auto options)))
-                 (worker-no-session (cdr (or (assq 'no-session ctx) '(#f . #f))))
+                 (worker-no-session (ctx-ref 'no-session))
                  (parsed
-                   (list (cons 'messages (cdr (assoc 'files options)))
-                     (cons 'review-ref (cdr (assoc 'ref options)))
-                     (cons 'staged (cdr (assoc 'staged options)))
-                     (cons 'code-review #t)
-                     (cons 'no-auto-compact #t)
-                     (cons 'no-skills #t)
-                     ;; worker --no-session 透传：auto-review 的修复轮次同样禁用持久化
-                     (cons 'no-session (or worker-no-session #f))
-                   ) ;list
+                   (merge-limits
+                     (list (cons 'messages (cdr (assoc 'files options)))
+                       (cons 'review-ref (cdr (assoc 'ref options)))
+                       (cons 'staged (cdr (assoc 'staged options)))
+                       (cons 'code-review #t)
+                       (cons 'no-auto-compact #t)
+                       (cons 'no-skills #t)
+                       ;; worker --no-session 透传：auto-review 的修复轮次同样禁用持久化
+                       (cons 'no-session (or worker-no-session #f))
+                     ) ;list
+                   ) ;merge-limits
                  ) ;parsed
                  (request (prepare parsed config))
                 ) ;
