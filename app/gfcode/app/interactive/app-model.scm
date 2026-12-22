@@ -8,7 +8,7 @@
 ;; （对齐上游 handleModelCommand + session.setModel）
 (define-library (gfcode app interactive app-model)
   (export pi-app-model-command? pi-app-submit-model! pi-app-apply-model-ui!
-    pi-app-model-catalog pi-app-refresh-thinking!
+    pi-app-model-catalog pi-app-refresh-thinking! pi-app-restore-model!
   ) ;export
   (import (scheme base)
     (scheme char)
@@ -252,6 +252,37 @@
           initial-search
         ) ;make-model-selector
       ) ;%pi-app-active-selector-set!
+      (pi-app-render! app)
+    ) ;define
+
+    (define (pi-app-restore-model! app provider model-id)
+      (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
+      (let* ((changed?
+               (not (and (equal? provider (pi-app-provider app))
+                      (equal? model-id (pi-app-model app))
+                    ) ;and
+               ) ;not
+             ) ;changed?
+             (model
+               (find
+                 (lambda (m)
+                   (and (equal? provider (%model-ref m 'provider))
+                     (equal? model-id (%model-ref m 'id))
+                   ) ;and
+                 ) ;lambda
+                 (pi-app-models app)
+               ) ;find
+             ) ;model
+            ) ;
+        (pi-app-apply-model-ui! app
+          (or model (list (cons 'provider provider) (cons 'id model-id)))
+        ) ;pi-app-apply-model-ui!
+        (when changed?
+          (%record-model-change! app provider model-id)
+        ) ;when
+      ) ;let*
+      (%pi-app-thinking-level-explicit?-set! app #f)
+      (pi-app-publish-request-selection! app)
       (pi-app-render! app)
     ) ;define
 

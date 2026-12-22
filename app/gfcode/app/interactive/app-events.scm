@@ -388,6 +388,7 @@
              (pi-app-add-tool-result! app "review" '() 'error (cadr ev))
             ) ;
             ((extension_command_report) (pi-app-add-assistant-text! app (cadr ev)))
+            ((model_restored) (pi-app-restore-model! app (cadr ev) (caddr ev)))
             ;; worker 消费了 steering / follow-up 注入消息：
             ;; 移除待处理显示并上屏正式用户卡片（对齐上游 message_start 双动作）
             ((user_message)
