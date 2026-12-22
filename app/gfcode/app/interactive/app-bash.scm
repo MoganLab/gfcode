@@ -102,7 +102,31 @@
               (pi-app-render! app)
               (%pi-app-record-bash! app command text code excluded?)
             ) ;let-values
-            (chan-send! (pi-app-bash-jobs-chan app) (list id command excluded?) 1000)
+            (let ((sent?
+                    (catch #t
+                      (lambda ()
+                        (chan-send! (pi-app-bash-jobs-chan app) (list id command excluded?) 1000)
+                      ) ;lambda
+                      (lambda (tag . args)
+                        (pi-log-error! (string-append "bash job send failed: " (symbol->string tag)))
+                        #f
+                      ) ;lambda
+                    ) ;catch
+                  ) ;sent?
+                 ) ;
+              (if sent?
+                #t
+                (begin
+                  (bash-card-set-output! card "Failed to start bash command: job dispatch failed")
+                  (bash-card-set-complete! card 1)
+                  (%pi-app-show-status! app
+                    (string-append "Failed to start bash command: " command)
+                  ) ;%pi-app-show-status!
+                  (pi-app-render! app)
+                  #f
+                ) ;begin
+              ) ;if
+            ) ;let
           ) ;if
         ) ;let
       ) ;let*
