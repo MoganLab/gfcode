@@ -228,15 +228,36 @@
       ) ;let
     ) ;define
 
+    ;; command/builtin 内置包装器运行真正的 shell 内置命令，其 cd 等
+    ;; 副作用外泄到当前 shell。递归剥除这些包装器，返回受分析词表。
+    (define (strip-command-wrapper words)
+      (cond
+       ((and (pair? words)
+          (memq (car words) '(command builtin))
+          (pair? (cdr words))
+          (or (string? (cadr words)) (symbol? (cadr words)))
+        ) ;and
+        (strip-command-wrapper (cdr words))
+       ) ;
+       (else words)
+      ) ;cond
+    ) ;define
+
     (define (walk-simple ast ctx)
       (let* ((env? (eq? (car ast) 'env))
-             (words (if env? (env-command-args (cdr ast)) ast))
-            ) ;let*
+             (words
+               (cond (env? (env-command-args (cdr ast)))
+                     ((memq (car ast) '(command builtin)) (strip-command-wrapper ast))
+                     (else ast)
+               ) ;cond
+             ) ;words
+            ) ;
         (if (null? words)
           '()
           (let ((invs (make-invocation (car words) (cdr words) ctx)))
             ;; env 在子进程环境执行外部程序，cd 不外泄到父 shell，
-            ;; 故不跟踪其 cwd 变更；其余直接命令的 cd 副作用外泄。
+            ;; 故不跟踪其 cwd 变更；其余直接命令（含 command/builtin
+            ;; 包装的）cd 副作用外泄。
             (when
               (and (not env?)
                 (pair? invs)
