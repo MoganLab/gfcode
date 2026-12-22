@@ -63,17 +63,32 @@
        ) ;
        (else (pi-app-poll-events! app)
          (let* ((step (- calls 1))
-                (todo (list-ref '("1. ☐ Inspect file"
-                                  "2. ☐ Check result"
-                                  "3. ☐ Report findings")
-                        (- step 1)
-                      ) ;list-ref
-                ) ;todo
+                (index (- step 1))
+                (widget-todo (list-ref '("☐ #1  Inspect file"
+                                         "☐ #2  Check result"
+                                         "☐ #3  Report findings")
+                               index
+                             ) ;list-ref
+                ) ;widget-todo
+                (prompt-todo (list-ref '("1. ☐ Inspect file"
+                                         "2. ☐ Check result"
+                                         "3. ☐ Report findings")
+                               index
+                             ) ;list-ref
+                ) ;prompt-todo
                 (text (if (equal? stop-reason "stop") (format #f "[DONE:~D]" step) ""))
                ) ;
-           (check (visible? todo) => #t)
+           (check (visible? widget-todo) => #t)
            (check (visible? "Working") => #t)
-           (check (string-contains? sp todo) => #t)
+           (let* ((screen (map strip-ansi (alt-screen-lines (pi-app-screen app))))
+                  (todo-row (list-index (lambda (line) (string-contains? line widget-todo)) screen)
+                  ) ;todo-row
+                  (working-row (list-index (lambda (line) (string-contains? line "Working")) screen)
+                  ) ;working-row
+                 ) ;
+             (check (and todo-row working-row (< todo-row working-row)) => #t)
+           ) ;let*
+           (check (string-contains? sp prompt-todo) => #t)
            (pi-assistant-message (list (pi-text-block text)) :stop-reason stop-reason)
          ) ;let*
        ) ;else
@@ -130,7 +145,7 @@
                (check calls => 2)
                (check (cards) => '("plan-todo-list" "plan-mode-execute"))
                (check (visible? "Aborted") => #t)
-               (check (visible? "1. ☐ Inspect file") => #t)
+               (check (visible? "☐ #1  Inspect file") => #t)
               ) ;
               (else (check calls => 4)
                 (check (cards)

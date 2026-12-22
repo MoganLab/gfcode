@@ -34,6 +34,8 @@
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
     (gfcode plan-mode policy)
+    (gfcode view todo)
+    (gfcode view todo-item)
   ) ;import
   (begin
     (define (make-plan-dir)
@@ -221,6 +223,27 @@
           ) ;let
         ) ;if
       ) ;define*
+      (define (plan-todo-items)
+        (map
+          (lambda (item n) (make-todo-item n (car item) (if (cdr item) 'done 'pending)))
+          (todos state)
+          (iota (length (todos state)) 1)
+        ) ;map
+      ) ;define
+      (define (plan-todo-snapshot items)
+        (map
+          (lambda (item)
+            (list (cons 'id (todo-item-id item))
+              (cons 'title (todo-item-title item))
+              (cons 'status (todo-item-status item))
+              (cons 'severity (todo-item-severity item))
+              (cons 'location (todo-item-location item))
+              (cons 'description (todo-item-description item))
+            ) ;list
+          ) ;lambda
+          items
+        ) ;map
+      ) ;define
       (define (render!)
         (ui 'status
           "plan-mode"
@@ -236,7 +259,14 @@
                 (else #f)
           ) ;cond
         ) ;ui
-        (ui 'widget "plan-mode" (and (executing? state) (todo-lines state)))
+        (let ((items (and (executing? state) (plan-todo-items))))
+          (ui 'widget
+            "plan-mode"
+            (and (pair? items) (todo-compact-lines items 120))
+            '((placement . aboveEditor))
+          ) ;ui
+          (ui 'widget "todos-snapshot" (and (pair? items) (plan-todo-snapshot items)))
+        ) ;let
         (ui 'widget
           "plan-mode-preview"
           (and (executing? state)
