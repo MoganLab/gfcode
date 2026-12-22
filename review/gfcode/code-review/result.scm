@@ -19,7 +19,10 @@
     review-session-request-config review-session-request-prompt
     review-session-request-on-finish review-session-request-run-isolated
     review-session-request-notice review-session-request-records
-    review-session-request-paths review-result? review-result-status
+    review-session-request-paths review-auto-request? make-review-auto-request
+    review-auto-request-runner review-auto-request-parsed
+    review-auto-request-config review-auto-request-review-config
+    review-auto-request-isolate review-result? review-result-status
   ) ;export
   (begin
   ) ;begin

@@ -43,6 +43,16 @@
   (pi-validate-review-flags (parse-pi-args '("--ref=main")))
 ) ;check-catch
 
+(check (pi-validate-review-flags (parse-pi-args '("--review"))) => #t)
+(check (pi-validate-review-flags (parse-pi-args '("--review" "--auto"))) => #t)
+(check-catch 'pi-arg-error
+  (pi-validate-review-flags (parse-pi-args '("--review" "--plan" "--auto")))
+) ;check-catch
+(check-catch 'pi-arg-error
+  (pi-validate-review-flags (parse-pi-args '("--auto")))
+) ;check-catch
+(check (pi-validate-review-flags (parse-pi-args '("--plan" "--auto"))) => #t)
+
 ;; simplify 互斥与组合
 (check
   (pi-validate-review-flags (pi-args-set (parse-pi-args '("--ref=main")) 'simplify #t)

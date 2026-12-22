@@ -31,6 +31,8 @@
 ;; （进入/退出各调用一次，异常与降级重试同样受窗口保护）。
 ;; 审查上下文不写入主会话；成功时仅将格式化报告持久化，供后续修复读取。
 ;; 无展示回调的结构化结果仅通知问题数，不写入会话或发送文本报告。
+;; review-no-files 优先取 message，其次 notice，二者均非字符串时回退
+;; 到默认文案，避免向只接受字符串的 TUI 通知渲染投递 #f。
 
 (import (scheme base)
   (liii check)
@@ -69,6 +71,50 @@
     (check (car (car events)) => 'extension_command_notice)
     (check (cadr (car events)) => "nothing to review")
     (check (car (car (reverse events))) => 'agent_settled)
+  ) ;let
+) ;let*
+
+;; 1b. no-files handler：message 为 #f 时回退到 notice 字段
+(let* ((chan (make-chan 16))
+       (command (make-extension-command-def "/probe-notice"
+                  "probe-notice"
+                  (lambda (args ctx) (make-review-no-files #f "no changed files"))
+                ) ;make-extension-command-def
+       ) ;command
+      ) ;
+  (pi-tui-run-extension-command! command "" '() '() #f chan)
+  (let ((events (drain chan)))
+    (check (car (car events)) => 'extension_command_notice)
+    (check (cadr (car events)) => "no changed files")
+  ) ;let
+) ;let*
+
+;; 1c. no-files handler：message 与 notice 均非字符串时回退到默认文案
+(let* ((chan (make-chan 16))
+       (command (make-extension-command-def "/probe-empty"
+                  "probe-empty"
+                  (lambda (args ctx) (make-review-no-files #f #f))
+                ) ;make-extension-command-def
+       ) ;command
+      ) ;
+  (pi-tui-run-extension-command! command "" '() '() #f chan)
+  (let ((events (drain chan)))
+    (check (car (car events)) => 'extension_command_notice)
+    (check (cadr (car events)) => "No changed files found to review.")
+  ) ;let
+) ;let*
+
+;; 1d. no-files handler：message 与 notice 同时为字符串时优先 message
+(let* ((chan (make-chan 16))
+       (command (make-extension-command-def "/probe-both"
+                  "probe-both"
+                  (lambda (args ctx) (make-review-no-files "the message" "the notice"))
+                ) ;make-extension-command-def
+       ) ;command
+      ) ;
+  (pi-tui-run-extension-command! command "" '() '() #f chan)
+  (let ((events (drain chan)))
+    (check (cadr (car events)) => "the message")
   ) ;let
 ) ;let*
 

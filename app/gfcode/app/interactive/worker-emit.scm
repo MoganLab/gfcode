@@ -125,7 +125,11 @@
     ;; context-window：可为数字（当前模型上下文窗口 Token 数）、
     ;; 过程（返回本次有效窗口，随 effective-cfg 动态变化）或 #f。
     ;; 随 message_usage 事件投递给前端用于换算上下文占比。
-    (define* (make-tui-emit event-chan (window-arg #f) (defer-settlement? #f))
+    (define* (make-tui-emit event-chan
+               (window-arg #f)
+               (defer-settlement? #f)
+               (extension-error? #f)
+             ) ;make-tui-emit
       (let ((aborted? #f)
             (call-args-map '())
             (thinking-line-buffer "")
@@ -215,9 +219,17 @@
                    ) ;when
                  ) ;let
                  ;; 错误结算（对齐上游 message_end 渲染 errorMessage）：
-                 ;; stopReason=error 时转为 error 卡片事件，保证用户可见
+                 ;; stopReason=error 时转为 error 卡片事件，保证用户可见；
+                 ;; 扩展命令续轮（defer-settlement）期间不得用普通 error
+                 ;; 事件提前结束任务，改为 extension_command_error 让任务队列
+                 ;; 只在整条命令结算时释放
                  (when (and (equal? role "assistant") err-text)
-                   (pi-tui-send-event! event-chan (list 'error err-text))
+                   (pi-tui-send-event! event-chan
+                     (if extension-error?
+                       (list 'extension_command_error err-text)
+                       (list 'error err-text)
+                     ) ;if
+                   ) ;pi-tui-send-event!
                  ) ;when
                ) ;let*
              ) ;when

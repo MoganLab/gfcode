@@ -58,23 +58,31 @@
             (pi-effective-cfg-set! eff-box next)
           ) ;let*
         ) ;when
-        (when req-sel-chan
-          (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
-            (catch #t
-              (lambda ()
-                (let drain
-                  ()
-                  (when (pair? (chan-try-recv! req-sel-chan #f))
-                    (drain)
-                  ) ;when
-                ) ;let
-                (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
-              ) ;lambda
-              (lambda args #f)
-            ) ;catch
-          ) ;let
-        ) ;when
-        (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+        (let ((delivered?
+                (if req-sel-chan
+                  (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
+                    (catch #t
+                      (lambda ()
+                        (let drain
+                          ()
+                          (when (pair? (chan-try-recv! req-sel-chan #f))
+                            (drain)
+                          ) ;when
+                        ) ;let
+                        (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
+                      ) ;lambda
+                      (lambda args #f)
+                    ) ;catch
+                  ) ;let
+                  #t
+                ) ;if
+              ) ;delivered?
+             ) ;
+          (if delivered?
+            (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+            (pi-tui-send-event! event-chan (list 'model_restore_failed provider model-id))
+          ) ;if
+        ) ;let
       ) ;lambda
     ) ;define
 
@@ -97,6 +105,15 @@
                      (cons 'extension-context (pi-cfg-ref cfg 'extension-context))
                      (cons 'model-restorer restorer)
                      (cons 'cwd (path->string (path-cwd)))
+                     ;; worker --no-session 设置透传给命令 handler，
+                     ;; 使 auto-review 的修复轮次同样禁用持久化
+                     (cons 'no-session (pi-args-ref parsed 'no-session #f))
+                     ;; worker 执行限额透传：auto-review 的只读审查与可写修复
+                     ;; 轮次都要遵守 worker CLI 配置的 timeout / session-timeout /
+                     ;; max-turns，而不是退回 600s 默认
+                     (cons 'timeout (pi-args-ref parsed 'timeout #f))
+                     (cons 'session-timeout (pi-args-ref parsed 'session-timeout #f))
+                     (cons 'max-turns (pi-args-ref parsed 'max-turns #f))
                      ;; 命令若提供独立执行窗口，则 session 在该窗口内运行
                      ;; （如 code-review 用它抑制自动注入）；缺省直接执行
                      (cons 'run-isolated (lambda (thunk) (thunk)))
@@ -122,12 +139,20 @@
                   ) ;
                   ((review-no-files? result)
                    (pi-tui-send-event! event-chan
-                     (list 'extension_command_notice (review-no-files-message result))
+                     (list 'extension_command_notice
+                       (or (and (string? (review-no-files-message result))
+                             (review-no-files-message result)
+                           ) ;and
+                         (and (string? (review-no-files-notice result)) (review-no-files-notice result))
+                         "No changed files found to review."
+                       ) ;or
+                     ) ;list
                    ) ;pi-tui-send-event!
                   ) ;
                   ((review-session-request? result)
                    (%run-extension-session result ctx sfile event-chan)
                   ) ;
+                  ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
                   ;; handler 返回非 review-result（旧占位字符串/#f/异常值）：报错
                   (else
                     (pi-tui-send-event! event-chan
@@ -200,13 +225,86 @@
                  (list 'extension_command_error (review-error-message final))
                ) ;pi-tui-send-event!
               ) ;
-              ((review-ok? final) (%deliver-review! final sfile event-chan))
+              ((review-ok? final) (%deliver-review! final ctx sfile event-chan))
         ) ;cond
       ) ;let
     ) ;define
 
-    (define (%deliver-review! result sfile event-chan)
-      (let ((present (review-ok-present result))
+    (define (%persist-review-report! cfg sfile messages)
+      ;; 优先经扩展运行时的 active-leaf 写入闸门，保证报告成为活跃会话
+      ;; 树的叶子；无运行时写者（如单测构造的裸 cfg）时回退到直接写 sfile
+      (let ((write (pi-cfg-ref cfg 'extension-write #f)))
+        (if (procedure? write)
+          (%persist-runtime! cfg messages)
+          (persist-new-messages! sfile '() messages 0)
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (%run-auto-review result cfg sfile event-chan)
+      (define (%report-error text)
+        (pi-tui-send-event! event-chan (list 'extension_command_error text))
+      ) ;define
+      (define (%report-notice text)
+        (pi-tui-send-event! event-chan (list 'extension_command_notice text))
+      ) ;define
+      (define (emit-report kind payload)
+        (cond
+         ((eq? kind 'review)
+          (if (string? payload)
+            (begin
+              (%persist-review-report! cfg
+                sfile
+                (list (pi-assistant-message (list (pi-text-block payload))))
+              ) ;%persist-review-report!
+              (pi-tui-send-event! event-chan (list 'extension_command_report payload))
+            ) ;begin
+            (%report-error (string-append "Auto review produced a non-string report: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
+         ) ;
+         ((eq? kind 'error)
+          (if (string? payload)
+            (pi-tui-send-event! event-chan (list 'extension_command_error payload))
+            (%report-error (string-append "Auto review reported a non-string error: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
+         ) ;
+         ((eq? kind 'info)
+          (if (string? payload)
+            (%report-notice payload)
+            (%report-error (string-append "Auto review produced a non-string info message: "
+                             (object->string payload)
+                           ) ;string-append
+            ) ;%report-error
+          ) ;if
+         ) ;
+         (else (%report-error (string-append "Auto review sent an unsupported report kind: "
+                                (object->string kind)
+                              ) ;string-append
+               ) ;%report-error
+         ) ;else
+        ) ;cond
+      ) ;define
+      (let ((runner (review-auto-request-runner result))
+            (emit (make-tui-emit event-chan #f #t #t))
+           ) ;
+        (if (procedure? runner)
+          (runner sfile emit emit-report)
+          (pi-tui-send-event! event-chan
+            (list 'extension_command_error "Auto review runner is unavailable.")
+          ) ;pi-tui-send-event!
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (%deliver-review! result ctx sfile event-chan)
+      (let ((cfg (cdr (or (assoc 'config ctx) '(#f . #f))))
+            (present (review-ok-present result))
             (findings (review-ok-findings result))
             (report (review-ok-report result))
            ) ;
@@ -221,10 +319,10 @@
                 ) ;pi-tui-send-event!
               ) ;findings
               ((string? report)
-               (persist-new-messages! sfile
-                 '()
+               (%persist-review-report! cfg
+                 sfile
                  (list (pi-assistant-message (list (pi-text-block report))))
-               ) ;persist-new-messages!
+               ) ;%persist-review-report!
                (pi-tui-send-event! event-chan (list 'extension_command_report report))
               ) ;
         ) ;cond
@@ -244,7 +342,7 @@
       (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
         (pi-cfg-set (review-session-request-config result) 'extension-context #f)
         prompt
-        (make-tui-emit event-chan #f #t)
+        (make-tui-emit event-chan #f #t #t)
         (lambda (msgs) (and (not (pi-aborted?)) (on-finish msgs)))
         #f
         '()

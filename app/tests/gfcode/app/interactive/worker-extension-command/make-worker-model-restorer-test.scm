@@ -17,7 +17,9 @@
 ;; ----
 ;; procedure，签名为 (provider model-id)。调用后 eff-box 中的模型更新为
 ;; 目标模型（普通模型含凭证与协议同步），req-sel-chan 中旧快照被排空并写入
-;; 新选择，event-chan 收到 (model_restored provider model-id)。
+;; 新选择，event-chan 收到 (model_restored provider model-id)；
+;; 选择通道发送失败（如通道已关闭）时不报成功，而是投递
+;; (model_restore_failed provider model-id)。
 
 (import (scheme base)
   (liii check)
@@ -68,6 +70,31 @@
       ) ;
   (restorer "stub" "A")
   (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A"))
+) ;let*
+
+;; req-sel-chan 已关闭：发送抛出 value-error，被捕获后判为未送达，
+;; 不再投递 model_restored，改投 model_restore_failed
+(let* ((dir (path->string (path-temp-dir)))
+       (ev-chan (make-chan 16))
+       (req-chan (make-chan 16))
+       (base (list (cons 'config-dir dir)
+               '(provider . "stub")
+               '(model-id . "A")
+               '(thinking-level . "medium")
+             ) ;list
+       ) ;base
+       (eff-box
+         (pi-make-effective-cfg-box (pi-cfg-merge base '((provider
+                                                           . "all-in-one")
+                                                         (model-id . "best")))
+         ) ;pi-make-effective-cfg-box
+       ) ;eff-box
+       (restorer (make-worker-model-restorer eff-box req-chan '() ev-chan base))
+      ) ;
+  (chan-close! req-chan)
+  (restorer "stub" "A")
+  (check (chan-try-recv! ev-chan #f) => '(model_restore_failed "stub" "A"))
+  (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'model-id) => "A")
 ) ;let*
 
 (check-report)

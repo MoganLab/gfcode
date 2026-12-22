@@ -15,4 +15,5 @@
 - `review-ok-present` — 可选的展示回调，worker 在隔离窗口结束后调用
 - `make-review-retry` / `review-retry?` / `review-retry-prompt` / `review-retry-on-finish` — 降级重试
 - `make-review-session-request` / `review-session-request?` 及字段访问器 — 会话请求
+- `make-review-auto-request` / `review-auto-request?` 及字段访问器 — 交互自动修复请求（字段含基础参数、修复配置、审查配置、只读隔离窗口和执行过程 `runner`）
 - `review-result?` / `review-result-status` — 统一谓词与 tag

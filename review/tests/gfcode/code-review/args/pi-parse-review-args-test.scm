@@ -13,7 +13,8 @@
 ;; 返回值
 ;; ----
 ;; alist
-;; 包含 files、ref、staged 和 error 字段。显式文件保持输入顺序。
+;; 包含 files、ref、staged、auto 和 error 字段。显式文件保持输入顺序。
+;; 未指定 --ref 时 ref 默认为 "main"；--auto 使 auto 为 #t。
 ;; 不抛出参数异常；未知选项或缺少 --ref 值时在 error 字段返回诊断文本。
 
 (import (liii check) (gfcode code-review args))
@@ -22,8 +23,16 @@
 
 (let ((opts (pi-parse-review-args "")))
   (check (cdr (assoc 'files opts)) => '())
-  (check (cdr (assoc 'ref opts)) => "HEAD")
+  (check (cdr (assoc 'ref opts)) => "main")
   (check (cdr (assoc 'staged opts)) => #f)
+  (check (cdr (assoc 'auto opts)) => #f)
+  (check (cdr (assoc 'error opts)) => #f)
+) ;let
+
+(let ((opts (pi-parse-review-args "--auto --staged")))
+  (check (cdr (assoc 'auto opts)) => #t)
+  (check (cdr (assoc 'staged opts)) => #t)
+  (check (cdr (assoc 'ref opts)) => "main")
   (check (cdr (assoc 'error opts)) => #f)
 ) ;let
 

@@ -17,7 +17,7 @@
     (gfcode code-review parse)
     (gfcode code-review result)
   ) ;import
-  (export pi-code-review-response)
+  (export pi-code-review-response pi-code-review-fix-response)
   (begin
 
     (define (%field alist key)
@@ -101,6 +101,18 @@
          ) ;else
         ) ;cond
       ) ;let*
+    ) ;define
+
+    (define (pi-code-review-fix-response res-msgs)
+      (let ((result (pi-code-review-response res-msgs)))
+        (if (review-ok? result)
+          (let ((text (%last-assistant-text res-msgs)))
+            (make-review-ok (if (string-null? (string-trim-both text)) "Fix round finished." text)
+            ) ;make-review-ok
+          ) ;let
+          result
+        ) ;if
+      ) ;let
     ) ;define
 
   ) ;begin
