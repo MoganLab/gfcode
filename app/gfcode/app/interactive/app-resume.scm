@@ -32,6 +32,7 @@
     (gfcode app interactive app-model)
     (gfcode app interactive app-thinking)
     (gfcode app interactive app-selection)
+    (gfcode app interactive app-bash)
     (gfcode app interactive session-selector)
   ) ;import
   (begin
@@ -100,11 +101,12 @@
       (pi-app-render! app)
     ) ;define
 
-    ;; 忙碌判定：agent 正在处理消息，或仍有排队消息等待结算，
+    ;; 忙碌判定：agent 正在处理消息、仍有排队消息等待结算，
+    ;; 或仍有 ! 命令在运行（完成后 bash_record 会写入当前会话），
     ;; 此时切换会话会让后续消息写入未知的会话文件，故拒绝切换
     (define (%busy? app)
       (let ((q (pi-app-queue app)))
-        (or (pi-queue-busy? q) (not (pi-queue-empty? q)))
+        (or (pi-queue-busy? q) (not (pi-queue-empty? q)) (pi-app-bash-running? app))
       ) ;let
     ) ;define
 
