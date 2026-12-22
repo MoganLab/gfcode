@@ -19,10 +19,9 @@
   (export unknown-write-target make-ctx ctx-cwd ctx-cwd-known? ctx-set-cwd!
     ctx-set-cwd-unknown! ctx-put-var! ctx-snapshot ctx-restore!
     ctx-join-snapshots! snapshot-equal? ctx-mark-all-vars-unknown!
-    expand-word-to-string resolve-path-string
-    resolve-entry-path-string resolve-path-word null-device?
-    redirect-target-stdout? redirect-write-target home-dir tilde-command-name
-    assignment-word? env-command-args apply-cd!
+    expand-word-to-string resolve-path-string resolve-entry-path-string
+    resolve-path-word null-device? redirect-target-stdout? redirect-write-target
+    home-dir tilde-command-name assignment-word? env-command-args apply-cd!
   ) ;export
   (begin
 
@@ -89,8 +88,7 @@
     ;; （顺序无关，同名变量取值相同）。用于循环体定点收敛判定。
     (define (snapshot-equal? a b)
       (and (eq? (vector-ref a 1) (vector-ref b 1))
-        (or (not (vector-ref a 1))
-            (string=? (vector-ref a 0) (vector-ref b 0)))
+        (or (not (vector-ref a 1)) (string=? (vector-ref a 0) (vector-ref b 0)))
         (vars-set-equal? (vector-ref a 2) (vector-ref b 2))
       ) ;and
     ) ;define
@@ -98,12 +96,9 @@
     (define (vars-set-equal? va vb)
       (and (= (length va) (length vb))
         (every
-          (lambda (e)
-            (let ((b (assoc (car e) vb)))
-              (and b (equal? (cdr e) (cdr b)))
-            ) ;let
-          ) ;lambda
-          va)
+          (lambda (e) (let ((b (assoc (car e) vb))) (and b (equal? (cdr e) (cdr b)))))
+          va
+        ) ;every
       ) ;and
     ) ;define
 

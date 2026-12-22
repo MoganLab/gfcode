@@ -160,14 +160,26 @@
 ) ;let
 
 ;; 符号链接边界：默认跟随最终符号链接，指向工作区外则拦截；
-;; -h 只改链接本身，工作区内链接指向外部也放行。使用 make-temp-dir 创建
-;; 独占目录，路径经 sh-quote 引用并校验 ln 退出码，dynamic-wind 保证异常也清理。
+;; -h 只改链接本身，工作区内链接指向外部也放行。
+;;
+;; fixture 必须落在 @tmpdir 之外：allow.bash.tmpdir（优先级 30）压过
+;; block.bash.outside-workspace（优先级 20），若 link 物理落点在 /tmp 下，
+;; 默认策略会把"指向工作区外的写"误判为 allow。故把 fixture 根目录放到
+;; 工作区父目录（非临时目录）下，路径经 sh-quote 引用并校验 ln 退出码，
+;; dynamic-wind 保证异常也清理。
 (unless (os-windows?)
-  (let* ((root (make-temp-dir "gf-guard-touch-symlink-"))
+  (let* ((root
+           (path->string
+             (path-join (path (path-parent (path ws))) "gf-guard-touch-symlink")
+           ) ;path->string
+         ) ;root
          (workspace (path->string (path-join (path root) "ws")))
          (outside (path->string (path-join (path root) "outside")))
          (link (path->string (path-join (path workspace) "link")))
         ) ;
+    (when (path-exists? (path root))
+      (rmtree root #t)
+    ) ;when
     (dynamic-wind
       (lambda ()
         (path-mkdir workspace :parents #t :exist-ok #t)
