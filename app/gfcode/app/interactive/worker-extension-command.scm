@@ -219,8 +219,19 @@
                  (list 'extension_command_error (review-error-message final))
                ) ;pi-tui-send-event!
               ) ;
-              ((review-ok? final) (%deliver-review! final sfile event-chan))
+              ((review-ok? final) (%deliver-review! final ctx sfile event-chan))
         ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%persist-review-report! cfg sfile messages)
+      ;; 优先经扩展运行时的 active-leaf 写入闸门，保证报告成为活跃会话
+      ;; 树的叶子；无运行时写者（如单测构造的裸 cfg）时回退到直接写 sfile
+      (let ((write (pi-cfg-ref cfg 'extension-write #f)))
+        (if (procedure? write)
+          (%persist-runtime! cfg messages)
+          (persist-new-messages! sfile '() messages 0)
+        ) ;if
       ) ;let
     ) ;define
 
@@ -236,10 +247,10 @@
          ((eq? kind 'review)
           (if (string? payload)
             (begin
-              (persist-new-messages! sfile
-                '()
+              (%persist-review-report! cfg
+                sfile
                 (list (pi-assistant-message (list (pi-text-block payload))))
-              ) ;persist-new-messages!
+              ) ;%persist-review-report!
               (pi-tui-send-event! event-chan (list 'extension_command_report payload))
             ) ;begin
             (%report-error (string-append "Auto review produced a non-string report: "
@@ -285,8 +296,9 @@
       ) ;let
     ) ;define
 
-    (define (%deliver-review! result sfile event-chan)
-      (let ((present (review-ok-present result))
+    (define (%deliver-review! result ctx sfile event-chan)
+      (let ((cfg (cdr (or (assoc 'config ctx) '(#f . #f))))
+            (present (review-ok-present result))
             (findings (review-ok-findings result))
             (report (review-ok-report result))
            ) ;
@@ -301,10 +313,10 @@
                 ) ;pi-tui-send-event!
               ) ;findings
               ((string? report)
-               (persist-new-messages! sfile
-                 '()
+               (%persist-review-report! cfg
+                 sfile
                  (list (pi-assistant-message (list (pi-text-block report))))
-               ) ;persist-new-messages!
+               ) ;%persist-review-report!
                (pi-tui-send-event! event-chan (list 'extension_command_report report))
               ) ;
         ) ;cond
