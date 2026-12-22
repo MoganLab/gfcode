@@ -272,6 +272,17 @@
               ) ;run-session-flow
             ) ;lambda
             (lambda (tag . err-args)
+              (let ((emit-ext (or (pi-cfg-ref run-cfg 'emit-extension-event)
+                                (pi-cfg-ref cfg 'emit-extension-event)
+                              ) ;or
+                    ) ;emit-ext
+                    (ext-ctx (or (pi-cfg-ref run-cfg 'extension-context) (pi-cfg-ref cfg 'extension-context))
+                    ) ;ext-ctx
+                   ) ;
+                (when (and (procedure? emit-ext) (extension-context? ext-ctx))
+                  (catch #t (lambda () (emit-ext 'review_fix_clear '())) (lambda args #f))
+                ) ;when
+              ) ;let
               (let ((text (string-append (object->string tag) ": " (object->string err-args))))
                 (%log-turn-error! tag)
                 (pi-tui-send-event! event-chan (list 'error text))

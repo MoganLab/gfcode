@@ -33,6 +33,7 @@
   (liii pi ai log)
   (liii pi ai message)
   (liii pi code core extensions)
+  (liii pi code core extensions runtime)
   (gfcode app interactive worker)
 ) ;import
 
@@ -144,5 +145,96 @@
     (lambda () (when (file-exists? file) (delete-file file)))
   ) ;dynamic-wind
 ) ;let
+
+;; 3. Provider 直接抛错：发送 review_fix_clear 扩展清理事件，原 error + agent_settled 顺序不变，不伪造 agent_end
+(let* ((reg (make-extension-registry))
+       (dir (path->string (path-join (path-temp-dir) (uuid4))))
+       (events (make-chan 16))
+       (ext-events '())
+       (sfile (path->string (path-join (path-temp-dir) (uuid4))))
+      ) ;
+  (pi-on! reg
+    'review_fix_clear
+    (lambda (payload ctx) (set! ext-events (append ext-events (list 'cleared))) #t)
+  ) ;pi-on!
+  (pi-on! reg
+    'review_fix_clear
+    (lambda (payload ctx) (error 'clear-hook-boom "cleanup listener failed"))
+  ) ;pi-on!
+  (pi-on! reg
+    'agent_end
+    (lambda (payload ctx)
+      (set! ext-events (append ext-events (list 'agent_end)))
+      #t
+    ) ;lambda
+  ) ;pi-on!
+  (dynamic-wind (lambda () (pi-log-init! dir))
+    (lambda ()
+      (let* ((cfg
+               (append synced-model
+                 (list '(api-key . "test")
+                   '(tools)
+                   (cons 'config-dir dir)
+                   (cons 'registry reg)
+                   (cons 'request-fn (lambda args (error 'provider-boom "provider exploded")))
+                 ) ;list
+               ) ;append
+             ) ;cfg
+             (bound (bind-extension-runtime cfg sfile))
+            ) ;
+        (pi-tui-run-worker '() bound "fix prompt" events sfile)
+        (let ((e1 (chan-try-recv! events #f))
+              (e2 (chan-try-recv! events #f))
+              (e3 (chan-try-recv! events #f))
+             ) ;
+          (check (car e1) => 'error)
+          (check-true (string-contains? (cadr e1) "provider-boom"))
+          (check e2 => '(agent_settled #f))
+          (check e3 => #f)
+        ) ;let
+        (check ext-events => '(cleared))
+      ) ;let*
+    ) ;lambda
+    (lambda () (pi-log-reset!) (rmtree dir #t))
+  ) ;dynamic-wind
+) ;let*
+
+;; 4. 正常完成时不发送 review_fix_clear
+(let* ((reg (make-extension-registry))
+       (dir (path->string (path-join (path-temp-dir) (uuid4))))
+       (events (make-chan 16))
+       (cleared 0)
+       (sfile (path->string (path-join (path-temp-dir) (uuid4))))
+      ) ;
+  (pi-on! reg
+    'review_fix_clear
+    (lambda (payload ctx) (set! cleared (+ cleared 1)) #t)
+  ) ;pi-on!
+  (dynamic-wind (lambda () (pi-log-init! dir))
+    (lambda ()
+      (pi-tui-run-worker '((no-skills . #t) (no-auto-compact . #t))
+        (append synced-model
+          (list '(api-key . "test")
+            '(tools)
+            (cons 'config-dir dir)
+            (cons 'registry reg)
+            (cons 'request-fn (lambda args (pi-assistant-message '() :stop-reason "stop")))
+          ) ;list
+        ) ;append
+        "ok"
+        events
+        sfile
+      ) ;pi-tui-run-worker
+      (check cleared => 0)
+    ) ;lambda
+    (lambda ()
+      (pi-log-reset!)
+      (rmtree dir #t)
+      (when (file-exists? sfile)
+        (delete-file sfile)
+      ) ;when
+    ) ;lambda
+  ) ;dynamic-wind
+) ;let*
 
 (check-report)
