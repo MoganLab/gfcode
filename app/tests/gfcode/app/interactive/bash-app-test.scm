@@ -260,6 +260,28 @@
   ) ;check
 ) ;let*
 
+;; 16b. 默认 record-sink：jobs-chan 满返回 #f 超时时不能静默丢弃，须上屏状态错误
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app
+              :terminal     vt
+              :handler      (lambda (a m) #t)
+              :bash-handler (lambda (cmd) (values "out-full" 0))
+            ) ;make-pi-app
+       ) ;app
+       (jobs (pi-app-jobs-chan app))
+      ) ;
+  (do ((i 0 (+ i 1)))
+    ((= i 16))
+    (chan-send! jobs i 10)
+  ) ;do
+  (pi-app-run-bash! app "echo full")
+  (define (render-child c)
+    (string-join (map strip-ansi (component-render c 100)) "\n"))
+  (define rendered (map render-child (pi-app-chat app)))
+  (check-true (any (lambda (s) (string-contains? s "Failed to record bash result")) rendered)
+  ) ;check-true
+) ;let*
+
 ;; 17. 生产路径（无 bash-handler）：经后台 pi-bash-worker 协程执行并回填卡片。
 ;; 复现曾出现的卡片永远停在 Running...：worker 与事件轮询链路必须闭环
 (let* ((vt (make-virtual-terminal :width 100 :height 40))

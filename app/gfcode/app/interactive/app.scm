@@ -222,8 +222,12 @@
       (or record-sink
         (lambda (command text code)
           (catch #t
-            (lambda () (chan-send! jobs-chan (list 'bash_record command text code) 1000))
-            (lambda args #f)
+            (lambda ()
+              (and (chan-send! jobs-chan (list 'bash_record command text code) 1000) #t)
+            ) ;lambda
+            (lambda (tag . args)
+              (error tag (if (pair? args) (car args) "bash_record send failed"))
+            ) ;lambda
           ) ;catch
         ) ;lambda
       ) ;or

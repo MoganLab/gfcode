@@ -19,6 +19,7 @@
     (gfcode app interactive bash)
     (gfcode app interactive views)
     (gfcode app interactive status-card)
+    (liii pi ai log)
   ) ;import
   (begin
 
@@ -36,10 +37,28 @@
       (unless excluded?
         (let ((sink (%pi-app-record-sink app)))
           (when (procedure? sink)
-            (sink command text code)
+            (let ((ok
+                    (catch #t
+                      (lambda () (sink command text code))
+                      (lambda (tag . args)
+                        (pi-log-error! (string-append "bash_record sink failed: " (object->string (cons tag args)))
+                        ) ;pi-log-error!
+                        #f
+                      ) ;lambda
+                    ) ;catch
+                  ) ;ok
+                 ) ;
+              (unless ok
+                (%pi-app-show-status! app
+                  (string-append "Failed to record bash result for context: " command)
+                ) ;%pi-app-show-status!
+                (pi-app-render! app)
+              ) ;unless
+            ) ;let
           ) ;when
         ) ;let
       ) ;unless
+      #t
     ) ;define
 
     ;; 是否有 ! 命令在运行（含已派发尚未开始执行的排队命令）：
