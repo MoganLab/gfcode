@@ -191,7 +191,7 @@
     (define (find-deps ctx args)
       (list (cons 'command-permissions command-permissions)
         (cons 'permission-targets permission-targets)
-        (cons 'make-ctx (lambda (c) (make-ctx (ctx-cwd c))))
+        (cons 'make-ctx (lambda (c) (ctx-snapshot c)))
         (cons 'ctx ctx)
         (cons 'set-unknown ctx-set-cwd-unknown!)
         (cons 'dynamic-word? (lambda (a) (any dynamic-word? a)))
