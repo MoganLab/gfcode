@@ -48,9 +48,8 @@
   (check explicit-default => base)
   (check-false (string-contains? base "[FIX:"))
   (for-each (lambda (s) (check-true (string-contains? with-progress s)))
-    '("[FIX:" "START" "FIXED" "SKIPPED" "FAILED" "3, 5, 7"
-      "可见回复正文" "独立提交"
-      "验证通过后再追加" "一个问题一个 commit"
+    '("[FIX:" "START" "FIXED" "SKIPPED" "FAILED" "3, 5, 7" "可见回复正文"
+      "独立提交" "验证通过后再追加" "一个问题一个 commit"
       "禁止改写提交历史" "--amend" "git rebase" "git reset"
       "commit hash")
   ) ;for-each
