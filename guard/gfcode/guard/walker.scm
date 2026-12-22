@@ -20,6 +20,7 @@
     (gfcode guard command rm)
     (gfcode guard command git)
     (gfcode guard command find)
+    (gfcode guard command touch)
   ) ;import
   (export sh-guard-walk)
   (begin
@@ -155,6 +156,7 @@
               ((string=? cmd "rm") (rm-permissions (parse-rm args)))
               ((string=? cmd "git") (git-permissions (parse-git args) (ctx-cwd ctx)))
               ((string=? cmd "find") (find-permissions (parse-find args)))
+              ((string=? cmd "touch") (touch-permissions (parse-touch args)))
               (else '())
         ) ;cond
       ) ;let

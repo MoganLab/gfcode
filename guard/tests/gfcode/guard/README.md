@@ -20,21 +20,22 @@
 
 ## 内部模块
 
-| 模块                          | 职责                                           | 文档                                             |
-| ----------------------------- | ---------------------------------------------- | ------------------------------------------------ |
-| `(gfcode guard types)`        | policy、rule、violation、decision 核心数据模型 | [types/README.md](types/README.md)               |
-| `(gfcode guard config)`       | 三层 JSON 读取、校验、按 ID 合并及配置错误状态 | [config/README.md](config/README.md)             |
-| `(gfcode guard overlay)`      | 临时叠加内置规则 rule-id，作用域结束后恢复     | [overlay/README.md](overlay/README.md)           |
-| `(gfcode guard walker)`       | 无副作用的 sh-stem 全树遍历和动态性标记        | [walker/README.md](walker/README.md)             |
-| `(gfcode guard policy)`       | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)             |
-| `(gfcode guard ast)`          | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                   |
-| `(gfcode guard tool-adapter)` | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md) |
-| `(gfcode guard command sed)`  | sed 参数解析与就地修改写权限                   | [command/sed/README.md](command/sed/README.md)   |
-| `(gfcode guard command cp)`   | cp 参数解析与复制目的地写权限                  | [command/cp/README.md](command/cp/README.md)     |
-| `(gfcode guard command mv)`   | mv 参数解析与源/目的地写权限                   | [command/mv/README.md](command/mv/README.md)     |
-| `(gfcode guard command rm)`   | rm 参数解析与删除目标写权限                    | [command/rm/README.md](command/rm/README.md)     |
-| `(gfcode guard command git)`  | git 参数解析与工作树/元数据写权限              | [command/git/README.md](command/git/README.md)   |
-| `(gfcode guard command find)` | find 参数解析与搜索/内嵌命令写权限             | [command/find/README.md](command/find/README.md) |
+| 模块                           | 职责                                           | 文档                                               |
+| ------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
+| `(gfcode guard types)`         | policy、rule、violation、decision 核心数据模型 | [types/README.md](types/README.md)                 |
+| `(gfcode guard config)`        | 三层 JSON 读取、校验、按 ID 合并及配置错误状态 | [config/README.md](config/README.md)               |
+| `(gfcode guard overlay)`       | 临时叠加内置规则 rule-id，作用域结束后恢复     | [overlay/README.md](overlay/README.md)             |
+| `(gfcode guard walker)`        | 无副作用的 sh-stem 全树遍历和动态性标记        | [walker/README.md](walker/README.md)               |
+| `(gfcode guard policy)`        | 命令匹配、命中记录和 allow/block 汇总          | [policy/README.md](policy/README.md)               |
+| `(gfcode guard ast)`           | 将 walker 和 policy 组合为宿主无关 API         | [ast/README.md](ast/README.md)                     |
+| `(gfcode guard tool-adapter)`  | bash payload、解析错误和扩展事件适配           | [tool-adapter/README.md](tool-adapter/README.md)   |
+| `(gfcode guard command sed)`   | sed 参数解析与就地修改写权限                   | [command/sed/README.md](command/sed/README.md)     |
+| `(gfcode guard command cp)`    | cp 参数解析与复制目的地写权限                  | [command/cp/README.md](command/cp/README.md)       |
+| `(gfcode guard command mv)`    | mv 参数解析与源/目的地写权限                   | [command/mv/README.md](command/mv/README.md)       |
+| `(gfcode guard command rm)`    | rm 参数解析与删除目标写权限                    | [command/rm/README.md](command/rm/README.md)       |
+| `(gfcode guard command git)`   | git 参数解析与工作树/元数据写权限              | [command/git/README.md](command/git/README.md)     |
+| `(gfcode guard command find)`  | find 参数解析与搜索/内嵌命令写权限             | [command/find/README.md](command/find/README.md)   |
+| `(gfcode guard command touch)` | touch 参数解析与时间戳/创建写权限              | [command/touch/README.md](command/touch/README.md) |
 
 这些内部子库只由插件入口或其依赖导入，不作为额外扩展入口。包入口的加载与拦截集成测试见 [index/README.md](index/README.md)。
 
@@ -59,6 +60,7 @@
 - `rm`：删除目标（操作数）属于写操作（目录项变更，不跟随最终符号链接）；每个操作数各成独立写目标，任一越界即整体 block。详见 [command/rm/README.md](command/rm/README.md)。
 - `git`：`switch` / `checkout` 视为潜在工作树写入，按命令语义判断不关心实际文件变化；定位工作树根目录与 Git 元数据目录（`.git`）各成独立写目标，任一越界即整体 block。只读子命令（`status` / `log` / `diff` 等）无写目标。详见 [command/git/README.md](command/git/README.md)。
 - `find`：`-delete` 以搜索起点代表潜在删除范围（`-H`/`-L` 链接模式标为未知），`-fprint`/`-fprint0`/`-fprintf`/`-fls` 以输出文件为写目标；`-exec`/`-execdir`/`-ok`/`-okdir` 的内嵌命令展开为独立 invocation 复用各命令的写权限提取。只读搜索无写目标；`sh -c` 等二次 Shell、动态命令名和未闭合执行动作直接分析失败拦截。详见 [command/find/README.md](command/find/README.md)。
+- `touch`：每个文件操作数产生写权限（时间戳修改或创建空文件）；默认形式跟随最终符号链接（`entry?=#f`），`-h`/`--no-dereference` 按目录项词法路径裁决不跟随（`entry?=#t`）；`-d`/`-r`/`-t` 取值被跳过，`-r` 参考文件不产生写权限。详见 [command/touch/README.md](command/touch/README.md)。
 
 命令写目标与重定向写目标各成独立 invocation，任一越界即整体 block；无法静态确定的写目标标记为 `unknown-write-target`，fail-closed。未接入命令仍按原行为（仅重定向写目标）。
 
