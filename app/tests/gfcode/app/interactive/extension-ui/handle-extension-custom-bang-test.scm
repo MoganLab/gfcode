@@ -73,16 +73,16 @@
   (check (pi-app-active-selector app) => #f)
 ) ;let*
 
-(register-extension-component-factory!
-  (make-extension-component-factory "test-throwing-factory"
-    :make (lambda (args done) (error "boom"))
-  ) ;make-extension-component-factory
+(register-extension-component-factory! (make-extension-component-factory "test-throwing-factory"
+                                         :make
+                                         (lambda (args done) (error "boom"))
+                                       ) ;make-extension-component-factory
 ) ;register-extension-component-factory!
 
-(register-extension-component-factory!
-  (make-extension-component-factory "test-invalid-factory"
-    :make (lambda (args done) "not-a-component")
-  ) ;make-extension-component-factory
+(register-extension-component-factory! (make-extension-component-factory "test-invalid-factory"
+                                         :make
+                                         (lambda (args done) "not-a-component")
+                                       ) ;make-extension-component-factory
 ) ;register-extension-component-factory!
 
 ;; 工厂抛异常：回传 #f，不遗留 active selector，并显示可读错误提示

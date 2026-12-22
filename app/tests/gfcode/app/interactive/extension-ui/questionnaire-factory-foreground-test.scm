@@ -30,14 +30,13 @@
 ;; 不在测试会话里再次注册，确保覆盖前台注册生效的真实路径。
 ;; args 与 questionnaire.scm %resolve-choices 约定一致：
 ;; (list (vector->list qs))，工厂内 list->vector (car args) 还原题目向量。
+
 (define one-question
   (list (cons "id" "x")
     (cons "prompt" "Pick")
     (cons "label" "Q1")
     (cons "allowOther" #f)
-    (cons "options"
-      (vector (list (cons "value" "v") (cons "label" "Choice")))
-    ) ;cons
+    (cons "options" (vector (list (cons "value" "v") (cons "label" "Choice"))))
   ) ;list
 ) ;define
 

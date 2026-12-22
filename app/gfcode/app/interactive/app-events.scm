@@ -143,8 +143,11 @@
 
     (define (%dispatch-job! app jobs q msg)
       (chan-try-recv! (pi-app-abort-chan app) #f)
-      (if (catch #t (lambda () (chan-send! jobs (%pi-app-job-payload app msg) 1000))
-            (lambda args #f))
+      (if
+        (catch #t
+          (lambda () (chan-send! jobs (%pi-app-job-payload app msg) 1000))
+          (lambda args #f)
+        ) ;catch
         #t
         (let ((rest (pi-queue-restore-all! q)))
           (pi-queue-enqueue! q msg)
