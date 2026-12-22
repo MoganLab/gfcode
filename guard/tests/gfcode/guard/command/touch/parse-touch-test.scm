@@ -16,7 +16,8 @@
 ;; 关联列表，含 operands（自然顺序）、no-dereference?、help?。
 ;; 以 - 开头的词按选项识别：-a/-c/-f/-h/-m 为无参数短选项，-d/-r/-t 为
 ;; 取值短选项（支持分离、粘连取值），对应长选项同理；-- 之后全为操作数；
-;; 单独 - 表示标准输出，不计为操作数。无法识别的短选项抛
+;; 单独 - 表示标准输出关联的文件，计入操作数，由 touch-permissions 标为
+;; unknown-write-target（fail-closed）。无法识别的短选项抛
 ;; sh-guard-analysis-error（fail-closed）。动态参数也算操作数。
 
 (import (scheme base) (liii check) (gfcode guard command touch))
@@ -117,9 +118,10 @@
   (check (ref p 'operands) => '("a" "b" "c"))
 ) ;let
 
-;; 单独 - 表示标准输出，不计为操作数。
+;; 单独 - 表示标准输出关联的文件，计入操作数（由 touch-permissions 标为
+;; unknown-write-target）。
 (let ((p (parse-touch '("-"))))
-  (check (ref p 'operands) => '())
+  (check (ref p 'operands) => '("-"))
 ) ;let
 
 ;; --time=atime 等长形式无参数选项。

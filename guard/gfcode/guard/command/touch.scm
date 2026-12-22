@@ -119,7 +119,7 @@
              ) ;if
             ) ;
             ((string=? (car args) "-")
-             (parse-loop (cdr args) operands no-dereference? help?)
+             (parse-loop (cdr args) (cons (car args) operands) no-dereference? help?)
             ) ;
             ((string-starts? (car args) "-")
              (parse-short-cluster (car args) (cdr args) operands no-dereference? help?)
@@ -149,6 +149,8 @@
     ;; （entry?=#f：按写穿透路径解析，物理解析链接指向）；-h 只改链接本身
     ;; （entry?=#t：按目录项词法路径裁决，不跟随最终符号链接）。
     ;; -r 参考文件只是读取来源，不在此产生写权限，也不限制其位置。
+    ;; 操作数 "-" 指与标准输出关联的文件，其路径静态不可定，按
+    ;; unknown-write-target fail-closed。
     (define (touch-permissions parsed)
       (if (touch-help? parsed)
         '()
@@ -156,7 +158,12 @@
           (if (null? operands)
             (list (write-permission 'unknown-write-target entry?))
             (map
-              (lambda (o) (write-permission (if (string? o) o 'unknown-write-target) entry?))
+              (lambda (o)
+                (write-permission
+                  (if (and (string? o) (not (string=? o "-"))) o 'unknown-write-target)
+                  entry?
+                ) ;write-permission
+              ) ;lambda
               operands
             ) ;map
           ) ;if

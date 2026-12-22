@@ -16,7 +16,8 @@
 ;; list?
 ;; 每个操作数一条 write 权限；默认形式 entry?=#f（跟随最终符号链接），
 ;; -h/--no-dereference 时 entry?=#t（不跟随最终符号链接）。动态操作数
-;; 标记为 unknown-write-target；无操作数时标记 unknown-write-target。
+;; 标记为 unknown-write-target；单独 - 表示标准输出关联文件，也标记为
+;; unknown-write-target；无操作数时标记 unknown-write-target。
 ;; --help/--version 不产生写权限。
 
 (import (scheme base)
@@ -155,11 +156,18 @@
 ;; --version 不产生写权限。
 (check (touch-permissions (parse-touch '("--version"))) => '())
 
-;; 单独 - 不计为操作数，无操作数时 fail-closed。
+;; 单独 - 表示标准输出关联文件，标为 unknown-write-target（fail-closed）。
 (check
   (map perm-path (touch-permissions (parse-touch '("-"))))
   =>
   '(unknown-write-target)
+) ;check
+
+;; touch - a：- 标为 unknown-write-target，其余静态操作数照旧。
+(check
+  (map perm-path (touch-permissions (parse-touch '("-" "a"))))
+  =>
+  '(unknown-write-target "a")
 ) ;check
 
 (check-report)
