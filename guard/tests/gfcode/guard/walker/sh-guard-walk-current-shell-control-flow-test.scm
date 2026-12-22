@@ -124,14 +124,13 @@
 
 ;; ---- sh-for ----
 
-;; for 体 cd：迭代 0 次或多次终态不确定 -> 后续写目标 unknown。
+;; for 单项体 cd：体顺序执行一次，cd 外泄，后续写目标按新 cwd 解析到子目录。
 (let ((calls (sh-guard-walk (bash->sh-stem "for x in a; do cd sub; done; touch a.txt") "/ws")
       ) ;calls
      ) ;
-  (check (field (find-by-command calls "touch") 'write-target)
-    =>
-    'unknown-write-target
-  ) ;check
+  (let ((inv (find-by-command calls "touch")))
+    (check (target-parent-name inv) => "sub")
+  ) ;let
 ) ;let
 
 ;; for 体不改变 cwd：终态一致 -> 后续写目标按原 cwd 解析。

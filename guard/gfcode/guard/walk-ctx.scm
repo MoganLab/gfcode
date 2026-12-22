@@ -18,7 +18,7 @@
   ) ;import
   (export unknown-write-target make-ctx ctx-cwd ctx-cwd-known? ctx-set-cwd!
     ctx-set-cwd-unknown! ctx-put-var! ctx-snapshot ctx-restore!
-    ctx-join-snapshots! expand-word-to-string resolve-path-string
+    ctx-join-snapshots! snapshot-equal? expand-word-to-string resolve-path-string
     resolve-entry-path-string resolve-path-word null-device?
     redirect-target-stdout? redirect-write-target home-dir tilde-command-name
     assignment-word? env-command-args apply-cd!
@@ -76,6 +76,28 @@
       (vector-set! ctx 0 (vector-ref snap 0))
       (vector-set! ctx 1 (vector-ref snap 1))
       (vector-set! ctx 2 (copy-vars (vector-ref snap 2)))
+    ) ;define
+
+    ;; 比较两个快照是否等价：cwd 的已知性与取值一致，且变量绑定集合一致
+    ;; （顺序无关，同名变量取值相同）。用于循环体定点收敛判定。
+    (define (snapshot-equal? a b)
+      (and (eq? (vector-ref a 1) (vector-ref b 1))
+        (or (not (vector-ref a 1))
+            (string=? (vector-ref a 0) (vector-ref b 0)))
+        (vars-set-equal? (vector-ref a 2) (vector-ref b 2))
+      ) ;and
+    ) ;define
+
+    (define (vars-set-equal? va vb)
+      (and (= (length va) (length vb))
+        (every
+          (lambda (e)
+            (let ((b (assoc (car e) vb)))
+              (and b (equal? (cdr e) (cdr b)))
+            ) ;let
+          ) ;lambda
+          va)
+      ) ;and
     ) ;define
 
     ;; 保守合并多个分支可能的终态快照（sh-and/sh-or 等条件执行）：

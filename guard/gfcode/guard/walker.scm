@@ -313,6 +313,36 @@
       ) ;let
     ) ;define
 
+    ;; 循环体定点分析：体可能迭代 0 次或多次，每次从上一轮终态分析，收集
+    ;; 各可达状态下的写目标；当终态收敛（与某已分析态等价）或达到迭代上限
+    ;; 时停止。未收敛则终态 cwd/变量标未知（fail-closed），但已收集的写目标
+    ;; 仍参与裁决。body-fn 从给定状态恢复 ctx 后分析体，返回 (invs . after-snap)。
+    ;; 返回所有轮次的 invs 附加列表。
+    (define loop-iteration-bound 3)
+    (define (walk-loop-fixpoint body-fn initial-state ctx)
+      (let loop
+        ((cur initial-state) (seen (list initial-state)) (invs '()) (n 0))
+        (cond ((>= n loop-iteration-bound)
+               (ctx-join-snapshots! ctx seen)
+               (apply append (reverse invs))
+              ) ;
+              (else
+                (let ((result (body-fn cur ctx)))
+                  (let ((after (cdr result)))
+                    (if (any (lambda (s) (snapshot-equal? s after)) seen)
+                      (begin
+                        (ctx-restore! ctx after)
+                        (apply append (reverse (cons (car result) invs)))
+                      ) ;begin
+                      (loop after (cons after seen) (cons (car result) invs) (+ n 1))
+                    ) ;if
+                  ) ;let
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
     ;; sh-and/sh-or 操作数顺序执行但 B 是否运行依赖 A 的成败，静态无法
     ;; 判定。A 从入口顺序分析；B 从 A 的终态分析（其写目标按 A 后的 cwd/变量
     ;; 解析），与 sh-seq 同。终态则保守合并：B 运行后状态或 A 后状态（B 被跳过），
@@ -375,7 +405,7 @@
       ) ;let
     ) ;define
 
-    ;; 在基准快照上绑定循环变量为某项后分析体，返回 (invs . after-snap)。
+    ;; 在给定状态上绑定循环变量为某项后分析体，返回 (invs . after-snap)。
     (define (walk-for-body-once body var item-val base-snap ctx)
       (ctx-restore! ctx base-snap)
       (ctx-put-var! ctx var item-val)
@@ -392,10 +422,10 @@
         (unless (and (pair? words) (eq? (car words) 'sh-list))
           (analysis-error "invalid sh-for word list")
         ) ;unless
-        ;; for 体在当前 shell 执行，可能迭代 0 次或多次，终态不确定。
-        ;; 词表中的命令替换递归分析；循环变量按每个静态已知项绑定后再分析体
-        ;; （动态项绑定 #f，确保不回退 getenv）；体终态与入口态合并，不一致则
-        ;; cwd/变量未知。空列表迭代 0 次，体不被分析。
+        ;; for 体在当前 shell 执行，列表中每一项顺序迭代一次：体从上一项
+        ;; 迭代后的状态分析（捕获累积 cd/变量），循环变量绑定到每个静态已知项
+        ;; （动态项绑定 #f，确保不回退 getenv），收集各迭代下的写目标。空列表
+        ;; 迭代 0 次，体不被分析。
         (let ((word-invs (walk-words (cdr words) ctx)))
           (let ((base (ctx-snapshot ctx)) (items (cdr words)))
             (if (null? items)
@@ -404,16 +434,16 @@
                 word-invs
               ) ;begin
               (let loop
-                ((rest items) (invs (list word-invs)) (snaps (list base)))
+                ((rest items) (cur base) (invs (list word-invs)))
                 (if (null? rest)
                   (begin
-                    (ctx-join-snapshots! ctx snaps)
+                    (ctx-restore! ctx cur)
                     (apply append (reverse invs))
                   ) ;begin
-                  (let ((result (walk-for-body-once body var (expand-word-to-string (car rest) ctx) base ctx)
+                  (let ((result (walk-for-body-once body var (expand-word-to-string (car rest) ctx) cur ctx)
                         ) ;result
                        ) ;
-                    (loop (cdr rest) (cons (car result) invs) (cons (cdr result) snaps))
+                    (loop (cdr rest) (cdr result) (cons (car result) invs))
                   ) ;let
                 ) ;if
               ) ;let
@@ -550,14 +580,21 @@
                (analysis-error "invalid sh-while node")
              ) ;unless
              (let ((parts (cdr ast)))
-               ;; while 体可能迭代 0 次或多次，终态不确定；cond 与体均递归
-               ;; 分析，体终态与入口态合并，不一致则 cwd/变量未知。
-               (let ((entry (ctx-snapshot ctx)))
-                 (let ((cond-invs (walk-node (car parts) ctx)))
-                   (let ((base (ctx-snapshot ctx)))
-                     (let ((body-result (walk-from-snap (cadr parts) base ctx)))
-                       (ctx-join-snapshots! ctx (list base (cdr body-result)))
-                       (append cond-invs (car body-result))
+               ;; while 体可能迭代 0 次或多次，终态不确定。cond 在当前 shell
+               ;; 执行副作用外泄；体从 cond 后态定点分析（每轮从上一轮终态分析，
+               ;; 收集各可达状态下的写目标），未收敛则终态 cwd/变量未知（fail-closed），
+               ;; 0 次迭代则终态为 cond 后态。
+               (let ((cond-invs (walk-node (car parts) ctx)))
+                 (let ((base (ctx-snapshot ctx)))
+                   (let ((body-fn
+                           (lambda (state ctx)
+                             (ctx-restore! ctx state)
+                             (cons (walk-node (cadr parts) ctx) (ctx-snapshot ctx))
+                           ) ;lambda
+                         ) ;body-fn
+                        ) ;
+                     (let ((body-invs (walk-loop-fixpoint body-fn base ctx)))
+                       (append cond-invs body-invs)
                      ) ;let
                    ) ;let
                  ) ;let
