@@ -285,7 +285,7 @@
         ) ;cond
       ) ;define
       (let ((runner (review-auto-request-runner result))
-            (emit (make-tui-emit event-chan #f #t))
+            (emit (make-tui-emit event-chan #f #t #t))
            ) ;
         (if (procedure? runner)
           (runner sfile emit emit-report)
@@ -336,7 +336,7 @@
       (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
         (pi-cfg-set (review-session-request-config result) 'extension-context #f)
         prompt
-        (make-tui-emit event-chan #f #t)
+        (make-tui-emit event-chan #f #t #t)
         (lambda (msgs) (and (not (pi-aborted?)) (on-finish msgs)))
         #f
         '()
