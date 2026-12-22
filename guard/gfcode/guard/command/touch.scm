@@ -67,22 +67,14 @@
         (if (string=? letters "")
           (parse-loop rest operands no-dereference? help?)
           (let* ((head (string-ref letters 0))
-                  (tail (substring letters 1 (string-length letters)))
-                 ) ;let*
+                 (tail (substring letters 1 (string-length letters)))
+                ) ;
             (cond
              ((short-no-arg-letter? head)
-              (let ((next-no-deref
-                      (or no-dereference? (char=? head #\h))
-                    ) ;next-no-deref
-                ) ;let
+              (let ((next-no-deref (or no-dereference? (char=? head #\h))))
                 (if (string=? tail "")
                   (parse-loop rest operands next-no-deref help?)
-                  (parse-short-cluster (string-append "-" tail)
-                    rest
-                    operands
-                    next-no-deref
-                    help?
-                  ) ;parse-short-cluster
+                  (parse-short-cluster (string-append "-" tail) rest operands next-no-deref help?)
                 ) ;if
               ) ;let
              ) ;
@@ -104,28 +96,17 @@
     (define (parse-loop args operands no-dereference? help?)
       (cond ((null? args) (finish operands no-dereference? help?))
             ((not (string? (car args)))
-             (parse-loop (cdr args)
-               (cons (car args) operands)
-               no-dereference?
-               help?
-             ) ;parse-loop
+             (parse-loop (cdr args) (cons (car args) operands) no-dereference? help?)
             ) ;
             ((string=? (car args) "--")
              (finish (append (reverse (cdr args)) operands) no-dereference? help?)
             ) ;
-            ((string=? (car args) "--help")
-             (finish operands no-dereference? #t)
-            ) ;
-            ((string=? (car args) "--version")
-             (finish operands no-dereference? #t)
-            ) ;
+            ((string=? (car args) "--help") (finish operands no-dereference? #t))
+            ((string=? (car args) "--version") (finish operands no-dereference? #t))
             ((long-no-arg? (car args))
-             (let ((next-no-deref
-                     (or no-dereference?
-                       (string-starts? (car args) "--no-dereference")
-                     ) ;or
+             (let ((next-no-deref (or no-dereference? (string-starts? (car args) "--no-dereference"))
                    ) ;next-no-deref
-                 ) ;let
+                  ) ;
                (parse-loop (cdr args) operands next-no-deref help?)
              ) ;let
             ) ;
@@ -141,19 +122,9 @@
              (parse-loop (cdr args) operands no-dereference? help?)
             ) ;
             ((string-starts? (car args) "-")
-             (parse-short-cluster (car args)
-               (cdr args)
-               operands
-               no-dereference?
-               help?
-             ) ;parse-short-cluster
+             (parse-short-cluster (car args) (cdr args) operands no-dereference? help?)
             ) ;
-            (else (parse-loop (cdr args)
-                    (cons (car args) operands)
-                    no-dereference?
-                    help?
-                  ) ;parse-loop
-            ) ;else
+            (else (parse-loop (cdr args) (cons (car args) operands) no-dereference? help?))
       ) ;cond
     ) ;define
 
@@ -181,15 +152,11 @@
     (define (touch-permissions parsed)
       (if (touch-help? parsed)
         '()
-        (let ((operands (touch-operands parsed))
-              (entry? (touch-no-dereference? parsed))
-             ) ;
+        (let ((operands (touch-operands parsed)) (entry? (touch-no-dereference? parsed)))
           (if (null? operands)
             (list (write-permission 'unknown-write-target entry?))
             (map
-              (lambda (o)
-                (write-permission (if (string? o) o 'unknown-write-target) entry?)
-              ) ;lambda
+              (lambda (o) (write-permission (if (string? o) o 'unknown-write-target) entry?))
               operands
             ) ;map
           ) ;if
