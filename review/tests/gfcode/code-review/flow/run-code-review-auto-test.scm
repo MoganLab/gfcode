@@ -3,7 +3,8 @@
 ;;
 ;; 语法
 ;; ----
-;; (run-code-review-auto parsed cfg . opts)
+;; (run-code-review-auto parsed cfg)
+;; (run-code-review-auto parsed cfg :review-cfg rcfg :isolate isolate :review-emit re :fix-emit fe :session-file sf :report report :prepare prepare :run-review run-review :run-fix run-fix :run-fix-round run-fix-round)
 ;;
 ;; 参数
 ;; ----
@@ -11,8 +12,16 @@
 ;; 审查参数。
 ;; cfg : alist?
 ;; 基础运行配置。
-;; opts : keyword?
-;; 测试与宿主可注入 :review-cfg、:isolate、:report、:prepare、:run-review、:run-fix。
+;; review-cfg : alist? 可选审查配置，默认使用 cfg。
+;; isolate : procedure? 可选只读审查隔离窗口。
+;; review-emit / fix-emit : procedure? | #f 可选审查/修复会话事件回调。
+;; session-file : string? | #f 可选复用会话文件。
+;; report : procedure? 可选报告回调 (kind payload)。
+;; prepare : procedure? 可选变更准备函数。
+;; run-review : procedure? | #f 可选审查函数 (round parsed review-cfg request)。
+;; run-fix : procedure? | #f 可选两参数修复函数 (round prompt)，默认提示词不含 FIX 进度协议。
+;; run-fix-round : procedure? | #f 可选单轮装饰器 (round selection run-fix)，
+;; 默认调用 (run-fix round (pi-review-fix-prompt selection))，用于交互式按轮包装。
 ;;
 ;; 返回值
 ;; ----
@@ -24,6 +33,7 @@
   (liii string)
   (liii pi code cli args query)
   (gfcode code-review flow)
+  (gfcode code-review fix)
   (gfcode code-review parse)
   (gfcode code-review result)
 ) ;import
@@ -162,6 +172,62 @@
     (check rc => 1)
     (check review-calls => 1)
   ) ;let
+) ;let
+
+(let ((seen '()) (fix-calls '()))
+  (let ((rc
+          (run-code-review-auto '()
+            '()
+            :prepare
+            (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+            :run-review
+            (lambda args
+              (if (null? seen) (make-review-ok (list (finding "HIGH"))) (make-review-ok '()))
+            ) ;lambda
+            :run-fix
+            (lambda (round prompt)
+              (check (length (cons round (list prompt))) => 2)
+              (check-true (string? prompt))
+              (check-false (string-contains? prompt "[FIX:"))
+              (set! fix-calls (cons (cons round prompt) fix-calls))
+              #t
+            ) ;lambda
+            :run-fix-round
+            (lambda (round selection run-fix)
+              (set! seen (cons (cons round selection) seen))
+              (run-fix round "decorated prompt")
+            ) ;lambda
+            :report (lambda (kind payload) #f)
+          ) ;run-code-review-auto
+        ) ;rc
+       ) ;
+    (check rc => 0)
+    (check (map car (reverse seen)) => '(1))
+    (check (map car (cdar seen)) => '(1))
+    (check (map car fix-calls) => '(1))
+    (check (cdar fix-calls) => "decorated prompt")
+  ) ;let
+) ;let
+
+(let ((fixes 0) (reviews 0))
+  (run-code-review-auto '()
+    '()
+    :prepare
+    (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+    :run-review
+    (lambda args
+      (set! reviews (+ reviews 1))
+      (make-review-ok (list (finding "HIGH")))
+    ) ;lambda
+    :run-fix (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
+    :run-fix-round
+    (lambda (round selection run-fix)
+      (run-fix round (pi-review-fix-prompt selection :progress? #t))
+    ) ;lambda
+    :report (lambda (kind payload) #f)
+  ) ;run-code-review-auto
+  (check fixes => 5)
+  (check reviews => 6)
 ) ;let
 
 (check-report)

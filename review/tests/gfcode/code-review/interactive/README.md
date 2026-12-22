@@ -31,6 +31,14 @@ gf doc pi-code-review-command
 - 只有发送调用正常完成后才调用 `(review-fix-todo 'start host selected)` 发布初始 Todo；`send-user-message!` 返回 `#f`（如 `--no-session`）仍视为成功入队。
 - `present` 返回时不结算 Todo；后续由 `turn_end` 更新进度、`agent_end` 结算并清理。
 - 发送或状态构造异常时通过 `(review-fix-todo 'clear host #f)` 清理，并把异常交还给 worker 错误边界。
-- 未选择、取消预览或选择结构非法时不发送消息也不创建 Todo。CLI 与 `/review --auto` 不启用该 Todo。
+- 未选择、取消预览或选择结构非法时不发送消息也不创建 Todo。CLI 不启用该 Todo。
+
+交互式 `/review --auto` 在存在扩展 UI 时按轮接入 Fix Todo（无 UI 或 CLI 路径不启用）：
+
+- 只在 `pi-review-auto-selection` 返回高优 selection 且实际进入可写 Fix 阶段时创建，直接使用原始 `(原编号 . finding)` 列表，不反向解析提示词；第 6 次复审只报告问题、不创建 Todo。
+- 每轮通过 `run-code-review-auto` 的 `:run-fix-round` 装饰入口执行：以 `(pi-review-fix-prompt selection :progress? #t)` 驱动两参数 `run-fix`，提示词与执行逻辑复用现有默认路径。
+- 通过包装自动路径的 `fix-emit` 观察 Fix 的 `turn_end` 与 `agent_end`：原事件及其参数随后原样转发一次，观察异常被吞掉且不影响投递；只读 Review 的 `review-emit` 不包装。
+- 每轮 Fix 结束、失败、Provider 异常或中止时，在 `dynamic-wind` 出口结算（中止或未确认项按 `review-fix-todo` 规则处理）并清理 Widget、快照与 Status，确保下一轮只读 Review 前 Todo 已消失。
+- 下一轮复审若发现新问题，以新 selection 创建全新批次，不继承上一轮进度。跨轮次隔离与轮次上限由 `review-auto-fix-todo-test.scm` 验证。
 
 交互式 `/review` 默认使用 `all-in-one/best`（仅当本地 `all-in-one.json` 配置了含节点的 `best` 链，否则沿用当前模型）：进入时保存普通模型快照，页脚临时显示 `best`；审查期间手动切换模型后，后续请求改用所选模型，退出窗口时统一通过 worker 的 `model-restorer` 恢复进入前的模型（含页脚、有效请求配置与会话状态）。该行为不影响命令行 `--code-review` 与自动审查注入。

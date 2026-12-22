@@ -8,6 +8,7 @@
 - `auto-fix/`：自动修复高优问题筛选与轮次上限
 - `fix-state/`：Review Fix 不可变批次状态模型与独立进度协议解析
 - `review-auto-flow-test.scm`：端到端验证 `/review --auto` 只读审查（`best` + 只读叠加层）与可写修复（原模型 + 无只读叠加层）交替执行、复审、上限 5 次修复/6 次审查与 worker 事件结算
+- `review-auto-fix-todo-test.scm`：端到端验证交互式 `/review --auto` 逐轮 Fix Todo 的原编号 selection、FIX 进度协议、跨轮次清理、第 6 次复审不建 Todo，以及失败、异常和中止清理
 - 其余子目录：变更收集、提示词、响应解析、预览、策略叠加层与自动审查注入测试
 
 运行命令：
