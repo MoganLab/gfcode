@@ -15,7 +15,11 @@
 ;; 配置缺失、解析失败或 best 链无节点均返回 #f，不回退创建配置文件。
 
 (set! *load-path*
-  (append '("../review" "../code" "../agent" "../ai" "../gfsh" "../bash" "../highlight") *load-path*))
+  (append '("../review" "../code" "../agent" "../ai" "../gfsh" "../bash"
+            "../highlight")
+    *load-path*
+  ) ;append
+) ;set!
 
 (import (scheme base)
   (liii check)
@@ -42,16 +46,17 @@
   (lambda ()
     (check (review-default-chain #f) => #f)
     (check (review-default-chain dir) => #f)
-    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"best\",\"nodes\":[]}]}" )
+    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"best\",\"nodes\":[]}]}"
+    ) ;write-cfg
     (check (review-default-chain dir) => #f)
-    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"best\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"planner\"}]}]}" )
+    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"best\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"planner\"}]}]}"
+    ) ;write-cfg
     (check (review-default-chain dir) => "best")
-    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"x\"}]}]}" )
+    (write-cfg "{\"provider\":\"all-in-one\",\"chains\":[{\"id\":\"fast\",\"nodes\":[{\"provider\":\"stub\",\"model\":\"x\"}]}]}"
+    ) ;write-cfg
     (check (review-default-chain dir) => #f)
   ) ;lambda
-  (lambda ()
-    (rmtree dir #t)
-  ) ;lambda
+  (lambda () (rmtree dir #t))
 ) ;dynamic-wind
 
 (check-report)
