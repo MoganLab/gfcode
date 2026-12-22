@@ -10,6 +10,7 @@
     (liii pi code core extensions api)
     (liii pi code core extensions context)
     (liii pi code core extensions tool-def)
+    (liii pi code core extensions render)
     (liii pi code core extensions flag-def)
     (liii pi code core extensions command-def)
     (liii pi code core extensions flow-def)
@@ -62,6 +63,54 @@
     extension-tool-def-guidelines
     extension-tool-def-default-active?
     extension-tool-def-execution-mode
+    extension-tool-def-render-call
+    extension-tool-def-render-result
+
+    ;; Tool Render & Component Protocol
+    make-tool-render-context
+    tool-render-context?
+    tool-render-context-args
+    tool-render-context-tool-call-id
+    tool-render-context-invalidate
+    tool-render-context-state
+    tool-render-context-cwd
+    tool-render-context-execution-started?
+    tool-render-context-args-complete?
+    tool-render-context-is-partial?
+    tool-render-context-expanded?
+    tool-render-context-show-images?
+    tool-render-context-is-error?
+    tool-render-context-duration-ms
+    tool-render-context-output-pad
+    make-tool-render-result-options
+    tool-render-result-options?
+    tool-render-result-options-expanded?
+    tool-render-result-options-is-partial?
+    make-extension-theme
+    extension-theme?
+    extension-theme-fg
+    make-extension-component
+    extension-component?
+    extension-component-render
+    extension-component-handle-input
+    extension-component-handle-mouse
+    extension-component-invalidate
+    extension-component-cursor-position
+    make-extension-component-factory
+    extension-component-factory?
+    extension-component-factory-name
+    extension-component-factory-source
+    extension-component-factory-make
+    make-extension-custom-request
+    extension-custom-request?
+    extension-custom-request-id
+    extension-custom-request-factory-name
+    extension-custom-request-args
+    extension-custom-request-reply
+    make-extension-custom-response
+    extension-custom-response?
+    extension-custom-response-id
+    extension-custom-response-value
 
     ;; ExtensionFlagDef
     make-extension-flag-def
