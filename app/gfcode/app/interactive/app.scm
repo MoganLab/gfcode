@@ -409,11 +409,8 @@
              (ed (%make-pi-editor app tl))
             ) ;
         (when (> (pi-session-token-stats-total actual-tokens) 0)
-          (let ((usage (pi-session-context-usage session-file (pi-footer-context-window footer))
-                ) ;usage
-               ) ;
-            (pi-footer-set-token-stats! footer actual-tokens #f usage)
-          ) ;let
+          (pi-footer-set-token-stats! footer actual-tokens #f
+            (pi-session-context-usage session-file (pi-footer-context-window footer)))
         ) ;when
         ;; 对话记录（页眉 + 消息卡片）作为可滚动视口内容；
         (container-add! doc header)
