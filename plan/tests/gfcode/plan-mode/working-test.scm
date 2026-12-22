@@ -93,7 +93,7 @@
           'ok
         ) ;check
         (for-each
-          (lambda (fn) (fn '((tui? . #f)) '((plan . #t))))
+          (lambda (fn) (fn '() '((plan . #t))))
           (extension-registry-augmenters-list reg)
         ) ;for-each
         (pi-queue-set-busy! (pi-app-queue app))

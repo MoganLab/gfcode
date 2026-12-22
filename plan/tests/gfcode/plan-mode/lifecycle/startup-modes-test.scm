@@ -1,21 +1,22 @@
 ;; startup-modes
-;; gf pi 的四种启动方式经真实 index.scm 的配置增强器与 session_start 贯通，
-;; 验证 make-plan-session 的 flag/auto 参数随 CLI 默认值变化。
+;; gf pi 的显式规划启动方式与默认普通对话启动经真实 index.scm 的配置增强器与
+;; session_start 贯通，验证 make-plan-session 的 flag/auto 参数随 CLI 参数变化。
 ;;
 ;; 语法
 ;; ----
-;; (run-start parsed) -> unspecified
+;; (run-start parsed cfg) -> unspecified
 ;;
 ;; 参数
 ;; ----
-;; parsed : alist 模拟 parse-pi-args 的解析结果，含 plan、auto、no-autoplan 等。
+;; parsed : alist 模拟 parse-pi-args 的解析结果，含 plan、auto、continue 等。
+;; cfg : alist 传给配置增强器的配置。
 ;;
 ;; 返回值
 ;; ----
-;; 仅 --plan：手动规划态，保留 question、状态栏显示 plan。
+;; 默认新建会话（无 plan/auto）：普通对话态，保留 question、无 plan-mode 状态栏。
+;; --plan：手动规划态，保留 question、状态栏显示 plan。
 ;; --plan --auto：自动规划态，排除 question、状态栏显示 autoplan。
-;; --no-autoplan：普通对话态，不进入规划态。
-;; 默认新建 TUI 会话（无 plan/no-autoplan）：自动规划态，状态栏 autoplan。
+;; 恢复会话（--continue，无 plan）：普通对话态，不自动规划。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -61,48 +62,34 @@
            (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
          ) ;lambda
        ) ;run-start
-       (tui-cfg '((tui? . #t)))
-       (non-tui-cfg '((tui? . #f)))
        (reset (lambda ()
                 (set! active '("edit" "read" "extra" "question"))
                 (set! statuses '())
               ) ;lambda
        ) ;reset
       ) ;
-  ;; 默认新建 TUI 会话：自动规划态，排除 question、状态栏 autoplan
-  (run-start '() tui-cfg)
-  (check (member "question" active) => #f)
-  (check-true
-    (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
-  ) ;check-true
+  ;; 默认新建会话：普通对话态，保留 question、无 plan-mode 状态栏
+  (run-start '() '())
+  (check active => '("edit" "read" "extra" "question"))
+  (check (assoc "plan-mode" statuses) => #f)
   ;; --plan：手动规划态，保留 question、状态栏 plan
   (reset)
-  (run-start (list (cons 'plan #t)) tui-cfg)
+  (run-start (list (cons 'plan #t)) '())
   (check (member "question" active) => '("question"))
   (check-true
     (string-prefix? "📝 plan" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
   ;; --plan --auto：自动规划态，排除 question、状态栏 autoplan
   (reset)
-  (run-start (list (cons 'plan #t) (cons 'auto #t)) tui-cfg)
+  (run-start (list (cons 'plan #t) (cons 'auto #t)) '())
   (check (member "question" active) => #f)
   (check-true
     (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
-  ;; --no-autoplan：普通对话态，不进入规划态、无状态栏
+  ;; 恢复会话（--continue，无 --plan）：普通对话态，不自动规划
   (reset)
-  (run-start (list (cons 'no-autoplan #t)) tui-cfg)
-  (check (member "question" active) => '("question"))
-  (check (assoc "plan-mode" statuses) => #f)
-  ;; 非交互模式默认不自动规划：保留全部工具、无状态栏
-  (reset)
-  (run-start '() non-tui-cfg)
-  (check (member "question" active) => '("question"))
-  (check (assoc "plan-mode" statuses) => #f)
-  ;; 恢复会话（--continue）不自动规划
-  (reset)
-  (run-start (list (cons 'continue #t)) tui-cfg)
-  (check (member "question" active) => '("question"))
+  (run-start (list (cons 'continue #t)) '())
+  (check active => '("edit" "read" "extra" "question"))
   (check (assoc "plan-mode" statuses) => #f)
 ) ;let*
 

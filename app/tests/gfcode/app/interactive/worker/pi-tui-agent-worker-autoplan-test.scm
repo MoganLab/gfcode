@@ -1,5 +1,5 @@
 ;; pi-tui-agent-worker
-;; 新建 TUI 会话的首个扩展命令应复用启动时的规划会话。
+;; 新建 TUI 会话的首个扩展命令 `/plan --auto` 应建立规划会话，且同一会话只触发一次 session_start。
 ;;
 ;; 语法
 ;; ----
