@@ -313,64 +313,40 @@
       ) ;let
     ) ;define
 
-    ;; 循环体定点分析：体可能迭代 0 次或多次，每次从上一轮终态分析，收集
-    ;; 各可达状态下的写目标；当终态收敛（与某已分析态等价）时停止，返回已
-    ;; 收集的写目标。若达到迭代上限仍未收敛，则将 ctx 的 cwd/变量标为未知
-    ;; （fail-closed），并追加一条 unknown-write-target 调用，避免后续未分析
-    ;; 迭代中的写目标被静默丢弃而放行。body-fn 从给定状态恢复 ctx 后分析体，
-    ;; 返回 (invs . after-snap)。返回所有轮次的 invs 附加列表。
+    ;; while 定点分析：每轮从上一轮体后状态开始，先求值 cond（收集其调用并
+    ;; 传播 cwd/变量副作用），记录 cond 后快照作为循环退出候选；再分析体。
+    ;; 循环退出状态 = 合并各轮 cond 后快照（条件为假即退出，包括零次迭代路径）。
+    ;; 体后状态与本轮入口或任一已分析进入状态等价时视为收敛；达到迭代上限
+    ;; 仍未收敛则将 cwd/变量标为未知并追加 unknown-write-target（fail-closed）。
     (define loop-iteration-bound 3)
-    (define (walk-loop-fixpoint body-fn initial-state ctx)
-      (let loop
-        ((cur initial-state) (seen (list initial-state)) (invs '()) (n 0))
-        (cond
-         ((>= n loop-iteration-bound)
-          (ctx-set-cwd-unknown! ctx)
-          (ctx-mark-all-vars-unknown! ctx)
-          (append (apply append (reverse invs))
-            (list (bash-invocation #f '() #f '() (list unknown-write-target)))
-          ) ;append
-         ) ;
-         (else
-           (let ((result (body-fn cur ctx)))
-             (let ((after (cdr result)))
-               (if (any (lambda (s) (snapshot-equal? s after)) seen)
-                 (begin
-                   (ctx-restore! ctx after)
-                   (apply append (reverse (cons (car result) invs)))
-                 ) ;begin
-                 (loop after (cons after seen) (cons (car result) invs) (+ n 1))
-               ) ;if
-             ) ;let
-           ) ;let
-         ) ;else
-        ) ;cond
-      ) ;let
-    ) ;define
-
-    ;; while 条件每轮迭代重新求值且可能有写副作用，故每次定点转换均先分析
-    ;; cond（收集其调用并传播 cwd/变量副作用），再分析体。循环退出状态 =
-    ;; 合并(收敛后状态, 初始基准)：体可能迭代 0 次（条件不成立），两者不一致时
-    ;; 合并为未知（cwd/变量 fail-closed）。未收敛（达迭代上限）由 walk-loop-fixpoint
-    ;; 显式 fail-closed。
     (define (walk-while parts ctx)
       (unless (= (length parts) 2)
         (analysis-error "invalid sh-while node")
       ) ;unless
-      (let ((cond-node (car parts)) (body-node (cadr parts)) (initial (ctx-snapshot ctx)))
-        (let ((step-fn
-                (lambda (state ctx)
-                  (ctx-restore! ctx state)
-                  (let ((cond-invs (walk-node cond-node ctx)))
-                    (cons (append cond-invs (walk-node body-node ctx)) (ctx-snapshot ctx))
-                  ) ;let
-                ) ;lambda
-              ) ;step-fn
-             ) ;
-          (let ((step-invs (walk-loop-fixpoint step-fn initial ctx)))
-            (ctx-join-snapshots! ctx (list (ctx-snapshot ctx) initial))
-            step-invs
-          ) ;let
+      (let ((cond-node (car parts)) (body-node (cadr parts)))
+        (let loop
+          ((cur (ctx-snapshot ctx)) (seen '()) (exit-snaps '()) (invs '()) (n 0))
+          (let* ((cond-invs (begin (ctx-restore! ctx cur) (walk-node cond-node ctx)))
+                 (cond-snap (ctx-snapshot ctx))
+                 (body-invs (walk-node body-node ctx))
+                 (after-body (ctx-snapshot ctx))
+                 (round-invs (cons (append cond-invs body-invs) invs))
+                 (round-exits (cons cond-snap exit-snaps))
+                 (converged? (any (lambda (s) (snapshot-equal? s after-body)) (cons cur seen)))
+                ) ;
+            (cond (converged? (ctx-join-snapshots! ctx round-exits)
+                    (apply append (reverse round-invs))
+                  ) ;converged?
+                  ((>= (+ n 1) loop-iteration-bound)
+                   (ctx-set-cwd-unknown! ctx)
+                   (ctx-mark-all-vars-unknown! ctx)
+                   (append (apply append (reverse round-invs))
+                     (list (bash-invocation #f '() #f '() (list unknown-write-target)))
+                   ) ;append
+                  ) ;
+                  (else (loop after-body (cons cur seen) round-exits round-invs (+ n 1)))
+            ) ;cond
+          ) ;let*
         ) ;let
       ) ;let
     ) ;define
