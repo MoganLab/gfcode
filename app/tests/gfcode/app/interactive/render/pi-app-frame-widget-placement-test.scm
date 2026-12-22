@@ -32,6 +32,7 @@
 (check-set-mode! 'report-failed)
 
 ;; 取帧中包含 needle（去 ANSI 后）的行
+
 (define (find-plain-line frame needle)
   (find (lambda (l) (string-contains? (strip-ansi l) needle)) frame)
 ) ;define
@@ -40,8 +41,18 @@
 (let* ((vterm (make-virtual-terminal :width 80 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
-  (handle-extension-ui! app 'widget "top" '("TOP-LINE") '((placement . aboveEditor)))
-  (handle-extension-ui! app 'widget "bot" '("BOT-LINE") '((placement . belowEditor)))
+  (handle-extension-ui! app
+    'widget
+    "top"
+    '("TOP-LINE")
+    '((placement . aboveEditor))
+  ) ;handle-extension-ui!
+  (handle-extension-ui! app
+    'widget
+    "bot"
+    '("BOT-LINE")
+    '((placement . belowEditor))
+  ) ;handle-extension-ui!
   (let-values (((lines _) (pi-app-frame-lines app)))
     (check (length lines) => 24)
     (check-true (string? (find-plain-line lines "TOP-LINE")))
@@ -54,7 +65,12 @@
        (app (make-pi-app :terminal vterm))
        (todos (map (lambda (i) (format #f "  ☐ #~D item" i)) (iota 30)))
       ) ;
-  (handle-extension-ui! app 'widget "review-fix" todos '((placement . aboveEditor)))
+  (handle-extension-ui! app
+    'widget
+    "review-fix"
+    todos
+    '((placement . aboveEditor))
+  ) ;handle-extension-ui!
   (let-values (((lines _) (pi-app-frame-lines app)))
     (check (length lines) => 24)
     (check-true (string? (find-plain-line lines "widget truncated")))

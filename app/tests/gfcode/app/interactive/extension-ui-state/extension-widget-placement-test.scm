@@ -23,21 +23,33 @@
 ;; 缺省 options 归入 legacy
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "w" '("x"))
-  (check (extension-widget-placement (extension-ui-state-widget-ref state "w")) => 'legacy)
+  (check (extension-widget-placement (extension-ui-state-widget-ref state "w"))
+    =>
+    'legacy
+  ) ;check
 ) ;let*
 
 ;; 显式 aboveEditor / belowEditor
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "a" '("x") '((placement . aboveEditor)))
   (extension-ui-state-set! state 'widget "b" '("x") '((placement . belowEditor)))
-  (check (extension-widget-placement (extension-ui-state-widget-ref state "a")) => 'above)
-  (check (extension-widget-placement (extension-ui-state-widget-ref state "b")) => 'below)
+  (check (extension-widget-placement (extension-ui-state-widget-ref state "a"))
+    =>
+    'above
+  ) ;check
+  (check (extension-widget-placement (extension-ui-state-widget-ref state "b"))
+    =>
+    'below
+  ) ;check
 ) ;let*
 
 ;; 未知 placement 回退 legacy
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "u" '("x") '((placement . sideEditor)))
-  (check (extension-widget-placement (extension-ui-state-widget-ref state "u")) => 'legacy)
+  (check (extension-widget-placement (extension-ui-state-widget-ref state "u"))
+    =>
+    'legacy
+  ) ;check
 ) ;let*
 
 (check-report)

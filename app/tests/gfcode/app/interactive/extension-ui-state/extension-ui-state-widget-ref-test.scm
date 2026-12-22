@@ -24,7 +24,10 @@
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "w" '("x") '((placement . aboveEditor)))
   (check-true (extension-widget? (extension-ui-state-widget-ref state "w")))
-  (check (extension-widget-placement (extension-ui-state-widget-ref state "w")) => 'above)
+  (check (extension-widget-placement (extension-ui-state-widget-ref state "w"))
+    =>
+    'above
+  ) ;check
 ) ;let*
 
 ;; 缺失返回 #f；Status 不算 Widget

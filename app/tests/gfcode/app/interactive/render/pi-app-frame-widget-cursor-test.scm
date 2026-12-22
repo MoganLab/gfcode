@@ -44,7 +44,12 @@
 (let* ((vterm (make-virtual-terminal :width 80 :height 24))
        (app (make-pi-app :terminal vterm :handler (lambda (a m) #t)))
       ) ;
-  (handle-extension-ui! app 'widget "top" '("W1" "W2") '((placement . aboveEditor)))
+  (handle-extension-ui! app
+    'widget
+    "top"
+    '("W1" "W2")
+    '((placement . aboveEditor))
+  ) ;handle-extension-ui!
   (pi-app-render! app)
   (let ((cur (terminal-cursor vterm)))
     ;; 有 2 行 above Widget：光标 y 应比无 Widget 时大 2
@@ -71,7 +76,12 @@
        (q (pi-app-queue app))
        (screen (pi-app-screen app))
       ) ;
-  (handle-extension-ui! app 'widget "top" '("WIDGE-A") '((placement . aboveEditor)))
+  (handle-extension-ui! app
+    'widget
+    "top"
+    '("WIDGE-A")
+    '((placement . aboveEditor))
+  ) ;handle-extension-ui!
   (pi-app-render! app)
   (pi-queue-set-busy! q)
   (pi-app-working-tick! app)
@@ -98,7 +108,12 @@
        (q (pi-app-queue app))
        (screen (pi-app-screen app))
       ) ;
-  (handle-extension-ui! app 'widget "bot" '("BOT-1" "BOT-2") '((placement . belowEditor)))
+  (handle-extension-ui! app
+    'widget
+    "bot"
+    '("BOT-1" "BOT-2")
+    '((placement . belowEditor))
+  ) ;handle-extension-ui!
   (pi-app-render! app)
   (pi-queue-set-busy! q)
   (pi-app-working-tick! app)

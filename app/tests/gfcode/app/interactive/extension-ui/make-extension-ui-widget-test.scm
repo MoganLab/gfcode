@@ -36,8 +36,14 @@
        (answers (make-chan 1))
        (ui (make-extension-ui events answers))
       ) ;
-  (check ((cdr (assq 'widget ui)) "top" '("t") '((placement . aboveEditor))) => #t)
-  (check (chan-recv! events) => '(extension_ui widget "top" ("t") ((placement . aboveEditor))))
+  (check ((cdr (assq 'widget ui)) "top" '("t") '((placement . aboveEditor)))
+    =>
+    #t
+  ) ;check
+  (check (chan-recv! events)
+    =>
+    '(extension_ui widget "top" ("t") ((placement . aboveEditor)))
+  ) ;check
 ) ;let*
 
 (check-report)

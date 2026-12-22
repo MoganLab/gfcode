@@ -43,7 +43,11 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   ;; 先挂上三种位置的 Widget 与 plan-mode Status
-  (handle-extension-ui! app 'status "plan-mode" "📝 autoplan · /plan --quit: exit")
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
+    "📝 autoplan · /plan --quit: exit"
+  ) ;handle-extension-ui!
   (handle-extension-ui! app 'widget "legacy" '("LEGACY"))
   (handle-extension-ui! app 'widget "top" '("TOP-W") '((placement . aboveEditor)))
   (handle-extension-ui! app 'widget "bot" '("BOT-W") '((placement . belowEditor)))

@@ -69,7 +69,12 @@
        (state (%pi-app-extension-ui app))
        (plan '("Plan:" "1. a"))
       ) ;
-  (handle-extension-ui! app 'widget "plan-mode-preview" plan '((placement . aboveEditor)))
+  (handle-extension-ui! app
+    'widget
+    "plan-mode-preview"
+    plan
+    '((placement . aboveEditor))
+  ) ;handle-extension-ui!
   (check (%pi-app-plan-snapshot app) => plan)
   (check (extension-ui-state-widget-values state 'above) => '())
   (check (extension-ui-state-values state) => '())

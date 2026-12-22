@@ -22,14 +22,20 @@
 
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "w" '("a" "b"))
-  (check (extension-widget-lines (extension-ui-state-widget-ref state "w")) => '("a" "b"))
+  (check (extension-widget-lines (extension-ui-state-widget-ref state "w"))
+    =>
+    '("a" "b")
+  ) ;check
 ) ;let*
 
 ;; 长中文原始内容完整保存，不在状态层截断
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (let ((long (list (make-string 50 #\你))))
     (extension-ui-state-set! state 'widget "zh" long '((placement . aboveEditor)))
-    (check (extension-widget-lines (extension-ui-state-widget-ref state "zh")) => long)
+    (check (extension-widget-lines (extension-ui-state-widget-ref state "zh"))
+      =>
+      long
+    ) ;check
   ) ;let
 ) ;let*
 

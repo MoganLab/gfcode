@@ -24,8 +24,18 @@
 ;; 各位置分别返回
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (extension-ui-state-set! state 'widget "legacy" '("l"))
-  (extension-ui-state-set! state 'widget "top" '("t") '((placement . aboveEditor)))
-  (extension-ui-state-set! state 'widget "bot" '("b") '((placement . belowEditor)))
+  (extension-ui-state-set! state
+    'widget
+    "top"
+    '("t")
+    '((placement . aboveEditor))
+  ) ;extension-ui-state-set!
+  (extension-ui-state-set! state
+    'widget
+    "bot"
+    '("b")
+    '((placement . belowEditor))
+  ) ;extension-ui-state-set!
   (check (extension-ui-state-widget-values state 'legacy) => '(("l")))
   (check (extension-ui-state-widget-values state 'above) => '(("t")))
   (check (extension-ui-state-widget-values state 'below) => '(("b")))
@@ -33,15 +43,30 @@
 
 ;; 同名 Widget 跨位置更新：旧位置不再返回
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
-  (extension-ui-state-set! state 'widget "todo" '("a") '((placement . aboveEditor)))
-  (extension-ui-state-set! state 'widget "todo" '("b") '((placement . belowEditor)))
+  (extension-ui-state-set! state
+    'widget
+    "todo"
+    '("a")
+    '((placement . aboveEditor))
+  ) ;extension-ui-state-set!
+  (extension-ui-state-set! state
+    'widget
+    "todo"
+    '("b")
+    '((placement . belowEditor))
+  ) ;extension-ui-state-set!
   (check (extension-ui-state-widget-values state 'above) => '())
   (check (extension-ui-state-widget-values state 'below) => '(("b")))
 ) ;let*
 
 ;; 传 #f 携带任意 placement 都彻底删除
 (let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
-  (extension-ui-state-set! state 'widget "todo" '("x") '((placement . aboveEditor)))
+  (extension-ui-state-set! state
+    'widget
+    "todo"
+    '("x")
+    '((placement . aboveEditor))
+  ) ;extension-ui-state-set!
   (extension-ui-state-set! state 'widget "todo" #f '((placement . belowEditor)))
   (check (extension-ui-state-widget-values state 'above) => '())
   (check (extension-ui-state-widget-values state 'below) => '())
