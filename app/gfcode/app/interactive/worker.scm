@@ -48,7 +48,6 @@
     (liii pi code modes flow)
     (liii pi code modes output)
     (liii pi code core extensions render)
-    (gfcode question interactive)
   ) ;import
   (begin
 
@@ -605,18 +604,6 @@
       (let* ((parsed (parse-pi-args (cdr (command-line))))
              (extension-ui (make-extension-ui event-chan ui-answers))
              (custom-dispatch (cdr (assq 'custom extension-ui)))
-             (questionnaire-factory
-               (make-extension-component-factory "questionnaire"
-                 :source "question"
-                 :make
-                 (lambda (args done)
-                   (make-questionnaire-component (if (pair? args) (list->vector (car args)) #())
-                     done
-                   ) ;make-questionnaire-component
-                 ) ;lambda
-               ) ;make-extension-component-factory
-             ) ;questionnaire-factory
-             (register-extension-component-factory! questionnaire-factory)
              (cfg (augment-pi-config (resolve-pi-config parsed (get-environment-variables) :tui? #t)
                     parsed
                   ) ;augment-pi-config

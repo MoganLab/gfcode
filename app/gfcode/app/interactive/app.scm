@@ -49,6 +49,9 @@
     (gfcode app interactive working)
     (gfcode app interactive worker)
     (gfcode app interactive worker-spawn)
+    (gfcode app interactive extension-ui)
+    (liii pi code core extensions render)
+    (gfcode question interactive)
     (gfcode app interactive diff-worker)
     (gfcode app interactive bash)
     (gfcode app interactive app-bash)
@@ -70,6 +73,18 @@
     (gfcode app interactive footer)
   ) ;import
   (begin
+
+    (register-extension-component-factory!
+      (make-extension-component-factory "questionnaire"
+        :source "question"
+        :make
+        (lambda (args done)
+          (make-questionnaire-component (if (pair? args) (list->vector (car args)) #())
+            done
+          ) ;make-questionnaire-component
+        ) ;lambda
+      ) ;make-extension-component-factory
+    ) ;register-extension-component-factory!
 
     ;; bash 编排（! 执行、!! 排除、结果注入上下文、Ctrl+O 展开/折叠）已拆至
     ;; (gfcode app interactive app-bash)，此处经 import 再导出保持对外接口不变
