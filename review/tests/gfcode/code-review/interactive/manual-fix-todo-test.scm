@@ -35,10 +35,7 @@
 ) ;define
 
 (define (json-body)
-  "{\"findings\":[\
-{\"severity\":\"CRITICAL\",\"file\":\"a.scm\",\"line\":1,\"category\":\"c1\",\"message\":\"m1\"},\
-{\"severity\":\"HIGH\",\"file\":\"b.scm\",\"line\":2,\"category\":\"c3\",\"message\":\"m3\"},\
-{\"severity\":\"MEDIUM\",\"file\":\"c.scm\",\"line\":3,\"category\":\"c5\",\"message\":\"m5\"}]}"
+  "{\"findings\":[{\"severity\":\"CRITICAL\",\"file\":\"a.scm\",\"line\":1,\"category\":\"c1\",\"message\":\"m1\"},{\"severity\":\"HIGH\",\"file\":\"b.scm\",\"line\":2,\"category\":\"c3\",\"message\":\"m3\"},{\"severity\":\"MEDIUM\",\"file\":\"c.scm\",\"line\":3,\"category\":\"c5\",\"message\":\"m5\"}]}"
 ) ;define
 
 (define (make-host sent-input? send-ret)
@@ -46,18 +43,22 @@
     (define ui
       (lambda (key a . rest)
         (let ((b (and (pair? rest) (car rest))))
-        (case key
-         ((preview) #t)
-         ((select) "自定义修复")
-         ((editor) (or sent-input? "1,3"))
-         (else (set! events (append events (list (list key a b)))) #t)
-        ) ;case
+          (case key
+           ((preview) #t)
+           ((select) "自定义修复")
+           ((editor) (or sent-input? "1,3"))
+           (else
+             (set! events (append events (list (list key a b))))
+             #t
+           ) ;else
+          ) ;case
         ) ;let
       ) ;lambda
     ) ;define
     (list
       (cons 'ctx
-        (make-extension-context :extra
+        (make-extension-context
+          :extra
           (list (cons 'ui ui)
             (cons 'send-user-message!
               (lambda (text . opts)
@@ -78,17 +79,23 @@
 ) ;define
 
 (define (run-present host)
-  (let* ((request (pi-code-review-command "a.scm"
-                    (list (cons 'extension-context (cdr (assq 'ctx host))))
-                    :prepare
-                    (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
-                  ) ;pi-code-review-command
-                ) ;request
-         (result ((review-session-request-on-finish request)
-                   (list (pi-assistant-message (list (pi-text-block (json-body))) :stop-reason "stop"))))
-        ) ;let*
+  (let* ((request
+           (pi-code-review-command "a.scm"
+             (list (cons 'extension-context (cdr (assq 'ctx host))))
+             :prepare
+             (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+           ) ;pi-code-review-command
+         ) ;request
+         (result
+          ((review-session-request-on-finish request)
+           (list
+             (pi-assistant-message (list (pi-text-block (json-body))) :stop-reason "stop")
+           ) ;list
+          ) ;
+         ) ;result
+        ) ;
     ((review-ok-present result) findings)
-  ) ;let
+  ) ;let*
 ) ;define
 
 (define (session-events ctx events)
@@ -101,7 +108,7 @@
        (ctx (cdr (assq 'ctx host)))
        (reg (extension-context-registry ctx))
        (api (make-extension-api :registry reg))
-      ) ;let*
+      ) ;
   (extension api)
   (pi-emit! ctx 'session_start '((session-id . #f)))
   (run-present host)
@@ -111,64 +118,103 @@
     (check-true (string-contains? (car args) "m5"))
   ) ;let
   (let ((evs ((cdr (assq 'events host)))))
-    (check-true (any (lambda (e) (and (eq? (car e) 'widget)
-                                   (equal? (cadr e) "review-fix")
-                                   (pair? (caddr e))))
-                  evs))
-    (check-false (any (lambda (e) (eq? (car e) 'notify)) evs))
+    (check-true
+      (any
+        (lambda (e)
+          (and (eq? (car e) 'widget) (equal? (cadr e) "review-fix") (pair? (caddr e)))
+        ) ;lambda
+        evs
+      ) ;any
+    ) ;check-true
+    (check-false
+      (any (lambda (e) (eq? (car e) 'notify)) evs)
+    ) ;check-false
   ) ;let
   ;; 模拟 follow-up 真正结束
-  (pi-emit! ctx 'agent_end (list (cons 'messages (list (pi-assistant-message "[FIX:1:FIXED]" :stop-reason "stop")))))
-  (check-true (any (lambda (e) (and (eq? (car e) 'widget)
-                                 (equal? (cadr e) "review-fix")
-                                 (eq? (caddr e) #f)))
-                ((cdr (assq 'events host)))))
-) ;let
+  (pi-emit! ctx
+    'agent_end
+    (list (cons 'messages
+            (list (pi-assistant-message "[FIX:1:FIXED]" :stop-reason "stop"))
+          ) ;cons
+    ) ;list
+  ) ;pi-emit!
+  (check-true
+    (any
+      (lambda (e)
+        (and (eq? (car e) 'widget) (equal? (cadr e) "review-fix") (eq? (caddr e) #f))
+      ) ;lambda
+      ((cdr (assq 'events host)))
+    ) ;any
+  ) ;check-true
+) ;let*
 
 ;; 2. send-user-message! 返回 #f（--no-session 可能如此）仍视为成功入队
-(let* ((host (make-host "3" #f))
-       (ctx (cdr (assq 'ctx host)))
-      ) ;let*
+(let* ((host (make-host "3" #f)) (ctx (cdr (assq 'ctx host))))
   (extension (make-extension-api :registry (extension-context-registry ctx)))
   (run-present host)
-  (check-true (pair? ((cdr (assq 'send-args host)))))
-  (check-true (any (lambda (e) (and (eq? (car e) 'status)
-                                 (equal? (cadr e) "review-fix")
-                                 (equal? (caddr e) "🔧 Fix 0/1")))
-                ((cdr (assq 'events host)))))
-) ;let
+  (check-true
+    (pair? ((cdr (assq 'send-args host))))
+  ) ;check-true
+  (check-true
+    (any
+      (lambda (e)
+        (and (eq? (car e) 'status)
+          (equal? (cadr e) "review-fix")
+          (equal? (caddr e) "🔧 Fix 0/1")
+        ) ;and
+      ) ;lambda
+      ((cdr (assq 'events host)))
+    ) ;any
+  ) ;check-true
+) ;let*
 
 ;; 3. 取消预览（未选择修复）不创建 Todo
 (let ((host (make-host #f #f)))
   (let* ((raw-ctx (cdr (assq 'ctx host)))
          (extra (extension-context-extra raw-ctx))
          (new-ui (lambda (k a . rest) (if (eq? k 'preview) #f #f)))
-        ) ;let*
-    (let* ((ctx (make-extension-context :extra
-                  (list (cons 'ui new-ui)
-                    (cons 'send-user-message! (cdr (assq 'send-user-message! extra))))))
-           (req (pi-code-review-command "a.scm" (list (cons 'extension-context ctx))
-                  :prepare (lambda (p c) (make-review-session-request #f #f "p" #f #f #f '() '()))))
-           (res ((review-session-request-on-finish req)
-                  (list (pi-assistant-message (list (pi-text-block (json-body))) :stop-reason "stop"))))
-          ) ;let*
+        ) ;
+    (let* ((ctx
+             (make-extension-context
+               :extra
+               (list (cons 'ui new-ui)
+                 (cons 'send-user-message! (cdr (assq 'send-user-message! extra)))
+               ) ;list
+             ) ;make-extension-context
+           ) ;ctx
+           (req (pi-code-review-command "a.scm"
+                  (list (cons 'extension-context ctx))
+                  :prepare
+                  (lambda (p c) (make-review-session-request #f #f "p" #f #f #f '() '()))
+                ) ;pi-code-review-command
+           ) ;req
+           (res
+            ((review-session-request-on-finish req)
+             (list
+               (pi-assistant-message (list (pi-text-block (json-body))) :stop-reason "stop")
+             ) ;list
+            ) ;
+           ) ;res
+          ) ;
       ((review-ok-present res) findings)
       (check ((cdr (assq 'send-args host))) => #f)
     ) ;let*
-  ) ;let
+  ) ;let*
 ) ;let
 
 ;; 4. 发送异常时清理 Todo 并把错误交给外层
-(let* ((host (make-host "1" 'throw))
-       (ctx (cdr (assq 'ctx host)))
-      ) ;let*
+(let* ((host (make-host "1" 'throw)) (ctx (cdr (assq 'ctx host))))
   (extension (make-extension-api :registry (extension-context-registry ctx)))
   (pi-emit! ctx 'session_start '())
   (check-catch 'send-failed (run-present host))
-  (check-true (any (lambda (e) (and (eq? (car e) 'widget)
-                                 (equal? (cadr e) "review-fix")
-                                 (eq? (caddr e) #f)))
-                ((cdr (assq 'events host)))))
-) ;let
+  (check-true
+    (any
+      (lambda (e)
+        (and (eq? (car e) 'widget) (equal? (cadr e) "review-fix") (eq? (caddr e) #f))
+      ) ;lambda
+      ((cdr (assq 'events host)))
+    ) ;any
+  ) ;check-true
+) ;let*
 
 (check-report)
