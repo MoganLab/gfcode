@@ -51,7 +51,7 @@
 (define deps
   (list (cons 'command-permissions command-permissions)
     (cons 'permission-targets permission-targets)
-    (cons 'make-ctx make-ctx)
+    (cons 'make-ctx (lambda (c) (make-ctx (ctx-cwd c))))
     (cons 'ctx ctx)
     (cons 'set-unknown ctx-set-cwd-unknown!)
     (cons 'dynamic-word? dw)
