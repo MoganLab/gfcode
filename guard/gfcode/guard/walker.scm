@@ -35,6 +35,9 @@
       ) ;unless
     ) ;define
 
+    (define (any-dynamic args)
+      (any dynamic-word? args)
+    ) ;define
     (define (dynamic-word? word)
       (cond ((or (string? word) (symbol? word)) #f)
             ((pair? word)
@@ -185,30 +188,40 @@
       ) ;append-map
     ) ;define
 
-    (define (find-sub-invocation sub ctx)
-      (let ((cmd (cdr (assq 'command sub))) (sargs (cdr (assq 'args sub)))
-            (dir? (cdr (assq 'dir-action? sub))) (ictx (make-ctx (ctx-cwd ctx))))
-        (when dir? (ctx-set-cwd-unknown! ictx))
-        (list (cons 'tool "bash") (cons 'command cmd) (cons 'args sargs)
-          (cons 'dynamic-command? #f) (cons 'dynamic-args? (or dir? (not (every string? sargs))))
-          (cons 'write-target (permission-targets (command-permissions cmd sargs ictx) ictx)))))
+    (define (find-deps ctx args)
+      (list (cons 'command-permissions command-permissions)
+        (cons 'permission-targets permission-targets)
+        (cons 'make-ctx make-ctx)
+        (cons 'ctx ctx)
+        (cons 'set-unknown ctx-set-cwd-unknown!)
+        (cons 'dynamic-word? (lambda (a) (any dynamic-word? a)))
+      ) ;list
+    ) ;define
 
     (define (make-invocation head args ctx)
       (let ((command (or (static-word head ctx) (tilde-command-name head))))
         (unless (and command (not (string-starts? command "$")))
-          (analysis-error "dynamic command name cannot be analyzed safely"))
+          (analysis-error "dynamic command name cannot be analyzed safely")
+        ) ;unless
         (let* ((sargs (map (lambda (w) (static-word w ctx)) args))
                (nested (append-map (lambda (w) (walk-word w ctx)) args))
-               (perms (if (string? command) (command-permissions command sargs ctx) '()))
-               (inv (list (cons 'tool "bash") (cons 'command command) (cons 'args sargs)
-                      (cons 'dynamic-command? #f) (cons 'dynamic-args? (any dynamic-word? args))
-                      (cons 'write-target (permission-targets perms ctx)))))
+              ) ;
           (if (and command (string=? (command-basename command) "find"))
-            (let* ((parsed (parse-find sargs)) (starts (cdr (assq 'starts parsed)))
-                   (ph (and (eq? (cdr (assq 'link-mode parsed)) 'P) (= (length starts) 1)
-                         (string? (car starts)) (resolve-entry-path-string (car starts) ctx))))
-              (append (list inv) (map (lambda (sub) (find-sub-invocation sub ctx)) (find-exec-commands parsed ph)) nested))
-            (cons inv nested)))))
+            (append (find-walk sargs args (find-deps ctx args)) nested)
+            (let ((perms (if (string? command) (command-permissions command sargs ctx) '())))
+              (cons (bash-invocation command
+                      sargs
+                      (any dynamic-word? args)
+                      perms
+                      (permission-targets perms ctx)
+                    ) ;bash-invocation
+                nested
+              ) ;cons
+            ) ;let
+          ) ;if
+        ) ;let*
+      ) ;let
+    ) ;define
 
     (define (walk-simple ast ctx)
       (let ((words (if (eq? (car ast) 'env) (env-command-args (cdr ast)) ast)))

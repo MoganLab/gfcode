@@ -2,7 +2,7 @@
 
 本模块把 `find` 的参数静态解析为链接模式、搜索起点、删除/文件输出动作与内嵌执行动作，并据此产生写权限请求。模块只做参数结构分析：不执行 `find`、不遍历目录、不判断实际匹配文件，也不枚举删除清单。
 
-## 1. parse-find
+## 1\. parse-find
 
 ```scheme
 (parse-find argv) ; => 关联列表
@@ -12,13 +12,13 @@
 
 返回关联列表：
 
-| 键 | 类型 | 含义 |
-| --- | --- | --- |
-| `link-mode` | `'P` / `'H` / `'L` | 符号链接模式，默认 `'P`；`-follow` 归为 `'L`。 |
-| `starts` | 列表 | 搜索起点（自然顺序），未给出时为 `(".")`；动态起点保留为 `#f`。 |
-| `delete?` | 布尔 | 是否包含 `-delete` 动作。 |
-| `outputs` | 列表 | `-fprint` / `-fprint0` / `-fls` / `-fprintf` 的输出文件参数（自然顺序），缺参或动态为 `#f`。 |
-| `execs` | 列表 | 每个元素为 `(action-kind command-argv terminator)`，记录 `-exec` / `-execdir` / `-ok` / `-okdir` 的命令参数及终止符（`;` 或 `+`）。 |
+| 键          | 类型               | 含义                                                                                                                                |
+| ----------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `link-mode` | `'P` / `'H` / `'L` | 符号链接模式，默认 `'P`；`-follow` 归为 `'L`。                                                                                      |
+| `starts`    | 列表               | 搜索起点（自然顺序），未给出时为 `(".")`；动态起点保留为 `#f`。                                                                     |
+| `delete?`   | 布尔               | 是否包含 `-delete` 动作。                                                                                                           |
+| `outputs`   | 列表               | `-fprint` / `-fprint0` / `-fls` / `-fprintf` 的输出文件参数（自然顺序），缺参或动态为 `#f`。                                        |
+| `execs`     | 列表               | 每个元素为 `(action-kind command-argv terminator)`，记录 `-exec` / `-execdir` / `-ok` / `-okdir` 的命令参数及终止符（`;` 或 `+`）。 |
 
 ### 搜索起点与表达式切分
 
@@ -32,7 +32,7 @@
 - `-exec` / `-execdir` / `-ok` / `-okdir` 收集到独立 `;` 或末尾 `+` 终止符；`+` 必须是仅含单个尾随 `{}` 的合法形式（末尾参数恰为 `"{}"`，前面参数不再包含 `"{}"`）。
 - 空命令、缺失终止符、非法 `+` 形式均抛 `sh-guard-analysis-error`。
 
-## 2. find-permissions
+## 2\. find-permissions
 
 ```scheme
 (find-permissions parsed) ; => 权限请求列表
@@ -42,7 +42,7 @@
 - `-delete`：在默认 `-P` 模式下，每个搜索起点产生一条 `entry?=#t` 的写权限（以搜索起点代表潜在递归删除范围，不跟随最终符号链接，不读取目录内容）。非 `-P`（`-H` / `-L` / `-follow`）模式下链接可能指向工作区外，产生 `unknown-write-target`。
 - 文件输出：`-fprint` / `-fprint0` / `-fls` / `-fprintf` 的文件参数产生 `entry?=#f` 的写权限；`/dev/stdout`、`/dev/stderr`、`/dev/null` 不产生文件写权限。动态或缺失文件参数标记 `unknown-write-target`。
 
-## 3. find-exec-commands
+## 3\. find-exec-commands
 
 ```scheme
 (find-exec-commands parsed placeholder) ; => 命令描述列表
@@ -61,7 +61,7 @@
 - `-execdir` 与 `-okdir` 的 `dir-action?` 为 `#t`。walker 将这类内嵌命令放在 `cwd` 未知的上下文中解析权限，使相对路径写目标标记为 `unknown-write-target`（因为运行目录是各匹配项所在目录），绝对写目标仍按原路径裁决。
 - 动态命令名（`#f`）以及 shell 二次解释（`sh` / `bash` / `zsh` / `dash` / `ksh` / `cmd` / `powershell` / `pwsh` 及其常见可执行文件形式）抛 `sh-guard-analysis-error`，由 tool-adapter 转为 `analysis.error` block。`find` 自身的 Shell 重定向仍由 walker 统一处理。
 
-## 4. 与默认策略的关系
+## 4\. 与默认策略的关系
 
 - `find . -name '*.scm'`、普通读取等无写目标命令不受 `block.bash.outside-workspace` 影响，只读越界搜索也放行。
 - 工作区内 `-delete`、`-fprint` 放行；越界目标命中 `block.bash.outside-workspace`，系统临时目录目标可由 `allow.bash.tmpdir` 放行。

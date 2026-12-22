@@ -21,7 +21,8 @@
 (check-set-mode! 'report-failed)
 
 (define (ref p key)
-  (cdr (assq key p)))
+  (cdr (assq key p))
+) ;define
 
 (check (ref (parse-find '()) 'starts) => '("."))
 (check (ref (parse-find '()) 'link-mode) => 'P)
@@ -31,7 +32,8 @@
 
 (let ((p (parse-find '("-L" "src" "lib" "-type" "f"))))
   (check (ref p 'link-mode) => 'L)
-  (check (ref p 'starts) => '("src" "lib")))
+  (check (ref p 'starts) => '("src" "lib"))
+) ;let
 
 (check (ref (parse-find '("-H" "-P" "src")) 'link-mode) => 'P)
 (check (ref (parse-find '("-follow" "src")) 'link-mode) => 'L)
@@ -43,14 +45,21 @@
 
 ;; 选项参数中的 -delete 字符串只是模式，不能当成删除动作。
 (let ((p (parse-find '("." "-name" "-delete"))))
-  (check (ref p 'delete?) => #f))
+  (check (ref p 'delete?) => #f)
+) ;let
 
 (let ((p (parse-find '("-name" "-delete" "-delete"))))
   (check (ref p 'starts) => '("."))
-  (check (ref p 'delete?) => #t))
+  (check (ref p 'delete?) => #t)
+) ;let
 
-(let ((p (parse-find '("a" "-fprint" "out1" "-fprint0" "out2" "-fls" "out3" "-fprintf" "out4" "%p\n"))))
-  (check (ref p 'outputs) => '("out1" "out2" "out3" "out4")))
+(let ((p (parse-find '("a" "-fprint" "out1" "-fprint0" "out2" "-fls" "out3"
+                       "-fprintf" "out4" "%p\n")
+         ) ;parse-find
+      ) ;p
+     ) ;
+  (check (ref p 'outputs) => '("out1" "out2" "out3" "out4"))
+) ;let
 
 ;; 缺参数的 -fprint 记为动态输出以 fail-closed。
 (check (ref (parse-find '("." "-fprint")) 'outputs) => '(#f))
@@ -59,10 +68,16 @@
 (let ((p (parse-find '("." "-exec" "rm" "{}" ";" "-delete"))))
   (check (ref p 'delete?) => #t)
   (check (length (ref p 'execs)) => 1)
-  (check (car (cadr (list-ref (ref p 'execs) 0))) => "rm"))
+  (check
+    (car (cadr (list-ref (ref p 'execs) 0)))
+    =>
+    "rm"
+  ) ;check
+) ;let
 
 (let ((p (parse-find '("." "-exec" "rm" "{}" "+" "-print"))))
-  (check (length (ref p 'execs)) => 1))
+  (check (length (ref p 'execs)) => 1)
+) ;let
 
 (check-catch 'sh-guard-analysis-error (parse-find '("." "-exec" "rm" "{}")))
 (check-catch 'sh-guard-analysis-error (parse-find '("." "-exec" "rm" "+")))

@@ -37,6 +37,10 @@
       {
         "path": "plan/gfcode/plan-mode/lifecycle.scm",
         "reason": "plan-mode 会话生命周期核心，原已贴近行数上限；新增执行阶段手动选模持续生效逻辑"
+      },
+      {
+        "path": "guard/gfcode/guard/walker.scm",
+        "reason": "guard sh-stem 遍历器核心，接入 find 内嵌命令展开后贴近行数上限"
       }
     ]
   }

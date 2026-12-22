@@ -21,35 +21,71 @@
   (liii check)
   (gfcode guard types)
   (gfcode guard command find)
-)
+) ;import
 (check-set-mode! 'report-failed)
 
 (define (paths perms)
-  (map sh-guard-permission-path perms))
+  (map sh-guard-permission-path perms)
+) ;define
 
 (define (kinds perms)
-  (map sh-guard-permission-kind perms))
+  (map sh-guard-permission-kind perms)
+) ;define
 
 (check (find-permissions (parse-find '("." "-name" "*.scm"))) => '())
 (check (find-permissions (parse-find '("src" "-print"))) => '())
-(check (paths (find-permissions (parse-find '("src" "-delete")))) => '("src"))
-(check (map sh-guard-permission-entry? (find-permissions (parse-find '("src" "-delete"))))
-  => '(#t))
-(check (paths (find-permissions (parse-find '("a" "b" "-delete")))) => '("a" "b"))
+(check
+  (paths (find-permissions (parse-find '("src" "-delete"))))
+  =>
+  '("src")
+) ;check
+(check
+  (map sh-guard-permission-entry?
+    (find-permissions (parse-find '("src" "-delete")))
+  ) ;map
+  =>
+  '(#t)
+) ;check
+(check
+  (paths (find-permissions (parse-find '("a" "b" "-delete"))))
+  =>
+  '("a" "b")
+) ;check
 
 ;; 非默认 -P 链接模式下 -delete 可能经链接触达外部，保守标为 unknown。
-(check (paths (find-permissions (parse-find '("-L" "src" "-delete"))))
-  => '(unknown-write-target))
-(check (paths (find-permissions (parse-find '("-H" "src" "-delete"))))
-  => '(unknown-write-target))
+(check
+  (paths (find-permissions (parse-find '("-L" "src" "-delete"))))
+  =>
+  '(unknown-write-target)
+) ;check
+(check
+  (paths (find-permissions (parse-find '("-H" "src" "-delete"))))
+  =>
+  '(unknown-write-target)
+) ;check
 
-(check (paths (find-permissions (parse-find '("." "-fprint" "out.txt")))) => '("out.txt"))
-(check (paths (find-permissions (parse-find '("." "-fprint" "/dev/stdout" "-fprint" "/dev/stderr"))))
-  => '())
-(check (paths (find-permissions (parse-find '("." "-fprint" #f)))) => '(unknown-write-target))
+(check
+  (paths (find-permissions (parse-find '("." "-fprint" "out.txt"))))
+  =>
+  '("out.txt")
+) ;check
+(check
+  (paths (find-permissions (parse-find '("." "-fprint" "/dev/stdout" "-fprint"
+                                         "/dev/stderr"))
+         ) ;find-permissions
+  ) ;paths
+  =>
+  '()
+) ;check
+(check
+  (paths (find-permissions (parse-find '("." "-fprint" #f))))
+  =>
+  '(unknown-write-target)
+) ;check
 
 (let ((perms (find-permissions (parse-find '("src" "-delete" "-fprint" "../out")))))
   (check (paths perms) => '("src" "../out"))
-  (check (kinds perms) => '(write write)))
+  (check (kinds perms) => '(write write))
+) ;let
 
 (check-report)

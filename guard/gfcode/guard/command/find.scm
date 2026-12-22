@@ -11,7 +11,9 @@
     (liii string)
     (gfcode guard types)
   ) ;import
-  (export parse-find find-permissions find-exec-commands)
+  (export parse-find find-permissions find-exec-commands find-walk
+    bash-invocation
+  ) ;export
   (begin
 
     (define one-operand-primaries
@@ -274,11 +276,88 @@
         (lambda (entry)
           (let* ((kind (car entry))
                  (dir-action? (or (string=? kind "-execdir") (string=? kind "-okdir")))
-                 (cmd (exec-command (cadr entry) placeholder)))
+                 (cmd (exec-command (cadr entry) placeholder))
+                ) ;
             (list (cons 'command (assoc-ref 'command cmd))
               (cons 'args (assoc-ref 'args cmd))
-              (cons 'dir-action? dir-action?))))
-        (assoc-ref 'execs parsed)))
+              (cons 'dir-action? dir-action?)
+            ) ;list
+          ) ;let*
+        ) ;lambda
+        (assoc-ref 'execs parsed)
+      ) ;map
+    ) ;define
+
+    (define (find-placeholder parsed)
+      (let ((starts (assoc-ref 'starts parsed)))
+        (and (eq? (assoc-ref 'link-mode parsed) 'P)
+          (= (length starts) 1)
+          (string? (car starts))
+          (car starts)
+        ) ;and
+      ) ;let
+    ) ;define
+
+    (define (make-find-deps ctx cp pt mk su dw)
+      (list (cons 'command-permissions cp)
+        (cons 'permission-targets pt)
+        (cons 'make-ctx mk)
+        (cons 'ctx ctx)
+        (cons 'set-unknown su)
+        (cons 'dynamic-word? dw)
+      ) ;list
+    ) ;define
+
+    (define (bash-invocation command sargs dyn? perms targets)
+      (list (cons 'tool "bash")
+        (cons 'command command)
+        (cons 'args sargs)
+        (cons 'dynamic-command? #f)
+        (cons 'dynamic-args? dyn?)
+        (cons 'write-target targets)
+      ) ;list
+    ) ;define
+
+    (define (find-walk sargs args deps)
+      (let* ((ref
+               (lambda (k) (let ((e (assq k deps))) (if e (cdr e) #f)))
+             ) ;ref
+             (cp (ref 'command-permissions))
+             (pt (ref 'permission-targets))
+             (ctx (ref 'ctx))
+             (mk (ref 'make-ctx))
+             (su (ref 'set-unknown))
+             (dw (ref 'dynamic-word?))
+             (parsed (parse-find sargs))
+             (ph (find-placeholder parsed))
+             (self-perms (cp "find" sargs ctx))
+            ) ;
+        (cons (bash-invocation "find" sargs (dw args) self-perms (pt self-perms ctx))
+          (map
+            (lambda (sub)
+              (let* ((cmd (cdr (assq 'command sub)))
+                     (cargs (cdr (assq 'args sub)))
+                     (dir? (cdr (assq 'dir-action? sub)))
+                     (ictx (mk ctx))
+                    ) ;
+                (when dir?
+                  (su ictx)
+                ) ;when
+                (let ((perms (cp cmd cargs ictx)))
+                  (bash-invocation cmd
+                    cargs
+                    (or dir? (not (every string? cargs)))
+                    perms
+                    (pt perms ictx)
+                  ) ;bash-invocation
+                ) ;let
+              ) ;let*
+            ) ;lambda
+            (find-exec-commands parsed ph)
+          ) ;map
+        ) ;cons
+      ) ;let*
+    ) ;define
 
   ) ;begin
 ) ;define-library
