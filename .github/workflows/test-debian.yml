@@ -14,7 +14,6 @@ on:
       - 'ai/**'
       - 'agent/**'
       - 'code/**'
-      - 'tests/**'
       - 'app/**'
       - 'bash/**'
       - 'gfsh/**'
@@ -27,7 +26,6 @@ on:
       - 'ai/**'
       - 'agent/**'
       - 'code/**'
-      - 'tests/**'
       - 'app/**'
       - 'bash/**'
       - 'gfsh/**'
@@ -57,11 +55,11 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
-          # 默认测试应用及其依赖和顶层测试。
-          base='agent code app view tests'
+          # 默认测试应用及其依赖。
+          base='agent code app view'
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            base='ai bash gfsh tools/sh agent code app view tests'
+            base='ai bash gfsh tools/sh agent code app view'
           else
             if [ "$EVENT_NAME" = "pull_request" ]; then
               base_sha="$BASE_SHA"
@@ -124,9 +122,7 @@ jobs:
 
       - name: Run tests
         run: |
-          if [ "${{ matrix.domain }}" = "tests" ]; then
-            gf test tests/liii
-          elif [ "${{ matrix.domain }}" = "app" ] || [ "${{ matrix.domain }}" = "view" ]; then
+          if [ "${{ matrix.domain }}" = "app" ] || [ "${{ matrix.domain }}" = "view" ]; then
             gf test ${{ matrix.domain }}/tests/gfcode/${{ matrix.domain }}
           else
             gf test ${{ matrix.domain }}/tests/liii

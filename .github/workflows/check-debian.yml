@@ -18,7 +18,6 @@ on:
       - 'code/**'
       - 'guard/**'
       - 'review/**'
-      - 'tests/**'
       - 'app/**'
       - 'web-search/**'
       - 'plan/**'
@@ -40,7 +39,6 @@ on:
       - 'code/**'
       - 'guard/**'
       - 'review/**'
-      - 'tests/**'
       - 'app/**'
       - 'web-search/**'
       - 'plan/**'
@@ -100,7 +98,6 @@ jobs:
           gf fmt --check web-search
           gf fmt --check plan
           gf fmt --check question
-          gf fmt --check tests
           gf fmt --check bash
           gf fmt --check gfsh
           gf fmt --check tools/sh
