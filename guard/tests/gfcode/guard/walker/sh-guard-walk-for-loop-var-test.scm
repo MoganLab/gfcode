@@ -33,6 +33,18 @@
   (cdr (assq key invocation))
 ) ;define
 
+(define (find-all-by-command calls name)
+  (let loop
+    ((rest calls) (acc '()))
+    (cond ((null? rest) (reverse acc))
+          ((equal? (field (car rest) 'command) name)
+           (loop (cdr rest) (cons (car rest) acc))
+          ) ;
+          (else (loop (cdr rest) acc))
+    ) ;cond
+  ) ;let
+) ;define
+
 (define (find-by-command calls name)
   (let loop
     ((rest calls))
@@ -113,6 +125,23 @@
      ) ;
   (let ((inv (find-by-command calls "echo")))
     (check (target-parent-name inv) => (path-name (path-parent (path "/ws"))))
+  ) ;let
+) ;let
+
+;; 词表在第一次迭代前展开：$v 在基准态展开为 ..，不受体内 v=safe 重赋值影响。
+;; 第一项 x=safe（写目标在 ws 内），第二项 x=..（写目标在 ws 父目录外）。
+(let ((calls (sh-guard-walk (bash->sh-stem "v=..; for x in safe $v; do v=safe; echo ok > $x; done")
+               "/ws"
+             ) ;sh-guard-walk
+      ) ;calls
+     ) ;
+  (let ((echos (find-all-by-command calls "echo")))
+    (check (length echos) => 2)
+    (check (target-parent-name (car echos)) => "ws")
+    (check (target-parent-name (cadr echos))
+      =>
+      (path-name (path-parent (path "/ws")))
+    ) ;check
   ) ;let
 ) ;let
 

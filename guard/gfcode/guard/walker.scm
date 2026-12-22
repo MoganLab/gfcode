@@ -422,32 +422,33 @@
         (unless (and (pair? words) (eq? (car words) 'sh-list))
           (analysis-error "invalid sh-for word list")
         ) ;unless
-        ;; for 体在当前 shell 执行，列表中每一项顺序迭代一次：体从上一项
-        ;; 迭代后的状态分析（捕获累积 cd/变量），循环变量绑定到每个静态已知项
-        ;; （动态项绑定 #f，确保不回退 getenv），收集各迭代下的写目标。空列表
-        ;; 迭代 0 次，体不被分析。
+        ;; for 体在当前 shell 执行，列表中每一项顺序迭代一次：shell 在第一次
+        ;; 迭代前展开整个词表，故所有列表项均在 base（词表求值后、任何体运行前）
+        ;; 快照展开并保存；体从上一项迭代后的状态分析（捕获累积 cd/变量），绑定
+        ;; 保存的项值（动态项为 #f，确保不回退 getenv）。空列表迭代 0 次。
         (let ((word-invs (walk-words (cdr words) ctx)))
-          (let ((base (ctx-snapshot ctx)) (items (cdr words)))
-            (if (null? items)
-              (begin
-                (ctx-restore! ctx base)
-                word-invs
-              ) ;begin
-              (let loop
-                ((rest items) (cur base) (invs (list word-invs)))
-                (if (null? rest)
-                  (begin
-                    (ctx-restore! ctx cur)
-                    (apply append (reverse invs))
-                  ) ;begin
-                  (let ((result (walk-for-body-once body var (expand-word-to-string (car rest) ctx) cur ctx)
-                        ) ;result
-                       ) ;
-                    (loop (cdr rest) (cdr result) (cons (car result) invs))
-                  ) ;let
-                ) ;if
-              ) ;let
-            ) ;if
+          (let ((base (ctx-snapshot ctx)))
+            (ctx-restore! ctx base)
+            (let ((item-vals (map (lambda (w) (expand-word-to-string w ctx)) (cdr words))))
+              (if (null? item-vals)
+                (begin
+                  (ctx-restore! ctx base)
+                  word-invs
+                ) ;begin
+                (let loop
+                  ((rest item-vals) (cur base) (invs (list word-invs)))
+                  (if (null? rest)
+                    (begin
+                      (ctx-restore! ctx cur)
+                      (apply append (reverse invs))
+                    ) ;begin
+                    (let ((result (walk-for-body-once body var (car rest) cur ctx)))
+                      (loop (cdr rest) (cdr result) (cons (car result) invs))
+                    ) ;let
+                  ) ;if
+                ) ;let
+              ) ;if
+            ) ;let
           ) ;let
         ) ;let
       ) ;let
