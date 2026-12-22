@@ -229,12 +229,17 @@
     ) ;define
 
     (define (walk-simple ast ctx)
-      (let ((words (if (eq? (car ast) 'env) (env-command-args (cdr ast)) ast)))
+      (let* ((env? (eq? (car ast) 'env))
+             (words (if env? (env-command-args (cdr ast)) ast))
+            ) ;let*
         (if (null? words)
           '()
           (let ((invs (make-invocation (car words) (cdr words) ctx)))
+            ;; env 在子进程环境执行外部程序，cd 不外泄到父 shell，
+            ;; 故不跟踪其 cwd 变更；其余直接命令的 cd 副作用外泄。
             (when
-              (and (pair? invs)
+              (and (not env?)
+                (pair? invs)
                 (string? (invocation-field (car invs) 'command))
                 (string=? (invocation-field (car invs) 'command) "cd")
               ) ;and
@@ -243,7 +248,7 @@
             invs
           ) ;let
         ) ;if
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define (walk-words words ctx)
