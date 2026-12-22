@@ -37,7 +37,7 @@
       ) ;let
     ) ;define
 
-    (define* (make-extension-ui events answers)
+    (define* (make-extension-ui events answers (custom-timeout-ms 300000))
       (define (dispatch key wait?)
         (lambda args
           (and (chan-send! events (cons 'extension_ui (cons key args)) 2000)
@@ -51,7 +51,7 @@
       (define (custom-dispatch factory-name args)
         (let ((id (uuid4)))
           (and (chan-send! events (list 'extension_custom id factory-name args) 2000)
-            (chan-recv! answers)
+            (chan-recv! answers custom-timeout-ms #f)
           ) ;and
         ) ;let
       ) ;define
