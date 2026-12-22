@@ -246,11 +246,10 @@
     ) ;define
 
     ;; 参数名与调用侧关键字一一对应（:terminal/:handler/:bash-handler/:record-sink 等）
+    ;; 注入 :bash-jobs-chan 时不派生默认 bash worker，由调用方自行消费
     (define* (make-pi-app (terminal #f)
                (handler #f)
-               (bash-handler #f)
-               (bash-jobs-chan #f)
-               (record-sink #f)
+               (bash-handler #f) (bash-jobs-chan #f) (record-sink #f)
                (provider #f)
                (model #f)
                (thinking-level #f)

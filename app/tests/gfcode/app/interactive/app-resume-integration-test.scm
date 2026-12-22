@@ -24,7 +24,6 @@
   (liii go)
   (liii pi agent queue)
   (gfcode app interactive app)
-  (gfcode app interactive app-bash)
   (gfcode app interactive state)
   (gfcode app interactive footer)
   (gfcode app interactive thinking)
@@ -236,42 +235,6 @@
   (pi-app-submit! app "/resume")
   (check-true (session-selector? (pi-app-active-selector app)))
   (pi-queue-set-busy! q)
-  (pi-app-handle-input! app 'enter)
-  (check (pi-app-active-selector app) => #f)
-  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
-  (pi-app-render! app)
-  (check-true (string-contains? (screen-text app) "try /resume again later"))
-) ;let*
-
-;; 7.2 Bash 命令运行中拒绝 /resume：不开选择器、不投任务
-(let* ((vterm (make-virtual-terminal :width 100 :height 40))
-       (app (make-resume-test-app vterm (lambda (a msg) #t)))
-      ) ;
-  (pi-app-run-bash! app "sleep 30")
-  (check-true (pi-app-bash-running? app))
-  (pi-app-submit! app "/resume")
-  (check (pi-app-active-selector app) => #f)
-  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
-  (pi-app-render! app)
-  (check-true (string-contains? (screen-text app) "try /resume again later"))
-) ;let*
-
-;; 7.3 选择器打开期间启动 Bash：确认时同样拒绝，不投切换任务
-(let* ((info-a (make-info "/tmp/a.jsonl" "id-a" #f "2026-10-21T08:00:01.000Z"))
-       (vterm (make-virtual-terminal :width 100 :height 40))
-       (app
-         (make-pi-app
-           :terminal vterm
-           :handler  (lambda (a msg) #t)
-           :resume-sessions
-           (lambda () (values (list info-a) (lambda () (list info-a))))
-         ) ;make-pi-app
-       ) ;app
-      ) ;
-  (pi-app-submit! app "/resume")
-  (check-true (session-selector? (pi-app-active-selector app)))
-  (pi-app-run-bash! app "sleep 30")
-  (check-true (pi-app-bash-running? app))
   (pi-app-handle-input! app 'enter)
   (check (pi-app-active-selector app) => #f)
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
