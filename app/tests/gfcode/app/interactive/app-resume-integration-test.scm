@@ -402,4 +402,27 @@
   (rmtree tmp-dir)
 ) ;let*
 
+;; 12. jobs-chan 投递失败（返回 #f 超时）：选择器已关闭，必须上屏错误卡片
+(let* ((info (make-info "/tmp/full.jsonl" "full" "Full" 0))
+       (app
+         (make-pi-app
+           :terminal (make-virtual-terminal :width 80 :height 24)
+           :handler (lambda (a msg) #t)
+           :resume-sessions
+           (lambda () (values (list info) (lambda () (list info))))
+         ) ;make-pi-app
+       ) ;app
+       (jobs (pi-app-jobs-chan app))
+      ) ;
+  (pi-app-submit! app "/resume")
+  (check-true (session-selector? (pi-app-active-selector app)))
+  (do ((i 0 (+ i 1)))
+    ((= i 16))
+    (chan-send! jobs i 10)
+  ) ;do
+  (pi-app-handle-input! app 'enter)
+  (check (pi-app-active-selector app) => #f)
+  (check-true (string-contains? (chat-text app) "Failed to resume session"))
+) ;let*
+
 (check-report)

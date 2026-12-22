@@ -82,14 +82,19 @@
       (if (%busy? app)
         ;; 选择器打开期间 agent 可能转为忙碌：此时切换会让在途消息写入旧会话
         (%refuse! app %busy-message)
-        (catch #t
-          (lambda () (chan-send! (pi-app-jobs-chan app) (list 'session_resume path) 1000))
-          (lambda (tag . args)
+        (let ((sent?
+                (catch #t
+                  (lambda () (chan-send! (pi-app-jobs-chan app) (list 'session_resume path) 1000))
+                  (lambda (tag . args) #f)
+                ) ;catch
+              ) ;sent?
+             ) ;
+          (unless sent?
             (container-add! (%pi-app-chat app)
               (make-tool-card "resume" '() 'error "Failed to resume session")
             ) ;container-add!
-          ) ;lambda
-        ) ;catch
+          ) ;unless
+        ) ;let
       ) ;if
       (pi-app-render! app)
     ) ;define
