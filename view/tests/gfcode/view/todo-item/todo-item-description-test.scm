@@ -18,21 +18,13 @@
 (import (scheme base) (liii check) (gfcode view todo-item))
 (check-set-mode! 'report-failed)
 
-(check (todo-item-description (make-todo-item 1
-                                "A"
-                                'pending
-                                "High"
-                                "f.scm"
-                                "完整问题描述"))
+(check (todo-item-description (make-todo-item 1 "A" 'pending "High" "f.scm" "完整问题描述")
+       ) ;todo-item-description
   =>
   "完整问题描述"
 ) ;check
-(check (todo-item-description (make-todo-item 1
-                                "A"
-                                'pending
-                                "High"
-                                "f.scm"
-                                "多段\n描述保留换行"))
+(check (todo-item-description (make-todo-item 1 "A" 'pending "High" "f.scm" "多段\n描述保留换行")
+       ) ;todo-item-description
   =>
   "多段\n描述保留换行"
 ) ;check

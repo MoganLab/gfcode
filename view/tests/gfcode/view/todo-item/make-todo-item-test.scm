@@ -40,7 +40,10 @@
            'in-progress
            "High"
            "worker.scm:246"
-           "完整问题描述")))
+           "完整问题描述"
+         ) ;make-todo-item
+      ) ;t
+     ) ;
   (check-true (todo-item? t))
   (check (todo-item-id t) => 3)
   (check (todo-item-title t) => "处理异常退出")

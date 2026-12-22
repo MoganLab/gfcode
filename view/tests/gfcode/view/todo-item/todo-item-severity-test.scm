@@ -18,7 +18,10 @@
 (import (scheme base) (liii check) (gfcode view todo-item))
 (check-set-mode! 'report-failed)
 
-(check (todo-item-severity (make-todo-item 1 "A" 'pending "Critical")) => "Critical")
+(check (todo-item-severity (make-todo-item 1 "A" 'pending "Critical"))
+  =>
+  "Critical"
+) ;check
 (check (todo-item-severity (make-todo-item 1 "A" 'pending "High")) => "High")
 (check (todo-item-severity (make-todo-item 1 "A" 'pending)) => #f)
 (check (todo-item-severity (make-todo-item 1 "A" 'pending #f)) => #f)
