@@ -23,6 +23,7 @@
     (liii pi code core session-stats)
     (liii pi code core context-usage)
     (gfcode app interactive state)
+    (gfcode app interactive app-todos)
     (gfcode app interactive render)
     (gfcode app interactive views)
     (gfcode app interactive app-history)
@@ -242,6 +243,7 @@
                    ) ;
                ((%pi-app-completion-jobs app) 'cancel)
                (%pi-app-completion-set! app #f)
+               (pi-app-clear-todos-snapshot! app)
                ;; 先按目标会话重建可见历史（只读，不重放事件、不执行工具）：
                ;; 重建失败时保留当前界面并提示错误，绝不先清空旧历史
                (when (and (string? path) (file-exists? path))

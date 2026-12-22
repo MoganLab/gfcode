@@ -1,6 +1,7 @@
 (define-library (gfcode view preview)
-  (export make-markdown-preview make-file-preview cached-layout wrapped-layout
-    file-render-lines-from-name read-only-preview? preview-fullscreen?
+  (export make-markdown-preview make-file-preview make-read-only-preview
+    cached-layout wrapped-layout file-render-lines-from-name read-only-preview?
+    preview-fullscreen?
   ) ;export
   (import (scheme base)
     (liii list)
@@ -139,9 +140,15 @@
       ) ;cond
     ) ;define
 
-    (define (make-read-only-preview term title render-lines on-finish height
-              standalone? cancellable? reclaim-full?
-            ) ;make-read-only-preview
+    (define* (make-read-only-preview term
+               title
+               render-lines
+               on-finish
+               (height 'half)
+               (standalone? #f)
+               (cancellable? #t)
+               (reclaim-full? #f)
+             ) ;make-read-only-preview
       (let ((layout (cached-layout render-lines))
             (label (sanitize-display-text title))
             (last-width #f)
@@ -249,7 +256,7 @@
           comp
         ) ;let
       ) ;let
-    ) ;define
+    ) ;define*
 
     ;; 主循环据此区分只读预览与其它选择器：预览激活时 Esc 只交给预览处理，
     ;; 不触发全局任务中止。plan.md 回看在 install! 时把 'read-only-preview

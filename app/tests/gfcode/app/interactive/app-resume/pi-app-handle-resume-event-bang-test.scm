@@ -114,6 +114,29 @@
   (rmtree tmp-dir)
 ) ;let*
 
+;; 3b. Todo 快照会话隔离：恢复失败保留，恢复成功清除
+(let* ((file (path->string (path-join (path-temp-dir) "pi-todos-resume.jsonl")))
+       (app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (snap '(((id . 1) (title . "旧会话任务") (status . pending))))
+      ) ;
+  (when (file-exists? file)
+    (delete-file file)
+  ) ;when
+  (%pi-app-todos-snapshot-set! app snap)
+  (pi-app-handle-resume-event! app '(session_resume_error "boom"))
+  (check (%pi-app-todos-snapshot app) => snap)
+  (%pi-app-todos-snapshot-set! app snap)
+  (pi-app-handle-resume-event! app (list 'session_resumed file "New" #f))
+  (check (%pi-app-todos-snapshot app) => #f)
+  (save-session-header! file "t-res" "2026-11-04T08:00:00.000Z" "/tmp")
+  (%pi-app-todos-snapshot-set! app snap)
+  (pi-app-handle-resume-event! app (list 'session_resumed file "New" #f))
+  (check (%pi-app-todos-snapshot app) => #f)
+  (when (file-exists? file)
+    (delete-file file)
+  ) ;when
+) ;let*
+
 ;; 4. 恢复失败（目标文件不存在）：不清空当前历史，只追加错误卡片
 (let* ((vterm (make-virtual-terminal :width 80 :height 24))
        (app (make-pi-app :terminal vterm :handler (lambda (a msg) #t)))

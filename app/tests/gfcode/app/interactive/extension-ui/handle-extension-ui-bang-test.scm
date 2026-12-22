@@ -66,6 +66,16 @@
     (check (%pi-app-plan-snapshot app) => #f)
     (check (extension-ui-state-values state) => (list todos))
   ) ;let
+  ;; todos-snapshot Widget 仅同步结构化详情快照，不渲染为普通 Widget
+  (handle-extension-ui! app
+    'widget
+    "todos-snapshot"
+    '(((id . 3) (title . "修复") (status . pending)))
+  ) ;handle-extension-ui!
+  (check (pair? (%pi-app-todos-snapshot app)) => #t)
+  (check (extension-ui-state-ref state 'widget "todos-snapshot") => #f)
+  (handle-extension-ui! app 'widget "todos-snapshot" #f)
+  (check (%pi-app-todos-snapshot app) => #f)
 ) ;let*
 
 (check-report)

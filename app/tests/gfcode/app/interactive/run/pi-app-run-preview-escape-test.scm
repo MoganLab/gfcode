@@ -30,6 +30,7 @@
   (gfcode app interactive extension-ui)
   (gfcode app interactive extension-ui-state)
   (gfcode app interactive app-plan-review)
+  (gfcode app interactive app-todos)
   (gfcode app interactive run)
   (gfcode app interactive state)
 ) ;import
@@ -151,6 +152,34 @@
   ;; 注入不终止的 force-exit：避免退出清理结束子进程跳过后续断言
   (virtual-terminal-push-key! vt 'ctrl-d)
   (check (pi-app-run app "" '() (lambda () #f)) => #t)
+) ;let*
+
+;; 忙时 /todos 完整清单预览：经主循环按 Esc 只关闭预览并返回对话，
+;; 不发出 abort，队列保持 busy；后续 Esc 再触发全局中止验证隔离已解除。
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+       (q (pi-app-queue app))
+      ) ;
+  (pi-queue-set-busy! q)
+  (pi-app-sync-todos-snapshot! app
+    '(((id . 1) (title . "后台修复") (status . in-progress)))
+  ) ;pi-app-sync-todos-snapshot!
+  (pi-app-submit! app "/todos")
+  (check-true (pi-app-todos-active? app))
+  ;; busy 下预览组件直接消费 Esc：关闭预览、队列仍 busy、不发 abort
+  (pi-app-handle-input! app 'escape)
+  (check-false (pi-app-todos-active? app))
+  (check-true (pi-queue-busy? q))
+  (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+  ;; 主循环路径：重新打开预览后按 Esc 关闭，再按 ctrl-d 退出（先结算任务避免退出清理发 abort）
+  (pi-app-submit! app "/todos")
+  (check-true (pi-app-todos-active? app))
+  (chan-send! (pi-app-event-chan app) '(agent_settled #f) 1000)
+  (virtual-terminal-push-key! vt 'escape)
+  (virtual-terminal-push-key! vt 'ctrl-d)
+  (check (pi-app-run app "" '() (lambda () #f)) => #t)
+  (check-false (pi-app-todos-active? app))
+  (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
 ) ;let*
 
 (check-report)

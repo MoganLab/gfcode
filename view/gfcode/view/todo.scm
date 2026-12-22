@@ -219,14 +219,32 @@
                  (if (caddr align) (string-append loc-cell "  ") "")
                ) ;if
              ) ;mid
-             (left-w (display-width (string-append left mid)))
-             (title-w (max 1 (- width left-w)))
+             (prefix (string-append left mid))
+             (left-w (display-width prefix))
              (title (single-line (todo-item-title item)))
-             (title-cell (truncate-to-width title title-w))
-             (body (string-append style title-cell %ansi-reset))
-             (line (string-append left mid body))
+             (narrow-prefix? (> left-w (- width 12)))
             ) ;
-        (truncate-to-width line width)
+        (if narrow-prefix?
+          (let ((indent (if (>= width 4) "  " "")))
+            (cons (truncate-to-width (string-append style prefix %ansi-reset) width)
+              (map (lambda (part)
+                     (truncate-to-width (string-append style indent part %ansi-reset) width)
+                   ) ;lambda
+                (wrap-text title (max 2 (- width (string-length indent))))
+              ) ;map
+            ) ;cons
+          ) ;let
+          (let* ((title-w (max 2 (- width left-w)))
+                 (parts (wrap-text title title-w))
+                 (indent (make-string left-w #\space))
+                ) ;
+            (map (lambda (line) (truncate-to-width (string-append style line %ansi-reset) width))
+              (cons (string-append prefix (car parts))
+                (map (lambda (p) (string-append indent p)) (cdr parts))
+              ) ;cons
+            ) ;map
+          ) ;let*
+        ) ;if
       ) ;let*
     ) ;define
 
@@ -234,7 +252,7 @@
       (let ((desc (todo-item-description item)))
         (if (or (not desc) (string-null? desc))
           '()
-          (let ((indent "    ") (body-w (max 1 (- width 4))) (clean (single-line desc)))
+          (let ((indent "    ") (body-w (max 2 (- width 4))) (clean (single-line desc)))
             (map (lambda (line) (string-append %fg-dim indent line %ansi-reset))
               (wrap-text clean body-w)
             ) ;map
@@ -266,7 +284,7 @@
               ) ;align
              ) ;
           (append-map (lambda (item)
-                        (cons (full-header-line item width align) (full-description-lines item width))
+                        (append (full-header-line item width align) (full-description-lines item width))
                       ) ;lambda
             items
           ) ;append-map

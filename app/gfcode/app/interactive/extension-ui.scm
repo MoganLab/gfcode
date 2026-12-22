@@ -17,6 +17,7 @@
     (gfcode app interactive views theme)
     (gfcode app interactive footer)
     (gfcode app interactive app-view)
+    (gfcode app interactive app-todos)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
   ) ;import
@@ -204,6 +205,9 @@
          ) ;
          ((and (eq? key 'widget) (equal? title "plan-mode-preview"))
           (%pi-app-plan-snapshot-set! app value)
+         ) ;
+         ((and (eq? key 'widget) (equal? title %todos-snapshot-widget-title))
+          (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
           (let ((v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))

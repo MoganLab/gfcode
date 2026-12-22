@@ -31,6 +31,7 @@
     (gfcode app interactive app-login)
     (gfcode app interactive app-exit)
     (gfcode app interactive app-plan-review)
+    (gfcode app interactive app-todos)
     (gfcode app interactive app-view)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
@@ -263,13 +264,15 @@
                 ((pi-app-login-command? clean) (pi-app-submit-login! app clean))
                 ((pi-app-exit-command? clean) (pi-app-submit-exit! app))
                 ((pi-app-view-command? clean) (pi-app-submit-view! app clean) #t)
+                ((and (equal? clean "/todos") (pi-app-try-todos! app "/todos" "")) #t)
                 ((and (%starts-with-char? clean #\/)
                    (let* ((parsed-command (pi-parse-extension-command clean))
                           (command (and parsed-command (pi-find-app-extension-command (car parsed-command)))
                           ) ;command
                          ) ;
                      (and command
-                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                       (or (pi-app-try-todos! app command (cdr parsed-command))
+                         (pi-app-try-plan-review! app command (cdr parsed-command))
                          (pi-app-try-plan-control! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
