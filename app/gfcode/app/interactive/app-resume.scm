@@ -31,6 +31,7 @@
     (gfcode app interactive thinking)
     (gfcode app interactive app-model)
     (gfcode app interactive app-thinking)
+    (gfcode app interactive app-selection)
     (gfcode app interactive session-selector)
   ) ;import
   (begin
@@ -291,6 +292,7 @@
                    ) ;container-add!
                  ) ;if
                ) ;let-values
+               (pi-app-publish-request-selection! app)
                (pi-app-render! app)
              ) ;let*
             ) ;
