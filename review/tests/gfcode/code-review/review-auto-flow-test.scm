@@ -290,4 +290,71 @@
   ) ;let*
 ) ;let
 
+;; 4. worker --no-session：auto-review 的修复轮次不得创建会话文件
+(let ((dir (setup-repo!)))
+  (let* ((reg (make-extension-registry))
+         (ev-chan (make-chan 64))
+         (records-box (vector '()))
+         (review-index-box (vector 0))
+         (orig-cwd (getcwd))
+        ) ;
+    (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
+      reg
+    ) ;pi-load-extension
+    (set-default-extension-registry! reg)
+    (dynamic-wind (lambda () (chdir dir))
+      (lambda ()
+        (let* ((request (make-request-fn records-box review-index-box '("HIGH"
+                                                                        "{}")))
+               (cfg (list '(provider . "stub")
+                      '(model-id . "A")
+                      '(api-key . "stub-key")
+                      (cons 'tools '())
+                      (cons 'config-dir dir)
+                      (cons 'request-fn request)
+                      (cons 'extension-context #f)
+                    ) ;list
+               ) ;cfg
+              ) ;
+          (pi-tui-run-extension-command! (find-extension-command reg "review")
+            "--auto"
+            '((no-session . #t))
+            cfg
+            #f
+            ev-chan
+            #f
+            #f
+          ) ;pi-tui-run-extension-command!
+        ) ;let*
+      ) ;lambda
+      (lambda ()
+        (chdir orig-cwd)
+        (pi-abort-reset!)
+        (set-default-extension-registry! #f)
+      ) ;lambda
+    ) ;dynamic-wind
+    (let ((out-events (list)))
+      (let drain
+        ((ev (chan-try-recv! ev-chan #f)))
+        (when ev
+          (set! out-events (append out-events (list ev)))
+          (drain (chan-try-recv! ev-chan #f))
+        ) ;when
+      ) ;let
+      (check (vector-ref review-index-box 0) => 2)
+      (check-true (pair? (assq 'extension_command_report out-events)))
+      (check (assq 'agent_settled (reverse out-events)) => '(agent_settled #f))
+      ;; 修复轮次确实执行过（无 no-session 时不应跳过）
+      (check-true
+        (pair?
+          (filter (lambda (r) (eq? (car r) 'fix)) (vector-ref records-box 0))
+        ) ;pair?
+      ) ;check-true
+      ;; 修复轮次与审查轮次均不得写入任何会话 jsonl 文件
+      (check (path-rglob dir "*.jsonl") => '())
+    ) ;let
+    (rmtree dir #t)
+  ) ;let*
+) ;let
+
 (check-report)

@@ -147,6 +147,7 @@
         (if error-message
           (make-review-error error-message)
           (let* ((auto? (cdr (assoc 'auto options)))
+                 (worker-no-session (cdr (or (assq 'no-session ctx) '(#f . #f))))
                  (parsed
                    (list (cons 'messages (cdr (assoc 'files options)))
                      (cons 'review-ref (cdr (assoc 'ref options)))
@@ -154,6 +155,8 @@
                      (cons 'code-review #t)
                      (cons 'no-auto-compact #t)
                      (cons 'no-skills #t)
+                     ;; worker --no-session 透传：auto-review 的修复轮次同样禁用持久化
+                     (cons 'no-session (or worker-no-session #f))
                    ) ;list
                  ) ;parsed
                  (request (prepare parsed config))

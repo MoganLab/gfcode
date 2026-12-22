@@ -105,6 +105,9 @@
                      (cons 'extension-context (pi-cfg-ref cfg 'extension-context))
                      (cons 'model-restorer restorer)
                      (cons 'cwd (path->string (path-cwd)))
+                     ;; worker --no-session 设置透传给命令 handler，
+                     ;; 使 auto-review 的修复轮次同样禁用持久化
+                     (cons 'no-session (pi-args-ref parsed 'no-session #f))
                      ;; 命令若提供独立执行窗口，则 session 在该窗口内运行
                      ;; （如 code-review 用它抑制自动注入）；缺省直接执行
                      (cons 'run-isolated (lambda (thunk) (thunk)))
