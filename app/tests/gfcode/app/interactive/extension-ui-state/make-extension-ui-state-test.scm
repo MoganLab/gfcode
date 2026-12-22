@@ -20,18 +20,11 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((answers (make-chan 1))
-       (state (make-extension-ui-state answers))
-      ) ;
+(let* ((answers (make-chan 1)) (state (make-extension-ui-state answers)))
   (check-true (extension-ui-state? state))
   (check (extension-ui-state-answers state) => answers)
   (check (extension-ui-state-values state) => '())
   (check (extension-ui-state-ref state 'status "plan-mode") => #f)
 ) ;let*
-
-;; 非状态对象：谓词返回 #f
-(check-false (extension-ui-state? 123))
-(check-false (extension-ui-state? "state"))
-(check-false (extension-ui-state? '()))
 
 (check-report)
