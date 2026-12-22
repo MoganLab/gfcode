@@ -103,8 +103,9 @@
     ;; 工具结果缺失时的终态文案：不留在 pending，也不伪造执行过程
     (define %history-missing-result "Tool result not found in session history")
 
-    ;; 工具结果索引：toolCallId → (结果文本 是否错误)
-    ;; 预扫描一次：结果条目总是晚于调用条目，先建索引才能在创建卡片时定终态
+    ;; 工具结果索引：toolCallId → (结果文本 是否错误 details)
+    ;; 预扫描一次：结果条目总是晚于调用条目，先建索引才能在创建卡片时定终态。
+    ;; 保留 details，供 question 等带结构化详情的专用渲染器复用。
     (define (%collect-tool-results entries)
       (let loop
         ((rest entries) (acc '()))
@@ -121,6 +122,7 @@
                   acc
                   (let ((value (list (%content-text (%safe-ref msg "content"))
                                  (%json-true? (%safe-ref msg "isError"))
+                                 (%safe-ref msg "details")
                                ) ;list
                         ) ;value
                        ) ;
@@ -145,6 +147,17 @@
       ) ;let
     ) ;define
 
+    ;; 把历史工具结果文本与 details 重建为带结构化详情的结果对象，
+    ;; 供 question 等专用渲染器复用；无 details 时直接返回文本。
+    (define (%history-tool-result text err? details)
+      (if details
+        `((content . #(((type . "text") (text . ,text))))
+          (isError . ,(if err? 'true 'false))
+          (details . ,details))
+        text
+      ) ;if
+    ) ;define
+
     ;; 历史工具卡片：由 assistant 的 toolCall 块创建，按 toolCallId 回填结果
     ;; 同一调用只形成一张卡片，结果不另起无上下文的独立卡片
     (define (%make-history-tool-card block results tools-expanded?)
@@ -157,10 +170,12 @@
           #f
           (let* ((text (if res (cadr res) %history-missing-result))
                  (err? (if res (caddr res) #t))
+                 (details (and res (cadddr res)))
+                 (result (%history-tool-result text err? details))
                  (card (make-tool-card (if (string? name) name "tool")
                          args
                          (if err? 'error 'success)
-                         text
+                         result
                        ) ;make-tool-card
                  ) ;card
                 ) ;

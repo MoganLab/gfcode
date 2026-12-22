@@ -7,39 +7,19 @@
 (define-library (gfcode app interactive renderers)
   (export format-tool-call format-tool-call-segments format-tool-result-lines
     extract-result-text format-bash-tool-result-lines format-tool-duration
-    get-tool-arg %clean-tool-display-text
+    get-tool-arg %clean-tool-display-text format-question-result-lines
+    format-question-call-segments
   ) ;export
   (import (scheme base)
     (liii string)
+    (liii json)
     (liii list)
     (liii tui text-width)
     (liii pi code utils shell)
+    (gfcode app interactive renderers-helpers)
+    (gfcode app interactive question-renderer)
   ) ;import
   (begin
-
-    ;; 判断键是否匹配 (兼容 string 与 symbol)
-    (define (key-matches? entry-key target-key)
-      (or (equal? entry-key target-key)
-        (and (symbol? target-key)
-          (string? entry-key)
-          (string=? (symbol->string target-key) entry-key)
-        ) ;and
-        (and (string? target-key)
-          (symbol? entry-key)
-          (string=? target-key (symbol->string entry-key))
-        ) ;and
-      ) ;or
-    ) ;define
-
-    ;; 安全获取 alist 中的参数
-    (define* (get-tool-arg key args (default #f))
-      (if (not (list? args))
-        default
-        (let ((pair (find (lambda (p) (and (pair? p) (key-matches? (car p) key))) args)))
-          (if pair (cdr pair) default)
-        ) ;let
-      ) ;if
-    ) ;define*
 
     ;; 格式化单个键值对
     (define (format-kv-pair pair)
@@ -214,6 +194,7 @@
             ((string=? name "find") (format-pattern-call-segments "find" args))
             ((string=? name "ls") (format-ls-call-segments args))
             ((string=? name "web_search") (format-web-search-call-segments args))
+            ((string=? name "question") (format-question-call-segments args))
             (else (format-generic-call-segments name args))
       ) ;cond
     ) ;define
@@ -341,59 +322,37 @@
       ) ;let*
     ) ;define
 
-    ;; 从多种可能的工具返回结果结构中提取纯文本内容
-    (define (extract-result-text res)
-      (cond ((string? res) res)
-            ((not res) "")
-            ((vector? res)
-             (if (> (vector-length res) 0) (extract-result-text (vector-ref res 0)) "")
-            ) ;
-            ((pair? res)
-             (let ((t (or (assoc 'text res) (assoc "text" res))))
-               (if t
-                 (if (pair? t) (cdr t) (object->string t))
-                 (let ((c (or (assoc 'content res) (assoc "content" res))))
-                   (if c (extract-result-text (cdr c)) (object->string res))
-                 ) ;let
-               ) ;if
-             ) ;let
-            ) ;
-            ((let ((c (catch #t (lambda () (res 'content)) (lambda args #f))))
-               (and c (extract-result-text c))
-             ) ;let
-            ) ;
-            ((let ((t (catch #t (lambda () (res 'text)) (lambda args #f))))
-               (and t (extract-result-text t))
-             ) ;let
-            ) ;
-            (else (object->string res))
-      ) ;cond
-    ) ;define
-
     ;; 格式化工具结果行并折叠
     ;; (format-tool-result-lines name result :max-lines 5 :expanded? #f)
     ;; 对齐上游各工具 renderResult：expanded? 为 #t 时全文输出（无截断提示）；
     ;; 否则按 max-lines 折叠，max-lines 为 0 时折叠态不显示任何输出行
     (define* (format-tool-result-lines name result (max-lines 5) (expanded? #f))
-      (if (or (not result) (and (string? result) (string-null? result)))
-        '()
-        (let* ((res-str (%clean-tool-display-text (extract-result-text result)))
-               (res-trimmed (string-trim-right res-str #\newline))
-              ) ;
-          (cond ((string-null? res-trimmed) '())
-                (expanded? (string-split res-trimmed "\n"))
-                ((= max-lines 0) '())
-                (else
-                  (let ((raw-lines (string-split res-trimmed "\n")))
-                    (if (<= (length raw-lines) max-lines)
-                      raw-lines
-                      (truncate-lines name raw-lines max-lines)
-                    ) ;if
-                  ) ;let
-                ) ;else
-          ) ;cond
-        ) ;let*
-      ) ;if
+      (let ((q-lines (if (string=? name "question") (format-question-result-lines result) #f)
+            ) ;q-lines
+           ) ;
+        (if q-lines
+          q-lines
+          (if (or (not result) (and (string? result) (string-null? result)))
+            '()
+            (let* ((res-str (%clean-tool-display-text (extract-result-text result)))
+                   (res-trimmed (string-trim-right res-str #\newline))
+                  ) ;
+              (cond ((string-null? res-trimmed) '())
+                    (expanded? (string-split res-trimmed "\n"))
+                    ((= max-lines 0) '())
+                    (else
+                      (let ((raw-lines (string-split res-trimmed "\n")))
+                        (if (<= (length raw-lines) max-lines)
+                          raw-lines
+                          (truncate-lines name raw-lines max-lines)
+                        ) ;if
+                      ) ;let
+                    ) ;else
+              ) ;cond
+            ) ;let*
+          ) ;if
+        ) ;if
+      ) ;let
     ) ;define*
 
   ) ;begin

@@ -20,7 +20,7 @@
 ;; any
 ;; 查找到的参数值或默认值。
 
-(import (scheme base) (liii check) (gfcode app interactive renderers))
+(import (scheme base) (liii check) (gfcode app interactive renderers-helpers))
 
 (check-set-mode! 'report-failed)
 
