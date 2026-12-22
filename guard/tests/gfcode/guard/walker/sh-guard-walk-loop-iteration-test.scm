@@ -96,9 +96,7 @@
 ) ;let
 
 ;; while 体 cd 发散：定点分析未收敛，后续写 unknown（fail-closed）。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; done; touch a.txt")
-               "/ws"
-             ) ;sh-guard-walk
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do cd sub; done; touch a.txt") "/ws")
       ) ;calls
      ) ;
   (check (field (find-by-command calls "touch") 'write-target)
@@ -108,9 +106,7 @@
 ) ;let
 
 ;; while 体不改变 cwd：定点收敛，后续写按原 cwd 解析。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; done; touch a.txt")
-               "/ws"
-             ) ;sh-guard-walk
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do echo x; done; touch a.txt") "/ws")
       ) ;calls
      ) ;
   (let ((inv (find-by-command calls "touch")))
@@ -119,9 +115,7 @@
 ) ;let
 
 ;; while 两轮 cd 后 touch：第二轮 touch 按第一轮后 cwd 解析到工作区外。
-(let ((calls (sh-guard-walk (bash->sh-stem "while true; do touch x; cd ..; done")
-               "/ws"
-             ) ;sh-guard-walk
+(let ((calls (sh-guard-walk (bash->sh-stem "while true; do touch x; cd ..; done") "/ws")
       ) ;calls
      ) ;
   (let ((touches (find-all-by-command calls "touch")))
@@ -133,6 +127,35 @@
       =>
       (path-name (path-parent (path "/ws")))
     ) ;check
+  ) ;let
+) ;let
+
+;; while 零次迭代状态不可丢弃：v=.. 进入，体 v=safe 收敛于 safe，但条件可能为假
+;; 循环体一次也不执行，退出时 v 取 v 或 safe 之一 -> 合并为未知，后续写 fail-closed。
+(let ((calls (sh-guard-walk (bash->sh-stem "v=..; while false; do v=safe; done; echo ok > $v")
+               "/ws"
+             ) ;sh-guard-walk
+      ) ;calls
+     ) ;
+  (let ((inv (find-by-command calls "echo")))
+    (check (field inv 'write-target) => 'unknown-write-target)
+  ) ;let
+) ;let
+
+;; while 体不改变状态：零次迭代与体后状态一致（均 v=..），合并后仍确定。
+(let ((calls (sh-guard-walk (bash->sh-stem "v=..; while true; do echo x; done; echo ok > $v/a.txt")
+               "/ws/sub"
+             ) ;sh-guard-walk
+      ) ;calls
+     ) ;
+  (let ((inv
+          (let ((all (find-all-by-command calls "echo")))
+            (list-ref all (- (length all) 1))
+          ) ;let
+        ) ;inv
+       ) ;
+    (check (target-name inv) => "a.txt")
+    (check (target-parent-name inv) => "ws")
   ) ;let
 ) ;let
 

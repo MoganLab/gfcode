@@ -599,7 +599,11 @@
                            ) ;lambda
                          ) ;body-fn
                         ) ;
+                     ;; 循环退出状态 = 合并(体后收敛状态, cond 后基准状态)：
+                     ;; 体可能迭代 0 次（条件不成立），故不能仅取体后状态。
+                     ;; 两者不一致时合并为未知（cwd/变量 fail-closed）。
                      (let ((body-invs (walk-loop-fixpoint body-fn base ctx)))
+                       (ctx-join-snapshots! ctx (list (ctx-snapshot ctx) base))
                        (append cond-invs body-invs)
                      ) ;let
                    ) ;let
