@@ -288,23 +288,24 @@
       ) ;map
     ) ;define
 
-    (define (find-placeholder parsed)
+    (define (find-placeholder parsed resolve)
       (let ((starts (assoc-ref 'starts parsed)))
         (and (eq? (assoc-ref 'link-mode parsed) 'P)
           (= (length starts) 1)
           (string? (car starts))
-          (car starts)
+          (resolve (car starts))
         ) ;and
       ) ;let
     ) ;define
 
-    (define (make-find-deps ctx cp pt mk su dw)
+    (define (make-find-deps ctx cp pt mk su dw resolve)
       (list (cons 'command-permissions cp)
         (cons 'permission-targets pt)
         (cons 'make-ctx mk)
         (cons 'ctx ctx)
         (cons 'set-unknown su)
         (cons 'dynamic-word? dw)
+        (cons 'resolve resolve)
       ) ;list
     ) ;define
 
@@ -328,8 +329,9 @@
              (mk (ref 'make-ctx))
              (su (ref 'set-unknown))
              (dw (ref 'dynamic-word?))
+             (resolve (ref 'resolve))
              (parsed (parse-find sargs))
-             (ph (find-placeholder parsed))
+             (ph (find-placeholder parsed resolve))
              (self-perms (cp "find" sargs ctx))
             ) ;
         (cons (bash-invocation "find" sargs (dw args) self-perms (pt self-perms ctx))

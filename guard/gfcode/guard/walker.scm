@@ -195,6 +195,7 @@
         (cons 'ctx ctx)
         (cons 'set-unknown ctx-set-cwd-unknown!)
         (cons 'dynamic-word? (lambda (a) (any dynamic-word? a)))
+        (cons 'resolve (lambda (s) (resolve-entry-path-string s ctx)))
       ) ;list
     ) ;define
 
