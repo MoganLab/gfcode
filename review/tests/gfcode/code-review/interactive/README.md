@@ -21,4 +21,4 @@ gf doc pi-code-review-command
 - `pi-code-review-command` - 将 `/review` 参数转换为通用 worker 可执行的审查请求；
   结构化审查失败时经 ctx 的 `fallback-runner` 请求一次降级重试
 
-会话在请求携带的 `run-isolated` 窗口内执行：窗口同时抑制自动注入并开启 guard 只读叠加层（见 [policy/README.md](../policy/README.md)），主会话与降级重试都受同一约束。
+会话在请求携带的 `run-isolated` 窗口内执行：窗口同时抑制自动注入、开启 guard 只读叠加层（见 [policy/README.md](../policy/README.md)），并设置状态栏 `review-mode` 为 `🔍 review`；窗口退出（含异常）时清除该状态并恢复自动注入，主会话与降级重试都受同一约束。无 UI 宿主时跳过状态栏更新。

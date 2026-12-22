@@ -18,11 +18,15 @@
 ;; ----
 ;; review-result
 ;; 参数错误返回 review-error；无变更返回 review-no-files；
-;; 成功时返回 review-session-request，含 parsed、config、prompt、on-finish 供通用 worker 执行。
+;; 成功时返回 review-session-request，含 parsed、config、prompt、on-finish 供通用 worker 执行；
+;; 其 run-isolated 窗口进入时通过 ui 设置 review-mode 状态为 "🔍 review"，
+;; 正常结束或抛异常退出时清除状态并恢复自动审查注入。无 UI 宿主时不发送状态更新。
 ;; 未知参数不抛异常，以可读错误结果返回。
 
 (import (liii check)
   (liii string)
+  (liii pi code core extensions)
+  (gfcode code-review auto)
   (gfcode code-review interactive)
   (gfcode code-review result)
 ) ;import
@@ -68,5 +72,59 @@
   (check (review-no-files? result) => #t)
   (check-true (string? (review-no-files-message result)))
 ) ;let
+
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (check (procedure? isolate) => #t)
+  (check events => '())
+  (isolate
+    (lambda ()
+      (check (pi-code-review-injection-enabled?) => #f)
+      (check events => '((status "review-mode" "🔍 review")))
+      'done
+    ) ;lambda
+  ) ;isolate
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check (car (reverse events)) => '(status "review-mode" #f))
+  (check-catch 'review-status-test
+    (isolate (lambda () (error 'review-status-test "boom")))
+  ) ;check-catch
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check (car (reverse events)) => '(status "review-mode" #f))
+  (check (length events) => 4)
+) ;let*
+
+(let* ((result (pi-code-review-command "a.scm"
+                 '()
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (check (isolate (lambda () 'ok)) => 'ok)
+  (check (pi-code-review-injection-enabled?) => #t)
+) ;let*
 
 (check-report)
