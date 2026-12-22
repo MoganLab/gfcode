@@ -175,31 +175,46 @@
     ) ;define
 
     (define (%submit-command! app label job)
-      (editor-set-text! (pi-app-editor app) "")
-      (cond
-       ((not (pi-queue-idle? (pi-app-queue app)))
-        (pi-app-flash! app "Wait for the current task before running a command.")
-       ) ;
-       (else (pi-app-add-user-message! app label)
-         (catch #t
-           (lambda ()
-             ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
-             (chan-try-recv! (pi-app-abort-chan app) #f)
-             (when (eq? (car job) 'extension_command)
-               (pi-app-publish-request-selection! app)
-             ) ;when
-             (chan-send! (pi-app-jobs-chan app) job 1000)
-             ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
-             ;; 保证后续消息排队而非并发直投、Working 动画启动、
-             ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
-             ;; agent_settled 事件经 pi-queue-finish-task! 解除
-             (pi-queue-set-busy! (pi-app-queue app))
-             (working-reset! (pi-app-working app))
-           ) ;lambda
-           (lambda (tag . err) (pi-app-flash! app "Failed to start command."))
-         ) ;catch
-       ) ;else
-      ) ;cond
+      (let ((saved-text (editor-text (pi-app-editor app))))
+        (cond
+         ((not (pi-queue-idle? (pi-app-queue app)))
+          (editor-set-text! (pi-app-editor app) "")
+          (pi-app-flash! app "Wait for the current task before running a command.")
+         ) ;
+         (else (pi-app-add-user-message! app label)
+           (let ((sent?
+                   (catch #t
+                     (lambda ()
+                       ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
+                       (chan-try-recv! (pi-app-abort-chan app) #f)
+                       (when (eq? (car job) 'extension_command)
+                         (pi-app-publish-request-selection! app)
+                       ) ;when
+                       (chan-send! (pi-app-jobs-chan app) job 1000)
+                     ) ;lambda
+                     (lambda (tag . err) #f)
+                   ) ;catch
+                 ) ;sent?
+                ) ;
+             (if sent?
+               ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
+               ;; 保证后续消息排队而非并发直投、Working 动画启动、
+               ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
+               ;; agent_settled 事件经 pi-queue-finish-task! 解除
+               (begin
+                 (editor-set-text! (pi-app-editor app) "")
+                 (pi-queue-set-busy! (pi-app-queue app))
+                 (working-reset! (pi-app-working app))
+               ) ;begin
+               (begin
+                 (editor-set-text! (pi-app-editor app) saved-text)
+                 (pi-app-flash! app "Failed to start command.")
+               ) ;begin
+             ) ;if
+           ) ;let
+         ) ;else
+        ) ;cond
+      ) ;let
       (pi-app-render! app)
       #t
     ) ;define
