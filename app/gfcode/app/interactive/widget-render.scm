@@ -26,13 +26,9 @@
     ;; 再按 %pi-widget-max-lines 限高，超出追加截断提示。返回最终行列表。
     (define (widget-visible-lines lines w)
       (let* ((split
-               (append-map
-                 (lambda (item)
-                   (if (string-contains? item "\n")
-                     (string-split item "\n")
-                     (list item)
-                   ) ;if
-                 ) ;lambda
+               (append-map (lambda (item)
+                             (if (string-contains? item "\n") (string-split item "\n") (list item))
+                           ) ;lambda
                  lines
                ) ;append-map
              ) ;split
@@ -41,7 +37,8 @@
         (if (<= (length safe) %pi-widget-max-lines)
           safe
           (append (take safe %pi-widget-max-lines)
-            (list (string-append %fg-dim (truncate-to-width %pi-widget-trunc-hint w) %ansi-reset))
+            (list (string-append %fg-dim (truncate-to-width %pi-widget-trunc-hint w) %ansi-reset)
+            ) ;list
           ) ;append
         ) ;if
       ) ;let*
