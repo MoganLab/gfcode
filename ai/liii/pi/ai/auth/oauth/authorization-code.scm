@@ -1,9 +1,10 @@
 '(liii pi ai auth oauth authorization-code)
 (define-library (liii pi ai auth oauth authorization-code)
   (export pi-oauth-browser-authorization pi-oauth-pkce-challenge
-    pi-oauth-code-exchange pi-oauth-code-refresh
+    pi-oauth-code-exchange pi-oauth-code-refresh pi-oauth-validate-manual-input
   ) ;export
   (import (scheme base)
+    (scheme char)
     (scheme inexact)
     (liii json)
     (liii http)
@@ -151,5 +152,88 @@
         post
       ) ;%token
     ) ;define*
+
+    (define (%validate-fields code state expected-state)
+      (cond
+       ((not
+          (and (string? code)
+            (<= 1 (string-length code) 2048)
+            (string-every (lambda (c) (<= 33 (char->integer c) 126)) code)
+          ) ;and
+        ) ;not
+        'bad-code
+       ) ;
+       ((not (and (string? state) (not (string-null? state)) (equal? state expected-state))
+        ) ;not
+        'bad-state
+       ) ;
+       (else code)
+      ) ;cond
+    ) ;define
+
+    (define (%decode-receipt receipt expected-state)
+      (catch #t
+        (lambda ()
+          (let* ((payload (substring receipt 4))
+                 (bytes (base64url-decode payload))
+                 (obj (and (equal? payload (base64url-encode bytes))
+                        (string->json (utf8->string bytes))
+                      ) ;and
+                 ) ;obj
+                ) ;
+            (if (and (json-object? obj)
+                  (= (length obj) 2)
+                  (assoc "code" obj)
+                  (assoc "state" obj)
+                ) ;and
+              (%validate-fields (cdr (assoc "code" obj))
+                (cdr (assoc "state" obj))
+                expected-state
+              ) ;%validate-fields
+              'bad-receipt
+            ) ;if
+          ) ;let*
+        ) ;lambda
+        (lambda args 'bad-receipt)
+      ) ;catch
+    ) ;define
+
+    (define (%wrapped-field? text)
+      (let ((lower (string-downcase text)))
+        (or (string-starts? text "gf1.")
+          (string-starts? lower "http://")
+          (string-starts? lower "https://")
+          (and (memv (string-ref text 0) '(#\{ #\[ #\"))
+            (catch #t (lambda () (string->json text) #t) (lambda args #f))
+          ) ;and
+        ) ;or
+      ) ;let
+    ) ;define
+
+    (define (pi-oauth-validate-manual-input receipt code state expected-state)
+      (cond
+       ((equal? receipt "")
+        (let ((result (%validate-fields code state expected-state)))
+          (cond ((symbol? result) result)
+                ((or (%wrapped-field? code) (%wrapped-field? state)) 'bad-field)
+                (else result)
+          ) ;cond
+        ) ;let
+       ) ;
+       ((not (and (string? receipt) (string-starts? receipt "gf1."))) 'bad-receipt)
+       (else
+         (let ((result (%decode-receipt receipt expected-state)))
+           (cond ((symbol? result) result)
+                 ((and (or (equal? code "") (equal? code result))
+                    (or (equal? state "") (equal? state expected-state))
+                  ) ;and
+                  result
+                 ) ;
+                 (else 'mixed)
+           ) ;cond
+         ) ;let
+       ) ;else
+      ) ;cond
+    ) ;define
   ) ;begin
 ) ;define-library

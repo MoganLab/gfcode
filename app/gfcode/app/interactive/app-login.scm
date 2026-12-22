@@ -11,6 +11,7 @@
   (export pi-app-login-command?
     pi-app-submit-login!
     pi-app-show-login-oauth!
+    pi-app-show-headless-login!
     pi-app-handle-oauth-device-code!
     pi-app-handle-oauth-done!
     ;; go worker 会话只能看到导出绑定：worker 调用链上的助手须导出
@@ -73,7 +74,10 @@
              (pi-app-scroll-bottom! app)
              (pi-app-render! app)
             ) ;
-            ((browser_login) (%browser-login-event! app ev))
+            ((browser_login)
+             (%browser-login-event! app ev (lambda () (pi-app-close-login! app)))
+            ) ;
+            ((headless_login) (%headless-login-event! app ev))
       ) ;case
     ) ;define
 
@@ -174,6 +178,9 @@
             :on-select-method
             (lambda (provider method)
               (cond ((equal? method "oauth") (pi-app-show-login-oauth! app provider cfg-dir))
+                    ((equal? method "oauth-headless")
+                     (pi-app-show-headless-login! app provider cfg-dir)
+                    ) ;
                     ((equal? method "sync")
                      (pi-app-close-login! app)
                      (chan-send! (pi-app-jobs-chan app)
@@ -209,6 +216,18 @@
         ) ;%show-browser-login!
         (show-kimi-login! app provider opt-config-dir)
       ) ;if
+    ) ;define*
+
+    (define* (pi-app-show-headless-login! app provider (opt-config-dir #f))
+      (unless (and (equal? provider "gfcode-go-cn")
+                (memq 'browser-oauth (pi-provider-auth-methods provider))
+              ) ;and
+        (error 'pi-app-show-headless-login! "provider does not support headless OAuth")
+      ) ;unless
+      (%show-headless-login! app
+        (path->string (path (or opt-config-dir (gf-get-config-dir))))
+        (lambda () (pi-app-close-login! app))
+      ) ;%show-headless-login!
     ) ;define*
 
     (define (show-kimi-login! app provider opt-config-dir)

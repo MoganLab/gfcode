@@ -9,6 +9,7 @@
   (liii uri record)
   (liii http)
   (liii path)
+  (liii base64)
   (liii json)
   (liii pi ai auth oauth authorization-code)
 ) ;import
@@ -86,6 +87,20 @@
   ) ;let
 ) ;define
 
+(define (headless?)
+  (path-exists? (path-join mode "headless"))
+) ;define
+
+(define (result-page state)
+  (let* ((fields `(("code" . "demo+1/=") ("state" . ,state)))
+         (receipt
+           (string-append "gf1." (base64url-encode (string->utf8 (json->string fields))))
+         ) ;receipt
+        ) ;
+    (json->string (cons (cons "receipt" receipt) fields))
+  ) ;let*
+) ;define
+
 (define (page! target)
   (let ((query (fields (cadr (string-split target "?")))))
     (set! redirect (field query "redirect_uri"))
@@ -95,17 +110,22 @@
             ) ;and
       (error "invalid login page")
     ) ;unless
-    (http-ok?
-      (http-get
-        (string-append redirect
-          "?state="
-          (field query "state")
-          (if (path-exists? (path-join mode "deny")) "&error=access_denied" "&code=test")
-        ) ;string-append
-        :timeout 3
-      ) ;http-get
-    ) ;http-ok?
-    ""
+    (if (headless?)
+      (result-page (field query "state"))
+      (begin
+        (http-ok?
+          (http-get
+            (string-append redirect
+              "?state="
+              (field query "state")
+              (if (path-exists? (path-join mode "deny")) "&error=access_denied" "&code=test")
+            ) ;string-append
+            :timeout 3
+          ) ;http-get
+        ) ;http-ok?
+        ""
+      ) ;begin
+    ) ;if
   ) ;let
 ) ;define
 
@@ -136,7 +156,9 @@
           (protocol-form? f)
           (if (equal? (field f "grant_type") "refresh_token")
             (equal? (field f "refresh_token") "fixture-refresh")
-            (and (equal? (field f "code") "test")
+            (and (equal? (field f "code") (if (headless?) "demo+1/=" "test"))
+              (equal? (field f "client_id") "gfcode-client")
+              (equal? (field f "grant_type") "authorization_code")
               (equal? (field f "redirect_uri") redirect)
               (equal? (pi-oauth-pkce-challenge (field f "code_verifier")) challenge)
             ) ;and
@@ -198,6 +220,13 @@
                  ((and (equal? target "/api/v1/oauth2/token")
                     (path-exists? (path-join mode "reject-refresh"))
                   ) ;and
+                  "400 Bad Request"
+                 ) ;
+                 ((and (equal? target "/api/v1/oauth2/token")
+                    (path-exists? (path-join mode "expired-code"))
+                  ) ;and
+                  (set! count (+ count 1))
+                  (path-write-text (path-join mode "count") (number->string count))
                   "400 Bad Request"
                  ) ;
                  ((equal? mode "refresh-revoked") "400 Bad Request")
