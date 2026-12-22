@@ -141,7 +141,8 @@
                  (when (eq? key 'status)
                    (set! events (append events (list (list key title value))))
                    (when value
-                     (error 'review-status-enter-test "ui unavailable"))
+                     (error 'review-status-enter-test "ui unavailable")
+                   ) ;when
                  ) ;when
                ) ;lambda
              ) ;cons
