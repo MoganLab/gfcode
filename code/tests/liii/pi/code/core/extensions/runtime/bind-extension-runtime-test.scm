@@ -172,4 +172,30 @@
   ) ;check
 ) ;let*
 
+;; 注入的 extension-user-delivered 回调在扩展 follow-up 被取出投递时按文本通知，
+;; 供 TUI worker 同步移除 pending 显示并上屏用户消息
+(let* ((delivered '())
+       (base
+         (list
+           (cons 'extension-user-delivered
+             (lambda (text) (set! delivered (append delivered (list text))))
+           ) ;cons
+         ) ;list
+       ) ;base
+       (cfg (bind-extension-runtime base #f))
+       (ctx (pi-cfg-ref cfg 'extension-context))
+       (send (cdr (assq 'send-user-message! (extension-context-extra ctx))))
+      ) ;
+  (send "fu-1" 'follow-up #f)
+  (check delivered => '())
+  (check (map pi-user-message-content ((pi-cfg-ref cfg 'take-extension-follow)))
+    =>
+    '("fu-1")
+  ) ;check
+  (check delivered => '("fu-1"))
+  (send "next-1" 'next-turn #f)
+  ((pi-cfg-ref cfg 'take-extension-initial))
+  (check delivered => '("fu-1" "next-1"))
+) ;let*
+
 (check-report)

@@ -193,4 +193,59 @@
   (check questionnaires => 1)
 ) ;let*
 
+;; 单通道 switch-task 原子完成模式切换与 follow-up 任务入队，
+;; 不需要前台向 follow-up 通道补偿或撤回
+(let* ((active '("edit" "read" "question"))
+       (statuses '())
+       (sent '())
+       (control (make-chan 16))
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda (type . rest) (set! sent (append sent (list type))))
+           ) ;cons
+           (cons 'send-user-message!
+             (lambda (text mode trigger?)
+               (set! sent (append sent (list (list text mode trigger?))))
+               #t
+             ) ;lambda
+           ) ;cons
+           (cons 'plan-control-chan control)
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((status)
+                 (set! statuses (append statuses (list (cons (car args) (cadr args)))))
+                ) ;
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  (chan-try-send! control '(switch-task #t "do the task"))
+  (handler 'before_agent_start '((system-prompt . "base")))
+  (check (cdr (assoc "plan-mode" (reverse statuses)))
+    =>
+    "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+  ) ;check
+  (check sent => '(("do the task" follow-up #t)))
+  ;; 生成结束前排空任务指令同样只触发一次入队
+  (chan-try-send! control '(switch-task #f "second task"))
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Do")) :stop-reason "stop")
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;handler
+  (check sent => '(("do the task" follow-up #t) ("second task" follow-up #t)))
+) ;let*
+
 (check-report)

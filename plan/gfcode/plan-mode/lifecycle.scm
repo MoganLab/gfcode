@@ -108,10 +108,10 @@
           (and entry (cdr entry))
         ) ;let
       ) ;define
-      ;; 排空规划控制通道并逐条应用：切换 plan/autoplan 模式、请求退出或
-      ;; 只更新 --path 输出路径。在 before_agent_start（每轮请求前）与
-      ;; accept-planning-result!（生成结束）前排空，使生成期间提交的切换、
-      ;; 退出与路径设置在下一个检查点生效。
+      ;; 排空规划控制通道并逐条应用：切换 plan/autoplan 模式、请求退出、
+      ;; 只更新 --path 输出路径，或原子地切换模式并入队 follow-up 任务。
+      ;; 在 before_agent_start（每轮请求前）与 accept-planning-result!（生成结束）
+      ;; 前排空，使生成期间提交的切换、退出、路径与任务在下一个检查点生效。
       (define (apply-plan-control!)
         (when plan-control-chan
           (let loop
@@ -119,11 +119,20 @@
             (let ((cmd (catch #t (lambda () (chan-try-recv! plan-control-chan #f)) (lambda args #f))
                   ) ;cmd
                  ) ;
-              (when (and (pair? cmd) (memq (car cmd) '(switch quit path)))
+              (when (and (pair? cmd) (memq (car cmd) '(switch quit path
+                                                        switch-task)))
                 (case (car cmd)
                       ((switch) (switch-mode! (cdr cmd)))
                       ((quit) (set! quit-requested? #t))
                       ((path) (set-output-path! (cdr cmd)))
+                      ((switch-task)
+                       (let ((target (cadr cmd)) (task (caddr cmd)))
+                         (when (and (string? task) (not (string-null? task)))
+                           (switch-mode! (and target #t))
+                           (call 'send-user-message! task 'follow-up #t)
+                         ) ;when
+                       ) ;let
+                      ) ;
                 ) ;case
                 (loop)
               ) ;when
