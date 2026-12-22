@@ -342,11 +342,8 @@
         (analysis-error "invalid sh-set node")
       ) ;unless
       (let ((calls (walk-word (cadr nodes) ctx)))
-        ;; 跟踪可静态确定的赋值；动态值不记录，后续引用回退到 getenv。
         (let ((v (expand-word-to-string (cadr nodes) ctx)))
-          (when (string? v)
-            (ctx-put-var! ctx (car nodes) v)
-          ) ;when
+          (ctx-put-var! ctx (car nodes) v)
         ) ;let
         calls
       ) ;let
