@@ -280,6 +280,16 @@
       (append-map (lambda (n) (walk-node n ctx)) nodes)
     ) ;define
 
+    ;; 从基准快照分析节点（恢复后分析），返回 (invs . after-snap)，
+    ;; 用于当前 shell 控制流分支保守合并终态。分析后 ctx 仍留在 after-snap，
+    ;; 调用方负责后续恢复或合并。
+    (define (walk-from-snap node base-snap ctx)
+      (ctx-restore! ctx base-snap)
+      (let ((invs (walk-node node ctx)))
+        (cons invs (ctx-snapshot ctx))
+      ) ;let
+    ) ;define
+
     ;; sh-and/sh-or 操作数顺序执行但 B 是否运行依赖 A 的成败，静态无法
     ;; 判定。A 从入口顺序分析；B 从 A 的终态分析（其写目标按 A 后的 cwd/变量
     ;; 解析），与 sh-seq 同。终态则保守合并：B 运行后状态或 A 后状态（B 被跳过），
@@ -348,10 +358,16 @@
         (unless (and (pair? words) (eq? (car words) 'sh-list))
           (analysis-error "invalid sh-for word list")
         ) ;unless
-        (let ((snap (ctx-snapshot ctx)))
-          (let ((r (append (walk-words (cdr words) ctx) (walk-node (caddr nodes) ctx))))
-            (ctx-restore! ctx snap)
-            r
+        ;; for 体在当前 shell 执行，可能迭代 0 次或多次，终态不确定。
+        ;; 词表与体均递归分析；体终态与入口态合并，不一致则 cwd/变量未知。
+        (let ((entry (ctx-snapshot ctx)))
+          (let ((word-invs (walk-words (cdr words) ctx)))
+            (let ((base (ctx-snapshot ctx)))
+              (let ((body-result (walk-from-snap (caddr nodes) base ctx)))
+                (ctx-join-snapshots! ctx (list base (cdr body-result)))
+                (append word-invs (car body-result))
+              ) ;let
+            ) ;let
           ) ;let
         ) ;let
       ) ;let
@@ -359,25 +375,34 @@
 
     ;; (sh-case word ((sh-list pat ...) body) ...)：逐分支检查模式中的
     ;; 动态词（如 $(...) 命令替换）与分支体命令；执行层不支持 case
-    ;; 是 gfsh 的职责，guard 仍需静态分析其中的命令。分支体不传播 cwd/变量。
+    ;; 是 gfsh 的职责，guard 仍需静态分析其中的命令。case 仅一个分支执行，
+    ;; 各分支从入口态独立分析，终态保守合并，不一致则 cwd/变量未知。
     (define (walk-case nodes ctx)
       (when (null? nodes)
         (analysis-error "invalid sh-case node")
       ) ;when
-      (let ((snap (ctx-snapshot ctx)))
-        (let ((r
-                (append (walk-word (car nodes) ctx)
-                  (append-map (lambda (c) (walk-case-clause c ctx)) (cdr nodes))
-                ) ;append
-              ) ;r
-             ) ;
-          (ctx-restore! ctx snap)
-          r
+      (let ((entry (ctx-snapshot ctx)))
+        (let ((word-invs (walk-word (car nodes) ctx)))
+          (let ((base (ctx-snapshot ctx)))
+            (let loop
+              ((clauses (cdr nodes)) (invs-acc (list word-invs)) (snaps (list base)))
+              (cond ((null? clauses)
+                     (ctx-join-snapshots! ctx snaps)
+                     (apply append (reverse invs-acc))
+                    ) ;
+                    (else
+                      (let ((result (walk-case-clause-from-snap (car clauses) base ctx)))
+                        (loop (cdr clauses) (cons (car result) invs-acc) (cons (cdr result) snaps))
+                      ) ;let
+                    ) ;else
+              ) ;cond
+            ) ;let
+          ) ;let
         ) ;let
       ) ;let
     ) ;define
 
-    (define (walk-case-clause clause ctx)
+    (define (walk-case-clause-from-snap clause base-snap ctx)
       (unless (and (pair? clause)
                 (= (length clause) 2)
                 (pair? (car clause))
@@ -385,11 +410,9 @@
               ) ;and
         (analysis-error "invalid sh-case clause")
       ) ;unless
-      (let ((snap (ctx-snapshot ctx)))
-        (let ((r (append (walk-words (cdar clause) ctx) (walk-node (cadr clause) ctx))))
-          (ctx-restore! ctx snap)
-          r
-        ) ;let
+      (ctx-restore! ctx base-snap)
+      (let ((invs (append (walk-words (cdar clause) ctx) (walk-node (cadr clause) ctx))))
+        (cons invs (ctx-snapshot ctx))
       ) ;let
     ) ;define
 
@@ -447,14 +470,16 @@
              (unless (= (length (cdr ast)) 3)
                (analysis-error "invalid sh-if node")
              ) ;unless
-             (let ((parts (cdr ast)) (snap (ctx-snapshot ctx)))
-               (let ((c (walk-node (car parts) ctx)))
-                 (ctx-restore! ctx snap)
-                 (let ((t (walk-node (cadr parts) ctx)))
-                   (ctx-restore! ctx snap)
-                   (let ((e (walk-node (caddr parts) ctx)))
-                     (ctx-restore! ctx snap)
-                     (append c (append t e))
+             (let ((parts (cdr ast)))
+               ;; cond 在当前 shell 执行，副作用外泄；then/else 仅其一执行，
+               ;; 均从 cond 后态分析，终态保守合并，不一致则 cwd/变量未知。
+               (let ((cond-invs (walk-node (car parts) ctx)))
+                 (let ((base (ctx-snapshot ctx)))
+                   (let ((then-result (walk-from-snap (cadr parts) base ctx)))
+                     (let ((else-result (walk-from-snap (caddr parts) base ctx)))
+                       (ctx-join-snapshots! ctx (list (cdr then-result) (cdr else-result)))
+                       (append cond-invs (car then-result) (car else-result))
+                     ) ;let
                    ) ;let
                  ) ;let
                ) ;let
@@ -464,12 +489,17 @@
              (unless (= (length (cdr ast)) 2)
                (analysis-error "invalid sh-while node")
              ) ;unless
-             (let ((parts (cdr ast)) (snap (ctx-snapshot ctx)))
-               (let ((c (walk-node (car parts) ctx)))
-                 (ctx-restore! ctx snap)
-                 (let ((b (walk-node (cadr parts) ctx)))
-                   (ctx-restore! ctx snap)
-                   (append c b)
+             (let ((parts (cdr ast)))
+               ;; while 体可能迭代 0 次或多次，终态不确定；cond 与体均递归
+               ;; 分析，体终态与入口态合并，不一致则 cwd/变量未知。
+               (let ((entry (ctx-snapshot ctx)))
+                 (let ((cond-invs (walk-node (car parts) ctx)))
+                   (let ((base (ctx-snapshot ctx)))
+                     (let ((body-result (walk-from-snap (cadr parts) base ctx)))
+                       (ctx-join-snapshots! ctx (list base (cdr body-result)))
+                       (append cond-invs (car body-result))
+                     ) ;let
+                   ) ;let
                  ) ;let
                ) ;let
              ) ;let
