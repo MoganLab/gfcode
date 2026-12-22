@@ -17,7 +17,9 @@
 ;; --plan --path plan.md 不带正文：plan-path 为 plan.md，messages 为空。
 
 (set! *load-path*
-  (append '("../code" "../agent" "../ai" "../../code" "../../agent" "../../ai") *load-path*)
+  (append '("../code" "../agent" "../ai" "../../code" "../../agent" "../../ai")
+    *load-path*
+  ) ;append
 ) ;set!
 (import (scheme base)
   (liii check)
@@ -49,7 +51,9 @@
   (with-extension-registry reg
     (lambda ()
       ;; --plan --path docs/plan.md 任务：路径进入 plan-path，任务进入 messages
-      (let* ((parsed (parse-pi-args '("--plan" "--path" "docs/plan.md" "设计登录流程")))
+      (let* ((parsed (parse-pi-args '("--plan" "--path" "docs/plan.md"
+                                      "设计登录流程"))
+             ) ;parsed
              (messages (pi-args-ref parsed 'messages))
             ) ;
         (check (pi-args-ref parsed 'plan-path) => "docs/plan.md")

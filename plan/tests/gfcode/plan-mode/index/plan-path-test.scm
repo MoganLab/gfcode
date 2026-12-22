@@ -55,25 +55,22 @@
   ;; --plan --path plan.md：通过
   (check (run-validator (list (cons 'plan #t) (cons 'plan-path "plan.md"))) => #t)
   ;; --plan --auto --path plan.md：通过
-  (check (run-validator
-           (list (cons 'plan #t) (cons 'auto #t) (cons 'plan-path "plan.md")))
+  (check (run-validator (list (cons 'plan #t) (cons 'auto #t) (cons 'plan-path "plan.md"))
+         ) ;run-validator
     =>
     #t
   ) ;check
   ;; --plan --path docs/deep/plan.md：嵌套路径通过
-  (check (run-validator
-           (list (cons 'plan #t) (cons 'plan-path "docs/deep/plan.md")))
+  (check (run-validator (list (cons 'plan #t) (cons 'plan-path "docs/deep/plan.md")))
     =>
     #t
   ) ;check
   ;; 仅 --path plan.md（无 --plan）：抛 pi-arg-error
-  (check-catch 'pi-arg-error
-    (run-validator (list (cons 'plan-path "plan.md")))
-  ) ;check-catch
+  (check-catch 'pi-arg-error (run-validator (list (cons 'plan-path "plan.md"))))
   ;; --plan --no-autoplan --path plan.md：--plan 与 --no-autoplan 互斥报错
   (check-catch 'pi-arg-error
-    (run-validator
-      (list (cons 'plan #t) (cons 'no-autoplan #t) (cons 'plan-path "plan.md")))
+    (run-validator (list (cons 'plan #t) (cons 'no-autoplan #t) (cons 'plan-path "plan.md"))
+    ) ;run-validator
   ) ;check-catch
   ;; --plan --path plan.txt：非 .md 后缀报错
   (check-catch 'pi-arg-error
@@ -99,18 +96,12 @@
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
        (augmenters (extension-registry-augmenters-list reg))
        (probe
-         (lambda (parsed cfg)
-           (for-each (lambda (aug) (aug cfg parsed)) augmenters)
-           #t
-         ) ;lambda
+         (lambda (parsed cfg) (for-each (lambda (aug) (aug cfg parsed)) augmenters) #t)
        ) ;probe
       ) ;
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
   ;; --plan --path plan.md：增强器不抛错
-  (check (probe
-           (list (cons 'plan #t) (cons 'plan-path "plan.md"))
-           '((tui? . #t))
-         ) ;probe
+  (check (probe (list (cons 'plan #t) (cons 'plan-path "plan.md")) '((tui? . #t)))
     =>
     #t
   ) ;check
