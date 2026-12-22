@@ -21,7 +21,9 @@
 
 (let* ((iso (lambda (t) (t)))
        (run (lambda args #f))
-       (r (make-review-auto-request '((code-review . #t)) '((a . 1)) '((b . 2)) iso run)))
+       (r (make-review-auto-request '((code-review . #t)) '((a . 1)) '((b . 2)) iso run)
+       ) ;r
+      ) ;
   (check (review-auto-request? r) => #t)
   (check (review-auto-request-parsed r) => '((code-review . #t)))
   (check (review-auto-request-config r) => '((a . 1)))
@@ -29,6 +31,7 @@
   (check (review-auto-request-isolate r) => iso)
   (check (review-auto-request-runner r) => run)
   (check (review-result? r) => #t)
-  (check (review-result-status r) => 'auto-request))
+  (check (review-result-status r) => 'auto-request)
+) ;let*
 
 (check-report)

@@ -18,6 +18,10 @@
 (check-set-mode! 'report-failed)
 
 (let ((run (lambda (a b c) 42)))
-  (check (review-auto-request-runner (make-review-auto-request '() '() '() #f run)) => run))
+  (check (review-auto-request-runner (make-review-auto-request '() '() '() #f run))
+    =>
+    run
+  ) ;check
+) ;let
 
 (check-report)

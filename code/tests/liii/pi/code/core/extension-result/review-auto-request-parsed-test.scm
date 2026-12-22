@@ -17,6 +17,10 @@
 
 (check-set-mode! 'report-failed)
 
-(check (review-auto-request-parsed (make-review-auto-request '((a . 1)) '() '() #f #f)) => '((a . 1)))
+(check
+  (review-auto-request-parsed (make-review-auto-request '((a . 1)) '() '() #f #f))
+  =>
+  '((a . 1))
+) ;check
 
 (check-report)

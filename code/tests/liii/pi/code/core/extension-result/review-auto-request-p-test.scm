@@ -17,7 +17,10 @@
 
 (check-set-mode! 'report-failed)
 
-(check (review-auto-request? (make-review-auto-request '() '() '() #f #f)) => #t)
+(check (review-auto-request? (make-review-auto-request '() '() '() #f #f))
+  =>
+  #t
+) ;check
 (check (review-auto-request? '()) => #f)
 (check (review-auto-request? (make-review-error "x")) => #f)
 

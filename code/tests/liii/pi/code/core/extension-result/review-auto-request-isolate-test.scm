@@ -18,6 +18,10 @@
 (check-set-mode! 'report-failed)
 
 (let ((iso (lambda (t) (t))))
-  (check (review-auto-request-isolate (make-review-auto-request '() '() '() iso #f)) => iso))
+  (check (review-auto-request-isolate (make-review-auto-request '() '() '() iso #f))
+    =>
+    iso
+  ) ;check
+) ;let
 
 (check-report)
