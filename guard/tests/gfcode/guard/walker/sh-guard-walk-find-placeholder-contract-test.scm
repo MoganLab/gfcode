@@ -35,7 +35,8 @@
 ) ;define
 
 (define (find-by-command calls name)
-  (let loop ((rest calls))
+  (let loop
+    ((rest calls))
     (cond ((null? rest) (error 'test-error "command not found"))
           ((equal? (field (car rest) 'command) name) (car rest))
           (else (loop (cdr rest)))
@@ -50,9 +51,7 @@
   (let ((rm-inv (find-by-command calls "rm")))
     (check (field rm-inv 'command) => "rm")
     ;; args 不含 unknown-write-target 符号
-    (check-true
-      (not (memq 'unknown-write-target (field rm-inv 'args)))
-    ) ;check-true
+    (check-true (not (memq 'unknown-write-target (field rm-inv 'args))))
     ;; args 中 {} 位被替换为 #f（其余操作数为字符串或 #f）
     (check-true (pair? (member #f (field rm-inv 'args))))
     ;; 写目标仍 fail-closed 为 unknown-write-target
@@ -62,12 +61,11 @@
 
 ;; 多起点 find a ../outside -exec rm {} +：{} 无法定址为单一起点，
 ;; args 中 {} 位为 #f，不含符号；写目标 unknown-write-target。
-(let ((calls (sh-guard-walk (bash->sh-stem "find a ../outside -exec rm {} +") "/ws")))
+(let ((calls (sh-guard-walk (bash->sh-stem "find a ../outside -exec rm {} +") "/ws"))
+     ) ;
   (let ((rm-inv (find-by-command calls "rm")))
     (check (field rm-inv 'command) => "rm")
-    (check-true
-      (not (memq 'unknown-write-target (field rm-inv 'args)))
-    ) ;check-true
+    (check-true (not (memq 'unknown-write-target (field rm-inv 'args))))
     (check (field rm-inv 'write-target) => 'unknown-write-target)
   ) ;let
 ) ;let
@@ -76,9 +74,7 @@
 (let ((calls (sh-guard-walk (bash->sh-stem "find src -exec rm {} +") "/ws")))
   (let ((rm-inv (find-by-command calls "rm")))
     (check (field rm-inv 'command) => "rm")
-    (check-true
-      (not (memq 'unknown-write-target (field rm-inv 'args)))
-    ) ;check-true
+    (check-true (not (memq 'unknown-write-target (field rm-inv 'args))))
   ) ;let
 ) ;let
 

@@ -58,7 +58,9 @@
 ) ;let
 
 ;; 终止性选项后的子命令本不执行，整体无 invocation，重定向写目标仍被保留。
-(let ((calls (sh-guard-walk (bash->sh-stem "env --version git status > out.txt") "/ws")))
+(let ((calls (sh-guard-walk (bash->sh-stem "env --version git status > out.txt") "/ws")
+      ) ;calls
+     ) ;
   (check (length calls) => 1)
   (check (target-name (car calls)) => "out.txt")
 ) ;let

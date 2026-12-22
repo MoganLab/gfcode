@@ -34,7 +34,8 @@
 ) ;define
 
 (define (find-by-command calls name)
-  (let loop ((rest calls))
+  (let loop
+    ((rest calls))
     (cond ((null? rest) (error 'test-error "command not found"))
           ((equal? (field (car rest) 'command) name) (car rest))
           (else (loop (cdr rest)))
@@ -44,10 +45,11 @@
 
 ;; 静态赋值后再以动态值重赋：后续引用应取不可定，写目标为 unknown。
 ;; $DYNAMIC_VAR_GF_GUARD_999 未在环境中设置 -> expand 返回 #f。
-(let ((calls (sh-guard-walk
-              (bash->sh-stem
-                "OUT=a.txt; OUT=$DYNAMIC_VAR_GF_GUARD_999; echo hi > \"$OUT\"")
-              "/ws")))
+(let ((calls (sh-guard-walk (bash->sh-stem "OUT=a.txt; OUT=$DYNAMIC_VAR_GF_GUARD_999; echo hi > \"$OUT\"")
+               "/ws"
+             ) ;sh-guard-walk
+      ) ;calls
+     ) ;
   (let ((echo-inv (find-by-command calls "echo")))
     (check (field echo-inv 'command) => "echo")
     (check (field echo-inv 'write-target) => 'unknown-write-target)
@@ -55,18 +57,20 @@
 ) ;let
 
 ;; 静态赋值后引用：写目标按静态值解析为确定路径（基线对照）。
-(let ((calls (sh-guard-walk
-              (bash->sh-stem "OUT=a.txt; echo hi > \"$OUT\"") "/ws")))
+(let ((calls (sh-guard-walk (bash->sh-stem "OUT=a.txt; echo hi > \"$OUT\"") "/ws")))
   (let ((echo-inv (find-by-command calls "echo"))
-        (name (path-name (path "/ws/a.txt"))))
+        (name (path-name (path "/ws/a.txt")))
+       ) ;
     (check (field echo-inv 'command) => "echo")
     (check (path-name (path (field echo-inv 'write-target))) => name)
   ) ;let
 ) ;let
 
 ;; 命令替换赋值（动态）覆盖静态值：后续写目标为 unknown。
-(let ((calls (sh-guard-walk
-              (bash->sh-stem "OUT=a.txt; OUT=$(date); echo hi > \"$OUT\"") "/ws"))
+(let ((calls (sh-guard-walk (bash->sh-stem "OUT=a.txt; OUT=$(date); echo hi > \"$OUT\"")
+               "/ws"
+             ) ;sh-guard-walk
+      ) ;calls
      ) ;
   (let ((echo-inv (find-by-command calls "echo")))
     (check (field echo-inv 'command) => "echo")
