@@ -1,6 +1,6 @@
 (define-library (gfcode view preview)
   (export make-markdown-preview make-file-preview cached-layout wrapped-layout
-    file-render-lines-from-name read-only-preview?
+    file-render-lines-from-name read-only-preview? preview-fullscreen?
   ) ;export
   (import (scheme base)
     (liii list)
@@ -140,27 +140,54 @@
     ) ;define
 
     (define (make-read-only-preview term title render-lines on-finish height
-              standalone? cancellable?
+              standalone? cancellable? reclaim-full?
             ) ;make-read-only-preview
       (let ((layout (cached-layout render-lines))
             (label (sanitize-display-text title))
             (last-width #f)
             (offset 0)
            ) ;
-        (define (capacity rows mode)
+        ;; 嵌入式预览自身的非正文 chrome 行数（边框、标题、进度行、操作提示等）。
+        ;; plan.md 全屏时应用页脚由整帧渲染隐藏，正文容量按实际 chrome 精确计算，
+        ;; 回收应用页脚预留的空间；其余全屏预览仍预留 3 行应用页脚。
+        (define (chrome-lines w)
+          (let* ((heading (string-append " " label))
+                 (hint (if cancellable?
+                         " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
+                         " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue"
+                       ) ;if
+                 ) ;hint
+                 (hw (length (wrap-text heading w)))
+                 (fw (length (wrap-text hint w)))
+                ) ;
+            ;; border + "" + heading + "" + position(1) + "" + hint + "" + border
+            (+ 7 hw fw)
+          ) ;let*
+        ) ;define
+        (define (capacity rows mode w)
           (let ((target (if (eq? mode 'half) (quotient rows 2) rows)))
             (cond ((and standalone? (< rows 3)) (max 1 target))
                   (standalone? (max 1 (- target 2)))
                   ((eq? mode 'half) (max 1 (- target 9)))
+                  (reclaim-full? (max 1 (- target (chrome-lines w))))
                   (else (max 1 (- target 12)))
             ) ;cond
           ) ;let
         ) ;define
-        (define (current-mode rows total)
+        (define (current-mode rows total w)
           (cond ((not (eq? height 'auto)) height)
-                ((<= total (capacity rows 'half)) 'half)
+                ((<= total (capacity rows 'half w)) 'half)
                 (else 'full)
           ) ;cond
+        ) ;define
+        (define (mode-query width)
+          (let* ((w (max 1 width))
+                 (rows (cadr (terminal-size term)))
+                 (visual (layout w))
+                 (total (vector-length visual))
+                ) ;
+            (current-mode rows total w)
+          ) ;let*
         ) ;define
         (define (move! total step delta)
           (set! offset (max 0 (min (+ offset delta) (- total step))))
@@ -170,7 +197,7 @@
                  (rows (cadr (terminal-size term)))
                  (visual (layout w))
                  (total (vector-length visual))
-                 (step (capacity rows (current-mode rows total)))
+                 (step (capacity rows (current-mode rows total w) w))
                 ) ;
             (set! last-width w)
             (move! total step 0)
@@ -189,19 +216,16 @@
         (define (navigate! key)
           (let* ((size (terminal-size term))
                  (rows (cadr size))
-                 (total
-                   (vector-length
-                     (layout (or last-width (max 1 (car size))))
-                   ) ;vector-length
-                 ) ;total
-                 (mode (current-mode rows total))
+                 (width (or last-width (max 1 (car size))))
+                 (total (vector-length (layout width)))
+                 (mode (current-mode rows total width))
                 ) ;
             (if (eq? key 'tab)
               (begin
                 (set! height (if (eq? mode 'half) 'full 'half))
-                (move! total (capacity rows height) 0)
+                (move! total (capacity rows height width) 0)
               ) ;begin
-              (let ((step (capacity rows mode)))
+              (let ((step (capacity rows mode width)))
                 (move! total step (scroll-delta key step))
               ) ;let
             ) ;if
@@ -216,7 +240,12 @@
           #t
         ) ;define
         (let ((comp (make-component :render render :handle-input input)))
-          (component-data-set! comp '(read-only-preview))
+          (component-data-set! comp
+            (if reclaim-full?
+              (list 'read-only-preview (cons 'preview-mode mode-query))
+              '(read-only-preview)
+            ) ;if
+          ) ;component-data-set!
           comp
         ) ;let
       ) ;let
@@ -228,6 +257,19 @@
     (define (read-only-preview? comp)
       (let ((data (and (component? comp) (component-data comp))))
         (and (pair? data) (memq 'read-only-preview data) #t)
+      ) ;let
+    ) ;define
+
+    ;; 查询只读预览当前是否处于全屏：仅 plan.md 等回收页脚的预览在 component-data
+    ;; 中携带 (preview-mode . proc) 槽位；其余预览返回 #f。整帧渲染据此隐藏应用页脚。
+    (define (preview-fullscreen? comp width)
+      (let ((data (and (component? comp) (component-data comp))))
+        (and (pair? data)
+          (memq 'read-only-preview data)
+          (let ((slot (find (lambda (x) (and (pair? x) (eq? (car x) 'preview-mode))) data)))
+            (and (pair? slot) (procedure? (cdr slot)) (eq? ((cdr slot) width) 'full))
+          ) ;let
+        ) ;and
       ) ;let
     ) ;define
 
@@ -246,6 +288,7 @@
         height
         standalone?
         cancellable?
+        (equal? title "plan.md")
       ) ;make-read-only-preview
     ) ;define*
 
@@ -266,6 +309,7 @@
         height
         standalone?
         cancellable?
+        #f
       ) ;make-read-only-preview
     ) ;define*
 

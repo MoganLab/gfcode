@@ -87,7 +87,8 @@
   (pi-app-open-plan-review! app lines (lambda (choice) (set! result choice)))
   (check-true (string-contains? (list-ref (render) 4) %fg-warning))
   (pi-app-handle-input! app 'page-down)
-  (check (list-ref (render) 4) => "21")
+  ;; plan.md 全屏隐藏应用页脚，90×32 全屏 body=23，max-off=17；翻页 clamp 到末页，首行跳到第 18 项
+  (check (list-ref (render) 4) => "18")
   (pi-app-handle-input! app 'enter)
   (check-true (pi-app-plan-review-active? app))
   (check-true (string-contains? (list-ref (render) 4) %fg-accent))

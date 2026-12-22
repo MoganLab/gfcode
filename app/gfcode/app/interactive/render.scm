@@ -41,6 +41,7 @@
     (gfcode app interactive login-dialog)
     (gfcode app interactive headless-login)
     (gfcode app interactive login-device-code)
+    (gfcode view preview)
   ) ;import
   (begin
 
@@ -167,15 +168,16 @@
              (active-selector (pi-app-active-selector app))
              (input-component (or active-selector ed))
              (footer-lines
-               (append
-                 (apply append
-                   (map
+               (if (and active-selector (preview-fullscreen? active-selector w))
+                 '()
+                 (append
+                   (append-map
                      (lambda (p) (if (list? (cdr p)) (cdr p) (list (cdr p))))
                      (vector-ref (%pi-app-extension-ui app) 1)
-                   ) ;map
-                 ) ;apply
-                 (%pi-split-lines (component-render (%pi-app-footer app) w))
-               ) ;append
+                   ) ;append-map
+                   (%pi-split-lines (component-render (%pi-app-footer app) w))
+                 ) ;append
+               ) ;if
              ) ;footer-lines
              (menu (and (not active-selector) (pi-app-completion-menu app)))
              (menu-lines (completion-menu-lines app menu w))
