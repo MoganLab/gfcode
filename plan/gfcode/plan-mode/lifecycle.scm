@@ -532,7 +532,7 @@
       (define (decide!)
         (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
           (when continue?
-            (let ((answers (ui 'questionnaire (decide-question))))
+            (let ((answers (ui 'custom "questionnaire" (list (vector->list (decide-question))))))
               (when (vector? answers)
                 (let ((a (vector-ref answers 0)))
                   (cond

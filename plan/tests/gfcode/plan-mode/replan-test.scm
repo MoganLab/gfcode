@@ -49,7 +49,7 @@
                 (lambda (key . args)
                   (case key
                    ((preview) #t)
-                   ((questionnaire) (vector 0))
+                   ((custom) (and (equal? (car args) "questionnaire") (vector 0)))
                    ((widget)
                     (vector-set! widgets
                       0

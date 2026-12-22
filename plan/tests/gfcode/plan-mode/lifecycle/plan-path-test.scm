@@ -60,7 +60,14 @@
           (case key
            ((notify) (set! notifies (append notifies (list (car args)))))
            ((preview) (set! previews (+ previews 1)) #t)
-           ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
+           ((custom)
+            (and (equal? (car args) "questionnaire")
+              (begin
+                (set! questionnaires (+ questionnaires 1))
+                #(2)
+              ) ;begin
+            ) ;and
+           ) ;
            (else #f)
           ) ;case
         ) ;lambda

@@ -108,7 +108,12 @@
             (cons 'request-fn request)
             (cons 'extension-ui
               (cons (cons 'preview (lambda args #t))
-                (cons (cons 'questionnaire (lambda (qs) (vector choice)))
+                (cons (cons 'custom
+                        (lambda (factory-name args)
+                          (check factory-name => "questionnaire")
+                          (vector choice)
+                        ) ;lambda
+                      ) ;cons
                   (make-extension-ui events #f)
                 ) ;cons
               ) ;cons
@@ -208,7 +213,7 @@
             (cons 'request-fn request)
             (cons 'extension-ui
               (cons (cons 'preview (lambda args #t))
-                (cons (cons 'questionnaire (lambda (qs) (error "Auto mode must not open question")))
+                (cons (cons 'custom (lambda args (error "Auto mode must not open question")))
                   (make-extension-ui events #f)
                 ) ;cons
               ) ;cons

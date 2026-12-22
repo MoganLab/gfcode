@@ -30,6 +30,16 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
+(define* (make-decision-ui on-preview on-question (on-status #f))
+  (lambda (key . args)
+    (cond ((eq? key 'preview) (on-preview))
+          ((and (eq? key 'custom) (equal? (car args) "questionnaire")) (on-question))
+          ((and on-status (eq? key 'status)) (on-status args))
+          (else #f)
+    ) ;cond
+  ) ;lambda
+) ;define*
+
 (define plan-status
   "📝 plan · /plan --auto: plan and run without questions or approval · /plan --quit: exit plan mode"
 ) ;define
@@ -57,13 +67,9 @@
              (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
            ) ;cons
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
-                (else #f)
-               ) ;case
-             ) ;lambda
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(0))
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra
@@ -109,13 +115,9 @@
              (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
            ) ;cons
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
-                (else #f)
-               ) ;case
-             ) ;lambda
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(0))
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra
@@ -157,13 +159,9 @@
            ) ;cons
            (cons 'send-user-message! (lambda args #t))
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
-                (else #f)
-               ) ;case
-             ) ;lambda
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(1))
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra
@@ -221,16 +219,12 @@
            ) ;cons
            (cons 'send-user-message! (lambda args #t))
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((status)
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(1))
+               (lambda (args)
                  (set! statuses (append statuses (list (cons (car args) (cadr args)))))
-                ) ;
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
-                (else #f)
-               ) ;case
-             ) ;lambda
+               ) ;lambda
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra
@@ -321,16 +315,12 @@
              (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
            ) ;cons
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((status)
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(1))
+               (lambda (args)
                  (set! statuses (append statuses (list (cons (car args) (cadr args)))))
-                ) ;
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
-                (else #f)
-               ) ;case
-             ) ;lambda
+               ) ;lambda
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra
@@ -379,13 +369,9 @@
            ) ;cons
            (cons 'send-user-message! (lambda args #t))
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
-                (else #f)
-               ) ;case
-             ) ;lambda
+             (make-decision-ui (lambda () (set! previews (+ previews 1)) #t)
+               (lambda () (set! questionnaires (+ questionnaires 1)) #(2))
+             ) ;make-decision-ui
            ) ;cons
          ) ;list
        ) ;extra

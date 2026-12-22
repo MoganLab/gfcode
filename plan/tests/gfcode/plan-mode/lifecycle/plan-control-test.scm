@@ -53,7 +53,12 @@
                  (set! statuses (append statuses (list (cons (car args) (cadr args)))))
                 ) ;
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
+                ((custom)
+                 (and (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(1)
+                 ) ;and
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -107,7 +112,12 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(0))
+                ((custom)
+                 (and (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(0)
+                 ) ;and
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -150,7 +160,12 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
+                ((custom)
+                 (and (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(2)
+                 ) ;and
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda

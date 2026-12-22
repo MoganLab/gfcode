@@ -123,8 +123,10 @@
           (cons 'custom-ui (lambda (factory-name qargs) #(0)))
           (cons 'extension-ui
             (list (cons 'preview (lambda args #t))
-              (cons 'questionnaire
-                (lambda (qs)
+              (cons 'custom
+                (lambda (factory-name cargs)
+                  (check factory-name => "questionnaire")
+                  (check (pair? cargs) => #t)
                   (set! menus (+ menus 1))
                   (if (= menus 1) #("confirm the file") #(0))
                 ) ;lambda
