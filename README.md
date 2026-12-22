@@ -67,11 +67,11 @@ Both reuse the same model switch path as `/model`, so the footer updates immedia
 
 ## Plan templates
 
-A new `gf pi` TUI session starts in autoplan mode: the plan is produced without asking for clarification and, once a valid plan is generated, runs automatically (skipping the preview window and decision menu). Use `/plan` or `gf pi --plan` to switch to manual plan mode, which previews the plan and asks you how to proceed. Add `--no-autoplan` to `gf pi` to start in normal chat mode instead of autoplan. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
+Enter plan mode with `/plan` or `gf pi --plan`. By default `gf pi` starts in normal chat mode. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
 
 Both `/plan` and `gf pi --plan` accept the task text as an argument. The text after `/plan` (or the positional arguments after `--plan`) becomes the first user message, sent after plan mode is active: `/plan design a login system` or `gf pi --plan "design a login system"`.
 
-`--plan` enters manual plan mode (preview and decision menu); `--plan --auto` enters autoplan (no questions, execute automatically). `--no-autoplan` starts in normal chat mode instead of the autoplan default; it is mutually exclusive with `--plan`, and `--auto` still requires `--plan`. The autoplan default only applies to a new TUI session; non-interactive mode, pipe input, and resuming a saved session do not auto-plan.
+`--plan` enters manual plan mode (preview and decision menu); `--plan --auto` enters autoplan (no questions, execute automatically). `--auto` requires `--plan`.
 
 Add `--path` to write the generated plan Markdown to a file: `gf pi --plan --path plan.md` (or with a task, `gf pi --plan --path plan.md "design a login system"`). `--path` requires `--plan` and the file must end in `.md`; otherwise gfcode reports an argument error before planning. The plan is written by gfcode directly (not through the `write` tool), so the path may be anywhere — inside or outside the workspace — and the file is kept after the plan exits or finishes. Each valid plan overwrites the same file.
 

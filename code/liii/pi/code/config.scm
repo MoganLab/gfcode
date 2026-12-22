@@ -376,18 +376,12 @@
                     ) ;pi-make-base-config
                   ) ;base-cfg
                  ) ;
-              ;; 记录是否为 TUI 交互会话，供扩展配置增强器区分新建 TUI 与非交互/恢复
-              (let ((cfg-with-tui (pi-cfg-set base-cfg 'tui? (and tui? #t))))
-                ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key
-                ;; 钩子，供请求层收到 401 后强制刷新重试一次。无 oauth 凭据不注入
-                ;; （非 oauth provider 的 401 按现状失败）。钩子返回新 access / 'unauthorized / #f。
-                (pi-sync-oauth-refresh-hook (if missing
-                                              (pi-cfg-set cfg-with-tui 'missing-default-model (cdr missing))
-                                              cfg-with-tui
-                                            ) ;if
-                  (or env '())
-                ) ;pi-sync-oauth-refresh-hook
-              ) ;let
+              ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key
+              ;; 钩子，供请求层收到 401 后强制刷新重试一次。无 oauth 凭据不注入
+              ;; （非 oauth provider 的 401 按现状失败）。钩子返回新 access / 'unauthorized / #f。
+              (pi-sync-oauth-refresh-hook (if missing (pi-cfg-set base-cfg 'missing-default-model (cdr missing)) base-cfg)
+                (or env '())
+              ) ;pi-sync-oauth-refresh-hook
             ) ;let
           ) ;let*
         ) ;let-values

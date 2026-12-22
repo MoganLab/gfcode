@@ -8,7 +8,3 @@ function-library-index.json
 # local task planning
 plan.md
 !/.gf/agent/plan.md
-
-# transient plan-mode probe scratch
-tmp-plan-probe/
-.tmp-plan-probe/

@@ -145,7 +145,7 @@
       'ok
     ) ;check
     (for-each
-      (lambda (aug) (aug '((tui? . #f)) (list (cons 'plan flag))))
+      (lambda (aug) (aug '() (list (cons 'plan flag))))
       (extension-registry-augmenters-list reg)
     ) ;for-each
     (run-session-flow '((no-skills . #t) (no-auto-compact . #t))

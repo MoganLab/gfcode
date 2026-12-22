@@ -14,10 +14,10 @@
 ;; ----
 ;; string
 ;; 加载标记 "plan-mode-loaded"。
-;; --path 必须配合 --plan 使用，单独使用、或配合 --no-autoplan 均抛
-;; pi-arg-error；--path 取值必须是非空且以 .md 结尾的字符串（不带值时解析
-;; 为 #t），否则抛 pi-arg-error。--plan --path plan.md 与
-;; --plan --auto --path plan.md 校验通过。
+;; --path 必须配合 --plan 使用，单独使用抛 pi-arg-error；--path 取值
+;; 必须是非空且以 .md 结尾的字符串（不带值时解析为 #t），否则抛
+;; pi-arg-error。--plan --path plan.md 与 --plan --auto --path plan.md
+;; 校验通过。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -68,11 +68,6 @@
   ) ;check
   ;; 仅 --path plan.md（无 --plan）：抛 pi-arg-error
   (check-catch 'pi-arg-error (run-validator (list (cons 'plan-path "plan.md"))))
-  ;; --plan --no-autoplan --path plan.md：--plan 与 --no-autoplan 互斥报错
-  (check-catch 'pi-arg-error
-    (run-validator (list (cons 'plan #t) (cons 'no-autoplan #t) (cons 'plan-path "plan.md"))
-    ) ;run-validator
-  ) ;check-catch
   ;; --plan --path plan.txt：非 .md 后缀报错
   (check-catch 'pi-arg-error
     (run-validator (list (cons 'plan #t) (cons 'plan-path "plan.txt")))
@@ -106,10 +101,7 @@
       ) ;
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
   ;; --plan --path plan.md：增强器不抛错
-  (check (probe (list (cons 'plan #t) (cons 'plan-path "plan.md")) '((tui? . #t)))
-    =>
-    #t
-  ) ;check
+  (check (probe (list (cons 'plan #t) (cons 'plan-path "plan.md")) '()) => #t)
 ) ;let*
 
 (check-report)
