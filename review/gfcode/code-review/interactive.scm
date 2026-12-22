@@ -133,8 +133,8 @@
       (let ((ui (%review-ui ctx)))
         (lambda (thunk)
           (dynamic-wind (lambda ()
-                          (pi-code-review-injection-suppress!)
                           (%set-review-status ui "🔍 review")
+                          (pi-code-review-injection-suppress!)
                         ) ;lambda
             (lambda () (pi-review-with-guard-policy thunk))
             (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
