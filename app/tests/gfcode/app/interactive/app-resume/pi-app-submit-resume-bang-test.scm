@@ -44,13 +44,19 @@
 
 (define (make-info path)
   (make-pi-session-info path "id-a" "/work" #f "2026-10-21T08:00:00.000Z"
-    "2026-10-21T08:00:00.000Z" 1 "msg" "msg")
+    "2026-10-21T08:00:00.000Z" 1 "msg" "msg"
+  ) ;make-pi-session-info
 ) ;define
 
 ;; 2. Bash 命令运行中拒绝 /resume：不开选择器、不投任务
 (let* ((vterm (make-virtual-terminal :width 100 :height 40))
-       (app (make-pi-app :terminal vterm
-              :resume-sessions (lambda () (values '() (lambda () '()))))))
+       (app
+         (make-pi-app
+           :terminal        vterm
+           :resume-sessions (lambda () (values '() (lambda () '())))
+         ) ;make-pi-app
+       ) ;app
+      ) ;
   (pi-app-run-bash! app "sleep 30")
   (check-true (pi-app-bash-running? app))
   (pi-app-submit! app "/resume")
@@ -63,8 +69,14 @@
 ;; 3. 选择器打开期间启动 Bash：确认时同样拒绝，不投切换任务
 (let* ((info-a (make-info "/tmp/a.jsonl"))
        (vterm (make-virtual-terminal :width 100 :height 40))
-       (app (make-pi-app :terminal vterm
-              :resume-sessions (lambda () (values (list info-a) (lambda () (list info-a)))))))
+       (app
+         (make-pi-app
+           :terminal vterm
+           :resume-sessions
+           (lambda () (values (list info-a) (lambda () (list info-a))))
+         ) ;make-pi-app
+       ) ;app
+      ) ;
   (pi-app-submit! app "/resume")
   (check-true (session-selector? (pi-app-active-selector app)))
   (pi-app-run-bash! app "sleep 30")

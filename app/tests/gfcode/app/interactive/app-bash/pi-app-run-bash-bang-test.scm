@@ -50,10 +50,16 @@
   (chan-send! ch 'blocker)
   (check (pi-app-run-bash! app "echo full") => #f)
   (check-true (not (pi-app-bash-running? app)))
-  (check-true (not (bash-card-running? (cdar (%pi-app-bash-cards app)))))
-  (let ((rendered (string-join (map strip-ansi
-                              (component-render (cdar (%pi-app-bash-cards app)) 100))
-                         "\n")))
+  (check-true
+    (not (bash-card-running? (cdar (%pi-app-bash-cards app))))
+  ) ;check-true
+  (let ((rendered
+          (string-join
+            (map strip-ansi (component-render (cdar (%pi-app-bash-cards app)) 100))
+            "\n"
+          ) ;string-join
+        ) ;rendered
+       ) ;
     (check-true (string-contains? rendered "Failed to start bash command"))
   ) ;let
 ) ;let*
@@ -66,10 +72,16 @@
   (chan-close! ch)
   (check (pi-app-run-bash! app "echo closed") => #f)
   (check-true (not (pi-app-bash-running? app)))
-  (check-true (not (bash-card-running? (cdar (%pi-app-bash-cards app)))))
-  (let ((rendered (string-join (map strip-ansi
-                              (component-render (cdar (%pi-app-bash-cards app)) 100))
-                         "\n")))
+  (check-true
+    (not (bash-card-running? (cdar (%pi-app-bash-cards app))))
+  ) ;check-true
+  (let ((rendered
+          (string-join
+            (map strip-ansi (component-render (cdar (%pi-app-bash-cards app)) 100))
+            "\n"
+          ) ;string-join
+        ) ;rendered
+       ) ;
     (check-true (string-contains? rendered "Failed to start bash command"))
   ) ;let
 ) ;let*
