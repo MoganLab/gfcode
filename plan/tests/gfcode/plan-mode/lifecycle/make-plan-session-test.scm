@@ -28,6 +28,8 @@
 ;; 仅空白时：从普通态进入规划态，已在规划态则保持——autoplan 同模式保持、
 ;; plan 同模式有计划走预览决策、plan 无计划保持规划态。
 ;; 非自动模式下，生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
+;; 决策问卷通过 ui 'custom "questionnaire" (list (vector->list questions))
+;; 请求通用问卷组件，不依赖旧的 questionnaire 接口。
 ;; 单题问卷提供三个固定选项加自定义输入，Execute 执行、Exit 仅退出、
 ;; Stay 留在规划态、自定义输入直接细化，取消则保持规划态。
 ;; 预览高度自适应终端行数：plan.md 默认自动选择半屏或全屏（半屏放不下正文时
@@ -72,9 +74,11 @@
                (lambda (key . args)
                  (case key
                   ((preview) (set! previews (+ previews 1)) preview)
-                  ((questionnaire)
-                   (set! questionnaires (+ questionnaires 1))
-                   (if answer (vector answer) #f)
+                  ((custom)
+                   (and (equal? (car args) "questionnaire")
+                     (set! questionnaires (+ questionnaires 1))
+                     (if answer (vector answer) #f)
+                   ) ;and
                   ) ;
                   ((notify) (set! notice (car args)))
                   (else #f)
@@ -193,7 +197,12 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(1))
+                ((custom)
+                 (and (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(1)
+                 ) ;and
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -289,7 +298,12 @@
              (lambda (key . args)
                (case key
                 ((preview) (set! previews (+ previews 1)) #t)
-                ((questionnaire) (set! questionnaires (+ questionnaires 1)) #(2))
+                ((custom)
+                 (and (equal? (car args) "questionnaire")
+                   (set! questionnaires (+ questionnaires 1))
+                   #(2)
+                 ) ;and
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -334,7 +348,7 @@
         (lambda (key . args)
           (case key
            ((preview) (set! last-preview args) #t)
-           ((questionnaire) (vector decision))
+           ((custom) (and (equal? (car args) "questionnaire") (vector decision)))
            (else #f)
           ) ;case
         ) ;lambda

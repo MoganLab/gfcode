@@ -10,6 +10,7 @@
 - `questionnaire-test.scm`：宿主工具调用、答案回传及 Execute 续轮。
 - `continuation-test.scm`：自动续轮、等待输入、取消、重复事件和无进展。
 - `working-test.scm`：虚拟终端中预览后连续执行、一次完成、Stay 保留及 Working 状态。
+- `preview-execute-test.scm`：真实 `extension-ui` 预览与通用 `custom "questionnaire"` 决策通道，连续两次 Enter 后启动 Execute。
 
 ## `plan.md` 模板与执行步骤
 

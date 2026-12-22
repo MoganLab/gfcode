@@ -102,14 +102,16 @@
   (define events (pi-app-event-chan app))
   (define steering (make-chan 4))
   (define decisions '(#(0)))
-  (define (choose qs)
+  (define (choose factory-name args)
+    (check factory-name => "questionnaire")
+    (check (pair? args) => #t)
     (let ((choice (car decisions)))
       (set! decisions (cdr decisions))
       choice
     ) ;let
   ) ;define
   (define ui
-    (append (list (cons 'preview (lambda args #t)) (cons 'questionnaire choose))
+    (append (list (cons 'preview (lambda args #t)) (cons 'custom choose))
       (make-extension-ui events #f)
     ) ;append
   ) ;define

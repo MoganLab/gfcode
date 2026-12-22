@@ -133,10 +133,15 @@
       :model    id
     ) ;pi-assistant-message
   ) ;define
+  (define (choose-ui factory-name args)
+    (check factory-name => "questionnaire")
+    (check (pair? args) => #t)
+    (choose args)
+  ) ;define
   (define (run flag)
     (define reg (make-extension-registry))
     (define ui
-      (append (list (cons 'preview (lambda args #t)) (cons 'questionnaire choose))
+      (append (list (cons 'preview (lambda args #t)) (cons 'custom choose-ui))
         (make-extension-ui (pi-app-event-chan app) #f)
       ) ;append
     ) ;define
@@ -217,8 +222,13 @@
       choice
     ) ;let
   ) ;define
+  (define (choose-ui factory-name args)
+    (check factory-name => "questionnaire")
+    (check (pair? args) => #t)
+    (choose args)
+  ) ;define
   (define ui
-    (append (list (cons 'preview (lambda args #t)) (cons 'questionnaire choose))
+    (append (list (cons 'preview (lambda args #t)) (cons 'custom choose-ui))
       (make-extension-ui events #f)
     ) ;append
   ) ;define

@@ -43,7 +43,13 @@
            ) ;cons
            (cons 'get-request-model (lambda () '("stub" . "A")))
            (cons 'ui
-             (lambda (key . args) (case key ((preview) #t) ((questionnaire) #(0)) (else #f)))
+             (lambda (key . args)
+               (case key
+                ((preview) #t)
+                ((custom) (and (equal? (car args) "questionnaire") #(0)))
+                (else #f)
+               ) ;case
+             ) ;lambda
            ) ;cons
          ) ;list
        ) ;extra
