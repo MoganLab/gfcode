@@ -48,4 +48,5 @@
 ) ;let
 
 (check (review-fix-todo-clear! (make-extension-context)) => #t)
+
 (check-report)

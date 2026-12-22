@@ -57,4 +57,5 @@
 ) ;let
 
 (check (review-fix-todo-compact-lines (make-review-fix-state '()) 120) => '())
+
 (check-report)

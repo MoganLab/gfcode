@@ -47,4 +47,5 @@
 ) ;let
 
 (check (review-fix-todo-snapshot (make-review-fix-state '())) => '())
+
 (check-report)
