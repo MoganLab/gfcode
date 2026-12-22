@@ -202,12 +202,16 @@
             ((string=? name "ls") (format-ls-call-segments args))
             ((string=? name "web_search") (format-web-search-call-segments args))
             (else
-              (let ((def (%lookup-extension-tool-def name)))
-                (if (and def (procedure? (extension-tool-def-render-call def)))
-                 ((extension-tool-def-render-call def) args #f #f)
-                 (format-generic-call-segments name args)
-                ) ;if
-              ) ;let
+              (let* ((def (%lookup-extension-tool-def name))
+                     (segs
+                       (if (and def (procedure? (extension-tool-def-render-call def)))
+                        ((extension-tool-def-render-call def) args #f #f)
+                        #f
+                       ) ;if
+                     ) ;segs
+                    ) ;
+                (if segs segs (format-generic-call-segments name args))
+              ) ;let*
             ) ;else
       ) ;cond
     ) ;define
@@ -340,31 +344,37 @@
     ;; 对齐上游各工具 renderResult：expanded? 为 #t 时全文输出（无截断提示）；
     ;; 否则按 max-lines 折叠，max-lines 为 0 时折叠态不显示任何输出行
     (define* (format-tool-result-lines name result (max-lines 5) (expanded? #f))
-      (let ((def (%lookup-extension-tool-def name)))
-        (if (and def (procedure? (extension-tool-def-render-result def)))
-          (or ((extension-tool-def-render-result def) result #f #f #f) '())
-          (if (or (not result) (and (string? result) (string-null? result)))
-            '()
-            (let* ((res-str (%clean-tool-display-text (extract-result-text result)))
-                   (res-trimmed (string-trim-right res-str #\newline))
-                  ) ;
-              (cond ((string-null? res-trimmed) '())
-                    (expanded? (string-split res-trimmed "\n"))
-                    ((= max-lines 0) '())
-                    (else
-                      (let ((raw-lines (string-split res-trimmed "\n")))
-                        (if (<= (length raw-lines) max-lines)
-                          raw-lines
-                          (truncate-lines name raw-lines max-lines)
-                        ) ;if
-                      ) ;let
-                    ) ;else
-              ) ;cond
-            ) ;let*
-          ) ;if
-        ) ;if
-      ) ;let
+      (let* ((def (%lookup-extension-tool-def name))
+             (custom-lines
+               (if (and def (procedure? (extension-tool-def-render-result def)))
+                ((extension-tool-def-render-result def) result #f #f #f)
+                #f
+               ) ;if
+             ) ;custom-lines
+            ) ;
+        (cond (custom-lines custom-lines)
+              ((or (not result) (and (string? result) (string-null? result))) '())
+              (else
+                (let* ((res-str (%clean-tool-display-text (extract-result-text result)))
+                       (res-trimmed (string-trim-right res-str #\newline))
+                      ) ;
+                  (cond ((string-null? res-trimmed) '())
+                        (expanded? (string-split res-trimmed "\n"))
+                        ((= max-lines 0) '())
+                        (else
+                          (let ((raw-lines (string-split res-trimmed "\n")))
+                            (if (<= (length raw-lines) max-lines)
+                              raw-lines
+                              (truncate-lines name raw-lines max-lines)
+                            ) ;if
+                          ) ;let
+                        ) ;else
+                  ) ;cond
+                ) ;let*
+              ) ;else
+        ) ;cond
+      ) ;let*
     ) ;define*
-
   ) ;begin
+
 ) ;define-library
