@@ -11,6 +11,7 @@
     (liii pi code cli args query)
     (gfcode code-review auto)
     (gfcode code-review interactive)
+    (gfcode code-review fix-todo)
     (gfcode code-review modes)
   ) ;import
   (export extension)
@@ -121,6 +122,24 @@
             ) ;if
           ) ;let
         ) ;lambda
+      ) ;pi-on!
+
+      ;; 5b. 手动修复 Todo 生命周期：与上方自动审查 tracker 分离
+      (pi-on! api
+        'session_start
+        (lambda (payload ctx) (review-fix-todo 'session_start ctx #f))
+      ) ;pi-on!
+      (pi-on! api
+        'turn_end
+        (lambda (payload ctx) (review-fix-todo 'turn_end ctx payload))
+      ) ;pi-on!
+      (pi-on! api
+        'agent_end
+        (lambda (payload ctx) (review-fix-todo 'agent_end ctx payload))
+      ) ;pi-on!
+      (pi-on! api
+        'review_fix_clear
+        (lambda (payload ctx) (review-fix-todo 'clear ctx #f))
       ) ;pi-on!
 
       ;; 6. 注册 prompt injector：自动审查默认启用（对齐 pi-code-review）；
