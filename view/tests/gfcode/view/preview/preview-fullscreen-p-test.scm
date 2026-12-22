@@ -26,28 +26,36 @@
 
 ;; plan.md 自动全屏（40 行超过半屏 body）：preview-fullscreen? 返回 #t
 (let* ((term (make-virtual-terminal 60 30))
-       (comp (make-markdown-preview term "plan.md"
-               (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
-               (lambda (v) #f)
-               :height 'auto))
+       (comp
+         (make-markdown-preview term
+           "plan.md"
+           (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
+           (lambda (v) #f)
+           :height 'auto
+         ) ;make-markdown-preview
+       ) ;comp
       ) ;
   (check-true (preview-fullscreen? comp 60))
 ) ;let*
 
 ;; plan.md 半屏（短计划）：返回 #f
 (let* ((term (make-virtual-terminal 60 30))
-       (comp (make-markdown-preview term "plan.md" '("a" "b") (lambda (v) #f)
-               :height 'auto))
+       (comp (make-markdown-preview term "plan.md" '("a" "b") (lambda (v) #f) :height 'auto)
+       ) ;comp
       ) ;
   (check-false (preview-fullscreen? comp 60))
 ) ;let*
 
 ;; plan.md 全屏 Tab 切到半屏后：返回 #f；再切回全屏：返回 #t
 (let* ((term (make-virtual-terminal 60 30))
-       (comp (make-markdown-preview term "plan.md"
-               (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
-               (lambda (v) #f)
-               :height 'auto))
+       (comp
+         (make-markdown-preview term
+           "plan.md"
+           (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
+           (lambda (v) #f)
+           :height 'auto
+         ) ;make-markdown-preview
+       ) ;comp
       ) ;
   (check-true (preview-fullscreen? comp 60))
   (component-handle-input comp 'tab)
@@ -58,10 +66,14 @@
 
 ;; 非 plan.md 预览（Code Review）即使全屏也返回 #f
 (let* ((term (make-virtual-terminal 60 30))
-       (comp (make-markdown-preview term "Code Review"
-               (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
-               (lambda (v) #f)
-               :height 'auto))
+       (comp
+         (make-markdown-preview term
+           "Code Review"
+           (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
+           (lambda (v) #f)
+           :height 'auto
+         ) ;make-markdown-preview
+       ) ;comp
       ) ;
   (component-handle-input comp 'tab)
   (check-false (preview-fullscreen? comp 60))
@@ -81,10 +93,14 @@
 
 ;; 标记被覆盖丢失 preview-mode 槽位后：返回 #f
 (let* ((term (make-virtual-terminal 60 30))
-       (comp (make-markdown-preview term "plan.md"
-               (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
-               (lambda (v) #f)
-               :height 'auto))
+       (comp
+         (make-markdown-preview term
+           "plan.md"
+           (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
+           (lambda (v) #f)
+           :height 'auto
+         ) ;make-markdown-preview
+       ) ;comp
       ) ;
   (check-true (preview-fullscreen? comp 60))
   (component-data-set! comp '(read-only-preview))
@@ -93,10 +109,14 @@
 
 ;; 终端缩放：plan.md 全屏缩放后仍随实际 mode 变化
 (let* ((term (make-virtual-terminal 80 30))
-       (comp (make-markdown-preview term "plan.md"
-               (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
-               (lambda (v) #f)
-               :height 'auto))
+       (comp
+         (make-markdown-preview term
+           "plan.md"
+           (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1))
+           (lambda (v) #f)
+           :height 'auto
+         ) ;make-markdown-preview
+       ) ;comp
       ) ;
   (check-true (preview-fullscreen? comp 80))
   (virtual-terminal-resize! term 20 30)
