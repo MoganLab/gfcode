@@ -1,6 +1,9 @@
 ;; Shared browser login; neither UI receives credentials or callback URLs.
 (define-library (gfcode app auth browser-oauth)
-  (export pi-browser-oauth-login pi-browser-oauth-error-message)
+  (export pi-browser-oauth-login
+    pi-browser-oauth-error-message
+    pi-browser-oauth-headless-login
+  ) ;export
   (import (scheme base)
     (scheme process-context)
     (liii pi code config model-catalog-sync)
@@ -106,7 +109,25 @@
         :stderr 'discard
       ) ;process-spawn
     ) ;define
-    (define (receive-code child cancelled? deadline)
+    (define (manual-code manual-input! invalid! expected)
+      (let ((fields (manual-input!)))
+        (and fields
+          (let ((result (pi-oauth-validate-manual-input (car fields)
+                          (cadr fields)
+                          (caddr fields)
+                          expected
+                        ) ;pi-oauth-validate-manual-input
+                ) ;result
+               ) ;
+            (cond ((string? result) result)
+                  (else (invalid!) #f)
+            ) ;cond
+          ) ;let
+        ) ;and
+      ) ;let
+    ) ;define
+
+    (define (receive-code child cancelled? deadline poll!)
       (let loop
         ()
         (check-active! cancelled?)
@@ -114,21 +135,23 @@
           (error 'oauth-timeout "Login timed out")
         ) ;when
         (let ((status (process-poll child)))
-          (cond ((not status) (sleep 0.05) (loop))
-                ((zero? status)
-                 (let ((code (process-read-line child)))
-                   (unless (and (string? code) (> (string-length code) 0))
-                     (error 'oauth-callback-error "Missing authorization code")
-                   ) ;unless
-                   code
-                 ) ;let
-                ) ;
-                ((= status 3) (error 'oauth-denied "Authorization error"))
-                (else (error 'oauth-callback-error "No authorization received"))
+          (cond
+           ((not status) (or (poll!) (begin (sleep 0.05) (loop))))
+           ((zero? status)
+            (let ((code (process-read-line child)))
+              (unless (and (string? code) (> (string-length code) 0))
+                (error 'oauth-callback-error "Missing authorization code")
+              ) ;unless
+              code
+            ) ;let
+           ) ;
+           ((= status 3) (error 'oauth-denied "Authorization error"))
+           (else (error 'oauth-callback-error "No authorization received"))
           ) ;cond
         ) ;let
       ) ;let
     ) ;define
+
     (define (close-listener child)
       (unless (process-poll child)
         (process-kill child)
@@ -136,6 +159,70 @@
       (process-wait child 2000)
       (process-close child)
     ) ;define
+
+    (define (authorize site present! cancelled? poll! timeout-ms)
+      (let* ((deadline (+ (pi-current-time-millis) timeout-ms))
+             (child (at-stage 'oauth-spawn-error (start-listener)))
+            ) ;
+        (dynamic-wind (lambda () #f)
+          (lambda ()
+            (let* ((port (at-stage 'oauth-port-error (listener-port child)))
+                   (redirect (string-append "http://127.0.0.1:" port "/callback"))
+                   (session (at-stage 'oauth-prepare-error (pi-oauth-browser-authorization site redirect))
+                   ) ;session
+                   (expected (cdr (assoc 'state session)))
+                  ) ;
+              (at-stage 'oauth-pipe-error (process-write child (string-append expected "\n")))
+              (check-active! cancelled?)
+              (present! (cdr (assoc 'url session)))
+              (list (receive-code child cancelled? deadline (lambda () (poll! expected)))
+                redirect
+                (cdr (assoc 'verifier session))
+              ) ;list
+            ) ;let*
+          ) ;lambda
+          (lambda () (close-listener child))
+        ) ;dynamic-wind
+      ) ;let*
+    ) ;define
+
+    (define (sync-catalog dir sync!)
+      (catch #t
+        (lambda ()
+          (let ((report (sync! dir '())))
+            (if (cdr (assoc 'failed report))
+              "Model catalog partly updated; retry sync"
+              "Model catalog synchronized"
+            ) ;if
+          ) ;let
+        ) ;lambda
+        (lambda (tag details)
+          (if (eq? tag 'catalog-error)
+            (car details)
+            "Model catalog not synchronized; retry sync"
+          ) ;if
+        ) ;lambda
+      ) ;catch
+    ) ;define
+
+    (define (login dir present! cancelled? poll! exchange! save! timeout-ms
+              sync! on-catalog
+            ) ;login
+      (let* ((site (at-stage 'oauth-site-error (pi-oauth-site dir)))
+             (grant (authorize site present! cancelled? poll! timeout-ms))
+            ) ;
+        (check-active! cancelled?)
+        (let ((cred (apply exchange! site grant)))
+          (check-active! cancelled?)
+          (unless (at-stage 'oauth-save-error (save! dir site cred))
+            (error 'oauth-save-error "Credential not saved")
+          ) ;unless
+          (on-catalog (sync-catalog dir sync!))
+          #t
+        ) ;let
+      ) ;let*
+    ) ;define
+
     (define*
       (pi-browser-oauth-login dir
         notify!
@@ -147,57 +234,43 @@
         (sync! pi-sync-model-catalog!)
         (on-catalog (lambda (msg) #f))
       ) ;pi-browser-oauth-login
-      (let* ((site (at-stage 'oauth-site-error (pi-oauth-site dir)))
-             (deadline (+ (pi-current-time-millis) timeout-ms))
-             (child (at-stage 'oauth-spawn-error (start-listener)))
-            ) ;
-        (dynamic-wind (lambda () #f)
-          (lambda ()
-            (let* ((port (at-stage 'oauth-port-error (listener-port child)))
-                   (redirect (string-append "http://127.0.0.1:" port "/callback"))
-                   (session (at-stage 'oauth-prepare-error (pi-oauth-browser-authorization site redirect))
-                   ) ;session
-                   (url (cdr (assoc 'url session)))
-                  ) ;
-              (at-stage 'oauth-pipe-error
-                (process-write child (string-append (cdr (assoc 'state session)) "\n"))
-              ) ;at-stage
-              (check-active! cancelled?)
-              (let ((opened (catch #t (lambda () (open! url)) (lambda args #f))))
-                (notify! url opened)
-              ) ;let
-              (let* ((code (receive-code child cancelled? deadline))
-                     (cred (exchange! site code redirect (cdr (assoc 'verifier session))))
-                    ) ;
-                (check-active! cancelled?)
-                (unless (at-stage 'oauth-save-error (save! dir site cred))
-                  (error 'oauth-save-error "Credential not saved")
-                ) ;unless
-                (on-catalog
-                  (catch #t
-                    (lambda ()
-                      (let ((report (sync! dir '())))
-                        (if (cdr (assoc 'failed report))
-                          "Model catalog partly updated; retry sync"
-                          "Model catalog synchronized"
-                        ) ;if
-                      ) ;let
-                    ) ;lambda
-                    (lambda (tag details)
-                      (if (eq? tag 'catalog-error)
-                        (car details)
-                        "Model catalog not synchronized; retry sync"
-                      ) ;if
-                    ) ;lambda
-                  ) ;catch
-                ) ;on-catalog
-                #t
-              ) ;let*
-            ) ;let*
-          ) ;lambda
-          (lambda () (close-listener child))
-        ) ;dynamic-wind
-      ) ;let*
+      (define (present! url)
+        (notify! url (catch #t (lambda () (open! url)) (lambda args #f)))
+      ) ;define
+      (login dir
+        present!
+        cancelled?
+        (lambda (expected) #f)
+        exchange!
+        save!
+        timeout-ms
+        sync!
+        on-catalog
+      ) ;login
+    ) ;define*
+
+    (define*
+      (pi-browser-oauth-headless-login dir
+        notify!
+        cancelled?
+        manual-input!
+        invalid!
+        (exchange! pi-oauth-code-exchange)
+        (save! %go-save!)
+        (timeout-ms 180000)
+        (sync! pi-sync-model-catalog!)
+        (on-catalog (lambda (msg) #f))
+      ) ;pi-browser-oauth-headless-login
+      (login dir
+        notify!
+        cancelled?
+        (lambda (expected) (manual-code manual-input! invalid! expected))
+        exchange!
+        save!
+        timeout-ms
+        sync!
+        on-catalog
+      ) ;login
     ) ;define*
   ) ;begin
 ) ;define-library

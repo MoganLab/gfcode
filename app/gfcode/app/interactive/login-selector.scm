@@ -209,7 +209,12 @@
              (items
                (cond
                 ((memq 'browser-oauth (pi-provider-auth-methods p))
-                 '(((value . "oauth") (label . "OAuth")))
+                 (if (equal? p "gfcode-go-cn")
+                   '(((value . "oauth") (label . "OAuth"))
+                     ((value . "oauth-headless")
+                      (label . "OAuth（无图形化界面）")))
+                   '(((value . "oauth") (label . "OAuth")))
+                 ) ;if
                 ) ;
                 ((pi-provider-oauth p) (%method-items state))
                 (else '(((value . "api_key") (label . "API Key"))))

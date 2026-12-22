@@ -39,6 +39,7 @@
     (gfcode app interactive session-selector)
     (gfcode app interactive login-selector)
     (gfcode app interactive login-dialog)
+    (gfcode app interactive headless-login)
     (gfcode app interactive login-device-code)
   ) ;import
   (begin
@@ -139,8 +140,18 @@
       ) ;let
     ) ;define
 
-    ;; 退出清理：若活动选择器为扩展自定义组件，触发其 done 回调结算 #f，
-    ;; 避免遗留挂起的后台请求。
+    (define (selector-position comp w)
+      (cond ((thinking-selector? comp) (thinking-selector-cursor-position comp))
+            ((model-selector? comp) (model-selector-cursor-position comp))
+            ((session-selector? comp) (session-selector-cursor-position comp))
+            ((login-selector? comp) (login-selector-cursor-position comp))
+            ((login-dialog? comp) (login-dialog-cursor-position comp))
+            ((headless-login? comp) (headless-login-cursor-position comp w))
+            ((login-device-code? comp) (login-device-code-cursor-position comp))
+            ((%extension-custom-cursor-position comp w))
+            (else '(6 2))
+      ) ;cond
+    ) ;define
 
     ;; 计算整帧内容与光标位置：
     ;; 返回 (values frame-lines cursor)
@@ -280,28 +291,7 @@
                (input-base (+ transcript-height (length pending-lines)))
                (cur-pos
                  (if active-selector
-                   ;; 选择器类型分发：搜索行光标定位（thinking 与 model 同构）
-                   (let ((pos (cond ((thinking-selector? active-selector)
-                                     (thinking-selector-cursor-position active-selector)
-                                    ) ;
-                                    ((model-selector? active-selector)
-                                     (model-selector-cursor-position active-selector)
-                                    ) ;
-                                    ((session-selector? active-selector)
-                                     (session-selector-cursor-position active-selector)
-                                    ) ;
-                                    ((login-selector? active-selector)
-                                     (login-selector-cursor-position active-selector)
-                                    ) ;
-                                    ((login-dialog? active-selector) (login-dialog-cursor-position active-selector))
-                                    ((login-device-code? active-selector)
-                                     (login-device-code-cursor-position active-selector)
-                                    ) ;
-                                    ((%extension-custom-cursor-position active-selector w))
-                                    (else '(6 2))
-                              ) ;cond
-                         ) ;pos
-                        ) ;
+                   (let ((pos (selector-position active-selector w)))
                      (cons (cadr pos) (+ input-base (car pos)))
                    ) ;let
                    (let* ((vp (editor-viewport ed w))

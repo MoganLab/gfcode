@@ -149,6 +149,7 @@
     (liii tui component)
     (liii date-time)
     (gfcode app interactive selection)
+    (gfcode app interactive headless-login)
   ) ;import
   (begin
 
@@ -167,6 +168,9 @@
       (let* ((old (pi-app-active-selector app))
              (data (and (component? old) (component-data old)))
             ) ;
+        (when (and (not (eq? old selector)) (headless-login? old))
+          (headless-login-close! old)
+        ) ;when
         (when (and (not (eq? old selector))
                 (pair? data)
                 (eq? (car data) 'browser-login)
