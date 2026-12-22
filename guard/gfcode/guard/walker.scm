@@ -314,31 +314,36 @@
     ) ;define
 
     ;; 循环体定点分析：体可能迭代 0 次或多次，每次从上一轮终态分析，收集
-    ;; 各可达状态下的写目标；当终态收敛（与某已分析态等价）或达到迭代上限
-    ;; 时停止。未收敛则终态 cwd/变量标未知（fail-closed），但已收集的写目标
-    ;; 仍参与裁决。body-fn 从给定状态恢复 ctx 后分析体，返回 (invs . after-snap)。
-    ;; 返回所有轮次的 invs 附加列表。
+    ;; 各可达状态下的写目标；当终态收敛（与某已分析态等价）时停止，返回已
+    ;; 收集的写目标。若达到迭代上限仍未收敛，则将 ctx 的 cwd/变量标为未知
+    ;; （fail-closed），并追加一条 unknown-write-target 调用，避免后续未分析
+    ;; 迭代中的写目标被静默丢弃而放行。body-fn 从给定状态恢复 ctx 后分析体，
+    ;; 返回 (invs . after-snap)。返回所有轮次的 invs 附加列表。
     (define loop-iteration-bound 3)
     (define (walk-loop-fixpoint body-fn initial-state ctx)
       (let loop
         ((cur initial-state) (seen (list initial-state)) (invs '()) (n 0))
-        (cond ((>= n loop-iteration-bound)
-               (ctx-join-snapshots! ctx seen)
-               (apply append (reverse invs))
-              ) ;
-              (else
-                (let ((result (body-fn cur ctx)))
-                  (let ((after (cdr result)))
-                    (if (any (lambda (s) (snapshot-equal? s after)) seen)
-                      (begin
-                        (ctx-restore! ctx after)
-                        (apply append (reverse (cons (car result) invs)))
-                      ) ;begin
-                      (loop after (cons after seen) (cons (car result) invs) (+ n 1))
-                    ) ;if
-                  ) ;let
-                ) ;let
-              ) ;else
+        (cond
+         ((>= n loop-iteration-bound)
+          (ctx-set-cwd-unknown! ctx)
+          (ctx-mark-all-vars-unknown! ctx)
+          (append (apply append (reverse invs))
+            (list (bash-invocation #f '() #f '() (list unknown-write-target)))
+          ) ;append
+         ) ;
+         (else
+           (let ((result (body-fn cur ctx)))
+             (let ((after (cdr result)))
+               (if (any (lambda (s) (snapshot-equal? s after)) seen)
+                 (begin
+                   (ctx-restore! ctx after)
+                   (apply append (reverse (cons (car result) invs)))
+                 ) ;begin
+                 (loop after (cons after seen) (cons (car result) invs) (+ n 1))
+               ) ;if
+             ) ;let
+           ) ;let
+         ) ;else
         ) ;cond
       ) ;let
     ) ;define

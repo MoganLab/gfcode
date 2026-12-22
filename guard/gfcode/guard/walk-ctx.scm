@@ -18,7 +18,8 @@
   ) ;import
   (export unknown-write-target make-ctx ctx-cwd ctx-cwd-known? ctx-set-cwd!
     ctx-set-cwd-unknown! ctx-put-var! ctx-snapshot ctx-restore!
-    ctx-join-snapshots! snapshot-equal? expand-word-to-string resolve-path-string
+    ctx-join-snapshots! snapshot-equal? ctx-mark-all-vars-unknown!
+    expand-word-to-string resolve-path-string
     resolve-entry-path-string resolve-path-word null-device?
     redirect-target-stdout? redirect-write-target home-dir tilde-command-name
     assignment-word? env-command-args apply-cd!
@@ -53,6 +54,12 @@
 
     (define (ctx-set-cwd-unknown! ctx)
       (vector-set! ctx 1 #f)
+    ) ;define
+
+    ;; 将所有已跟踪变量标记为未知（#f，优先于 getenv 回退），用于循环
+    ;; 发散无法收敛时的 fail-closed。
+    (define (ctx-mark-all-vars-unknown! ctx)
+      (for-each (lambda (e) (set-cdr! e #f)) (ctx-vars ctx))
     ) ;define
 
     (define (ctx-put-var! ctx name val)
