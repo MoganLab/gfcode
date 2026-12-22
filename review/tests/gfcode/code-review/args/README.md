@@ -11,7 +11,8 @@ gf doc pi-parse-review-args
 ## 函数分类索引
 
 ### 命令参数
-- `pi-parse-review-args` - 解析文件、`--staged` 和 `--ref`，返回带诊断字段的选项表
+
+- `pi-parse-review-args` - 解析文件、`--staged`、`--ref` 和 `--auto`，返回带 `files`、`ref`、`staged`、`auto`、`error` 字段的选项表。未显式指定 `--ref` 时 `ref` 默认为 `"main"`；`--auto` 使 `auto` 为 `#t`
 
 ## 错误行为
 

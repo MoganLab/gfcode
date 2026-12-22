@@ -74,4 +74,28 @@
   ) ;let
 ) ;let
 
+(let ((seen-refs '()))
+  (define (capture-ref parsed)
+    (pi-prepare-code-review parsed
+      '()
+      :collector
+      (lambda opts
+        (let ((tail (member :ref opts)))
+          (set! seen-refs (cons (and tail (cadr tail)) seen-refs))
+        ) ;let
+        (collected '("a.scm") 1)
+      ) ;lambda
+      :file-records
+      (lambda (paths)
+        (map (lambda (p) (list (cons 'path p) (cons 'language "scheme") (cons 'content "x")))
+          paths
+        ) ;map
+      ) ;lambda
+    ) ;pi-prepare-code-review
+    (car seen-refs)
+  ) ;define
+  (check (capture-ref '((messages))) => "main")
+  (check (capture-ref '((messages) (review-ref . "HEAD"))) => "HEAD")
+) ;let
+
 (check-report)

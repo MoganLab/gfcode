@@ -15,6 +15,7 @@
     (gfcode code-review auto)
     (gfcode code-review args)
     (gfcode code-review policy)
+    (gfcode code-review format)
     (gfcode code-review model)
     (gfcode code-review prompt)
     (gfcode code-review modes)
@@ -27,15 +28,11 @@
       "No changed files found. Specify file paths or make some changes first."
     ) ;define
 
-    ;; 结构化审查失败时降级为只读 fallback 提示词重试一次；
-    ;; fallback 也不可用（worker 无此字段）时回退原结果。
     (define (%fallback-result ctx request result)
       (let ((runner (cdr (or (assoc 'fallback-runner ctx) '(#f . #f)))))
         (if (procedure? runner)
-          ;; 降级会话保持只读；提示词由 fallback 构造器生成，
-          ;; 结算仍用统一响应解析（不再重试）
           (runner (pi-build-fallback-prompt (review-session-request-records request))
-            (lambda (msgs) (%interactive-result ctx msgs))
+            (lambda (msgs) (%interactive-result ctx msgs #f))
           ) ;runner
           result
         ) ;if
@@ -55,26 +52,26 @@
       ) ;let*
     ) ;define
 
-    (define (%interactive-result ctx msgs)
+    (define (%interactive-result ctx msgs auto?)
       (let ((result (pi-code-review-response msgs)))
-        (if (review-ok? result)
+        (if (and (review-ok? result) (not auto?))
           (make-review-ok (review-ok-findings result) (lambda (fs) (%present ctx fs)))
           result
         ) ;if
       ) ;let
     ) ;define
 
-    (define (%on-finish ctx request)
+    (define (%on-finish ctx request auto?)
       (lambda (msgs)
-        (let ((result (%interactive-result ctx msgs)))
-          (if (review-error? result) (%fallback-result ctx request result) result)
+        (let ((result (%interactive-result ctx msgs auto?)))
+          (if (and (review-error? result) (not auto?))
+            (%fallback-result ctx request result)
+            result
+          ) ;if
         ) ;let
       ) ;lambda
     ) ;define
 
-    ;; 独立审查会话在抑制窗口内执行：首轮 injector 不消费
-    ;; 历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit / write）。
-    ;; dynamic-wind 保证异常/中止后两者都恢复。
     (define %run-isolated
       (lambda (thunk)
         (dynamic-wind pi-code-review-injection-suppress!
@@ -84,6 +81,41 @@
       ) ;lambda
     ) ;define
 
+    (define (pi-code-review-auto-runner parsed config review-cfg isolate
+              session-file emit report
+            ) ;pi-code-review-auto-runner
+      (run-code-review-auto parsed
+        config
+        :review-cfg   review-cfg
+        :isolate      isolate
+        :review-emit  emit
+        :fix-emit     emit
+        :session-file session-file
+        :report
+        (lambda (kind payload)
+          (report kind
+            (if (and (eq? kind 'review) (review-ok? payload))
+              (pi-format-review-findings (review-ok-findings payload))
+              payload
+            ) ;if
+          ) ;report
+        ) ;lambda
+      ) ;run-code-review-auto
+    ) ;define
+
+    (define (%auto-request parsed config request-config isolate)
+      (make-review-auto-request parsed
+        config
+        request-config
+        isolate
+        (lambda (session-file emit report)
+          (pi-code-review-auto-runner parsed config request-config isolate
+            session-file emit report
+          ) ;pi-code-review-auto-runner
+        ) ;lambda
+      ) ;make-review-auto-request
+    ) ;define
+
     (define* (pi-code-review-command args ctx (prepare pi-prepare-code-review))
       (let* ((options (pi-parse-review-args args))
              (error-message (cdr (assoc 'error options)))
@@ -91,7 +123,8 @@
             ) ;
         (if error-message
           (make-review-error error-message)
-          (let* ((parsed
+          (let* ((auto? (cdr (assoc 'auto options)))
+                 (parsed
                    (list (cons 'messages (cdr (assoc 'files options)))
                      (cons 'review-ref (cdr (assoc 'ref options)))
                      (cons 'staged (cdr (assoc 'staged options)))
@@ -108,16 +141,22 @@
                      (model-prepare (cdr (assq 'prepare hooks)))
                      (model-isolate (cdr (assq 'isolate hooks)))
                      (request-config (pi-cfg-set config 'prepare-request model-prepare))
+                     (isolate
+                       (lambda (thunk) (model-isolate (lambda () (%run-isolated thunk))))
+                     ) ;isolate
                     ) ;
-                (make-review-session-request (pi-code-review-parsed parsed)
-                  request-config
-                  (review-session-request-prompt request)
-                  (%on-finish ctx request)
-                  (lambda (thunk) (model-isolate (lambda () (%run-isolated thunk))))
-                  (review-session-request-notice request)
-                  (review-session-request-records request)
-                  (review-session-request-paths request)
-                ) ;make-review-session-request
+                (if auto?
+                  (%auto-request parsed config request-config isolate)
+                  (make-review-session-request (pi-code-review-parsed parsed)
+                    request-config
+                    (review-session-request-prompt request)
+                    (%on-finish ctx request #f)
+                    isolate
+                    (review-session-request-notice request)
+                    (review-session-request-records request)
+                    (review-session-request-paths request)
+                  ) ;make-review-session-request
+                ) ;if
               ) ;let*
             ) ;if
           ) ;let*

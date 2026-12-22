@@ -21,7 +21,10 @@
     review-session-request-config review-session-request-prompt
     review-session-request-on-finish review-session-request-run-isolated
     review-session-request-notice review-session-request-records
-    review-session-request-paths review-result? review-result-status
+    review-session-request-paths review-auto-request? make-review-auto-request
+    review-auto-request-runner review-auto-request-parsed
+    review-auto-request-config review-auto-request-review-config
+    review-auto-request-isolate review-result? review-result-status
   ) ;export
   (import (scheme base) (liii error))
   (begin
@@ -86,6 +89,16 @@
       (paths review-session-request-paths)
     ) ;define-record-type
 
+    (define-record-type <review-auto-request>
+      (make-review-auto-request parsed config review-config isolate runner)
+      review-auto-request?
+      (parsed review-auto-request-parsed)
+      (config review-auto-request-config)
+      (review-config review-auto-request-review-config)
+      (isolate review-auto-request-isolate)
+      (runner review-auto-request-runner)
+    ) ;define-record-type
+
     ;; 统一谓词：是否为任一 review 结果变体
     (define (review-result? obj)
       (or (review-error? obj)
@@ -93,6 +106,7 @@
         (review-ok? obj)
         (review-retry? obj)
         (review-session-request? obj)
+        (review-auto-request? obj)
       ) ;or
     ) ;define
 
@@ -104,6 +118,7 @@
             ((review-ok? r) 'ok)
             ((review-retry? r) 'retry)
             ((review-session-request? r) 'session-request)
+            ((review-auto-request? r) 'auto-request)
             (else (error 'review-result "not a review-result" r))
       ) ;cond
     ) ;define

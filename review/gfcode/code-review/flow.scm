@@ -4,28 +4,33 @@
 ;; Licensed under the MIT License
 ;;
 
-;; CLI 执行流程：收集变更、构造审查参数、驱动会话并结算报告。
-;; 含单次 fallback（结构化失败后用非结构化提示词重试一次）与
-;; 终端/json/verbose 三种输出模式。从 modes.scm 拆出，原
-;; (gfcode code-review modes) 入口仍重新导出 run-code-review-flow 以保持兼容。
-
 (define-library (gfcode code-review flow)
   (import (scheme base)
     (scheme write)
     (liii base)
+    (liii list)
     (liii string)
+    (liii pi ai abort)
+    (liii pi code cli args query)
     (liii pi code modes flow)
     (liii pi code modes output)
     (liii pi code modes verbose)
+    (gfcode code-review auto-fix)
+    (gfcode code-review fix)
     (gfcode code-review request)
     (gfcode code-review response)
     (gfcode code-review format)
     (gfcode code-review policy)
     (gfcode code-review prompt)
+    (gfcode code-review parse)
     (gfcode code-review result)
   ) ;import
-  (export run-code-review-flow)
+  (export run-code-review-flow run-code-review-auto)
   (begin
+
+    (define %no-files-text
+      "No changed files found. Specify file paths or make some changes first."
+    ) ;define
 
     (define (%print-review-result result)
       (cond ((review-error? result) (display-stderr (review-error-message result)) 1)
@@ -37,7 +42,6 @@
     ) ;define
 
     (define (%run-fallback review-parsed rcfg request result)
-      ;; 结构化审查失败后用非结构化提示词重试一次，仍失败才报错退出。
       (display-stderr (string-append "Structured review failed: "
                         (review-error-message result)
                         "; retrying with fallback prompt."
@@ -53,8 +57,6 @@
     ) ;define
 
     (define (%run-review-default review-parsed rcfg prompt mode request)
-      ;; verbose 模式实时展示会话事件（含原始 JSON 输出）再结算；
-      ;; 其余模式静默只出报告。结构化失败时降级为单次只读 fallback。
       (let* ((emit (if (eq? mode 'verbose) (make-verbose-emitter) #f))
              (result (run-session-flow review-parsed rcfg prompt emit pi-code-review-response)
              ) ;result
@@ -66,17 +68,21 @@
       ) ;let*
     ) ;define
 
-    ;; 整个审查会话（含 fallback 重试）都在 guard 只读叠加层窗口内执行：
-    ;; 工作区内的 edit / write 被 policy 拦截，窗口结束后自动恢复。
     (define (run-code-review-flow parsed cfg mode)
       (pi-review-with-guard-policy
         (lambda ()
           (let ((request (pi-prepare-code-review parsed cfg)))
             (if (review-no-files? request)
-              (let ((msg "No changed files found. Specify file paths or make some changes first."))
-                (if (eq? mode 'json) (display-stderr msg) (begin (display msg) (newline)))
+              (begin
+                (if (eq? mode 'json)
+                  (display-stderr %no-files-text)
+                  (begin
+                    (display %no-files-text)
+                    (newline)
+                  ) ;begin
+                ) ;if
                 0
-              ) ;let
+              ) ;begin
               (let ((notice (review-session-request-notice request)))
                 (when notice
                   (display-stderr notice)
@@ -95,6 +101,230 @@
         ) ;lambda
       ) ;pi-review-with-guard-policy
     ) ;define
+
+    (define (%auto-review-session review-emit)
+      (lambda (round review-parsed review-cfg request)
+        (let* ((review-parsed (pi-args-set review-parsed 'no-session #t))
+               (result (run-session-flow review-parsed
+                         review-cfg
+                         (review-session-request-prompt request)
+                         review-emit
+                         pi-code-review-response
+                         #f
+                         '()
+                         #f
+                       ) ;run-session-flow
+               ) ;result
+              ) ;
+          (if (not (review-error? result))
+            result
+            (begin
+              (display-stderr (string-append "Structured review failed: "
+                                (review-error-message result)
+                                "; retrying with fallback prompt.\n"
+                              ) ;string-append
+              ) ;display-stderr
+              (run-session-flow review-parsed
+                review-cfg
+                (pi-build-fallback-prompt (review-session-request-records request))
+                review-emit
+                pi-code-review-response
+                #f
+                '()
+                #f
+              ) ;run-session-flow
+            ) ;begin
+          ) ;if
+        ) ;let*
+      ) ;lambda
+    ) ;define
+
+    (define (%auto-cli-report kind payload)
+      (if (eq? kind 'review)
+        (begin
+          (display (pi-format-review-findings (review-ok-findings payload)))
+          (newline)
+        ) ;begin
+        (begin
+          (display-stderr (string-append payload "\n"))
+        ) ;begin
+      ) ;if
+    ) ;define
+
+    (define (%auto-fix-parsed parsed)
+      (let loop
+        ((keys '(code-review system-prompt review-ref staged messages no-skills))
+         (res parsed)
+        ) ;
+        (if (null? keys)
+          res
+          (loop (cdr keys)
+            (pi-args-set res (car keys) (if (eq? (car keys) 'messages) '() #f))
+          ) ;loop
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (%default-run-fix fix-parsed cfg fix-emit session-file)
+      (lambda (round prompt)
+        (let ((res (run-session-flow fix-parsed
+                     cfg
+                     prompt
+                     fix-emit
+                     pi-code-review-fix-response
+                     session-file
+                     '()
+                     #f
+                   ) ;run-session-flow
+              ) ;res
+             ) ;
+          (and (review-ok? res) (not (pi-aborted?)))
+        ) ;let
+      ) ;lambda
+    ) ;define
+
+    (define (%parse-error-findings? result)
+      (and (review-ok? result)
+        (any (lambda (f) (equal? (pi-review-finding-category f) "parse-error"))
+          (review-ok-findings result)
+        ) ;any
+      ) ;and
+    ) ;define
+
+    (define (%auto-stop-reason result)
+      (cond ((review-error? result) (review-error-message result))
+            ((%parse-error-findings? result)
+             "Auto-fix stopped: review output was not structured JSON."
+            ) ;
+            (else "Auto-fix stopped by user abort.")
+      ) ;cond
+    ) ;define
+
+    (define (%report-review-and-check report round result)
+      (report 'review result)
+      (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
+            ) ;selection
+           ) ;
+        (cond
+         ((not selection)
+          (report 'info
+            (string-append "Auto-fix complete: no CRITICAL or HIGH findings remaining (reviews: "
+              (number->string round)
+              ")."
+            ) ;string-append
+          ) ;report
+          #f
+         ) ;
+         ((> round PI_REVIEW_MAX_AUTO_FIXES)
+          (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
+          #f
+         ) ;
+         (else selection)
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%handle-auto-step report isolate run-review parsed review-cfg round request)
+      (let ((result
+              (isolate (lambda () (run-review round (pi-code-review-parsed parsed) review-cfg request))
+              ) ;isolate
+            ) ;result
+           ) ;
+        (cond ((or (review-error? result) (%parse-error-findings? result) (pi-aborted?))
+               (report 'error (%auto-stop-reason result))
+               'stop-error
+              ) ;
+              (else (%report-review-and-check report round result))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%run-auto-iterations prepare parsed cfg round paths request run-one
+              fix-round-fn
+            ) ;%run-auto-iterations
+      (let ((selection (run-one round request)))
+        (cond ((eq? selection 'stop-error) 1)
+              ((not (pair? selection)) 0)
+              (else
+                (if (not (fix-round-fn round (pi-review-fix-prompt selection)))
+                  (begin
+                    (run-one 'error-msg
+                      "Auto-fix stopped because the fix session failed or was aborted."
+                    ) ;run-one
+                    1
+                  ) ;begin
+                  (let ((next (prepare (pi-args-set parsed 'messages paths) cfg)))
+                    (if (review-no-files? next)
+                      (begin
+                        (run-one 'empty-result #f)
+                        0
+                      ) ;begin
+                      (%run-auto-iterations prepare
+                        parsed
+                        cfg
+                        (+ round 1)
+                        paths
+                        next
+                        run-one
+                        fix-round-fn
+                      ) ;%run-auto-iterations
+                    ) ;if
+                  ) ;let
+                ) ;if
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define* (run-code-review-auto parsed
+               cfg
+               (review-cfg #f)
+               (isolate pi-review-with-guard-policy)
+               (review-emit #f)
+               (fix-emit #f)
+               (session-file #f)
+               (report %auto-cli-report)
+               (prepare pi-prepare-code-review)
+               (run-review #f)
+               (run-fix #f)
+             ) ;run-code-review-auto
+      (let ((initial (prepare parsed cfg)))
+        (if (review-no-files? initial)
+          (begin
+            (report 'info %no-files-text)
+            0
+          ) ;begin
+          (let* ((rcfg (or review-cfg cfg))
+                 (review-fn (or run-review (%auto-review-session review-emit)))
+                 (fix-fn (or run-fix
+                           (%default-run-fix (%auto-fix-parsed parsed) cfg fix-emit session-file)
+                         ) ;or
+                 ) ;fix-fn
+                 (run-one
+                   (lambda (round request)
+                     (cond ((eq? round 'error-msg) (report 'error request))
+                           ((eq? round 'empty-result)
+                            (report 'review (make-review-ok '()))
+                            (report 'info %no-files-text)
+                           ) ;
+                           (else (%handle-auto-step report isolate review-fn parsed rcfg round request))
+                     ) ;cond
+                   ) ;lambda
+                 ) ;run-one
+                ) ;
+            (%run-auto-iterations prepare
+              parsed
+              cfg
+              1
+              (review-session-request-paths initial)
+              initial
+              run-one
+              fix-fn
+            ) ;%run-auto-iterations
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define*
 
   ) ;begin
 ) ;define-library

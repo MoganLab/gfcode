@@ -103,6 +103,11 @@
   (check (run-validator (list (cons 'plan #t))) => #t)
   ;; 仅 --auto：抛 pi-arg-error
   (check-catch 'pi-arg-error (run-validator (list (cons 'auto #t))))
+  ;; --review --auto：自动修复审查，校验通过
+  (check (run-validator (list (cons 'code-review #t) (cons 'auto #t))) => #t)
+  (check-catch 'pi-arg-error
+    (run-validator (list (cons 'plan #t) (cons 'code-review #t) (cons 'auto #t)))
+  ) ;check-catch
   ;; 两者都关闭：通过
   (check (run-validator '()) => #t)
 ) ;let*

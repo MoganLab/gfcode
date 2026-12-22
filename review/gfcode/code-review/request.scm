@@ -32,7 +32,7 @@
       (let* ((file-args (pi-args-ref parsed 'messages))
              (explicit (and (pair? file-args) file-args))
              (collected (collector
-                          :ref     (or (pi-args-ref parsed 'review-ref) "HEAD")
+                          :ref     (or (pi-args-ref parsed 'review-ref) "main")
                           :staged  (pi-args-ref parsed 'staged)
                           :files   explicit
                           :timeout (pi-resolve-timeout parsed cfg)

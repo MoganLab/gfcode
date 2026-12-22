@@ -13,9 +13,10 @@
   (import (gfcode code-review request)
     (gfcode code-review response)
     (gfcode code-review flow)
+    (gfcode code-review auto-fix)
   ) ;import
   (export pi-prepare-code-review pi-code-review-parsed pi-code-review-response
-    run-code-review-flow
+    pi-code-review-fix-response run-code-review-flow run-code-review-auto
   ) ;export
   (begin
   ) ;begin

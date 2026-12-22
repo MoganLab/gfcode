@@ -128,6 +128,7 @@
                   ((review-session-request? result)
                    (%run-extension-session result ctx sfile event-chan)
                   ) ;
+                  ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
                   ;; handler 返回非 review-result（旧占位字符串/#f/异常值）：报错
                   (else
                     (pi-tui-send-event! event-chan
@@ -202,6 +203,34 @@
               ) ;
               ((review-ok? final) (%deliver-review! final sfile event-chan))
         ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%run-auto-review result cfg sfile event-chan)
+      (define (emit-report kind payload)
+        (cond
+         ((eq? kind 'review)
+          (persist-new-messages! sfile
+            '()
+            (list (pi-assistant-message (list (pi-text-block payload))))
+          ) ;persist-new-messages!
+          (pi-tui-send-event! event-chan (list 'extension_command_report payload))
+         ) ;
+         ((eq? kind 'error)
+          (pi-tui-send-event! event-chan (list 'extension_command_error payload))
+         ) ;
+         (else (pi-tui-send-event! event-chan (list 'extension_command_notice payload)))
+        ) ;cond
+      ) ;define
+      (let ((runner (review-auto-request-runner result))
+            (emit (make-tui-emit event-chan #f #t))
+           ) ;
+        (if (procedure? runner)
+          (runner sfile emit emit-report)
+          (pi-tui-send-event! event-chan
+            (list 'extension_command_error "Auto review runner is unavailable.")
+          ) ;pi-tui-send-event!
+        ) ;if
       ) ;let
     ) ;define
 
