@@ -378,10 +378,9 @@
                      (pi-effective-cfg-set! eff-local cfg)
                    ) ;when
                    (bind-extension-runtime
-                     (pi-cfg-set cfg 'extension-user-delivered
-                       (lambda (text)
-                         (pi-tui-send-event! event-chan (list 'user_message text))
-                       ) ;lambda
+                     (pi-cfg-set cfg
+                       'extension-user-delivered
+                       (lambda (text) (pi-tui-send-event! event-chan (list 'user_message text)))
                      ) ;pi-cfg-set
                      (pi-worker-ensure-session-file! parsed cfg sfile-box)
                      (pi-args-ref parsed 'add-dirs '())

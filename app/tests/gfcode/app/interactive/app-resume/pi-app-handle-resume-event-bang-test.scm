@@ -162,15 +162,17 @@
 
 ;; 5. 目标文件存在但历史重建失败（目标路径为目录）：视为恢复失败，
 ;;    worker 切回原会话文件，UI 状态与原聊天卡片保持不变
-(let* ((tmp-dir (path->string (path-join (path-temp-dir) "test-pi-resume-rebuild-fail")))
+(let* ((tmp-dir (path->string (path-join (path-temp-dir) "test-pi-resume-rebuild-fail"))
+       ) ;tmp-dir
        (file-a (path->string (path-join tmp-dir "a.jsonl")))
-       (app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
+       (app (make-pi-app
+              :terminal     (make-virtual-terminal :width 80 :height 24)
               :session-file file-a
-              :handler (lambda (a msg) #t)
+              :handler      (lambda (a msg) #t)
             ) ;make-pi-app
        ) ;app
        (snap '(((id . 1) (title . "旧会话任务") (status . pending))))
-      ) ;let*
+      ) ;
   (when (file-exists? tmp-dir)
     (rmtree tmp-dir)
   ) ;when
@@ -189,7 +191,8 @@
     (check (pi-app-session-name app) => "旧会话名")
     (check (%pi-app-todos-snapshot app) => snap)
     (check-true (string-contains? (chat-text app) "原会话历史"))
-    (check-true (string-contains? (chat-text app) "Failed to rebuild session history"))
+    (check-true (string-contains? (chat-text app) "Failed to rebuild session history")
+    ) ;check-true
     (check-false (string-contains? (chat-text app) "Resumed session"))
     (check (chan-try-recv! (pi-app-jobs-chan app) #f)
       =>

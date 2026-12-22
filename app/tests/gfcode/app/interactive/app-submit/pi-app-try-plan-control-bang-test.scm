@@ -146,12 +146,19 @@
       (check (editor-text (pi-app-editor app)) => (string-append "/plan " args))
       (check (pi-app-flash-message app) => "--path requires a .md file.")
     ) ;lambda
-    '("--path notes.txt" "--path   notes.txt   " "--path foo.md.txt" "--path .md")
+    '("--path notes.txt" "--path   notes.txt   " "--path foo.md.txt"
+      "--path .md")
   ) ;for-each
   ;; 带两端空白的合法 .md 路径：trim 后投递
   (editor-set-text! (pi-app-editor app) "/plan --path  docs/a.md  ")
-  (check (pi-app-try-plan-control! app (plan-command) "--path  docs/a.md  ") => #t)
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(path . "docs/a.md"))
+  (check (pi-app-try-plan-control! app (plan-command) "--path  docs/a.md  ")
+    =>
+    #t
+  ) ;check
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f)
+    =>
+    '(path . "docs/a.md")
+  ) ;check
 ) ;let*
 
 ;; /plan --path 与 --auto/--quit 互斥：--path 优先，不写入 switch 或 quit
@@ -255,7 +262,8 @@
     (check (pi-app-try-plan-control! app (plan-command) "--auto new-task") => #t)
     (check (editor-text (pi-app-editor app)) => "/plan --auto new-task")
     (check (%pi-app-follow-up-pending app) => '())
-    (check-true (string-contains? (pi-app-flash-message app) "could not be delivered"))
+    (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+    ) ;check-true
     (do ((i 0 (+ i 1)))
       ((= i 16))
       (chan-try-recv! pc #f)

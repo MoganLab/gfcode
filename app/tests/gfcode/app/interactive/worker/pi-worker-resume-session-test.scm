@@ -151,7 +151,13 @@
         (check (list-ref ev 4) => sfile-a)
       ) ;let
       (check (vector-ref box 0) => sfile-b)
-      (pi-worker-handle-job (list 'session_resume_restore sfile-a) parsed cfg box ev-chan #f)
+      (pi-worker-handle-job (list 'session_resume_restore sfile-a)
+        parsed
+        cfg
+        box
+        ev-chan
+        #f
+      ) ;pi-worker-handle-job
       (check (vector-ref box 0) => sfile-a)
       (check (car (chan-recv! ev-chan)) => 'session_resume_restored)
 

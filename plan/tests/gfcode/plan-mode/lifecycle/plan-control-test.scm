@@ -219,7 +219,7 @@
                (case key
                 ((status)
                  (set! statuses (append statuses (list (cons (car args) (cadr args)))))
-                ) ;status
+                ) ;
                 (else #f)
                ) ;case
              ) ;lambda
@@ -240,7 +240,8 @@
   (handler 'agent_end
     (list
       (cons 'messages
-        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Do")) :stop-reason "stop"))
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Do")) :stop-reason "stop")
+        ) ;list
       ) ;cons
     ) ;list
   ) ;handler

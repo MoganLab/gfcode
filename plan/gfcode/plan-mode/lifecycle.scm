@@ -120,7 +120,8 @@
             (let ((cmd (catch #t (lambda () (chan-try-recv! plan-control-chan #f)) (lambda args #f))
                   ) ;cmd
                  ) ;
-              (when (and (pair? cmd) (memq (car cmd) '(switch quit path switch-task)))
+              (when (and (pair? cmd) (memq (car cmd) '(switch quit path
+                                                        switch-task)))
                 (case (car cmd)
                       ((switch) (switch-mode! (cdr cmd)))
                       ((quit) (set! quit-requested? #t))
@@ -189,7 +190,9 @@
       ;; 与前台共用 plan-md-path? 校验：去两端空白后非空且以 .md 结尾。
       (define (resolve-output-path raw)
         (if (plan-md-path? raw)
-          (path->string (path-resolve (path-expanduser (path (string-trim-both raw)))))
+          (path->string
+            (path-resolve (path-expanduser (path (string-trim-both raw))))
+          ) ;path->string
           #f
         ) ;if
       ) ;define
