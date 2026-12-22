@@ -141,48 +141,49 @@
       ) ;list
     ) ;define
 
+    (define (%dispatch-job! app jobs q msg)
+      (chan-try-recv! (pi-app-abort-chan app) #f)
+      (if (catch #t (lambda () (chan-send! jobs (%pi-app-job-payload app msg) 1000))
+            (lambda args #f))
+        #t
+        (let ((rest (pi-queue-restore-all! q)))
+          (pi-queue-enqueue! q msg)
+          (for-each (lambda (m) (pi-queue-enqueue! q m)) rest)
+          (pi-queue-finish-task! q)
+          (pi-app-flash! app "Failed to dispatch task to worker" 5000)
+          (pi-app-add-tool-result! app "worker" '() 'error "Task dispatch failed")
+          #f
+        ) ;let
+      ) ;if
+    ) ;define
+
     ;; 队列调度：消费前先上屏深蓝卡片并即时渲染；返回 #t 表示本次消费并渲染
     (define (pi-app-drain-queue! app)
-      (let ((q (pi-app-queue app))
-            (jobs (pi-app-jobs-chan app))
-            (handler (%pi-app-handler app))
-           ) ;
+      (let ((q (pi-app-queue app)) (handler (%pi-app-handler app)))
         (if (not (pi-queue-idle? q))
           #f
           (let loop
             ((rendered #f))
             (let ((msg (pi-queue-dequeue-next! q)))
-              (if (not msg)
-                rendered
-                (begin
-                  ;; 新任务不接受上一轮迟到的展示事件；历史卡片仍留在聊天区。
-                  (%pi-app-reset-diff! app)
-                  (%pi-app-close-thinking-card! app)
-                  (%pi-app-close-assistant-card! app)
-                  ;; 1. 出队并正式上屏为深蓝用户消息卡片
-                  (pi-app-add-user-message! app msg)
-                  ;; 进入后台前先渲染上屏并复位 Working 指示器。
-                  (working-reset! (pi-app-working app))
-                  (pi-app-render! app)
-                  ;; 3. 任务派发：
-                  (if handler
-                    ;; 自定义 handler 分支（单元测试或特定扩展）：同步执行并结算
-                    (begin
-                      (handler app msg)
-                      (pi-queue-finish-task! q)
+              (cond ((not msg) rendered)
+                    ((and (not handler) (not (%dispatch-job! app (pi-app-jobs-chan app) q msg))) #f)
+                    (else (%pi-app-reset-diff! app)
+                      (%pi-app-close-thinking-card! app)
+                      (%pi-app-close-assistant-card! app)
+                      (pi-app-add-user-message! app msg)
+                      (working-reset! (pi-app-working app))
                       (pi-app-render! app)
-                      (loop #t)
-                    ) ;begin
-                    ;; 通过后台 worker 执行，主线程立即返回；消息携带当前模型选择。
-                    (begin
-                      ;; 清掉上一轮未消费的信号；派发后的 Esc 都属于本轮。
-                      (chan-try-recv! (pi-app-abort-chan app) #f)
-                      (chan-send! jobs (%pi-app-job-payload app msg) 1000)
-                      #t
-                    ) ;begin
-                  ) ;if
-                ) ;begin
-              ) ;if
+                      (if handler
+                        (begin
+                          (handler app msg)
+                          (pi-queue-finish-task! q)
+                          (pi-app-render! app)
+                          (loop #t)
+                        ) ;begin
+                        #t
+                      ) ;if
+                    ) ;else
+              ) ;cond
             ) ;let
           ) ;let
         ) ;if
