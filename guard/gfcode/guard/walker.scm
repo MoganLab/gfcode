@@ -332,15 +332,17 @@
         (analysis-error "invalid redirect sh-stem node")
       ) ;unless
       (let ((target (car nodes)) (inner (cadr nodes)))
-        ;; 目标内的命令替换需递归安全分析；'stdout / heredoc 目标无嵌套命令。
+        ;; 目标内的命令替换需递归安全分析；'stdout 无嵌套命令。heredoc
+        ;; 输入重定向的写目标本身为 #f（非写操作），但其未加引号的 payload
+        ;; 含命令替换（shell 会执行），需递归安全分析；加引号的 payload 是
+        ;; 纯字符串（walk-word 对字符串返回 '()）。
         (let ((target-calls
-                (if
-                  (or (redirect-target-stdout? target)
-                    (and (pair? target) (eq? (car target) 'sh-heredoc))
-                  ) ;or
-                  '()
-                  (walk-word target ctx)
-                ) ;if
+                (cond ((redirect-target-stdout? target) '())
+                      ((and (pair? target) (eq? (car target) 'sh-heredoc))
+                       (walk-word (cadr target) ctx)
+                      ) ;
+                      (else (walk-word target ctx))
+                ) ;cond
               ) ;target-calls
               (write-target (redirect-write-target op target ctx))
              ) ;
