@@ -406,6 +406,7 @@
             ;;    进程退出会 join go 线程池，不中止就会等到 provider 超时才退出
             ((%pi-app-completion-jobs app) 'close)
             (dismiss-extension-custom! app)
+            (dismiss-extension-ui-requests! app)
             (chan-close! (%pi-app-display-jobs app))
             (let ((settled (pi-app-abort-inflight! app)))
               ;; 2. 关闭鼠标事件上报（与进入时对称），

@@ -1,7 +1,7 @@
 (define-library (gfcode app interactive extension-ui)
   (export make-extension-ui handle-extension-ui! handle-extension-custom!
     register-extension-component-factory! extension-component->component
-    dismiss-extension-custom!
+    dismiss-extension-custom! dismiss-extension-ui-requests!
   ) ;export
   (import (scheme base)
     (liii go)
@@ -37,12 +37,30 @@
       ) ;let
     ) ;define
 
+    (define (%await-ui-reply! answers timeout-ms)
+      (let ((tag (list 'ui-wait-token)))
+        (let ((v (catch #t (lambda () (chan-recv! answers timeout-ms tag)) (lambda args tag)))
+             ) ;
+          (if (or (eq? v tag) (eof-object? v)) #f v)
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define* (make-extension-ui events answers (custom-timeout-ms 300000))
       (define (dispatch key wait?)
         (lambda args
-          (and (chan-send! events (cons 'extension_ui (cons key args)) 2000)
-            (if wait? (chan-recv! answers) #t)
-          ) ;and
+          (if wait?
+            (let ((reply (make-chan 1)))
+              (and
+                (chan-send! events
+                  (cons 'extension_ui (cons key (append args (list reply))))
+                  2000
+                ) ;chan-send!
+                (%await-ui-reply! reply custom-timeout-ms)
+              ) ;and
+            ) ;let
+            (chan-send! events (cons 'extension_ui (cons key args)) 2000)
+          ) ;if
         ) ;lambda
       ) ;define
       ;; widget 适配器透传可选 options：旧调用继续发送 (title value)，
@@ -61,9 +79,9 @@
       ;; 事件为 (extension_custom id factory-name args)，回传原始答案值或 #f。
       ;; 记录实例不跨 go 会话传递（不同会话的类型标记不保证相等）。
       (define (custom-dispatch factory-name args)
-        (let ((id (uuid4)))
-          (and (chan-send! events (list 'extension_custom id factory-name args) 2000)
-            (chan-recv! answers custom-timeout-ms #f)
+        (let ((id (uuid4)) (reply (make-chan 1)))
+          (and (chan-send! events (list 'extension_custom id factory-name args reply) 2000)
+            (%await-ui-reply! reply custom-timeout-ms)
           ) ;and
         ) ;let
       ) ;define
@@ -151,37 +169,72 @@
     ) ;define
 
     (define (install-selector! app key title value answers)
-      (define (finish result)
-        (%pi-app-active-selector-set! app #f)
-        (chan-send! answers result 1000)
-        ;; 后台选择/编辑完成后，若 /view 阅读器被挂起则恢复
-        (pi-app-restore-view! app)
-        #t
-      ) ;define
-      (%pi-app-active-selector-set! app
-        (if (eq? key 'preview)
-          (make-markdown-preview (pi-app-term app)
-            title
-            value
-            finish
-            :height (if (equal? title "plan.md") 'auto 'half)
-            :cancellable?
-            (not (or (equal? title "plan.md")
-                   (and (string? title) (string-contains? title "Code Review"))
-                 ) ;or
-            ) ;not
-          ) ;make-markdown-preview
-          (make-selector key title value finish)
-        ) ;if
-      ) ;%pi-app-active-selector-set!
+      (let ((done? #f))
+        (define (finish result)
+          (unless done?
+            (set! done? #t)
+            (%pi-app-active-selector-set! app #f)
+            (chan-send! answers result 1000)
+            ;; 后台选择/编辑完成后，若 /view 阅读器被挂起则恢复
+            (pi-app-restore-view! app)
+          ) ;unless
+          #t
+        ) ;define
+        (let ((comp
+                (catch #t
+                  (lambda ()
+                    (if (eq? key 'preview)
+                      (make-markdown-preview (pi-app-term app)
+                        title
+                        value
+                        finish
+                        :height (if (equal? title "plan.md") 'auto 'half)
+                        :cancellable?
+                        (not (or (equal? title "plan.md")
+                               (and (string? title) (string-contains? title "Code Review"))
+                             ) ;or
+                        ) ;not
+                      ) ;make-markdown-preview
+                      (make-selector key title value finish)
+                    ) ;if
+                  ) ;lambda
+                  (lambda (tag . args) #f)
+                ) ;catch
+              ) ;comp
+             ) ;
+          (if comp
+            (begin
+              (component-data-set! comp
+                (cons (cons 'extension-ui-request finish)
+                  (if (list? (component-data comp)) (component-data comp) '())
+                ) ;cons
+              ) ;component-data-set!
+              (%pi-app-active-selector-set! app comp)
+            ) ;begin
+            (begin
+              (%pi-app-active-selector-set! app #f)
+              (finish #f)
+            ) ;begin
+          ) ;if
+        ) ;let
+      ) ;let
     ) ;define
 
     (define (handle-extension-ui! app key title value . rest)
       (let* ((state (%pi-app-extension-ui app))
-             (answers (extension-ui-state-answers state))
+             (answers
+               (if (and (pair? rest) (chan? (car rest)))
+                 (car rest)
+                 (extension-ui-state-answers state)
+               ) ;if
+             ) ;answers
              ;; widget 请求可携带可选 options alist，其余请求忽略它
              (options
-               (if (and (pair? rest) (pair? (car rest))) (car rest) '())
+               (if
+                 (and (pair? rest) (not (chan? (car rest))) (pair? (car rest)))
+                 (car rest)
+                 '()
+               ) ;if
              ) ;options
             ) ;
         (cond
@@ -228,7 +281,18 @@
                 (else (chan-send! answers #f 1000))
           ) ;cond
          ) ;
-         (else (install-selector! app key title value answers))
+         (else
+           (let ((ok (catch #t
+                       (lambda () (install-selector! app key title value answers) #t)
+                       (lambda (tag . args) #f)
+                     ) ;catch
+                 ) ;ok
+                ) ;
+             (unless ok
+               (chan-send! answers #f 1000)
+             ) ;unless
+           ) ;let
+         ) ;else
         ) ;cond
       ) ;let*
     ) ;define
@@ -289,8 +353,13 @@
 
     ;; 处理通用 custom UI 请求：解析工厂，构造组件并挂载为活动选择器，
     ;; 用户完成后经 answers 回传原始答案向量或 #f。
-    (define (handle-extension-custom! app id factory-name args)
-      (let* ((answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+    (define (handle-extension-custom! app id factory-name args . rest)
+      (let* ((answers
+               (if (and (pair? rest) (chan? (car rest)))
+                 (car rest)
+                 (extension-ui-state-answers (%pi-app-extension-ui app))
+               ) ;if
+             ) ;answers
              (mk (%lookup-extension-component-factory factory-name))
             ) ;
         (cond ((not mk) (chan-send! answers #f 1000))
@@ -344,6 +413,19 @@
               ) ;
               (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
         ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (dismiss-extension-ui-requests! app)
+      (let ((sel (pi-app-active-selector app)))
+        (when (and (component? sel) (pair? (component-data sel)))
+          (let ((entry (assq 'extension-ui-request (component-data sel))))
+            (when (pair? entry)
+              ((cdr entry) #f)
+            ) ;when
+          ) ;let
+        ) ;when
+        #t
       ) ;let
     ) ;define
 
