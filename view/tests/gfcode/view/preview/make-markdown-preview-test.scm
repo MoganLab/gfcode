@@ -18,6 +18,8 @@
 ;; ----
 ;; TUI 组件。Markdown 解析失败时安全回退为纯文本。缓存按宽度更新，滚动停在末页。
 ;; 嵌入模式的 Enter continue 使用品牌蓝；标题 plan.md 也使用品牌蓝，其他标题保持原配色。
+;; 标题为 plan.md 时全屏正文容量按预览自身 chrome 精确计算（隐藏应用页脚），
+;; 并通过 preview-fullscreen? 暴露全屏状态，供整帧渲染隐藏应用状态栏。
 
 (import (scheme base)
   (liii check)

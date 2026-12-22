@@ -102,12 +102,25 @@
 
     (define (pi-app-open-plan-review! app lines on-choice)
       (define (install! comp)
-        (component-data-set! comp
-          (if (read-only-preview? comp)
-            (list 'plan-review on-choice 'read-only-preview)
-            (list 'plan-review on-choice)
-          ) ;if
-        ) ;component-data-set!
+        ;; 保留预览组件携带的 (preview-mode . proc) 全屏查询槽位，使整帧渲染
+        ;; 在全屏回看时仍能隐藏应用页脚。
+        (let* ((data (component-data comp))
+               (mode-slot
+                 (and (pair? data)
+                   (find
+                     (lambda (x) (and (pair? x) (eq? (car x) 'preview-mode)))
+                     data
+                   ) ;find
+                 ) ;and
+               ) ;mode-slot
+               (base (if mode-slot
+                       (list 'plan-review on-choice 'read-only-preview mode-slot)
+                       (list 'plan-review on-choice 'read-only-preview)
+                     ) ;if
+               ) ;base
+              ) ;
+          (component-data-set! comp base)
+        ) ;let*
         (%pi-app-active-selector-set! app comp)
       ) ;define
       (define (finish result)

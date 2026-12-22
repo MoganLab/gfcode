@@ -40,6 +40,7 @@
     (gfcode app interactive login-selector)
     (gfcode app interactive login-dialog)
     (gfcode app interactive login-device-code)
+    (gfcode view preview)
   ) ;import
   (begin
 
@@ -138,10 +139,8 @@
         ) ;if
       ) ;let
     ) ;define
-
     ;; 退出清理：若活动选择器为扩展自定义组件，触发其 done 回调结算 #f，
     ;; 避免遗留挂起的后台请求。
-
     ;; 计算整帧内容与光标位置：
     ;; 返回 (values frame-lines cursor)
     (define (pi-app-frame-lines app)
@@ -156,15 +155,16 @@
              (active-selector (pi-app-active-selector app))
              (input-component (or active-selector ed))
              (footer-lines
-               (append
-                 (apply append
-                   (map
+               (if (and active-selector (preview-fullscreen? active-selector w))
+                 '()
+                 (append
+                   (append-map
                      (lambda (p) (if (list? (cdr p)) (cdr p) (list (cdr p))))
                      (vector-ref (%pi-app-extension-ui app) 1)
-                   ) ;map
-                 ) ;apply
-                 (%pi-split-lines (component-render (%pi-app-footer app) w))
-               ) ;append
+                   ) ;append-map
+                   (%pi-split-lines (component-render (%pi-app-footer app) w))
+                 ) ;append
+               ) ;if
              ) ;footer-lines
              (menu (and (not active-selector) (pi-app-completion-menu app)))
              (menu-lines (completion-menu-lines app menu w))
