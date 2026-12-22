@@ -170,8 +170,7 @@
                (if (and active-selector (preview-fullscreen? active-selector w))
                  '()
                  (append
-                   (append-map
-                     (lambda (p) (if (list? p) p (list p)))
+                   (append-map (lambda (p) (if (list? p) p (list p)))
                      (extension-ui-state-values (%pi-app-extension-ui app))
                    ) ;append-map
                    (%pi-split-lines (component-render (%pi-app-footer app) w))

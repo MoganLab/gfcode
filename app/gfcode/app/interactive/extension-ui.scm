@@ -194,7 +194,7 @@
                      (%dim-plan-mode-status value)
                      value
                    ) ;if
-                 ) ;v
+                ) ;v
                ) ;
             (extension-ui-state-set! state key title v)
           ) ;let
