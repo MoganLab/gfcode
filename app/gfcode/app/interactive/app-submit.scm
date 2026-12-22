@@ -101,27 +101,11 @@
       ) ;catch
     ) ;define
 
-    ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
-    ;; 无 --auto -> (switch . #f)；--path xxx.md -> (path . "xxx.md")，
-    ;; 独立使用，不与 --auto/--quit/任务正文组合；带任务正文时控制指令后随正文写入。
+    ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #f 或 #t)，
+    ;; --path xxx.md -> (path . "xxx.md")，带任务正文 -> (switch-task auto? task)，
+    ;; 全部写入单一 plan-control 通道，由 plan 消费者原子执行模式切换与
+    ;; follow-up 任务入队，避免跨通道投递后的撤回与消费竞态。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
-    ;; 单生产者（前台 UI 线程）通道补偿：撤回刚投递且未被消费的任务，
-    ;; 其余元素按原顺序放回，保持剩余任务的 FIFO 顺序
-    (define (%chan-retract! chan target)
-      (let loop
-        ((removed? #f) (kept '()))
-        (let ((item (catch #t (lambda () (chan-try-recv! chan #f)) (lambda args #f))))
-          (cond
-           ((or (not item) (eof-object? item))
-            (for-each (lambda (x) (chan-try-send! chan x)) (reverse kept))
-            removed?
-           ) ;
-           ((and (not removed?) (equal? item target)) (loop #t kept))
-           (else (loop removed? (cons item kept)))
-          ) ;cond
-        ) ;let
-      ) ;let
-    ) ;define
 
     (define (%plan-path-control! app chan trim)
       (let* ((raw (string-trim (substring trim 6 (string-length trim))))
@@ -152,35 +136,26 @@
       (editor-set-text! (pi-app-editor app) "")
     ) ;define
 
-    (define (%plan-switch-with-task! app chan fu task auto? fail-ed-text)
-      (if (not (%plan-control-send! fu task "follow-up-task"))
+    (define (%plan-switch-with-task! app chan task auto? fail-ed-text)
+      (if (%plan-control-send! chan (list 'switch-task auto? task) "switch-task")
+        (begin
+          (%pi-app-follow-up-pending-set! app
+            (append (%pi-app-follow-up-pending app) (list task))
+          ) ;%pi-app-follow-up-pending-set!
+          (pi-app-flash! app
+            (if auto?
+              "Switching to autoplan; task queued as follow-up."
+              "Switching to plan; task queued as follow-up."
+            ) ;if
+          ) ;pi-app-flash!
+          (editor-set-text! (pi-app-editor app) "")
+        ) ;begin
         (begin
           (pi-app-flash! app
-            "Plan task could not be delivered; the follow-up channel is full or closed."
+            "Plan control (switch) could not be delivered; the channel may be closed."
           ) ;pi-app-flash!
           (editor-set-text! (pi-app-editor app) fail-ed-text)
         ) ;begin
-        (if (%plan-control-send! chan (cons 'switch auto?) "switch")
-          (begin
-            (%pi-app-follow-up-pending-set! app
-              (append (%pi-app-follow-up-pending app) (list task))
-            ) ;%pi-app-follow-up-pending-set!
-            (pi-app-flash! app
-              (if auto?
-                "Switching to autoplan; task queued as follow-up."
-                "Switching to plan; task queued as follow-up."
-              ) ;if
-            ) ;pi-app-flash!
-            (editor-set-text! (pi-app-editor app) "")
-          ) ;begin
-          (begin
-            (%chan-retract! fu task)
-            (pi-app-flash! app
-              "Plan control (switch) could not be delivered; the channel may be closed."
-            ) ;pi-app-flash!
-            (editor-set-text! (pi-app-editor app) fail-ed-text)
-          ) ;begin
-        ) ;if
       ) ;if
     ) ;define
 
@@ -206,14 +181,7 @@
             ) ;begin
           ) ;if
          ) ;
-         (else (%plan-switch-with-task! app
-                 chan
-                 (pi-app-follow-up-chan app)
-                 task
-                 auto?
-                 fail-ed-text
-               ) ;%plan-switch-with-task!
-         ) ;else
+         (else (%plan-switch-with-task! app chan task auto? fail-ed-text))
         ) ;cond
       ) ;let
     ) ;define

@@ -154,6 +154,19 @@
             trigger?
           ) ;enqueue
         ) ;define
+        (define (notify-delivered messages)
+          (let ((notify (pi-cfg-ref cfg 'extension-user-delivered #f)))
+            (when (and (procedure? notify) (pair? messages))
+              (for-each (lambda (m)
+                          (let ((text (pi-user-message-content m)))
+                            (when (string? text) (notify text))
+                          ) ;let
+                        ) ;lambda
+                messages
+              ) ;for-each
+            ) ;when
+          ) ;let
+        ) ;define
         (define (take user-prompt?)
           (define (ready? entry)
             (or user-prompt? (eq? 'follow-up (car entry)))
@@ -161,6 +174,7 @@
           (let ((messages (map caddr (filter ready? pending))))
             (set! pending (remove ready? pending))
             (set! delivered (append messages delivered))
+            (notify-delivered messages)
             messages
           ) ;let
         ) ;define
