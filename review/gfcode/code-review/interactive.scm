@@ -7,6 +7,7 @@
 (define-library (gfcode code-review interactive)
   (import (scheme base)
     (liii pi code cli args)
+    (liii pi ai config runtime)
     (liii pi code core extensions)
     (gfcode code-review preview)
     (gfcode code-review fix)
@@ -14,6 +15,7 @@
     (gfcode code-review auto)
     (gfcode code-review args)
     (gfcode code-review policy)
+    (gfcode code-review model)
     (gfcode code-review prompt)
     (gfcode code-review modes)
     (gfcode code-review result)
@@ -122,15 +124,21 @@
                 ) ;
             (if (review-no-files? request)
               (make-review-no-files %no-files-message #f)
-              (make-review-session-request (pi-code-review-parsed parsed)
-                config
-                (review-session-request-prompt request)
-                (%on-finish ctx request)
-                (%run-isolated ctx)
-                (review-session-request-notice request)
-                (review-session-request-records request)
-                (review-session-request-paths request)
-              ) ;make-review-session-request
+              (let* ((hooks (make-review-model-hooks config ctx))
+                     (model-prepare (cdr (assq 'prepare hooks)))
+                     (model-isolate (cdr (assq 'isolate hooks)))
+                     (request-config (pi-cfg-set config 'prepare-request model-prepare))
+                    ) ;
+                (make-review-session-request (pi-code-review-parsed parsed)
+                  request-config
+                  (review-session-request-prompt request)
+                  (%on-finish ctx request)
+                  (lambda (thunk) (model-isolate (lambda () ((%run-isolated ctx) thunk))))
+                  (review-session-request-notice request)
+                  (review-session-request-records request)
+                  (review-session-request-paths request)
+                ) ;make-review-session-request
+              ) ;let*
             ) ;if
           ) ;let*
         ) ;if

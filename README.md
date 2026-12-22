@@ -104,7 +104,7 @@ The preview shows the whole plan. To track execution, end the plan with `Plan:` 
 
 ## Code Review
 
-Use `/review` in interactive mode or `gf pi --code-review` from the command line. The reviewer can use Bash to inspect changes. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
+Use `/review` in interactive mode or `gf pi --code-review` from the command line. Interactive `/review` defaults to `all-in-one/best` when that chain is configured with nodes (otherwise it keeps your current model). You can switch models during review with `/model`; when review finishes (or is aborted or fails), your previous model is restored. The CLI `--code-review` flag keeps using the current model. The reviewer can use Bash to inspect changes. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
 
 The `write` and `edit` tools cannot target the original workspace. On Windows, both tools are disabled during review. Bash is not sandboxed: the instruction not to modify the original workspace is not a filesystem permission restriction.
 

@@ -19,6 +19,8 @@
 ;; review-result
 ;; 参数错误返回 review-error；无变更返回 review-no-files；
 ;; 成功时返回 review-session-request，含 parsed、config、prompt、on-finish 供通用 worker 执行；
+;; 请求 config 的 prepare-request 默认将模型临时切换为 all-in-one/best
+;; （未配置 best 时保持原模型），isolate 窗口退出时恢复原模型。
 ;; 其 run-isolated 窗口进入时通过 ui 设置 review-mode 状态为 "🔍 review"，
 ;; 正常结束或抛异常退出时清除状态并恢复自动审查注入。无 UI 宿主时不发送状态更新。
 ;; 未知参数不抛异常，以可读错误结果返回。
