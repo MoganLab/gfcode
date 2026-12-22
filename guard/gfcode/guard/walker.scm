@@ -243,17 +243,25 @@
     ) ;define
 
     ;; command/builtin 内置包装器运行真正的 shell 内置命令，其 cd 等
-    ;; 副作用外泄到当前 shell。递归剥除这些包装器，返回受分析词表。
-    (define (strip-command-wrapper words)
-      (cond
-       ((and (pair? words)
-          (memq (car words) '(command builtin))
-          (pair? (cdr words))
-          (or (string? (cadr words)) (symbol? (cadr words)))
-        ) ;and
-        (strip-command-wrapper (cdr words))
-       ) ;
-       (else words)
+    ;; 副作用外泄到当前 shell。command 解析自身选项：
+    ;;   -p      使用默认 PATH，跳过（不影响写分析）；
+    ;;   -v/-V   报告模式，打印后退出不执行 -> 返回 '()（无调用）；
+    ;;   --       结束选项，其后为真正命令；
+    ;;   其他 -XXX  不支持的选项 -> 抛 sh-guard-analysis-error。
+    ;; builtin 不接食自身选项，第一个词即真正命令。
+    ;; 返回以真正命令开头的词表，或 '() 表示终止模式。
+    (define (unwrap-command-wrapper wrapper words)
+      (if (eq? wrapper 'builtin) words (skip-command-options words))
+    ) ;define
+
+    (define (skip-command-options words)
+      (cond ((null? words) '())
+            ((not (string? (car words))) words)
+            ((string=? (car words) "--") (cdr words))
+            ((string=? (car words) "-p") (skip-command-options (cdr words)))
+            ((or (string=? (car words) "-v") (string=? (car words) "-V")) '())
+            ((string-starts? (car words) "-") (analysis-error "unsupported command option"))
+            (else words)
       ) ;cond
     ) ;define
 
@@ -261,7 +269,8 @@
       (let* ((env? (eq? (car ast) 'env))
              (words
                (cond (env? (env-command-args (cdr ast)))
-                     ((memq (car ast) '(command builtin)) (strip-command-wrapper ast))
+                     ((eq? (car ast) 'command) (unwrap-command-wrapper 'command (cdr ast)))
+                     ((eq? (car ast) 'builtin) (unwrap-command-wrapper 'builtin (cdr ast)))
                      (else ast)
                ) ;cond
              ) ;words
