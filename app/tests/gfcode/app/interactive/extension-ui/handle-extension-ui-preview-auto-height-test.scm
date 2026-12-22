@@ -18,7 +18,8 @@
 ;;   - 按 Tab 切到另一档后转为手动：渲染锁定用户选择的半屏或全屏，
 ;;     后续 Tab 在两档间切换，不再自动重判。关闭预览重新打开恢复 auto。
 ;;   - 其它预览（如 Code Review）仍默认半屏，按 Tab 在半屏/全屏两档切换。
-;; height 30：半屏 target=max(6,15)=15 → body=6；全屏 target=max(6,27)=27 → body=18。
+;; height 30：半屏 target=max(6,15)=15 → body=6；plan.md 全屏隐藏应用页脚，
+;; 按 chrome 精确计算 → body=21；其它全屏 target=max(6,27)=27 → body=18。
 
 (import (scheme base)
   (liii check)
@@ -54,8 +55,8 @@
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
   ;; 逻辑行数已超过半屏 body（6），自动选全屏：可见正文行数等于全屏 body
-  (check (visible-count (pi-app-active-selector app) 60) => 18)
-  (check-true (any (lambda (l) (string-contains? l "1-18/40"))
+  (check (visible-count (pi-app-active-selector app) 60) => 21)
+  (check-true (any (lambda (l) (string-contains? l "1-21/40"))
                 (component-render (pi-app-active-selector app) 60)
               ) ;any
   ) ;check-true
@@ -68,7 +69,7 @@
   ) ;check-true
   ;; 再 Tab 切回全屏（手动锁定，不再自动判断）
   (component-handle-input (pi-app-active-selector app) 'tab)
-  (check (visible-count (pi-app-active-selector app) 60) => 18)
+  (check (visible-count (pi-app-active-selector app) 60) => 21)
   ;; Tab 不影响 Enter 继续返回 #t
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (pi-app-active-selector app) => #f)
@@ -88,7 +89,7 @@
                 (component-render (pi-app-active-selector app) 60)
               ) ;any
   ) ;check-true
-  ;; Tab 切到全屏：body 升为 18，多余区域用空行填满
+  ;; Tab 切到全屏：body 升为 21，多余区域用空行填满
   (component-handle-input (pi-app-active-selector app) 'tab)
   (check (visible-count (pi-app-active-selector app) 60) => 6)
   (check (total-lines (pi-app-active-selector app) 60)
@@ -154,11 +155,11 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  ;; 80×30 下半屏 body 仍为 6，40 行超过 → auto 全屏
-  (check (visible-count (pi-app-active-selector app) 80) => 18)
-  ;; 缩窄到 20 列：逻辑行 40 仍超半屏 body 6，保持全屏
+  ;; 80×30 下半屏 body 仍为 6，40 行超过 → auto 全屏（plan.md 全屏 body=21）
+  (check (visible-count (pi-app-active-selector app) 80) => 21)
+  ;; 缩窄到 20 列：逻辑行 40 仍超半屏 body 6，保持全屏（20×30 plan.md 全屏 body=19）
   (virtual-terminal-resize! vt 20 30)
-  (check (visible-count (pi-app-active-selector app) 20) => 18)
+  (check (visible-count (pi-app-active-selector app) 20) => 19)
   (component-handle-input (pi-app-active-selector app) 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*

@@ -114,19 +114,18 @@
        (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  ;; 40 行自动全屏，body=18，max-off=22
+  ;; 40 行自动全屏，plan.md 全屏 body=21，max-off=19
   (define comp (pi-app-active-selector app))
-  (check (visible-count comp 60) => 18)
-  ;; 空格翻一页：offset 0 → 18，可见 19-36 行
+  (check (visible-count comp 60) => 21)
+  ;; 空格翻一页：offset 0 → 19（clamp 到末页），可见 20-40 行
   (component-handle-input comp 'space)
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 19 of the plan")) rendered)
-    ) ;check-true
     (check-false (any (lambda (l) (string-contains? l "Line 1 of the plan")) rendered)
     ) ;check-false
+    (check-true (any (lambda (l) (string-contains? l "Line 20 of the plan")) rendered)
+    ) ;check-true
   ) ;let
-  ;; 再空格到底：offset 18 → 22，末行 Line 40 可见
-  (component-handle-input comp 'space)
+  ;; 已到末页：末行 Line 40 可见
   (let ((rendered (component-render comp 60)))
     (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
     ) ;check-true
@@ -136,10 +135,10 @@
   (define base-total (total-lines comp 60))
   (component-handle-input comp 'space)
   (check (total-lines comp 60) => base-total)
-  ;; PgUp 回退一页与空格对称
+  ;; PgUp 回退一页与空格对称：回到首页，首行可见
   (component-handle-input comp 'page-up)
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 19 of the plan")) rendered)
+    (check-true (any (lambda (l) (string-contains? l "Line 1 of the plan")) rendered)
     ) ;check-true
   ) ;let
   (component-handle-input comp 'enter)
@@ -156,10 +155,11 @@
   (define comp (pi-app-active-selector app))
   (component-handle-input comp " ")
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 19 of the plan")) rendered)
-    ) ;check-true
+    ;; 空格翻到末页（body=21，max-off=19）：首行滚出，末行可见
     (check-false (any (lambda (l) (string-contains? l "Line 1 of the plan")) rendered)
     ) ;check-false
+    (check-true (any (lambda (l) (string-contains? l "Line 40 of the plan")) rendered)
+    ) ;check-true
   ) ;let
   (component-handle-input comp 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
@@ -174,7 +174,7 @@
        ) ;lines
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
-  ;; 4 行在 20 列下折成约 24 视觉行，超过半屏 body 6 → 自动全屏，body=18
+  ;; 4 行在 20 列下折成约 24 视觉行，超过半屏 body 6 → 自动全屏（20×30 body=19）
   (define comp (pi-app-active-selector app))
   (define base-total (total-lines comp 20))
   ;; 空格翻页到底再按 j：总行数恒定，末行 dddd 可见
@@ -203,7 +203,7 @@
       ) ;
   (handle-extension-ui! app 'preview "plan.md" lines)
   (define comp (pi-app-active-selector app))
-  ;; 全屏滚到底
+  ;; 全屏滚到底（plan.md 全屏 body=21，max-off=19）
   (let loop
     ((n 5))
     (when (> n 0)
@@ -216,16 +216,18 @@
     ) ;check-true
   ) ;let
   (define full-total (total-lines comp 60))
-  ;; 切到半屏：offset 22 仍有效（半屏 max-off=34），可见 23-28 行，无空白
+  ;; 切到半屏：offset 19 仍有效（半屏 max-off=34），可见 20-25 行，无空白
   (component-handle-input comp 'tab)
   (check (visible-count comp 60) => 6)
   (let ((rendered (component-render comp 60)))
-    (check-true (any (lambda (l) (string-contains? l "Line 23 of the plan")) rendered)
+    (check-true (any (lambda (l) (string-contains? l "Line 20 of the plan")) rendered)
     ) ;check-true
-    (check-true (any (lambda (l) (string-contains? l "23-28/40")) rendered))
+    (check-true (any (lambda (l) (string-contains? l "20-25/40")) rendered))
   ) ;let
-  (check (total-lines comp 60) => (- full-total 12))
+  ;; 半屏全屏 chrome 行数相同，总行数差等于正文差（21-6=15）
+  (check (total-lines comp 60) => (- full-total 15))
   ;; 半屏再 Space 翻到末页，末行可见且不补空白
+  (component-handle-input comp 'space)
   (component-handle-input comp 'space)
   (component-handle-input comp 'space)
   (let ((rendered (component-render comp 60)))
@@ -234,7 +236,7 @@
     (check-true (any (lambda (l) (string-contains? l "40/40 lines")) rendered))
   ) ;let
   (component-handle-input comp "j")
-  (check (total-lines comp 60) => (- full-total 12))
+  (check (total-lines comp 60) => (- full-total 15))
   (component-handle-input comp 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
