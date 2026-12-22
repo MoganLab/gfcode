@@ -7,7 +7,10 @@
 ;; 处理 fallback 降级重试，并把 notice/error/report 事件回投给 app。
 ;; 独立成模块以避免 worker.scm 超出 max-file-lines / max-tree-depth 限制。
 (define-library (gfcode app interactive worker-extension-command)
-  (export pi-tui-run-extension-command! pi-worker-run-extension-command-job!)
+  (export pi-tui-run-extension-command!
+    pi-worker-run-extension-command-job!
+    make-worker-model-restorer
+  ) ;export
   (import (scheme base)
     (scheme write)
     (liii path)
@@ -16,21 +19,83 @@
     (liii pi ai message)
     (liii pi ai abort)
     (liii pi code cli args query)
+    (liii pi code config)
+    (liii pi code config request-model)
+    (liii go)
     (liii pi code core extensions)
     (liii pi code core session-manager)
     (liii pi code modes flow)
     (gfcode app interactive worker-emit)
+    (gfcode app interactive worker-model)
     (liii pi code core extension-result)
   ) ;import
   (begin
 
-    (define (pi-tui-run-extension-command! command args parsed cfg sfile event-chan)
+    (define (%aio-config cfg model-id)
+      (pi-cfg-merge cfg
+        (list '(provider . "all-in-one")
+          '(provider-api . "all-in-one")
+          (cons 'model-id model-id)
+          '(model-meta . #f)
+          '(supports-thinking . #t)
+          '(api-key . #f)
+          '(headers)
+          '(proxy-url . #f)
+        ) ;list
+      ) ;pi-cfg-merge
+    ) ;define
+
+    (define (make-worker-model-restorer eff-box req-sel-chan parsed event-chan base-cfg)
+      (lambda (provider model-id)
+        (when eff-box
+          (let* ((base (pi-effective-cfg-ref eff-box))
+                 (next (if (equal? provider "all-in-one")
+                         (%aio-config base model-id)
+                         (pi-derive-request-model base provider model-id parsed)
+                       ) ;if
+                 ) ;next
+                ) ;
+            (pi-effective-cfg-set! eff-box next)
+          ) ;let*
+        ) ;when
+        (when req-sel-chan
+          (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
+            (catch #t
+              (lambda ()
+                (let drain
+                  ()
+                  (when (pair? (chan-try-recv! req-sel-chan #f))
+                    (drain)
+                  ) ;when
+                ) ;let
+                (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
+              ) ;lambda
+              (lambda args #f)
+            ) ;catch
+          ) ;let
+        ) ;when
+        (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+      ) ;lambda
+    ) ;define
+
+    (define* (pi-tui-run-extension-command! command
+               args
+               parsed
+               cfg
+               sfile
+               event-chan
+               (eff-box #f)
+               (req-sel-chan #f)
+             ) ;pi-tui-run-extension-command!
       (catch #t
         (lambda ()
           (let* ((handler (extension-command-def-handler command))
+                 (restorer (make-worker-model-restorer eff-box req-sel-chan parsed event-chan cfg)
+                 ) ;restorer
                  (ctx
                    (list (cons 'config cfg)
                      (cons 'extension-context (pi-cfg-ref cfg 'extension-context))
+                     (cons 'model-restorer restorer)
                      (cons 'cwd (path->string (path-cwd)))
                      ;; 命令若提供独立执行窗口，则 session 在该窗口内运行
                      ;; （如 code-review 用它抑制自动注入）；缺省直接执行
@@ -90,7 +155,7 @@
         ) ;or
         (pi-tui-send-event! event-chan (list 'agent_settled (pi-aborted?)))
       ) ;when
-    ) ;define
+    ) ;define*
 
     ;; 执行命令返回的会话请求；结算回调可请求一次降级重试（review-retry）：
     ;; 用命令提供的新 prompt/on-finish 再跑一次只读 session；
@@ -101,43 +166,42 @@
           (pi-tui-send-event! event-chan (list 'tps_report notice))
         ) ;when
       ) ;let
-      (let ((response (%run-in-window result
-                        ctx
-                        (review-session-request-prompt result)
-                        (review-session-request-on-finish result)
-                        sfile
+      (let ((final
+             ((%session-isolate result ctx)
+              (lambda ()
+                (let ((response (%run-one-session result
+                                  (review-session-request-prompt result)
+                                  (review-session-request-on-finish result)
+                                  event-chan
+                                ) ;%run-one-session
+                      ) ;response
+                     ) ;
+                  (if (and (not (pi-aborted?)) (review-retry? response))
+                    (begin
+                      (pi-tui-send-event! event-chan
+                        (list 'tps_report "Structured review failed; retrying with fallback prompt.")
+                      ) ;pi-tui-send-event!
+                      (%run-one-session result
+                        (review-retry-prompt response)
+                        (review-retry-on-finish response)
                         event-chan
-                      ) ;%run-in-window
-            ) ;response
-           ) ;
-        (let ((final
-                (if (and (not (pi-aborted?)) (review-retry? response))
-                  (begin
-                    (pi-tui-send-event! event-chan
-                      (list 'tps_report "Structured review failed; retrying with fallback prompt.")
-                    ) ;pi-tui-send-event!
-                    (%run-in-window result
-                      ctx
-                      (review-retry-prompt response)
-                      (review-retry-on-finish response)
-                      sfile
-                      event-chan
-                    ) ;%run-in-window
-                  ) ;begin
-                  response
-                ) ;if
-              ) ;final
+                      ) ;%run-one-session
+                    ) ;begin
+                    response
+                  ) ;if
+                ) ;let
+              ) ;lambda
              ) ;
-          (cond ((pi-aborted?) #f)
-                ((review-error? final)
-                 (pi-tui-send-event! event-chan
-                   (list 'extension_command_error (review-error-message final))
-                 ) ;pi-tui-send-event!
-                ) ;
-                ((review-ok? final) (%deliver-review! final sfile event-chan))
-                ;; 结算返回非预期类型（如 retry 再重试）：不报告，仅结算
-          ) ;cond
-        ) ;let
+            ) ;final
+           ) ;
+        (cond ((pi-aborted?) #f)
+              ((review-error? final)
+               (pi-tui-send-event! event-chan
+                 (list 'extension_command_error (review-error-message final))
+               ) ;pi-tui-send-event!
+              ) ;
+              ((review-ok? final) (%deliver-review! final sfile event-chan))
+        ) ;cond
       ) ;let
     ) ;define
 
@@ -167,39 +231,32 @@
       ) ;let
     ) ;define
 
-    (define (%run-in-window result ctx prompt on-finish sfile event-chan)
-      ;; 优先使用请求携带的隔离窗口（如 code-review 抑制自动注入），
-      ;; 其次 ctx 提供的窗口，缺省直接执行
-      (let ((isolate
-              (or (review-session-request-run-isolated result)
-                (and (assoc 'run-isolated ctx) (cdr (assoc 'run-isolated ctx)))
-                (lambda (thunk) (thunk))
-              ) ;or
-            ) ;isolate
-           ) ;
-        (isolate
-          (lambda ()
-            ;; 扩展审查在独立上下文中运行。若复用主会话文件，下一轮会重新
-            ;; 加载只读审查提示词，使用户要求的修复仍受“禁止修改”约束。
-            (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
-              (pi-cfg-set (review-session-request-config result) 'extension-context #f)
-              prompt
-              (make-tui-emit event-chan #f #t)
-              (lambda (msgs) (and (not (pi-aborted?)) (on-finish msgs)))
-              #f
-              '()
-              #f
-            ) ;run-session-flow
-          ) ;lambda
-        ) ;isolate
-      ) ;let
+    (define (%session-isolate result ctx)
+      (or (review-session-request-run-isolated result)
+        (and (assoc 'run-isolated ctx) (cdr (assoc 'run-isolated ctx)))
+        (lambda (thunk) (thunk))
+      ) ;or
+    ) ;define
+
+    (define (%run-one-session result prompt on-finish event-chan)
+      ;; 扩展审查在独立上下文中运行。若复用主会话文件，下一轮会重新
+      ;; 加载只读审查提示词，使用户要求的修复仍受“禁止修改”约束。
+      (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
+        (pi-cfg-set (review-session-request-config result) 'extension-context #f)
+        prompt
+        (make-tui-emit event-chan #f #t)
+        (lambda (msgs) (and (not (pi-aborted?)) (on-finish msgs)))
+        #f
+        '()
+        #f
+      ) ;run-session-flow
     ) ;define
 
     ;; worker 的 extension_command job 分发：从注册表解析命令并执行；
     ;; 未知命令回投 error 事件并结算。
     (define (pi-worker-run-extension-command-job! job parsed cfg sfile-box
-              event-chan ensure-session-file
-            ) ;pi-worker-run-extension-command-job!
+             event-chan ensure-session-file . opt-eff-req
+            ) ;
       (let ((command
               (or (find-extension-command (default-extension-registry) (cadr job))
                 (find-extension-command (default-extension-registry)
@@ -210,7 +267,15 @@
            ) ;
         (if command
           (let ((sfile (ensure-session-file)))
-            (pi-tui-run-extension-command! command (caddr job) parsed cfg sfile event-chan)
+            (pi-tui-run-extension-command! command
+              (caddr job)
+              parsed
+              cfg
+              sfile
+              event-chan
+              (and (pair? opt-eff-req) (car opt-eff-req))
+              (and (pair? opt-eff-req) (pair? (cdr opt-eff-req)) (cadr opt-eff-req))
+            ) ;pi-tui-run-extension-command!
           ) ;let
           (begin
             (pi-tui-send-event! event-chan

@@ -559,6 +559,8 @@
             sfile-box
             event-chan
             (lambda () (pi-worker-ensure-session-file! parsed cfg sfile-box))
+            eff-local
+            req-sel-chan
           ) ;pi-worker-run-extension-command-job!
           ((pi-cfg-ref cfg 'extension-trigger-set!) #f)
           (when trigger?
