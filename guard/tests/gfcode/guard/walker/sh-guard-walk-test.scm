@@ -56,9 +56,10 @@
 ) ;check
 (check (length (sh-guard-walk (bash->sh-stem "(echo one) &"))) => 1)
 (check (length (sh-guard-walk (bash->sh-stem "{ echo one; echo two; }"))) => 2)
+;; for 按每个列表项分析体：循环变量绑定到各静态项，两项 -> 两条调用。
 (check (length (sh-guard-walk (bash->sh-stem "for x in a b; do echo $x; done")))
   =>
-  1
+  2
 ) ;check
 ;; while 循环：guard 需遍历条件与循环体中的命令（不再整条拦截）
 (check (length (sh-guard-walk (bash->sh-stem "while true; do echo 1; done")))

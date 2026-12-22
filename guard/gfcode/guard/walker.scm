@@ -375,24 +375,49 @@
       ) ;let
     ) ;define
 
+    ;; 在基准快照上绑定循环变量为某项后分析体，返回 (invs . after-snap)。
+    (define (walk-for-body-once body var item-val base-snap ctx)
+      (ctx-restore! ctx base-snap)
+      (ctx-put-var! ctx var item-val)
+      (let ((invs (walk-node body ctx)))
+        (cons invs (ctx-snapshot ctx))
+      ) ;let
+    ) ;define
+
     (define (walk-for nodes ctx)
       (unless (and (= (length nodes) 3) (string? (car nodes)))
         (analysis-error "invalid sh-for node")
       ) ;unless
-      (let ((words (cadr nodes)))
+      (let ((words (cadr nodes)) (var (car nodes)) (body (caddr nodes)))
         (unless (and (pair? words) (eq? (car words) 'sh-list))
           (analysis-error "invalid sh-for word list")
         ) ;unless
         ;; for 体在当前 shell 执行，可能迭代 0 次或多次，终态不确定。
-        ;; 词表与体均递归分析；体终态与入口态合并，不一致则 cwd/变量未知。
-        (let ((entry (ctx-snapshot ctx)))
-          (let ((word-invs (walk-words (cdr words) ctx)))
-            (let ((base (ctx-snapshot ctx)))
-              (let ((body-result (walk-from-snap (caddr nodes) base ctx)))
-                (ctx-join-snapshots! ctx (list base (cdr body-result)))
-                (append word-invs (car body-result))
+        ;; 词表中的命令替换递归分析；循环变量按每个静态已知项绑定后再分析体
+        ;; （动态项绑定 #f，确保不回退 getenv）；体终态与入口态合并，不一致则
+        ;; cwd/变量未知。空列表迭代 0 次，体不被分析。
+        (let ((word-invs (walk-words (cdr words) ctx)))
+          (let ((base (ctx-snapshot ctx)) (items (cdr words)))
+            (if (null? items)
+              (begin
+                (ctx-restore! ctx base)
+                word-invs
+              ) ;begin
+              (let loop
+                ((rest items) (invs (list word-invs)) (snaps (list base)))
+                (if (null? rest)
+                  (begin
+                    (ctx-join-snapshots! ctx snaps)
+                    (apply append (reverse invs))
+                  ) ;begin
+                  (let ((result (walk-for-body-once body var (expand-word-to-string (car rest) ctx) base ctx)
+                        ) ;result
+                       ) ;
+                    (loop (cdr rest) (cons (car result) invs) (cons (cdr result) snaps))
+                  ) ;let
+                ) ;if
               ) ;let
-            ) ;let
+            ) ;if
           ) ;let
         ) ;let
       ) ;let
