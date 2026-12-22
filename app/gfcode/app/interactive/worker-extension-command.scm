@@ -130,7 +130,14 @@
                   ) ;
                   ((review-no-files? result)
                    (pi-tui-send-event! event-chan
-                     (list 'extension_command_notice (review-no-files-message result))
+                     (list 'extension_command_notice
+                       (or (and (string? (review-no-files-message result))
+                             (review-no-files-message result)
+                           ) ;and
+                         (and (string? (review-no-files-notice result)) (review-no-files-notice result))
+                         "No changed files found to review."
+                       ) ;or
+                     ) ;list
                    ) ;pi-tui-send-event!
                   ) ;
                   ((review-session-request? result)
