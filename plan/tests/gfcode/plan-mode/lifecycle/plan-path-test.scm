@@ -78,11 +78,12 @@
   (define handler
     (make-plan-session (if session-cwd
                          (make-extension-context #f session-cwd #f #f extra)
-                         (make-extension-context :extra extra))
+                         (make-extension-context :extra extra)
+                       ) ;if
       #t
       #f
       path
-    )
+    ) ;make-plan-session
   ) ;define
   (values handler
     (lambda () notifies)
@@ -239,16 +240,19 @@
 ) ;let*-values
 
 ;; 相对路径按会话工作目录解析，而不是进程工作目录
+
 (define (check-relative-paths)
   (let* ((session-dir (path->string (path-join (path-temp-dir) "gf-plan-path-rel-cwd")))
-         (sub-dir (path-join session-dir "sub")))
+         (sub-dir (path-join session-dir "sub"))
+        ) ;
     (path-mkdir (path session-dir) :parents #t :exist-ok #t)
     (let*-values (((cli-expected)
-                   (path->string (path-resolve (path-join session-dir "sub" "cli.md"))))
-                  ((tui-expected)
-                   (path->string (path-resolve (path-join session-dir "tui.md"))))
+                   (path->string (path-resolve (path-join session-dir "sub" "cli.md")))
+                  ) ;
+                  ((tui-expected) (path->string (path-resolve (path-join session-dir "tui.md"))))
                   ((cli-handler cli-notifies previews questionnaires)
-                   (path-session '() "sub/cli.md" session-dir))
+                   (path-session '() "sub/cli.md" session-dir)
+                  ) ;
                  ) ;
       (finish-turn cli-handler "Plan:\n1. CliRelative")
       (check (path-read-text (path cli-expected)) => "Plan:\n1. CliRelative")
@@ -256,9 +260,14 @@
       (path-unlink (path cli-expected))
       (path-rmdir sub-dir)
       (let-values (((tui-handler tui-notifies previews questionnaires)
-                    (path-session '() #f session-dir)))
+                    (path-session '() #f session-dir)
+                   ) ;
+                  ) ;
         (tui-handler 'toggle "--path tui.md")
-        (check (car (tui-notifies)) => (string-append "Plan will be written to " tui-expected "."))
+        (check (car (tui-notifies))
+          =>
+          (string-append "Plan will be written to " tui-expected ".")
+        ) ;check
         (finish-turn tui-handler "Plan:\n1. TuiRelative")
         (check (path-read-text (path tui-expected)) => "Plan:\n1. TuiRelative")
         (check-false (path-exists? (path "tui.md")))

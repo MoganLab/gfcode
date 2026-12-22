@@ -23,11 +23,14 @@
 (check-set-mode! 'report-failed)
 
 (define (make-context active state-calls)
-  (make-extension-context :extra
+  (make-extension-context
+    :extra
     (list (cons 'branch-entries (lambda () '()))
       (cons 'get-active-tools (lambda () (car active)))
       (cons 'set-active-tools! (lambda (names) (set-car! active names)))
-      (cons 'append-state! (lambda (key data) (set-car! state-calls (cons data (car state-calls)))))
+      (cons 'append-state!
+        (lambda (key data) (set-car! state-calls (cons data (car state-calls))))
+      ) ;cons
       (cons 'send-message! (lambda args #t))
       (cons 'send-user-message! (lambda args #t))
       (cons 'ui (lambda (key . args) #f))
@@ -37,8 +40,7 @@
 
 (let ((active (list '("read" "bash" "edit"))) (state-calls (list '())))
   (sh-guard-push-rule-ids! '("block.bash.rm"))
-  (dynamic-wind
-    (lambda () #t)
+  (dynamic-wind (lambda () #t)
     (lambda ()
       (let ((handler (make-plan-session (make-context active state-calls) #f)))
         (handler 'toggle "--quit")
@@ -47,21 +49,21 @@
       (check (car state-calls) => '())
       (check (sh-guard-overlay-rule-ids) => '("block.bash.rm"))
     ) ;lambda
-    (lambda ()
-      (sh-guard-pop-rule-ids!)
-    ) ;lambda
+    (lambda () (sh-guard-pop-rule-ids!))
   ) ;dynamic-wind
 ) ;let
 
 (let ((active (list '("read" "bash" "edit"))) (state-calls (list '())))
   (sh-guard-push-rule-ids! '("block.bash.rm"))
-  (dynamic-wind
-    (lambda () #t)
+  (dynamic-wind (lambda () #t)
     (lambda ()
       (let ((handler (make-plan-session (make-context active state-calls) #f)))
         (handler 'toggle "")
-        (check (sh-guard-overlay-rule-ids) =>
-          '("block.edit.inside-workspace" "block.write.inside-workspace" "block.bash.rm")
+        (check (sh-guard-overlay-rule-ids)
+          =>
+          '("block.edit.inside-workspace"
+            "block.write.inside-workspace"
+            "block.bash.rm")
         ) ;check
         (handler 'toggle "--quit")
         (check (sh-guard-overlay-rule-ids) => '("block.bash.rm"))
@@ -70,7 +72,7 @@
       ) ;let
       (check (car active) => '("read" "bash" "edit"))
     ) ;lambda
-    (lambda () (sh-guard-pop-rule-ids!)) ;lambda
+    (lambda () (sh-guard-pop-rule-ids!))
   ) ;dynamic-wind
 ) ;let
 

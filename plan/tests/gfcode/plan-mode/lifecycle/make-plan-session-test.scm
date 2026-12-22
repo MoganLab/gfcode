@@ -427,20 +427,18 @@
            (cons 'send-message! (lambda args #t))
            (cons 'send-user-message! (lambda args #t))
            (cons 'ui
-             (lambda (key . args)
-               (case key
-                ((preview) #t)
-                ((custom) #())
-                (else #f)
-               ) ;case
-             ) ;lambda
+             (lambda (key . args) (case key ((preview) #t) ((custom) #()) (else #f)))
            ) ;cons
          ) ;list
        ) ;extra
        (handler (make-plan-session (make-extension-context :extra extra) #t))
       ) ;
   (handler 'agent_end
-    (list (cons 'messages (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect file"))))))
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect file"))))
+      ) ;cons
+    ) ;list
   ) ;handler
   (check active => '("edit" "read"))
 ) ;let*

@@ -38,7 +38,11 @@
              (cons 'append-state! (lambda args #t))
              (cons 'send-message!
                (lambda (type . rest)
-                 (when (equal? type "plan-mode-execute") (set! executed (+ executed 1)))))
+                 (when (equal? type "plan-mode-execute")
+                   (set! executed (+ executed 1))
+                 ) ;when
+               ) ;lambda
+             ) ;cons
              (cons 'send-user-message! (lambda args #t))
              (cons 'ui
                (lambda (key . args)
@@ -51,41 +55,60 @@
              ) ;cons
            ) ;list
          ) ;extra
-         (handler (make-plan-session (make-extension-context :extra extra) #t auto out-file))
+         (handler (make-plan-session (make-extension-context :extra extra) #t auto out-file)
+         ) ;handler
         ) ;
     (for-each
       (lambda (reason)
         (let ((msg (pi-assistant-message (list (pi-text-block "Plan:\n1. Partial step"))
-                     :stop-reason reason)))
-          (handler 'agent_end (list (cons 'messages (list msg)))))
+                     :stop-reason reason
+                   ) ;pi-assistant-message
+              ) ;msg
+             ) ;
+          (handler 'agent_end (list (cons 'messages (list msg))))
+        ) ;let
       ) ;lambda
       '("length" "error" "aborted")
     ) ;for-each
     (let ((ch (make-chan 1)))
       (pi-abort-arm-chan! ch)
       (chan-send! ch 'abort 0)
-      (dynamic-wind
-        (lambda () #t)
+      (dynamic-wind (lambda () #t)
         (lambda ()
           (handler 'agent_end
-            (list (cons 'messages
-                    (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Partial step"))
-                             :stop-reason "stop"))))
+            (list
+              (cons 'messages
+                (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Partial step"))
+                        :stop-reason "stop"
+                      ) ;pi-assistant-message
+                ) ;list
+              ) ;cons
+            ) ;list
           ) ;handler
         ) ;lambda
-        (lambda () (pi-abort-reset!)) ;lambda
+        (lambda () (pi-abort-reset!))
       ) ;dynamic-wind
     ) ;let
     (check previews => 0)
     (check executed => 0)
     (check active => '("edit" "read"))
     (check-false (path-exists? (path out-file)))
-    (let ((msg (pi-assistant-message (list (pi-text-block "Plan:\n1. Complete step")) :stop-reason "stop")))
+    (let ((msg (pi-assistant-message (list (pi-text-block "Plan:\n1. Complete step"))
+                 :stop-reason "stop"
+               ) ;pi-assistant-message
+          ) ;msg
+         ) ;
       (handler 'agent_end (list (cons 'messages (list msg))))
     ) ;let
     (if auto
-      (begin (check previews => 0) (check executed => 1))
-      (begin (check previews => 1) (check executed => 1))
+      (begin
+        (check previews => 0)
+        (check executed => 1)
+      ) ;begin
+      (begin
+        (check previews => 1)
+        (check executed => 1)
+      ) ;begin
     ) ;if
     (check-false (path-exists? (path out-file)))
   ) ;let*

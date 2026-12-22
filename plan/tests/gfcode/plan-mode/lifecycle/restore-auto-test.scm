@@ -44,18 +44,25 @@
       (statuses '())
       (sends '())
       (previews 0)
-      (questions 0))
+      (questions 0)
+     ) ;
   (define extra
     (list (cons 'branch-entries (lambda () empty-planning-entries))
       (cons 'get-active-tools (lambda () active))
       (cons 'set-active-tools! (lambda (names) (set! active names)))
       (cons 'append-state! (lambda args #t))
-      (cons 'send-message! (lambda (type . rest) (set! sends (append sends (list type)))))
+      (cons 'send-message!
+        (lambda (type . rest) (set! sends (append sends (list type))))
+      ) ;cons
       (cons 'send-user-message! (lambda args #t))
       (cons 'ui
         (lambda (key . args)
           (case key
-           ((status) (when (equal? (car args) "plan-mode") (set! statuses (cons (cadr args) statuses))))
+           ((status)
+            (when (equal? (car args) "plan-mode")
+              (set! statuses (cons (cadr args) statuses))
+            ) ;when
+           ) ;
            ((preview) (set! previews (+ previews 1)) #t)
            ((custom) (set! questions (+ questions 1)) #(0))
            (else #f)
@@ -66,15 +73,31 @@
   ) ;define
   (define handler (make-plan-session (make-extension-context :extra extra) #t #t))
   (check (member "question" active) => #f)
-  (check (car statuses) => "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode")
-  (let ((sp (cdr (assq 'system-prompt (handler 'before_agent_start '((system-prompt . "BASE")))))))
+  (check (car statuses)
+    =>
+    "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+  ) ;check
+  (let ((sp
+          (cdr
+            (assq 'system-prompt (handler 'before_agent_start '((system-prompt
+                                                                  . "BASE"))))
+          ) ;cdr
+        ) ;sp
+       ) ;
     (check (string-contains? sp "Auto mode:") => #t)
   ) ;let
   (check previews => 0)
   (check sends => '())
   (handler 'agent_end
-    (list (cons 'messages
-            (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Run new task")) :stop-reason "stop")))))
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Run new task"))
+                :stop-reason "stop"
+              ) ;pi-assistant-message
+        ) ;list
+      ) ;cons
+    ) ;list
+  ) ;handler
   (check previews => 0)
   (check questions => 0)
   (check (member "plan-mode-execute" sends) => '("plan-mode-execute"))
