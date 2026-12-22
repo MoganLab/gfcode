@@ -280,6 +280,29 @@
       (append-map (lambda (n) (walk-node n ctx)) nodes)
     ) ;define
 
+    ;; sh-and/sh-or 操作数顺序执行但 B 是否运行依赖 A 的成败，静态无法
+    ;; 判定。A 从入口顺序分析；B 从 A 的终态分析（其写目标按 A 后的 cwd/变量
+    ;; 解析），与 sh-seq 同。终态则保守合并：B 运行后状态或 A 后状态（B 被跳过），
+    ;; 两者不一致时 cwd/变量标记未知，使后续相对写目标 fail-closed。
+    (define (walk-and-or nodes ctx)
+      (let loop
+        ((rest nodes) (after-A-snap (ctx-snapshot ctx)) (invs '()) (snaps '()))
+        (cond ((null? rest) (ctx-join-snapshots! ctx snaps) (apply append (reverse invs)))
+              (else (ctx-restore! ctx after-A-snap)
+                (let ((r (walk-node (car rest) ctx)))
+                  (let ((after-B-snap (ctx-snapshot ctx)))
+                    (loop (cdr rest)
+                      after-B-snap
+                      (cons r invs)
+                      (cons after-A-snap (cons after-B-snap snaps))
+                    ) ;loop
+                  ) ;let
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (walk-redirect op nodes ctx)
       (unless (= (length nodes) 2)
         (analysis-error "invalid redirect sh-stem node")
@@ -393,7 +416,8 @@
     (define (walk-node-symbol ast ctx)
       (case (car ast)
             ((noop) '())
-            ((sh-and sh-or sh-seq sh-group) (walk-body-nodes (cdr ast) ctx))
+            ((sh-and sh-or) (walk-and-or (cdr ast) ctx))
+            ((sh-seq sh-group) (walk-body-nodes (cdr ast) ctx))
             ((sh-pipe)
              (let ((snap (ctx-snapshot ctx)))
                (let ((r
