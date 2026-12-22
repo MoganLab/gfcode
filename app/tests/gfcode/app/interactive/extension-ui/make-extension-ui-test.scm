@@ -12,6 +12,8 @@
 ;; 返回值
 ;; ----
 ;; 过程关联表；状态更新不等待结果，编辑与选择等待回答。事件发送超时返回 #f。
+;; widget 适配器接收 (title value [options])，旧调用发送 (extension_ui widget title value)，
+;; 新调用追加 options 发送 (extension_ui widget title value options)。
 (import (scheme base)
   (liii check)
   (liii go)
