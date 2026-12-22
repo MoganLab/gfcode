@@ -249,6 +249,7 @@
     (define* (make-pi-app (terminal #f)
                (handler #f)
                (bash-handler #f)
+               (bash-jobs-chan #f)
                (record-sink #f)
                (provider #f)
                (model #f)
@@ -316,7 +317,7 @@
              (jobs-chan (make-chan 16))
              (event-chan (make-chan 32))
              (abort-chan (make-chan 1))
-             (bash-jobs-chan (make-chan 16))
+             (actual-bash-jobs-chan (or bash-jobs-chan (make-chan 16)))
              (display-jobs (make-chan 16))
              (bash-abort-chan (make-chan 1))
              (steering-chan (make-chan 16))
@@ -354,7 +355,7 @@
                     #f
                     #f
                     '()
-                    bash-jobs-chan
+                    actual-bash-jobs-chan
                     bash-abort-chan
                     bash-handler
                     actual-record-sink
@@ -437,10 +438,10 @@
             (pi-app-plan-control-chan app)
           ) ;%pi-worker-spawn!
         ) ;unless
-        ;; 无注入执行器时启动后台 bash worker
-        (unless bash-handler
-          (%pi-worker-spawn! "bash" pi-bash-worker bash-jobs-chan event-chan
-            bash-abort-chan
+        ;; 未注入执行器或任务通道时启动后台 bash worker
+        (unless (or bash-handler bash-jobs-chan)
+          (%pi-worker-spawn! "bash" pi-bash-worker actual-bash-jobs-chan
+            event-chan bash-abort-chan
           ) ;%pi-worker-spawn!
         ) ;unless
         app
