@@ -15,8 +15,9 @@
 ;; string
 ;; 加载标记 "plan-mode-loaded"。
 ;; --path 必须配合 --plan 使用，单独使用、或配合 --no-autoplan 均抛
-;; pi-arg-error；--path 取值必须以 .md 结尾，否则抛 pi-arg-error。
-;; --plan --path plan.md 与 --plan --auto --path plan.md 校验通过。
+;; pi-arg-error；--path 取值必须是非空且以 .md 结尾的字符串（不带值时解析
+;; 为 #t），否则抛 pi-arg-error。--plan --path plan.md 与
+;; --plan --auto --path plan.md 校验通过。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -87,6 +88,10 @@
   ;; --plan --path ""：空字符串不以 .md 结尾报错
   (check-catch 'pi-arg-error
     (run-validator (list (cons 'plan #t) (cons 'plan-path "")))
+  ) ;check-catch
+  ;; --plan --path（缺省值解析为 #t）：非字符串真值报错
+  (check-catch 'pi-arg-error
+    (run-validator (list (cons 'plan #t) (cons 'plan-path #t)))
   ) ;check-catch
 ) ;let*
 

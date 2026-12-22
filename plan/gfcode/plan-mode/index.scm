@@ -73,7 +73,8 @@
               (when (and plan-path (not plan))
                 (error 'pi-arg-error "--path requires --plan")
               ) ;when
-              (when (and (string? plan-path) (not (md-suffix? plan-path)))
+              (when
+                (and plan-path (or (not (string? plan-path)) (not (md-suffix? plan-path))))
                 (error 'pi-arg-error "--path requires a .md file")
               ) ;when
             ) ;let
