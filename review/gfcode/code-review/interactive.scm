@@ -75,13 +75,33 @@
     ;; 独立审查会话在抑制窗口内执行：首轮 injector 不消费
     ;; 历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit / write）。
     ;; dynamic-wind 保证异常/中止后两者都恢复。
-    (define %run-isolated
-      (lambda (thunk)
-        (dynamic-wind pi-code-review-injection-suppress!
-          (lambda () (pi-review-with-guard-policy thunk))
-          pi-code-review-injection-restore!
-        ) ;dynamic-wind
-      ) ;lambda
+    (define (%review-ui ctx)
+      (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
+             (extra (if (extension-context? host) (extension-context-extra host) '()))
+             (ui (assq 'ui extra))
+            ) ;
+        (and ui (procedure? (cdr ui)) (cdr ui))
+      ) ;let*
+    ) ;define
+
+    (define (%set-review-status ui text)
+      (when ui
+        (ui 'status "review-mode" text)
+      ) ;when
+    ) ;define
+
+    (define (%run-isolated ctx)
+      (let ((ui (%review-ui ctx)))
+        (lambda (thunk)
+          (dynamic-wind (lambda ()
+                          (pi-code-review-injection-suppress!)
+                          (%set-review-status ui "🔍 review")
+                        ) ;lambda
+            (lambda () (pi-review-with-guard-policy thunk))
+            (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
+          ) ;dynamic-wind
+        ) ;lambda
+      ) ;let
     ) ;define
 
     (define* (pi-code-review-command args ctx (prepare pi-prepare-code-review))
@@ -113,7 +133,7 @@
                   request-config
                   (review-session-request-prompt request)
                   (%on-finish ctx request)
-                  (lambda (thunk) (model-isolate (lambda () (%run-isolated thunk))))
+                  (lambda (thunk) (model-isolate (lambda () ((%run-isolated ctx) thunk))))
                   (review-session-request-notice request)
                   (review-session-request-records request)
                   (review-session-request-paths request)
