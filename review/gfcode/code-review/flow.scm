@@ -240,13 +240,13 @@
     ) ;define
 
     (define (%run-auto-iterations prepare parsed cfg round paths request run-one
-              fix-round-fn
+              fix-iteration-fn
             ) ;%run-auto-iterations
       (let ((selection (run-one round request)))
         (cond ((eq? selection 'stop-error) 1)
               ((not (pair? selection)) 0)
               (else
-                (if (not (fix-round-fn round (pi-review-fix-prompt selection)))
+                (if (not (fix-iteration-fn round selection))
                   (begin
                     (run-one 'error-msg
                       "Auto-fix stopped because the fix session failed or was aborted."
@@ -266,7 +266,7 @@
                         paths
                         next
                         run-one
-                        fix-round-fn
+                        fix-iteration-fn
                       ) ;%run-auto-iterations
                     ) ;if
                   ) ;let
@@ -287,6 +287,7 @@
                (prepare pi-prepare-code-review)
                (run-review #f)
                (run-fix #f)
+               (run-fix-round #f)
              ) ;run-code-review-auto
       (let ((initial (prepare parsed cfg)))
         (if (review-no-files? initial)
@@ -300,6 +301,12 @@
                            (%default-run-fix (%auto-fix-parsed parsed) cfg fix-emit session-file)
                          ) ;or
                  ) ;fix-fn
+                 (fix-iteration-fn
+                   (if (procedure? run-fix-round)
+                     (lambda (round selection) (run-fix-round round selection fix-fn))
+                     (lambda (round selection) (fix-fn round (pi-review-fix-prompt selection)))
+                   ) ;if
+                 ) ;fix-iteration-fn
                  (run-one
                    (lambda (round request)
                      (cond ((eq? round 'error-msg) (report 'error request))
@@ -319,7 +326,7 @@
               (review-session-request-paths initial)
               initial
               run-one
-              fix-fn
+              fix-iteration-fn
             ) ;%run-auto-iterations
           ) ;let*
         ) ;if

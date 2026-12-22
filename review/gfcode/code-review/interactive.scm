@@ -143,35 +143,87 @@
       ) ;let
     ) ;define
 
-    (define (pi-code-review-auto-runner parsed config review-cfg isolate
-              session-file emit report
-            ) ;pi-code-review-auto-runner
-      (run-code-review-auto parsed
-        config
-        :review-cfg   review-cfg
-        :isolate      isolate
-        :review-emit  emit
-        :fix-emit     emit
-        :session-file session-file
-        :report
-        (lambda (kind payload)
-          (report kind
-            (if (and (eq? kind 'review) (review-ok? payload))
-              (pi-format-review-findings (review-ok-findings payload))
-              payload
-            ) ;if
-          ) ;report
-        ) ;lambda
-      ) ;run-code-review-auto
+    (define (%auto-fix-todo-host? host)
+      (and (extension-context? host)
+        (%review-ui (list (cons 'extension-context host)))
+      ) ;and
     ) ;define
 
-    (define (%auto-request parsed config request-config isolate)
+    (define (%auto-fix-emit host emit)
+      (if (not (procedure? emit))
+        emit
+        (lambda (event . args)
+          (catch #t
+            (lambda ()
+              (cond
+               ((and (eq? event 'turn_end) (pair? args))
+                (review-fix-todo 'turn_end host (list (cons 'message (car args))))
+               ) ;
+               ((and (eq? event 'agent_end) (pair? args))
+                (review-fix-todo 'agent_end host (list (cons 'messages (car args))))
+               ) ;
+               (else #f)
+              ) ;cond
+            ) ;lambda
+            (lambda rest #f)
+          ) ;catch
+          (apply emit event args)
+        ) ;lambda
+      ) ;if
+    ) ;define
+
+    (define (%run-auto-fix-with-todo host round selection run-fix)
+      (dynamic-wind (lambda () #t)
+        (lambda ()
+          (review-fix-todo 'start host selection)
+          (run-fix round (pi-review-fix-prompt selection :progress? #t))
+        ) ;lambda
+        (lambda ()
+          (if (pi-aborted?)
+            (review-fix-todo 'abort host #f)
+            (review-fix-todo 'clear host #f)
+          ) ;if
+        ) ;lambda
+      ) ;dynamic-wind
+    ) ;define
+
+    (define (pi-code-review-auto-runner parsed config review-cfg isolate host
+              session-file emit report
+            ) ;pi-code-review-auto-runner
+      (let ((todo-host? (%auto-fix-todo-host? host)))
+        (run-code-review-auto parsed
+          config
+          :review-cfg   review-cfg
+          :isolate      isolate
+          :review-emit  emit
+          :fix-emit     (if todo-host? (%auto-fix-emit host emit) emit)
+          :session-file session-file
+          :run-fix-round
+          (and todo-host?
+            (lambda (round selection run-fix)
+              (%run-auto-fix-with-todo host round selection run-fix)
+            ) ;lambda
+          ) ;and
+          :report
+          (lambda (kind payload)
+            (report kind
+              (if (and (eq? kind 'review) (review-ok? payload))
+                (pi-format-review-findings (review-ok-findings payload))
+                payload
+              ) ;if
+            ) ;report
+          ) ;lambda
+        ) ;run-code-review-auto
+      ) ;let
+    ) ;define
+
+    (define (%auto-request parsed config request-config isolate host)
       (make-review-auto-request parsed
         config
         request-config
         isolate
         (lambda (session-file emit report)
-          (pi-code-review-auto-runner parsed config request-config isolate
+          (pi-code-review-auto-runner parsed config request-config isolate host
             session-file emit report
           ) ;pi-code-review-auto-runner
         ) ;lambda
@@ -231,7 +283,12 @@
                      ) ;isolate
                     ) ;
                 (if auto?
-                  (%auto-request parsed config request-config isolate)
+                  (%auto-request parsed
+                    config
+                    request-config
+                    isolate
+                    (ctx-ref 'extension-context)
+                  ) ;%auto-request
                   (make-review-session-request (pi-code-review-parsed parsed)
                     request-config
                     (review-session-request-prompt request)
