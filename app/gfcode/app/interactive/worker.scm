@@ -487,14 +487,18 @@
                          ) ;list
                        ) ;pi-tui-send-event!
                       ) ;
-                      (else (vector-set! sfile-box 0 normalized)
-                        (pi-tui-send-event! event-chan
-                          (list 'session_resumed
-                            normalized
-                            (get-session-name normalized)
-                            (pi-session-state-of normalized)
-                          ) ;list
-                        ) ;pi-tui-send-event!
+                      (else
+                        (let ((prev-file (vector-ref sfile-box 0)))
+                          (vector-set! sfile-box 0 normalized)
+                          (pi-tui-send-event! event-chan
+                            (list 'session_resumed
+                              normalized
+                              (get-session-name normalized)
+                              (pi-session-state-of normalized)
+                              prev-file
+                            ) ;list
+                          ) ;pi-tui-send-event!
+                        ) ;let
                       ) ;else
                 ) ;cond
               ) ;let*
@@ -507,6 +511,10 @@
               ) ;pi-tui-send-event!
             ) ;lambda
           ) ;catch
+         ) ;
+         ((and (pair? job) (eq? (car job) 'session_resume_restore))
+          (vector-set! sfile-box 0 (cadr job))
+          (pi-tui-send-event! event-chan '(session_resume_restored))
          ) ;
          ((and (pair? job) (eq? (car job) 'compact))
           (%worker-compact-job parsed cfg sfile-box event-chan abort-chan

@@ -143,6 +143,18 @@
         (check (file-exists? missing) => #f)
       ) ;let
 
+      ;; 5b. 恢复事件携带原会话路径，支持前台重建失败时回滚 sfile-box
+      (pi-worker-handle-job (list 'session_resume sfile-b) parsed cfg box ev-chan #f)
+      (let ((ev (chan-recv! ev-chan)))
+        (check (car ev) => 'session_resumed)
+        (check (cadr ev) => sfile-b)
+        (check (list-ref ev 4) => sfile-a)
+      ) ;let
+      (check (vector-ref box 0) => sfile-b)
+      (pi-worker-handle-job (list 'session_resume_restore sfile-a) parsed cfg box ev-chan #f)
+      (check (vector-ref box 0) => sfile-a)
+      (check (car (chan-recv! ev-chan)) => 'session_resume_restored)
+
       ;; 6. 无错误事件残留
       (check (chan-try-recv! ev-chan #f) => #f)
 

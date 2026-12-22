@@ -243,59 +243,77 @@
              (let* ((path (cadr ev))
                     (name (and (> (length ev) 2) (caddr ev)))
                     (state (and (> (length ev) 3) (list-ref ev 3)))
+                    (prev-file (if (> (length ev) 4) (list-ref ev 4) (pi-app-session-file app)))
+                    (rebuilt? (if (and (string? path) (file-exists? path))
+                                (pi-app-rebuild-history! app path)
+                                #t
+                              ) ;if
+                    ) ;rebuilt?
                     (base (if name
                             (string-append "Resumed session: " name)
                             (string-append "Resumed session: " path)
                           ) ;if
                     ) ;base
                    ) ;
-               ((%pi-app-completion-jobs app) 'cancel)
-               (%pi-app-completion-set! app #f)
-               (pi-app-clear-todos-snapshot! app)
-               ;; 先按目标会话重建可见历史（只读，不重放事件、不执行工具）：
-               ;; 重建失败时保留当前界面并提示错误，绝不先清空旧历史
-               (when (and (string? path) (file-exists? path))
-                 (unless (pi-app-rebuild-history! app path)
+               (if (not rebuilt?)
+                 (begin
+                   ;; 重建失败视为恢复失败：worker 侧已切换 sfile-box，
+                   ;; 投递恢复任务切回原会话文件，界面保留旧历史且不更新会话状态
+                   (catch #t
+                     (lambda ()
+                       (chan-send! (pi-app-jobs-chan app)
+                         (list 'session_resume_restore prev-file)
+                         1000
+                       ) ;chan-send!
+                     ) ;lambda
+                     (lambda (tag . args) #f)
+                   ) ;catch
                    (container-add! (%pi-app-chat app)
                      (make-tool-card "resume" '() 'error "Failed to rebuild session history")
                    ) ;container-add!
-                 ) ;unless
-               ) ;when
-               ;; 未命名会话也要清空旧名称，避免 footer 显示陈旧会话名
-               (%pi-app-session-name-set! app name)
-               (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
-               (pi-footer-set-session-name! (%pi-app-footer app) name)
-               ;; 记录当前会话文件路径：退出统计据此读取会话，避免回退到
-               ;; session-dir 内最新的文件（/resume 可能切到更旧的会话）
-               (%pi-app-session-file-set! app path)
-               (when (and (string? path) (file-exists? path))
-                 (let* ((st (pi-get-session-stats path)) (toks (pi-session-stats-tokens st)))
-                   (%pi-app-tokens-set! app toks)
-                   ;; 恢复的会话：按最后一条 assistant usage 换算上下文占比
-                   (pi-footer-set-token-stats! (%pi-app-footer app)
-                     toks
-                     #f
-                     (pi-session-context-usage path (pi-footer-context-window (%pi-app-footer app)))
-                   ) ;pi-footer-set-token-stats!
-                 ) ;let*
-               ) ;when
-               (let-values (((applied? note label) (%apply-resume-state! app state)))
-                 ;; 提示卡片只保留一张：以会话名为主，匹配成功时附上实际模型
-                 (if applied?
-                   (container-add! (%pi-app-chat app)
-                     (make-assistant-card (string-append base
-                                            (if label (string-append " (" label ")") "")
-                                            (if note (string-append " (" note ")") "")
-                                          ) ;string-append
-                     ) ;make-assistant-card
-                   ) ;container-add!
-                   (container-add! (%pi-app-chat app)
-                     (make-tool-card "resume" '() 'error (string-append base " (" note ")"))
-                   ) ;container-add!
-                 ) ;if
-               ) ;let-values
-               (pi-app-publish-request-selection! app)
-               (pi-app-render! app)
+                   (pi-app-render! app)
+                 ) ;begin
+                 (begin
+                  ((%pi-app-completion-jobs app) 'cancel)
+                  (%pi-app-completion-set! app #f)
+                  (pi-app-clear-todos-snapshot! app)
+                  ;; 未命名会话也要清空旧名称，避免 footer 显示陈旧会话名
+                  (%pi-app-session-name-set! app name)
+                  (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
+                  (pi-footer-set-session-name! (%pi-app-footer app) name)
+                  ;; 记录当前会话文件路径：退出统计据此读取会话，避免回退到
+                  ;; session-dir 内最新的文件（/resume 可能切到更旧的会话）
+                  (%pi-app-session-file-set! app path)
+                  (when (and (string? path) (file-exists? path))
+                    (let* ((st (pi-get-session-stats path)) (toks (pi-session-stats-tokens st)))
+                      (%pi-app-tokens-set! app toks)
+                      ;; 恢复的会话：按最后一条 assistant usage 换算上下文占比
+                      (pi-footer-set-token-stats! (%pi-app-footer app)
+                        toks
+                        #f
+                        (pi-session-context-usage path (pi-footer-context-window (%pi-app-footer app)))
+                      ) ;pi-footer-set-token-stats!
+                    ) ;let*
+                  ) ;when
+                  (let-values (((applied? note label) (%apply-resume-state! app state)))
+                    ;; 提示卡片只保留一张：以会话名为主，匹配成功时附上实际模型
+                    (if applied?
+                      (container-add! (%pi-app-chat app)
+                        (make-assistant-card (string-append base
+                                               (if label (string-append " (" label ")") "")
+                                               (if note (string-append " (" note ")") "")
+                                             ) ;string-append
+                        ) ;make-assistant-card
+                      ) ;container-add!
+                      (container-add! (%pi-app-chat app)
+                        (make-tool-card "resume" '() 'error (string-append base " (" note ")"))
+                      ) ;container-add!
+                    ) ;if
+                  ) ;let-values
+                  (pi-app-publish-request-selection! app)
+                  (pi-app-render! app)
+                 ) ;begin
+               ) ;if
              ) ;let*
             ) ;
             ((session_resume_error)

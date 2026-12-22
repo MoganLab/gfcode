@@ -16,6 +16,11 @@
 ;; ------
 ;; any
 ;; 执行界面提示更新与卡片追加的副作用。
+;;
+;; 当目标会话存在但 pi-app-rebuild-history! 重建返回 #f 时，视为恢复失败：
+;; 不更新 session-file/session-name/footer，不清除 todo 快照，不显示
+;; "Resumed session" 成功卡片，保留原聊天卡片，仅追加错误卡片，并向
+;; jobs-chan 投递 (session_resume_restore prev-file) 让 worker 恢复原会话文件。
 
 (import (scheme base)
   (scheme file)
@@ -23,6 +28,7 @@
   (liii path)
   (liii shutil)
   (liii string)
+  (liii go)
   (liii tui)
   (liii pi code core session-manager)
   (liii pi code core session-stats)
@@ -152,6 +158,45 @@
     (check (length (pi-app-chat app)) => (+ before 1))
     (check-true (string-contains? (chat-text app) "原有会话的消息"))
   ) ;let
+) ;let*
+
+;; 5. 目标文件存在但历史重建失败（目标路径为目录）：视为恢复失败，
+;;    worker 切回原会话文件，UI 状态与原聊天卡片保持不变
+(let* ((tmp-dir (path->string (path-join (path-temp-dir) "test-pi-resume-rebuild-fail")))
+       (file-a (path->string (path-join tmp-dir "a.jsonl")))
+       (app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
+              :session-file file-a
+              :handler (lambda (a msg) #t)
+            ) ;make-pi-app
+       ) ;app
+       (snap '(((id . 1) (title . "旧会话任务") (status . pending))))
+      ) ;let*
+  (when (file-exists? tmp-dir)
+    (rmtree tmp-dir)
+  ) ;when
+  (path-mkdir tmp-dir :parents #t :exist-ok #t)
+  (save-session-header! file-a "res-a" "2026-11-04T08:00:00.000Z" tmp-dir)
+  (pi-app-add-user-message! app "原会话历史")
+  (pi-footer-set-session-name! (%pi-app-footer app) "旧会话名")
+  (%pi-app-session-name-set! app "旧会话名")
+  (%pi-app-todos-snapshot-set! app snap)
+  (let ((before-count (length (pi-app-chat app))))
+    (pi-app-handle-resume-event! app
+      (list 'session_resumed tmp-dir "新会话" #f file-a)
+    ) ;pi-app-handle-resume-event!
+    (check (length (pi-app-chat app)) => (+ before-count 1))
+    (check (pi-app-session-file app) => file-a)
+    (check (pi-app-session-name app) => "旧会话名")
+    (check (%pi-app-todos-snapshot app) => snap)
+    (check-true (string-contains? (chat-text app) "原会话历史"))
+    (check-true (string-contains? (chat-text app) "Failed to rebuild session history"))
+    (check-false (string-contains? (chat-text app) "Resumed session"))
+    (check (chan-try-recv! (pi-app-jobs-chan app) #f)
+      =>
+      (list 'session_resume_restore file-a)
+    ) ;check
+  ) ;let
+  (rmtree tmp-dir)
 ) ;let*
 
 (check-report)
