@@ -20,13 +20,20 @@
       (define tracker (make-pi-review-edit-tracker))
       ;; 1. 注册 flags
       (register-flag! api
-        (make-extension-flag-def "--code-review"
-          "Review uncommitted changes and print a report"
-          :key 'code-review
+        (make-extension-flag-def "--review"
+          "Review changes against main and print a report; combine with --auto to fix CRITICAL and HIGH findings"
+          :key     'code-review
+          :aliases '("--code-review")
         ) ;make-extension-flag-def
       ) ;register-flag!
       (register-flag! api
         (make-extension-flag-def "--staged" "Review staged changes" :key 'staged)
+      ) ;register-flag!
+      (register-flag! api
+        (make-extension-flag-def "--auto"
+          "With --review, auto-fix CRITICAL and HIGH findings; with --plan, execute the plan automatically"
+          :key 'auto
+        ) ;make-extension-flag-def
       ) ;register-flag!
       (register-flag! api
         (make-extension-flag-def "--ref"
@@ -54,9 +61,17 @@
         (lambda (parsed . extra)
           (let ((code-review (pi-args-ref parsed 'code-review))
                 (simplify (pi-args-ref parsed 'simplify))
+                (auto (pi-args-ref parsed 'auto))
+                (plan (pi-args-ref parsed 'plan))
                 (staged (pi-args-ref parsed 'staged))
                 (ref (pi-args-ref parsed 'review-ref))
                ) ;
+            (when (and code-review plan)
+              (error 'pi-arg-error "--review and --plan cannot be used together")
+            ) ;when
+            (when (and auto (not (or code-review plan)))
+              (error 'pi-arg-error "--auto requires --plan or --review")
+            ) ;when
             (when (and code-review simplify)
               (error 'pi-arg-error "--code-review and --simplify cannot be used together")
             ) ;when
@@ -75,9 +90,13 @@
         (make-extension-flow-def 'code-review
           (lambda (p) (pi-args-ref p 'code-review))
           (lambda (parsed cfg mode initial-msg)
-            ;; 独立审查全程抑制自动注入；结算（含异常）后恢复
             (dynamic-wind pi-code-review-injection-suppress!
-              (lambda () (run-code-review-flow parsed cfg mode))
+              (lambda ()
+                (if (pi-args-ref parsed 'auto)
+                  (run-code-review-auto parsed cfg)
+                  (run-code-review-flow parsed cfg mode)
+                ) ;if
+              ) ;lambda
               pi-code-review-injection-restore!
             ) ;dynamic-wind
           ) ;lambda

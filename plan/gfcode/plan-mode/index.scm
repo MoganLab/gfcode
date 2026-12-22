@@ -39,7 +39,7 @@
         ) ;register-flag!
         (register-flag! api
           (make-extension-flag-def "--auto"
-            "With --plan, skip the plan review and decision menu and execute the plan automatically"
+            "With --plan, execute the plan automatically; with --review, auto-fix CRITICAL and HIGH findings"
             :key 'auto
           ) ;make-extension-flag-def
         ) ;register-flag!
@@ -54,10 +54,14 @@
           (lambda (parsed . ignored)
             (let ((plan (pi-args-ref parsed 'plan))
                   (auto (pi-args-ref parsed 'auto))
+                  (code-review (pi-args-ref parsed 'code-review))
                   (plan-path (pi-args-ref parsed 'plan-path))
                  ) ;
-              (when (and auto (not plan))
-                (error 'pi-arg-error "--auto requires --plan")
+              (when (and auto (not (or plan code-review)))
+                (error 'pi-arg-error "--auto requires --plan or --review")
+              ) ;when
+              (when (and plan code-review)
+                (error 'pi-arg-error "--plan and --review cannot be used together")
               ) ;when
               (when (and plan-path (not plan))
                 (error 'pi-arg-error "--path requires --plan")

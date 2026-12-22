@@ -3,7 +3,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-tui-emit event-chan [context-window [defer-settlement?]])
+;; (make-tui-emit event-chan [context-window [defer-settlement? [extension-error?]]])
 ;;
 ;; 参数
 ;; ----
@@ -11,6 +11,9 @@
 ;; 事件通道，TUI 主线程通过 pi-app-poll-events! 从该通道轮询卡片事件。
 ;; context-window：上下文窗口数值、获取它的过程或 #f。
 ;; defer-settlement?：默认 #f。为 #t 时只在 worker_job_finished 通知主线程结算。
+;; extension-error?：默认 #f。为 #t 时把 message_end 的 stopReason=error
+;;    转为 extension_command_error 而非普通 error，避免在扩展命令续轮
+;;    期间提前结束任务队列（与 defer-settlement? 配合用于扩展审查）。
 ;;
 ;; 返回值
 ;; ----
@@ -22,6 +25,7 @@
 ;; 1. message_end：assistant 消息文本非空时投递 (assistant_text text)；
 ;;    stopReason=error 时投递 (error errorMessage)，errorMessage 缺省时
 ;;    兜底为 "Error"（对齐上游 errorMessage || "Error" 语义）；
+;;    extension-error? 为 #t 时改投 (extension_command_error errorMessage)；
 ;; 2. tool_execution_start/update/end：工具卡片的原地推进事件；
 ;; 3. retry：重试提示卡片事件；
 ;; 4. agent_settled：携带 aborted? 标志，主线程据此上屏 Aborted 提示。
@@ -170,6 +174,31 @@
   ) ;check-true
   ;; 非法载荷不投递
   (emit 'active_node #f)
+  (check (recv-ev! ch) => 'none)
+) ;let*
+
+;; 8. extension-error? 模式：stopReason=error 时投递 extension_command_error
+;;    而非普通 error，避免在扩展命令续轮期间提前结束任务队列
+(let* ((ch (make-chan 16))
+       (emit (make-tui-emit ch #f #t #t))
+       (msg (pi-assistant-message '() :stop-reason "error" :error-message ERR-TEXT))
+      ) ;
+  (emit 'message_end msg)
+  (check (recv-ev! ch) => (list 'extension_command_error ERR-TEXT))
+  (check (recv-ev! ch) => 'none)
+) ;let*
+
+(let* ((ch (make-chan 16))
+       (emit (make-tui-emit ch #f #t #t))
+       (msg (pi-assistant-message (list (pi-text-block "partial"))
+              :stop-reason   "error"
+              :error-message ERR-TEXT
+            ) ;pi-assistant-message
+       ) ;msg
+      ) ;
+  (emit 'message_end msg)
+  (check (recv-ev! ch) => (list 'assistant_text "partial"))
+  (check (recv-ev! ch) => (list 'extension_command_error ERR-TEXT))
   (check (recv-ev! ch) => 'none)
 ) ;let*
 

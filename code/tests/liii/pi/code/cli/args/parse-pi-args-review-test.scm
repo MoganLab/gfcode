@@ -46,6 +46,18 @@
   (check (pi-args-ref p 'messages) => '())
 ) ;let
 
+(let ((p (parse-pi-args '("--review" "--auto" "--staged"))))
+  (check (pi-args-ref p 'code-review) => #t)
+  (check (pi-args-ref p 'auto) => #t)
+  (check (pi-args-ref p 'staged) => #t)
+  (check (pi-args-ref p 'unknown-flags) => '())
+) ;let
+
+(let ((p (parse-pi-args '("--code-review" "--staged"))))
+  (check (pi-args-ref p 'code-review) => #t)
+  (check (pi-args-ref p 'staged) => #t)
+) ;let
+
 ;; 自动审查默认启用；--auto-review 已移除，作为未知选项处理
 (let ((p (parse-pi-args '("--auto-review"))))
   (check (pi-args-ref p 'unknown-flags) => '("--auto-review"))

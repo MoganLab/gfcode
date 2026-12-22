@@ -5,6 +5,8 @@
 - `model/`：交互式 `/review` 默认模型选择（`all-in-one/best`）与模型生命周期 hooks
 - `interactive/`：`/review` 命令参数转换、fallback 降级与请求构造
 - `review-model-flow-test.scm`：端到端验证 review 默认使用 `best`、运行中手动换模、fallback/中止/异常退出后恢复原模型
+- `auto-fix/`：自动修复高优问题筛选与轮次上限
+- `review-auto-flow-test.scm`：端到端验证 `/review --auto` 只读审查（`best` + 只读叠加层）与可写修复（原模型 + 无只读叠加层）交替执行、复审、上限 5 次修复/6 次审查与 worker 事件结算
 - 其余子目录：变更收集、提示词、响应解析、预览、策略叠加层与自动审查注入测试
 
 运行命令：

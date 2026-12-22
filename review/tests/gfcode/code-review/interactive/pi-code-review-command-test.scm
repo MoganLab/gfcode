@@ -129,4 +129,46 @@
   (check (pi-code-review-injection-enabled?) => #t)
 ) ;let*
 
+;; worker 执行限额透传：ctx 中的 timeout / session-timeout / max-turns
+;; 应进入 parsed，供只读审查与可写修复轮次的 run-session-flow 遵守
+(let* ((seen #f)
+       (result
+         (pi-code-review-command "--auto a.scm"
+           (list (cons 'config (list (cons 'tools '()) (cons 'provider "google")))
+             (cons 'timeout 8)
+             (cons 'session-timeout 30)
+             (cons 'max-turns 5)
+           ) ;list
+           :prepare
+           (lambda (parsed cfg)
+             (set! seen parsed)
+             (make-review-session-request parsed #f "review" #f #f #f '() '())
+           ) ;lambda
+         ) ;pi-code-review-command
+       ) ;result
+      ) ;
+  (check (review-auto-request? result) => #t)
+  (check (cdr (assoc 'timeout seen)) => 8)
+  (check (cdr (assoc 'session-timeout seen)) => 30)
+  (check (cdr (assoc 'max-turns seen)) => 5)
+) ;let*
+
+;; 未设置执行限额时 parsed 不得注入这些键，保持 run-session-flow 的缺省回退
+(let* ((seen #f)
+       (result
+         (pi-code-review-command "--auto a.scm"
+           (list (cons 'config (list (cons 'tools '()) (cons 'provider "google"))))
+           :prepare
+           (lambda (parsed cfg)
+             (set! seen parsed)
+             (make-review-session-request parsed #f "review" #f #f #f '() '())
+           ) ;lambda
+         ) ;pi-code-review-command
+       ) ;result
+      ) ;
+  (check (assq 'timeout seen) => #f)
+  (check (assq 'session-timeout seen) => #f)
+  (check (assq 'max-turns seen) => #f)
+) ;let*
+
 (check-report)
