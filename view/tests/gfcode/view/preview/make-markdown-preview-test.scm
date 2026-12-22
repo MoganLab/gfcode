@@ -17,6 +17,7 @@
 ;; 返回值
 ;; ----
 ;; TUI 组件。Markdown 解析失败时安全回退为纯文本。缓存按宽度更新，滚动停在末页。
+;; 嵌入模式的 Enter continue 使用品牌蓝；标题 plan.md 也使用品牌蓝，其他标题保持原配色。
 
 (import (scheme base)
   (liii check)
@@ -29,6 +30,8 @@
   (gfcode view theme)
 ) ;import
 (check-set-mode! 'report-failed)
+
+(define %fg-brand-blue "\x1b;[38;2;54;180;229m")
 
 (define (plain comp width)
   (map strip-ansi (component-render comp width))
@@ -135,13 +138,81 @@
   (let ((rendered (component-render comp 60)))
     (check-false (any (lambda (l) (string-contains? l "Esc back")) rendered))
     (check-true (any (lambda (l) (string-contains? l "Enter continue")) rendered))
+    (check-true
+      (any (lambda (l)
+             (string-contains? l (string-append %fg-brand-blue "\x1b;[1m plan.md"))
+           ) ;lambda
+        rendered
+      ) ;any
+    ) ;check-true
+    (check-true
+      (any (lambda (l)
+             (string-contains? l (string-append %fg-brand-blue "Enter continue" %fg-output))
+           ) ;lambda
+        rendered
+      ) ;any
+    ) ;check-true
   ) ;let
+  (let* ((narrow (component-render comp 8))
+         (action-lines
+           (filter
+             (lambda (l)
+               (let ((s (string-trim-both (strip-ansi l))))
+                 (or (string=? s "Enter") (string=? s "continue"))
+               ) ;let
+             ) ;lambda
+             narrow
+           ) ;filter
+         ) ;action-lines
+        ) ;
+    (check-true
+      (every (lambda (l) (<= (display-width l) 8)) narrow)
+    ) ;check-true
+    (check
+      (map (lambda (l) (string-trim-both (strip-ansi l))) action-lines)
+      =>
+      '("Enter" "continue")
+    ) ;check
+    (check-true (every (lambda (l) (string-contains? l %fg-brand-blue)) action-lines)
+    ) ;check-true
+  ) ;let*
   (component-handle-input comp 'escape)
   (check result => 'pending)
   (component-handle-input comp 'ctrl-c)
   (check result => 'pending)
   (component-handle-input comp 'enter)
   (check result => #t)
+) ;let*
+
+(let* ((term (make-virtual-terminal 60 20))
+       (comp (make-markdown-preview term
+               "Code Review"
+               '("finding")
+               (lambda (v) #t)
+               :height       'half
+               :cancellable? #f
+             ) ;make-markdown-preview
+       ) ;comp
+       (rendered (component-render comp 60))
+      ) ;
+  (check-true
+    (any
+      (lambda (l)
+        (and (string-contains? l %fg-accent)
+          (string-contains? l "Code Review")
+          (not (string-contains? l %fg-brand-blue))
+        ) ;and
+      ) ;lambda
+      rendered
+    ) ;any
+  ) ;check-true
+  (check-true
+    (any (lambda (l)
+           (string-contains? l (string-append %fg-brand-blue "Enter continue" %fg-output))
+         ) ;lambda
+      rendered
+    ) ;any
+  ) ;check-true
 ) ;let*
 
 ;; cancellable? 为 #f 且 standalone?：页脚不含 q/Esc quit，q 也被忽略

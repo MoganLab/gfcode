@@ -20,6 +20,8 @@
     (gfcode view theme)
   ) ;import
   (begin
+    (define %fg-brand-blue "\x1b;[38;2;54;180;229m")
+
     (define (parse-markdown lines)
       (and (pair? lines)
         (not (any (lambda (line) (string-contains? line "\n")) lines))
@@ -93,7 +95,11 @@
           (wrap-text text width)
         ) ;map
       ) ;define
-      (define heading-color (string-append %fg-accent "\x1b;[1m"))
+      (define heading-color
+        (string-append (if (equal? title "plan.md") %fg-brand-blue %fg-accent)
+          "\x1b;[1m"
+        ) ;string-append
+      ) ;define
       (define heading (string-append " " title))
       (cond ((and standalone? (< rows 3)) body)
             (standalone?
@@ -118,10 +124,13 @@
                   body
                   (list (car (wrapped %fg-dim position)) "")
                   (wrapped %fg-output
-                    (if cancellable?
-                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
-                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue"
-                    ) ;if
+                    (string-replace (if cancellable?
+                                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue  Esc back"
+                                      " j/k ↑↓ scroll  Space/PgDn page  Tab size  Enter continue"
+                                    ) ;if
+                      "Enter continue"
+                      (string-append %fg-brand-blue "Enter continue" %fg-output)
+                    ) ;string-replace
                   ) ;wrapped
                   (list "" border)
                 ) ;append
