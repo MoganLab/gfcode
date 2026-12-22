@@ -151,8 +151,9 @@
         (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
       ) ;define
       ;; auto 仅在本次规划生效：进入执行、退出规划或暂停重新规划后由 commit! 清除。
-      ;; 以自动模式新建会话时开启；从历史快照恢复不自动执行旧计划。
-      (define auto? (and auto new-plan? (planning? state)))
+      ;; 显式指定 auto 且当前处于规划态时开启；恢复时不会立即执行旧计划，
+      ;; 后续新生成的有效计划按自动规划流程处理。
+      (define auto? (and auto (planning? state)))
       ;; 生成期间通过控制通道请求退出时置位：agent_end 到达后据此跳过预览与
       ;; 自动执行，直接退出规划态；空闲 --quit 由 toggle! 直接 exit-plan!。
       (define quit-requested? #f)
