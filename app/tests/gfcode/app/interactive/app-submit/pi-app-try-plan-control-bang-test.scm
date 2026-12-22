@@ -184,7 +184,7 @@
   (check (%pi-app-follow-up-pending app) => '("fix the parser"))
 ) ;let*
 
-;; follow-up 投递失败（通道满返回 #f 或关闭抛异常）：保留编辑器内容且不写 pending
+;; follow-up 投递失败（通道满或关闭）：不投递 switch、不写 pending、保留编辑器内容
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
@@ -197,10 +197,36 @@
     (check (pi-app-try-plan-control! app (plan-command) "--auto task-a") => #t)
     (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
     (check (%pi-app-follow-up-pending app) => '())
+    (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+    (do ((i 0 (+ i 1)))
+      ((= i 16))
+      (chan-try-recv! fu #f)
+    ) ;do
     (chan-close! fu)
     (check (pi-app-try-plan-control! app (plan-command) "task-b") => #t)
     (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
     (check (%pi-app-follow-up-pending app) => '())
+    (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  ) ;let
+) ;let*
+
+;; 控制通道满时投递带任务切换：回滚已预留的 follow-up 任务，保留原有排队消息与编辑器内容
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (let ((pc (pi-app-plan-control-chan app))
+        (fu (pi-app-follow-up-chan app)))
+    (do ((i 0 (+ i 1)))
+      ((= i 16))
+      (chan-send! pc i 10)
+    ) ;do
+    (chan-send! fu "existing-task")
+    (editor-set-text! (pi-app-editor app) "/plan --auto new-task")
+    (check (pi-app-try-plan-control! app (plan-command) "--auto new-task") => #t)
+    (check (editor-text (pi-app-editor app)) => "/plan --auto new-task")
+    (check (%pi-app-follow-up-pending app) => '())
+    (check (chan-try-recv! fu #f) => "existing-task")
+    (check (chan-try-recv! fu #f) => #f)
   ) ;let
 ) ;let*
 
