@@ -11,6 +11,8 @@
     (liii pi code core extensions)
     (gfcode code-review preview)
     (gfcode code-review fix)
+    (gfcode code-review fix-todo)
+    (gfcode code-review parse)
     (liii pi ai abort)
     (gfcode code-review auto)
     (gfcode code-review args)
@@ -39,15 +41,52 @@
       ) ;let
     ) ;define
 
+    (define (%valid-selection? selected)
+      (and (list? selected)
+        (pair? selected)
+        (every
+          (lambda (item)
+            (and (pair? item)
+              (exact-integer? (car item))
+              (positive? (car item))
+              (pi-review-finding? (cdr item))
+            ) ;and
+          ) ;lambda
+          selected
+        ) ;every
+      ) ;and
+    ) ;define
+
     (define (%present ctx findings)
       (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
              (extra (if (extension-context? host) (extension-context-extra host) '()))
-             (ui (assq 'ui extra))
-             (send (assq 'send-user-message! extra))
-             (selected (and ui (pi-review-preview findings (cdr ui))))
+             (ui
+               (and (assq 'ui extra)
+                 (procedure? (cdr (assq 'ui extra)))
+                 (cdr (assq 'ui extra))
+               ) ;and
+             ) ;ui
+             (send
+               (and (assq 'send-user-message! extra)
+                 (procedure? (cdr (assq 'send-user-message! extra)))
+                 (cdr (assq 'send-user-message! extra))
+               ) ;and
+             ) ;send
+             (selected (and ui (pi-review-preview findings ui)))
             ) ;
-        (when (and send (pair? selected) (not (pi-aborted?)))
-          ((cdr send) (pi-review-fix-prompt selected) 'follow-up #t)
+        (when (and send (%valid-selection? selected) (not (pi-aborted?)))
+          (catch #t
+            (lambda ()
+              (let ((prompt (pi-review-fix-prompt selected :progress? #t)))
+                (send prompt 'follow-up #t)
+                (review-fix-todo 'start host selected)
+              ) ;let
+            ) ;lambda
+            (lambda (tag . args)
+              (review-fix-todo 'clear host #f)
+              (if (symbol? tag) (apply error tag args) (error 'review-fix-error tag args))
+            ) ;lambda
+          ) ;catch
         ) ;when
       ) ;let*
     ) ;define
@@ -94,8 +133,8 @@
       (let ((ui (%review-ui ctx)))
         (lambda (thunk)
           (dynamic-wind (lambda ()
-                          (pi-code-review-injection-suppress!)
                           (%set-review-status ui "🔍 review")
+                          (pi-code-review-injection-suppress!)
                         ) ;lambda
             (lambda () (pi-review-with-guard-policy thunk))
             (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
