@@ -107,4 +107,35 @@
     "{\"questions\":[{\"id\":\"x\",\"prompt\":\"?\",\"options\":[],\"allowOther\":false}]}")
 ) ;for-each
 
+;; custom UI 参数与 details 均为纯可序列化 alist/vector，且字段表示与重构前一致
+(let ((seen #f))
+  (define args
+    (string->json "{\"questions\":[{\"id\":\"a\",\"prompt\":\"A?\",\"options\":[{\"value\":\"v\",\"label\":\"V\",\"description\":\"d\"}],\"allowOther\":false}]}"
+    ) ;string->json
+  ) ;define
+  (ask args (lambda (questions) (set! seen questions) #(0)))
+  (check-true (vector? seen))
+  (let ((q0 (vector-ref seen 0)))
+    (check-true (list? q0))
+    (check-true (string? (car (car q0))))
+    (check (json-ref q0 "label") => "Q1")
+    (check (json-ref q0 "allowOther") => #f)
+    (check (json-ref q0 "options" 0 "description") => "d")
+  ) ;let
+) ;let
+
+;; 部分作答失败时，details.questions 保留全部规范化题目，cancelled 为 true
+(let* ((args (string->json "{\"questions\":[{\"id\":\"a\",\"prompt\":\"A?\",\"options\":[{\"value\":\"v\",\"label\":\"V\"}]},{\"id\":\"b\",\"prompt\":\"B?\",\"options\":[{\"value\":\"w\",\"label\":\"W\"}]}]}"
+             ) ;string->json
+       ) ;args
+       (d
+         (pi-tool-result-message-details (ask args (lambda (questions) #(0 -1))))
+       ) ;d
+      ) ;
+  (check (json-ref d "cancelled") => #t)
+  (check (= (vector-length (json-ref d "questions")) 2) => #t)
+  (check (json-ref d "answers") => #())
+
+) ;let*
+
 (check-report)

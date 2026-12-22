@@ -13,6 +13,7 @@
     (liii pi code core tools read)
     (liii pi code core extensions render)
     (liii pi code core extensions tool-def)
+    (gfcode question model)
     (gfcode question renderer)
   ) ;import
   (export questionnaire-definition question-render-call question-render-result)
@@ -42,84 +43,7 @@
         #("id" "prompt" "options")
       ) ;object-schema
     ) ;define
-    (define (text obj key)
-      (let ((v (json-ref obj key)))
-        (unless
-          (and (string? v) (not (string-null? (string-trim-both v))))
-          (error "Missing question field" key)
-        ) ;unless
-        v
-      ) ;let
-    ) ;define
-    (define (normalize q i)
-      (let* ((id (text q "id"))
-             (prompt (text q "prompt"))
-             (label (json-ref q "label"))
-             (other (json-ref-boolean q "allowOther" #t))
-             (opts (json-ref q "options"))
-            ) ;
-        (unless
-          (and (vector? opts) (or other (positive? (vector-length opts))))
-          (error "Question has no possible answer")
-        ) ;unless
-        (vector-for-each (lambda (o) (text o "value") (text o "label")) opts)
-        `(("id" . ,id)
-          ("prompt" . ,prompt)
-          ("label"
-           . ,(if (and (string? label) (not (string-null? label)))
-                label
-                (string-append "Q" (number->string (+ i 1)))))
-          ("options" . ,opts)
-          ("allowOther" . ,(if other 'true 'false)))
-      ) ;let*
-    ) ;define
-    (define (questions args)
-      (let* ((raw (json-ref args "questions"))
-             (n (vector-length raw))
-             (out (make-vector n))
-            ) ;
-        (when (zero? n)
-          (error "No questions provided")
-        ) ;when
-        (let loop
-          ((i 0) (seen '()))
-          (if (= i n)
-            out
-            (let* ((q (normalize (vector-ref raw i) i)) (id (json-ref q "id")))
-              (when (member id seen)
-                (error "Duplicate question id")
-              ) ;when
-              (vector-set! out i q)
-              (loop (+ i 1) (cons id seen))
-            ) ;let*
-          ) ;if
-        ) ;let
-      ) ;let*
-    ) ;define
-    (define (answer q choice)
-      (let ((id (json-ref q "id")))
-        (cond
-         ((integer? choice)
-          (let ((opt (vector-ref (json-ref q "options") choice)))
-            `(("id" . ,id)
-              ("value" . ,(text opt "value"))
-              ("label" . ,(text opt "label"))
-              ("wasCustom" . false)
-              ("index" . ,(+ choice 1)))
-          ) ;let
-         ) ;
-         ((and (string? choice) (json-ref-boolean q "allowOther" #f))
-          (let ((s (string-trim-both choice)))
-            (when (string-null? s)
-              (error "Empty answer")
-            ) ;when
-            `(("id" . ,id) ("value" . ,s) ("label" . ,s) ("wasCustom" . true))
-          ) ;let
-         ) ;
-         (else (error "Invalid answer"))
-        ) ;cond
-      ) ;let
-    ) ;define
+
     (define (result qs answers cancelled msg err?)
       `((content . #(((type . "text") (text . ,msg))))
         (isError . ,err?)
@@ -127,14 +51,10 @@
           ("answers" . ,answers)
           ("cancelled" . ,cancelled)))
     ) ;define
-    (define (answer-text a)
-      (string-append (text a "id") ": " (text a "value"))
-    ) ;define
-    ;; 解析问卷 UI：只经通用 custom-ui（命名工厂前台构造组件）请求答案，
-    ;; 返回原始答案向量、#f(取消) 或 'no-ui。
+
     (define (%resolve-choices qs custom-ui)
       (if (procedure? custom-ui)
-        (let ((value (custom-ui "questionnaire" (list (vector->list qs)))))
+        (let ((value (custom-ui "questionnaire" (list (vector->list (questions->json qs))))))
           (when
             (and value (not (= (vector-length value) (vector-length qs))))
             (error "Incomplete answers")
@@ -146,27 +66,31 @@
     ) ;define
 
     (define (execute args . opts)
-      (let ((qs #()) (cfg (pi-keyword-value :config opts #f)))
+      (let ((qs-json #()) (cfg (pi-keyword-value :config opts #f)))
         (catch #t
           (lambda ()
-            (set! qs (questions args))
-            (let ((choices (%resolve-choices qs (pi-cfg-ref cfg 'custom-ui #f))))
-              (cond ((eq? choices 'no-ui) (result qs #() 'true "UI not available" #t))
-                    ((not choices) (result qs #() 'true "User cancelled the questionnaire" #f))
-                    (else
-                      (let ((answers (vector-map answer qs choices)))
-                        (result qs
-                          answers
-                          'false
-                          (string-join (map answer-text (vector->list answers)) "\n")
-                          #f
-                        ) ;result
-                      ) ;let
-                    ) ;else
-              ) ;cond
-            ) ;let
+            (let* ((qs (questions-from-args args)) (json-qs (questions->json qs)))
+              (set! qs-json json-qs)
+              (let ((choices (%resolve-choices qs (pi-cfg-ref cfg 'custom-ui #f))))
+                (cond ((eq? choices 'no-ui) (result qs-json #() 'true "UI not available" #t))
+                      ((not choices) (result qs-json #() 'true "User cancelled the questionnaire" #f))
+                      (else
+                        (let ((answers (vector-map question-answer-from-choice qs choices)))
+                          (result qs-json
+                            (vector-map question-answer->json answers)
+                            'false
+                            (string-join (map question-answer-text (vector->list answers)) "\n")
+                            #f
+                          ) ;result
+                        ) ;let
+                      ) ;else
+                ) ;cond
+              ) ;let
+            ) ;let*
           ) ;lambda
-          (lambda _ (result qs #() 'true "Invalid questionnaire or failed UI request" #t))
+          (lambda _
+            (result qs-json #() 'true "Invalid questionnaire or failed UI request" #t)
+          ) ;lambda
         ) ;catch
       ) ;let
     ) ;define
@@ -183,9 +107,8 @@
         "Ask the user one or more questions, with choices and optional custom answers."
         (object-schema `(("questions" . ,(array-schema q-schema))) #("questions"))
         execute
-        :snippet    "Ask the user one or more questions"
-        :guidelines '()
-        ;; 交互式工具：所在批次整批串行，避免与其他工具并发抓占 UI
+        :snippet        "Ask the user one or more questions"
+        :guidelines     '()
         :execution-mode 'sequential
         :render-call    question-render-call
         :render-result  question-render-result
