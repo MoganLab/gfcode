@@ -583,7 +583,7 @@
         (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
           (when continue?
             (let ((answers (ui 'custom "questionnaire" (list (vector->list (decide-question))))))
-              (when (vector? answers)
+              (when (and (vector? answers) (positive? (vector-length answers)))
                 (let ((a (vector-ref answers 0)))
                   (cond
                    ((integer? a) (case a ((0) (execute-plan!)) ((1) (exit-plan!)) ((2) #t)))
