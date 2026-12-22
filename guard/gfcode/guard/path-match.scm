@@ -88,10 +88,11 @@
         (let ((abs-path (if (path-absolute? expanded) expanded (path-join (path base) expanded))
               ) ;abs-path
              ) ;
-          (let ((resolved-parent (path-resolve (path-parent abs-path)))
-                (name (path-name abs-path))
-               ) ;
-            (path-join resolved-parent (path name))
+          (let ((name (path-name abs-path)))
+            (if (string=? name "..")
+              (path-resolve abs-path)
+              (path-join (path-resolve (path-parent abs-path)) (path name))
+            ) ;if
           ) ;let
         ) ;let
       ) ;let

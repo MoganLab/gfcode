@@ -44,6 +44,13 @@
   ) ;path->string
 ) ;check
 
+;; ".." 的最终分量是父目录本身，须折叠解析（如 find .. -delete 的删除起点），
+;; 否则会残留 ".." 段而误判前缀。
+(check (path->string (resolve-entry-against ".." "/ws/sub"))
+  =>
+  (path->string (path-resolve (path "/ws")))
+) ;check
+
 ;; 返回值是 path 记录。
 (check-true (path? (resolve-entry-against "/a/b" "/cwd")))
 
