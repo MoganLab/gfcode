@@ -632,19 +632,18 @@
           ) ;when
         ) ;let
       ) ;define
-      ;; 规划态生成结束：--quit 请求则丢弃结果退出，否则接受有效计划并按模式决策。
+      ;; 规划态生成结束：--quit 请求则丢弃结果退出；仅正常结束（非中止）才接受
+      ;; 有效计划、写入 --path 并按模式决策，否则保持当前规划态不变。
       (define (accept-planning-result! msg)
         (apply-plan-control!)
         (cond (quit-requested? (exit-plan!))
+              ((not (and (normal-stop? msg) (not (pi-aborted?)))) #f)
               (else
                 (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                   (when (pair? lines)
                     (commit! (accept-plan state lines text))
                     (write-plan-path!)
-                    (if (and auto? (normal-stop? msg) (not (pi-aborted?)))
-                      (execute-plan!)
-                      (decide!)
-                    ) ;if
+                    (if auto? (execute-plan!) (decide!))
                   ) ;when
                 ) ;let*
               ) ;else
