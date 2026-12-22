@@ -95,7 +95,6 @@
     (define (pi-app-footer app)
       (%pi-app-footer app)
     ) ;define
-
     ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
       (let ((q (pi-app-queue app)) (ind (pi-app-working app)))
@@ -409,8 +408,11 @@
              (ed (%make-pi-editor app tl))
             ) ;
         (when (> (pi-session-token-stats-total actual-tokens) 0)
-          (pi-footer-set-token-stats! footer actual-tokens #f
-            (pi-session-context-usage session-file (pi-footer-context-window footer)))
+          (pi-footer-set-token-stats! footer
+            actual-tokens
+            #f
+            (pi-session-context-usage session-file (pi-footer-context-window footer))
+          ) ;pi-footer-set-token-stats!
         ) ;when
         ;; 对话记录（页眉 + 消息卡片）作为可滚动视口内容；
         (container-add! doc header)
