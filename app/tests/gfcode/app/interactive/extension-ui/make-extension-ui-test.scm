@@ -4,14 +4,17 @@
 ;; 语法
 ;; ----
 ;; (make-extension-ui events answers)
+;; (make-extension-ui events answers custom-timeout-ms)
 ;;
 ;; 参数
 ;; ----
-;; events：通往前台的事件通道；answers：选择和编辑结果的回传通道。
+;; events：通往前台的事件通道；answers：兼容旧调用的默认回答通道；
+;; custom-timeout-ms：select/editor/preview/custom 等待回答的超时毫秒数。
 ;;
 ;; 返回值
 ;; ----
-;; 过程关联表；状态更新不等待结果，编辑与选择等待回答。事件发送超时返回 #f。
+;; 过程关联表；状态更新不等待结果，编辑、选择与预览等待独立回答通道。
+;; 超时、通道关闭或前台取消均返回 #f，迟到回复不会进入后续请求。
 ;; widget 适配器接收 (title value [options])，旧调用发送 (extension_ui widget title value)，
 ;; 新调用追加 options 发送 (extension_ui widget title value options)。
 (import (scheme base)
@@ -20,15 +23,77 @@
   (gfcode app interactive extension-ui)
 ) ;import
 (check-set-mode! 'report-failed)
+
+(define (request-ui events answers results key timeout-ms)
+  (let ((ui (make-extension-ui events answers timeout-ms)))
+    (chan-send! results
+      (case key
+       ((select) ((cdr (assq 'select ui)) "choose" '("one" "two")))
+       ((editor) ((cdr (assq 'editor ui)) "title" "initial"))
+       ((preview) ((cdr (assq 'preview ui)) "notes" '("body")))
+      ) ;case
+      1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+(define (event-head ev)
+  (and (pair? ev) (list (car ev) (cadr ev) (caddr ev) (cadddr ev)))
+) ;define
+
 (let* ((events (make-chan 2))
        (answers (make-chan 1))
        (ui (make-extension-ui events answers))
       ) ;
   (check ((cdr (assq 'status ui)) "progress" #f) => #t)
-  (check (chan-recv! events) => '(extension_ui status "progress" #f))
-  (chan-send! answers "" 100)
-  (check ((cdr (assq 'editor ui)) "title" "initial") => "")
-  (check (chan-recv! events) => '(extension_ui editor "title" "initial"))
+  (check (chan-recv! events 1000 #f) => '(extension_ui status "progress" #f))
+) ;let*
+
+;; 正常回答：事件最后一项是本次请求专用回答通道
+(let ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
+  (for-each
+    (lambda (key head answer expected)
+      (go (request-ui events answers results key 1000))
+      (let ((ev (chan-recv! events 1000 #f)))
+        (check (event-head ev) => head)
+        (check-true (chan? (list-ref ev 4)))
+        (chan-send! (list-ref ev 4) answer 1000)
+        (check (chan-recv! results 1000 'missing) => expected)
+      ) ;let
+    ) ;lambda
+    '(select editor preview)
+    '((extension_ui select "choose" ("one" "two"))
+      (extension_ui editor "title" "initial")
+      (extension_ui preview "notes" ("body")))
+    '("one" "" #t)
+    '("one" "" #t)
+  ) ;for-each
+) ;let
+
+;; 三种等待型请求都在毫秒级测试超时后返回 #f，不永久挂起 worker
+(let ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
+  (for-each
+    (lambda (key)
+      (go (request-ui events answers results key 20))
+      (check-true (pair? (chan-recv! events 1000 #f)))
+      (check (chan-recv! results 1000 'missing) => #f)
+    ) ;lambda
+    '(select editor preview)
+  ) ;for-each
+) ;let
+
+;; 超时请求的迟到回复留在自己的通道，不会被下一次请求误收
+(let* ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
+  (go (request-ui events answers results 'select 20))
+  (let ((old-reply (list-ref (chan-recv! events 1000) 4)))
+    (check (chan-recv! results 1000 'missing) => #f)
+    (chan-send! old-reply "late" 1000)
+  ) ;let
+  (go (request-ui events answers results 'editor 1000))
+  (let ((new-reply (list-ref (chan-recv! events 1000) 4)))
+    (chan-send! new-reply "fresh" 1000)
+    (check (chan-recv! results 1000 'missing) => "fresh")
+  ) ;let
 ) ;let*
 
 (check-report)

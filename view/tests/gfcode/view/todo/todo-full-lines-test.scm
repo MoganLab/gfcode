@@ -128,6 +128,20 @@
   ) ;check-true
 ) ;let
 
+;; 长中文标题在完整清单中折行保留全部文字，而不是截断
+(let* ((long-title (make-string 60 #\标))
+       (lines (todo-full-lines (list (make-todo-item 3 long-title 'pending "High" "worker.scm:246" #f))
+                30
+              ) ;todo-full-lines
+       ) ;lines
+       (plain (map strip lines))
+      ) ;
+  (check-true (> (length lines) 1))
+  (check-true (every-line<=? lines 30))
+  ;; 第 2 行起全为标题折行内容（前缀在第 1 行已完整展示）
+  (check (display-width (string-join (cdr plain) "")) => 130)
+) ;let*
+
 ;; 30 项全部保留，不折叠
 (let ((thirty (map (lambda (n) (make-todo-item n "项" 'pending)) (iota 30 1))))
   (let ((lines (todo-full-lines thirty 80)))

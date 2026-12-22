@@ -81,4 +81,28 @@
   (check-false (chan-try-recv! (pi-app-jobs-chan app) #f))
 ) ;let
 
+;; jobs-chan 满导致投递超时返回 #f 时：不转 busy、恢复编辑器原文并提示失败
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda args #t)
+            ) ;make-pi-app
+       ) ;app
+       (jobs (pi-app-jobs-chan app))
+      ) ;
+  (editor-set-text! (pi-app-editor app) "draft text")
+  (do ((i 0 (+ i 1)))
+    ((= i 16))
+    (chan-send! jobs i 10)
+  ) ;do
+  (pi-app-submit! app "/compact")
+  (check-true (pi-queue-idle? (pi-app-queue app)))
+  (check-false (pi-queue-busy? (pi-app-queue app)))
+  (check (editor-text (pi-app-editor app)) => "draft text")
+  ;; 异常路径（关闭通道）同样保持空闲并恢复原文
+  (chan-close! jobs)
+  (pi-app-submit! app "/compact")
+  (check-true (pi-queue-idle? (pi-app-queue app)))
+  (check (editor-text (pi-app-editor app)) => "draft text")
+) ;let*
+
 (check-report)

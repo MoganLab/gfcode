@@ -23,6 +23,7 @@
     (liii pi code core session-stats)
     (liii pi code core context-usage)
     (gfcode app interactive state)
+    (gfcode app interactive app-todos)
     (gfcode app interactive render)
     (gfcode app interactive views)
     (gfcode app interactive app-history)
@@ -30,6 +31,7 @@
     (gfcode app interactive thinking)
     (gfcode app interactive app-model)
     (gfcode app interactive app-thinking)
+    (gfcode app interactive app-selection)
     (gfcode app interactive session-selector)
   ) ;import
   (begin
@@ -81,14 +83,19 @@
       (if (%busy? app)
         ;; 选择器打开期间 agent 可能转为忙碌：此时切换会让在途消息写入旧会话
         (%refuse! app %busy-message)
-        (catch #t
-          (lambda () (chan-send! (pi-app-jobs-chan app) (list 'session_resume path) 1000))
-          (lambda (tag . args)
+        (let ((sent?
+                (catch #t
+                  (lambda () (chan-send! (pi-app-jobs-chan app) (list 'session_resume path) 1000))
+                  (lambda (tag . args) #f)
+                ) ;catch
+              ) ;sent?
+             ) ;
+          (unless sent?
             (container-add! (%pi-app-chat app)
               (make-tool-card "resume" '() 'error "Failed to resume session")
             ) ;container-add!
-          ) ;lambda
-        ) ;catch
+          ) ;unless
+        ) ;let
       ) ;if
       (pi-app-render! app)
     ) ;define
@@ -242,6 +249,7 @@
                    ) ;
                ((%pi-app-completion-jobs app) 'cancel)
                (%pi-app-completion-set! app #f)
+               (pi-app-clear-todos-snapshot! app)
                ;; 先按目标会话重建可见历史（只读，不重放事件、不执行工具）：
                ;; 重建失败时保留当前界面并提示错误，绝不先清空旧历史
                (when (and (string? path) (file-exists? path))
@@ -284,6 +292,7 @@
                    ) ;container-add!
                  ) ;if
                ) ;let-values
+               (pi-app-publish-request-selection! app)
                (pi-app-render! app)
              ) ;let*
             ) ;

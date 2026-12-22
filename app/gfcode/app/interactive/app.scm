@@ -95,7 +95,6 @@
     (define (pi-app-footer app)
       (%pi-app-footer app)
     ) ;define
-
     ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
       (let ((q (pi-app-queue app)) (ind (pi-app-working app)))
@@ -222,8 +221,12 @@
       (or record-sink
         (lambda (command text code)
           (catch #t
-            (lambda () (chan-send! jobs-chan (list 'bash_record command text code) 1000))
-            (lambda args #f)
+            (lambda ()
+              (and (chan-send! jobs-chan (list 'bash_record command text code) 1000) #t)
+            ) ;lambda
+            (lambda (tag . args)
+              (error tag (if (pair? args) (car args) "bash_record send failed"))
+            ) ;lambda
           ) ;catch
         ) ;lambda
       ) ;or
@@ -399,16 +402,17 @@
                     #f
                     #f
                     plan-control-chan
+                    #f
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))
             ) ;
         (when (> (pi-session-token-stats-total actual-tokens) 0)
-          (let ((usage (pi-session-context-usage session-file (pi-footer-context-window footer))
-                ) ;usage
-               ) ;
-            (pi-footer-set-token-stats! footer actual-tokens #f usage)
-          ) ;let
+          (pi-footer-set-token-stats! footer
+            actual-tokens
+            #f
+            (pi-session-context-usage session-file (pi-footer-context-window footer))
+          ) ;pi-footer-set-token-stats!
         ) ;when
         ;; 对话记录（页眉 + 消息卡片）作为可滚动视口内容；
         (container-add! doc header)

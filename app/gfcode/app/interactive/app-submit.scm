@@ -31,6 +31,7 @@
     (gfcode app interactive app-login)
     (gfcode app interactive app-exit)
     (gfcode app interactive app-plan-review)
+    (gfcode app interactive app-todos)
     (gfcode app interactive app-view)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
@@ -104,6 +105,91 @@
     ;; 无 --auto -> (switch . #f)；--path xxx.md -> (path . "xxx.md")，
     ;; 独立使用，不与 --auto/--quit/任务正文组合；带任务正文时控制指令后随正文写入。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
+    (define (%plan-task-deliver! app text)
+      (let ((sent?
+              (catch #t
+                (lambda () (chan-send! (pi-app-follow-up-chan app) text 1000))
+                (lambda (tag . err) #f)
+              ) ;catch
+            ) ;sent?
+           ) ;
+        (when sent?
+          (%pi-app-follow-up-pending-set! app
+            (append (%pi-app-follow-up-pending app) (list text))
+          ) ;%pi-app-follow-up-pending-set!
+        ) ;when
+        sent?
+      ) ;let
+    ) ;define
+
+    (define (%plan-path-control! app chan trim)
+      (let* ((raw (string-trim (substring trim 6 (string-length trim))))
+             (ok (and (not (string-null? raw))
+                   (%plan-control-send! chan (cons 'path raw) "path")
+                 ) ;and
+             ) ;ok
+            ) ;
+        (cond ((string-null? raw) (pi-app-flash! app "--path requires a .md file."))
+              (ok (pi-app-flash! app "Plan output path will be set after the current generation.")
+              ) ;ok
+              (else (pi-app-flash! app
+                      "Plan control (path) could not be delivered; the channel may be closed."
+                    ) ;pi-app-flash!
+              ) ;else
+        ) ;cond
+        (editor-set-text! (pi-app-editor app) "")
+      ) ;let*
+    ) ;define
+
+    (define (%plan-quit-control! app chan)
+      (if (%plan-control-send! chan '(quit) "quit")
+        (pi-app-flash! app "Quitting plan mode after the current generation.")
+        (pi-app-flash! app
+          "Plan control (quit) could not be delivered; the channel may be closed."
+        ) ;pi-app-flash!
+      ) ;if
+      (editor-set-text! (pi-app-editor app) "")
+    ) ;define
+
+    (define (%plan-switch-control! app chan trim auto? fail-ed-text)
+      (let* ((task
+               (if auto? (string-trim (substring trim 6 (string-length trim))) trim)
+             ) ;task
+             (ok (%plan-control-send! chan (cons 'switch auto?) "switch"))
+            ) ;
+        (cond ((not ok)
+               (pi-app-flash! app
+                 "Plan control (switch) could not be delivered; the channel may be closed."
+               ) ;pi-app-flash!
+               (editor-set-text! (pi-app-editor app) fail-ed-text)
+              ) ;
+              ((string-null? task)
+               (pi-app-flash! app
+                 (if auto?
+                   "Switching to autoplan after the current generation."
+                   "Switching to plan after the current generation."
+                 ) ;if
+               ) ;pi-app-flash!
+               (editor-set-text! (pi-app-editor app) "")
+              ) ;
+              ((%plan-task-deliver! app task)
+               (pi-app-flash! app
+                 (if auto?
+                   "Switching to autoplan; task queued as follow-up."
+                   "Switching to plan; task queued as follow-up."
+                 ) ;if
+               ) ;pi-app-flash!
+               (editor-set-text! (pi-app-editor app) "")
+              ) ;
+              (else (pi-app-flash! app
+                      "Plan task could not be delivered; the follow-up channel may be closed."
+                    ) ;pi-app-flash!
+                (editor-set-text! (pi-app-editor app) fail-ed-text)
+              ) ;else
+        ) ;cond
+      ) ;let*
+    ) ;define
+
     (define (pi-app-try-plan-control! app command args)
       (let ((name (extension-command-def-name command)))
         (and (or (equal? name "plan") (equal? name "/plan"))
@@ -115,58 +201,17 @@
                  ) ;quit?
                  (auto? (and (not path?) (or (equal? trim "--auto") (string-starts? trim "--auto ")))
                  ) ;auto?
+                 (orig-ed-text (editor-text (pi-app-editor app)))
+                 (fail-ed-text (if (string-null? orig-ed-text) trim orig-ed-text))
                  (chan (pi-app-plan-control-chan app))
                 ) ;
             (and chan
-              (begin
-                (if path?
-                  (let* ((raw (string-trim (substring trim 6 (string-length trim))))
-                         (ok (if (string-null? raw) #f (%plan-control-send! chan (cons 'path raw) "path"))
-                         ) ;ok
-                        ) ;
-                    (if (not ok)
-                      (pi-app-flash! app
-                        (if (string-null? raw)
-                          "--path requires a .md file."
-                          "Plan control (path) could not be delivered; the channel may be closed."
-                        ) ;if
-                      ) ;pi-app-flash!
-                      (pi-app-flash! app
-                        (if (string-null? raw)
-                          "--path requires a .md file."
-                          "Plan output path will be set after the current generation."
-                        ) ;if
-                      ) ;pi-app-flash!
-                    ) ;if
-                  ) ;let*
-                  (if quit?
-                    (let ((ok (%plan-control-send! chan '(quit) "quit")))
-                      (if (not ok)
-                        (pi-app-flash! app
-                          "Plan control (quit) could not be delivered; the channel may be closed."
-                        ) ;pi-app-flash!
-                        (pi-app-flash! app "Quitting plan mode after the current generation.")
-                      ) ;if
-                    ) ;let
-                    (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
-                      (if (not ok)
-                        (pi-app-flash! app
-                          "Plan control (switch) could not be delivered; the channel may be closed."
-                        ) ;pi-app-flash!
-                        (pi-app-flash! app
-                          (if auto?
-                            "Switching to autoplan after the current generation."
-                            "Switching to plan after the current generation."
-                          ) ;if
-                        ) ;pi-app-flash!
-                      ) ;if
-                    ) ;let
-                  ) ;if
-                ) ;if
-                (editor-set-text! (pi-app-editor app) "")
-                (pi-app-render! app)
-                #t
-              ) ;begin
+              (cond (path? (%plan-path-control! app chan trim))
+                    (quit? (%plan-quit-control! app chan))
+                    (else (%plan-switch-control! app chan trim auto? fail-ed-text))
+              ) ;cond
+              (pi-app-render! app)
+              #t
             ) ;and
           ) ;let*
         ) ;and
@@ -174,31 +219,46 @@
     ) ;define
 
     (define (%submit-command! app label job)
-      (editor-set-text! (pi-app-editor app) "")
-      (cond
-       ((not (pi-queue-idle? (pi-app-queue app)))
-        (pi-app-flash! app "Wait for the current task before running a command.")
-       ) ;
-       (else (pi-app-add-user-message! app label)
-         (catch #t
-           (lambda ()
-             ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
-             (chan-try-recv! (pi-app-abort-chan app) #f)
-             (when (eq? (car job) 'extension_command)
-               (pi-app-publish-request-selection! app)
-             ) ;when
-             (chan-send! (pi-app-jobs-chan app) job 1000)
-             ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
-             ;; 保证后续消息排队而非并发直投、Working 动画启动、
-             ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
-             ;; agent_settled 事件经 pi-queue-finish-task! 解除
-             (pi-queue-set-busy! (pi-app-queue app))
-             (working-reset! (pi-app-working app))
-           ) ;lambda
-           (lambda (tag . err) (pi-app-flash! app "Failed to start command."))
-         ) ;catch
-       ) ;else
-      ) ;cond
+      (let ((saved-text (editor-text (pi-app-editor app))))
+        (cond
+         ((not (pi-queue-idle? (pi-app-queue app)))
+          (editor-set-text! (pi-app-editor app) "")
+          (pi-app-flash! app "Wait for the current task before running a command.")
+         ) ;
+         (else (pi-app-add-user-message! app label)
+           (let ((sent?
+                   (catch #t
+                     (lambda ()
+                       ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
+                       (chan-try-recv! (pi-app-abort-chan app) #f)
+                       (when (eq? (car job) 'extension_command)
+                         (pi-app-publish-request-selection! app)
+                       ) ;when
+                       (chan-send! (pi-app-jobs-chan app) job 1000)
+                     ) ;lambda
+                     (lambda (tag . err) #f)
+                   ) ;catch
+                 ) ;sent?
+                ) ;
+             (if sent?
+               ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
+               ;; 保证后续消息排队而非并发直投、Working 动画启动、
+               ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
+               ;; agent_settled 事件经 pi-queue-finish-task! 解除
+               (begin
+                 (editor-set-text! (pi-app-editor app) "")
+                 (pi-queue-set-busy! (pi-app-queue app))
+                 (working-reset! (pi-app-working app))
+               ) ;begin
+               (begin
+                 (editor-set-text! (pi-app-editor app) saved-text)
+                 (pi-app-flash! app "Failed to start command.")
+               ) ;begin
+             ) ;if
+           ) ;let
+         ) ;else
+        ) ;cond
+      ) ;let
       (pi-app-render! app)
       #t
     ) ;define
@@ -263,13 +323,15 @@
                 ((pi-app-login-command? clean) (pi-app-submit-login! app clean))
                 ((pi-app-exit-command? clean) (pi-app-submit-exit! app))
                 ((pi-app-view-command? clean) (pi-app-submit-view! app clean) #t)
+                ((and (equal? clean "/todos") (pi-app-try-todos! app "/todos" "")) #t)
                 ((and (%starts-with-char? clean #\/)
                    (let* ((parsed-command (pi-parse-extension-command clean))
                           (command (and parsed-command (pi-find-app-extension-command (car parsed-command)))
                           ) ;command
                          ) ;
                      (and command
-                       (or (pi-app-try-plan-review! app command (cdr parsed-command))
+                       (or (pi-app-try-todos! app command (cdr parsed-command))
+                         (pi-app-try-plan-review! app command (cdr parsed-command))
                          (pi-app-try-plan-control! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
