@@ -23,6 +23,8 @@
   (liii check)
   (liii os)
   (liii string)
+  (liii path)
+  (liii tempfile)
   (liii gfsh eval)
   (liii gfsh parser)
 ) ;import
@@ -56,10 +58,6 @@
   ) ;call-with-input-file
 ) ;define
 
-(define (cleanup-files files)
-  (for-each (lambda (f) (when (file-exists? f) (delete-file f))) files)
-) ;define
-
 ;; 行列表中是否存在含 sub 的行（外部命令 stdout 不经 Scheme 端口，
 ;; 故只能间接验证它未误入 stderr 文件）。
 
@@ -67,77 +65,81 @@
   (find (lambda (ln) (string-contains ln sub)) lines)
 ) ;define
 
-(define group-err "gfsh_group_redirect_err.txt")
+(define (bash-path path)
+  (string-replace path "\\" "/")
+) ;define
 
-(define group-out "gfsh_group_redirect_out.txt")
-
-(let ((orig-dir (getcwd)) (root (find-project-root)))
-  (when root
-    (dynamic-wind (lambda () (chdir root))
-      (lambda ()
-        ;; 回归（原报错点）：{ ls .missing; printf 'after\n'; } 2>err.txt。
-        ;; ls 的 stderr 必须进入文件，printf 的 stdout 照常回显终端。
-        (cleanup-files (list group-err))
-        (check
-          (with-output-to-string
+(with-temp-dir
+  (lambda (dir)
+    (let ((orig-dir (getcwd))
+          (root (find-project-root))
+          (group-err (path->string (path-join dir "group-err.txt")))
+          (group-out (path->string (path-join dir "group-out.txt")))
+         ) ;
+      (when root
+        (let ((bash-err (bash-path group-err)) (bash-out (bash-path group-out)))
+          (dynamic-wind (lambda () (chdir root))
             (lambda ()
-              (sh-stem-eval (bash->sh-stem (string-append "{ ls .missing; printf 'after\\n'; } 2>" group-err)
-                            ) ;bash->sh-stem
-              ) ;sh-stem-eval
+              ;; 回归（原报错点）：{ ls .missing; printf 'after\n'; } 2>err.txt。
+              ;; ls 的 stderr 必须进入文件，printf 的 stdout 照常回显终端。
+              (check
+                (with-output-to-string
+                  (lambda ()
+                    (sh-stem-eval (bash->sh-stem (string-append "{ ls .missing; printf 'after\\n'; } 2>\"" bash-err "\"")
+                                  ) ;bash->sh-stem
+                    ) ;sh-stem-eval
+                  ) ;lambda
+                ) ;with-output-to-string
+                =>
+                ""
+              ) ;check
+              (check (lines-contain? (read-file-text group-err) "after") => #f)
+              (check (pair? (read-file-text group-err)) => #t)
+
+              ;; 交换顺序：{ printf 'before\n'; ls .missing; } >out.txt 2>err.txt。
+              ;; stdout 进 out.txt，stderr 进 err.txt，终端无输出。
+              (check
+                (with-output-to-string
+                  (lambda ()
+                    (sh-stem-eval (bash->sh-stem (string-append "{ printf 'before\\n'; ls .missing; } >\""
+                                                   bash-out "\" 2>\"" bash-err
+                                                   "\""
+                                                 ) ;string-append
+                                  ) ;bash->sh-stem
+                    ) ;sh-stem-eval
+                  ) ;lambda
+                ) ;with-output-to-string
+                =>
+                ""
+              ) ;check
+              (check (read-file-text group-out) => '("before"))
+              (check (pair? (read-file-text group-err)) => #t)
+
+              ;; 全成功命令：组内多条 stdout 按序落盘，不互相覆盖。
+              (check (sh-stem-eval (bash->sh-stem (string-append "{ printf 'one\\n'; printf 'two\\n'; } >\"" bash-out "\"")
+                                   ) ;bash->sh-stem
+                     ) ;sh-stem-eval
+                =>
+                0
+              ) ;check
+              (check (read-file-text group-out) => '("one" "two"))
+
+              ;; 分组 >> 追加：不抹掉既有内容。
+              (call-with-output-file group-out (lambda (p) (display "seed\n" p)))
+              (check (sh-stem-eval (bash->sh-stem (string-append "{ printf 'a\\n'; printf 'b\\n'; } >>\"" bash-out "\"")
+                                   ) ;bash->sh-stem
+                     ) ;sh-stem-eval
+                =>
+                0
+              ) ;check
+              (check (read-file-text group-out) => '("seed" "a" "b"))
             ) ;lambda
-          ) ;with-output-to-string
-          =>
-          ""
-        ) ;check
-        (check (lines-contain? (read-file-text group-err) "after") => #f)
-        (check (pair? (read-file-text group-err)) => #t)
-        (cleanup-files (list group-err))
-
-        ;; 交换顺序：{ printf 'before\n'; ls .missing; } >out.txt 2>err.txt。
-        ;; stdout 进 out.txt，stderr 进 err.txt，终端无输出。
-        (cleanup-files (list group-out group-err))
-        (check
-          (with-output-to-string
-            (lambda ()
-              (sh-stem-eval (bash->sh-stem (string-append "{ printf 'before\\n'; ls .missing; } >"
-                                             group-out " 2>" group-err
-                                           ) ;string-append
-                            ) ;bash->sh-stem
-              ) ;sh-stem-eval
-            ) ;lambda
-          ) ;with-output-to-string
-          =>
-          ""
-        ) ;check
-        (check (read-file-text group-out) => '("before"))
-        (check (pair? (read-file-text group-err)) => #t)
-        (cleanup-files (list group-out group-err))
-
-        ;; 全成功命令：组内多条 stdout 按序落盘，不互相覆盖。
-        (cleanup-files (list group-out))
-        (check (sh-stem-eval (bash->sh-stem (string-append "{ printf 'one\\n'; printf 'two\\n'; } >" group-out)
-                             ) ;bash->sh-stem
-               ) ;sh-stem-eval
-          =>
-          0
-        ) ;check
-        (check (read-file-text group-out) => '("one" "two"))
-        (cleanup-files (list group-out))
-
-        ;; 分组 >> 追加：不抹掉既有内容。
-        (cleanup-files (list group-out))
-        (call-with-output-file group-out (lambda (p) (display "seed\n" p)))
-        (check (sh-stem-eval (bash->sh-stem (string-append "{ printf 'a\\n'; printf 'b\\n'; } >>" group-out))
-               ) ;sh-stem-eval
-          =>
-          0
-        ) ;check
-        (check (read-file-text group-out) => '("seed" "a" "b"))
-        (cleanup-files (list group-out))
-      ) ;lambda
-      (lambda () (chdir orig-dir) (cleanup-files (list group-out group-err)))
-    ) ;dynamic-wind
-  ) ;when
-) ;let
+            (lambda () (chdir orig-dir))
+          ) ;dynamic-wind
+        ) ;let
+      ) ;when
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

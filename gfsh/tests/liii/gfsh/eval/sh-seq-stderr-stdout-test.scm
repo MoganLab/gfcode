@@ -16,7 +16,13 @@
 ;; 外部命令退出码；stdout 与 stderr 的合并文本回显到当前输出端口，
 ;; stdout 另行重定向时不在终端重复回显。
 
-(import (scheme base) (scheme file) (scheme read) (liii check) (liii gfsh eval))
+(import (scheme base)
+  (scheme file)
+  (scheme read)
+  (liii check)
+  (liii tempfile)
+  (liii gfsh eval)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -39,27 +45,21 @@
 ) ;let
 
 ;; stdout 另行重定向时，2>&1 只合并 stderr，不得在终端重复回显。
-(check
-  (with-output-to-string
-    (lambda ()
-      (check
-        (sh-stem-eval '(sh-err 'stdout
-                         (sh-out "gfsh_seq_stderr_out.txt"
-                           (printf "FILE-ONLY\n")))
-        ) ;sh-stem-eval
-        =>
-        0
-      ) ;check
-    ) ;lambda
-  ) ;with-output-to-string
-  =>
-  ""
-) ;check
-(when (file-exists? "gfsh_seq_stderr_out.txt")
-  (call-with-input-file "gfsh_seq_stderr_out.txt"
-    (lambda (p) (check (read-line p) => "FILE-ONLY"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_seq_stderr_out.txt")
-) ;when
+(with-temp-file
+  (lambda (out)
+    (check
+      (with-output-to-string
+        (lambda ()
+          (sh-stem-eval (list 'sh-err 'stdout (list 'sh-out out '(printf "FILE-ONLY\n"))))
+        ) ;lambda
+      ) ;with-output-to-string
+      =>
+      ""
+    ) ;check
+    (check (call-with-input-file out (lambda (p) (read-line p))) => "FILE-ONLY")
+  ) ;lambda
+  "gfsh-seq-stderr-"
+  ".txt"
+) ;with-temp-file
 
 (check-report)

@@ -21,6 +21,7 @@
   (scheme write)
   (scheme file)
   (liii check)
+  (liii tempfile)
   (liii gfsh builtin)
 ) ;import
 
@@ -47,17 +48,20 @@
 ) ;check
 
 ;; 文件目标：覆盖写入；追加模式：保留旧内容
-(let ((f "gfsh_builtin_opts_test.txt"))
-  (check (eval-builtin-with-opts (lambda () (display "one") 0) (list :stdout f))
-    =>
-    0
-  ) ;check
-  (check (call-with-input-file f (lambda (p) (read-line p))) => "one")
-  (eval-builtin-with-opts (lambda () (display "two") 0)
-    (list :stdout f :stdout-mode 'append)
-  ) ;eval-builtin-with-opts
-  (check (call-with-input-file f (lambda (p) (read-line p))) => "onetwo")
-  (delete-file f)
-) ;let
+(with-temp-file
+  (lambda (f)
+    (check (eval-builtin-with-opts (lambda () (display "one") 0) (list :stdout f))
+      =>
+      0
+    ) ;check
+    (check (call-with-input-file f (lambda (p) (read-line p))) => "one")
+    (eval-builtin-with-opts (lambda () (display "two") 0)
+      (list :stdout f :stdout-mode 'append)
+    ) ;eval-builtin-with-opts
+    (check (call-with-input-file f (lambda (p) (read-line p))) => "onetwo")
+  ) ;lambda
+  "gfsh-builtin-opts-"
+  ".txt"
+) ;with-temp-file
 
 (check-report)

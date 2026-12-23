@@ -23,51 +23,51 @@
   (liii os)
   (liii path)
   (liii string)
+  (liii tempfile)
   (liii gfsh eval bg-log)
 ) ;import
 
 (check-set-mode! 'report-failed)
 
-(define %old-home (getenv "HOME"))
+(with-temp-dir
+  (lambda (fake-home)
+    (let ((old-home (getenv "HOME")) (old-profile (getenv "USERPROFILE")))
+      (dynamic-wind (lambda () (putenv "HOME" fake-home) (putenv "USERPROFILE" fake-home))
+        (lambda ()
+          ;; 指定 id：路径以 <id>.log 结尾，日期目录已创建
+          (let ((log (bg-alloc-log 4242)))
+            (check (string? log) => #t)
+            (check (string-ends? log "4242.log") => #t)
+            (check (path-dir? (path-parent (path log))) => #t)
+          ) ;let
 
-(define %old-profile (getenv "USERPROFILE"))
+          ;; 同名日志已存在：追加尾数防碰撞，不覆盖
+          (let* ((first (bg-alloc-log 4242))
+                 (second
+                   (begin
+                     (call-with-output-file first (lambda (p) (display "x" p)))
+                     (bg-alloc-log 4242)
+                   ) ;begin
+                 ) ;second
+                ) ;
+            (check (string=? first second) => #f)
+          ) ;let*
 
-(define %fake-home
-  (path->string
-    (path-join (path-temp-dir)
-      (string-append "gf-bg-alloc-test-" (number->string (getpid)))
-    ) ;path-join
-  ) ;path->string
-) ;define
-(putenv "HOME" %fake-home)
-(putenv "USERPROFILE" %fake-home)
-(path-mkdir (path %fake-home) :parents #t :exist-ok #t)
+          ;; 缺省 id：时间戳派生，仍返回可用路径
+          (check (string? (bg-alloc-log)) => #t)
 
-;; 指定 id：路径以 <id>.log 结尾，日期目录已创建
-(let ((log (bg-alloc-log 4242)))
-  (check (string? log) => #t)
-  (check (string-ends? log "4242.log") => #t)
-  (check (path-dir? (path-parent (path log))) => #t)
-) ;let
-
-;; 同名日志已存在：追加尾数防碰撞，不覆盖
-(let* ((first (bg-alloc-log 4242))
-       (_ (call-with-output-file first (lambda (p) (display "x" p))))
-       (second (bg-alloc-log 4242))
-      ) ;
-  (check (string=? first second) => #f)
-) ;let*
-
-;; 缺省 id：时间戳派生，仍返回可用路径
-(check (string? (bg-alloc-log)) => #t)
-
-;; root 不可用：返回 #f
-(putenv "HOME" "")
-(putenv "USERPROFILE" "")
-(check (bg-alloc-log 1) => #f)
-
-;; 还原环境
-(if %old-home (putenv "HOME" %old-home) (unsetenv "HOME"))
-(if %old-profile (putenv "USERPROFILE" %old-profile) (unsetenv "USERPROFILE"))
+          ;; root 不可用：返回 #f
+          (putenv "HOME" "")
+          (putenv "USERPROFILE" "")
+          (check (bg-alloc-log 1) => #f)
+        ) ;lambda
+        (lambda ()
+          (if old-home (putenv "HOME" old-home) (unsetenv "HOME"))
+          (if old-profile (putenv "USERPROFILE" old-profile) (unsetenv "USERPROFILE"))
+        ) ;lambda
+      ) ;dynamic-wind
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

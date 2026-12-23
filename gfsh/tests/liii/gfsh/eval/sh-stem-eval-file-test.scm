@@ -15,7 +15,7 @@
 ;; integer?
 ;; 脚本执行退出码。
 
-(import (scheme base) (liii check) (liii gfsh eval))
+(import (scheme base) (liii check) (liii tempfile) (liii gfsh eval))
 
 (check-set-mode! 'report-failed)
 
@@ -36,14 +36,17 @@
 ) ;check
 
 ;; 多顶层节点脚本：全部按序执行，不得只读第一个静默丢弃其余
-(call-with-output-file "gfsh_multi_nodes.sh.stem"
-  (lambda (p) (display "(true)\n(false)\n(true)" p))
-) ;call-with-output-file
-(check (sh-stem-eval-file "gfsh_multi_nodes.sh.stem") => 0)
-(call-with-output-file "gfsh_multi_nodes.sh.stem"
-  (lambda (p) (display "(true)\n(false)" p))
-) ;call-with-output-file
-(check (sh-stem-eval-file "gfsh_multi_nodes.sh.stem") => 1)
-(delete-file "gfsh_multi_nodes.sh.stem")
+(with-temp-file
+  (lambda (script)
+    (call-with-output-file script
+      (lambda (p) (display "(true)\n(false)\n(true)" p))
+    ) ;call-with-output-file
+    (check (sh-stem-eval-file script) => 0)
+    (call-with-output-file script (lambda (p) (display "(true)\n(false)" p)))
+    (check (sh-stem-eval-file script) => 1)
+  ) ;lambda
+  "gfsh-multi-nodes-"
+  ".sh.stem"
+) ;with-temp-file
 
 (check-report)

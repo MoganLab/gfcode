@@ -24,6 +24,8 @@
   (liii check)
   (liii os)
   (liii string)
+  (liii path)
+  (liii tempfile)
   (liii gfsh eval)
 ) ;import
 
@@ -161,16 +163,14 @@
 ) ;check
 
 ;; 8. 重定向：查询输出写文件
-(check (run-stem '(sh-out "gfsh_command_builtin.txt" (command "-v" "cd")))
-  =>
-  (cons 0 "")
-) ;check
-(when (file-exists? "gfsh_command_builtin.txt")
-  (call-with-input-file "gfsh_command_builtin.txt"
-    (lambda (p) (check (read-line p) => "cd"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_command_builtin.txt")
-) ;when
+(with-temp-dir
+  (lambda (dir)
+    (let ((out (path->string (path-join dir "command-builtin.txt"))))
+      (check (run-stem (list 'sh-out out '(command "-v" "cd"))) => (cons 0 ""))
+      (check (call-with-input-file out (lambda (p) (read-line p))) => "cd")
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 ;; 9. type 集成：command 登记为内建
 (check (run-stem '(type "command")) => (cons 0 "command is a shell builtin\n"))

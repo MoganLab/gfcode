@@ -18,32 +18,40 @@
 
 (import (scheme base)
   (liii check)
+  (liii path)
+  (liii tempfile)
   (liii gfsh redirect-scope)
   (liii gfsh redirect-entry)
 ) ;import
 
 (check-set-mode! 'report-failed)
 
-;; 作用域内 redirect-target-written? 可读到覆盖写目标的已落盘标志
-(let ((code
-        (call-with-redirect-frame (list (make-redirect-entry "out_a.txt" #t))
-          (lambda () (check-true (redirect-target-written? "out_a.txt")) 42)
+(with-temp-dir
+  (lambda (dir)
+    (let ((out-a (path->string (path-join dir "out_a.txt")))
+          (out-b (path->string (path-join dir "out_b.txt")))
+          (out-c (path->string (path-join dir "out_c.txt")))
+         ) ;
+      ;; 作用域内 redirect-target-written? 可读到覆盖写目标的已落盘标志
+      (check
+        (call-with-redirect-frame (list (make-redirect-entry out-a #t))
+          (lambda () (check-true (redirect-target-written? out-a)) 42)
         ) ;call-with-redirect-frame
-      ) ;code
-     ) ;
-  (check code => 42)
-) ;let
+        =>
+        42
+      ) ;check
 
-;; 退出作用域后目标不再可见
-(call-with-redirect-frame (list (make-redirect-entry "out_b.txt" #t))
-  (lambda () #f)
-) ;call-with-redirect-frame
-(check-false (redirect-target-written? "out_b.txt"))
+      ;; 退出作用域后目标不再可见
+      (call-with-redirect-frame (list (make-redirect-entry out-b #t)) (lambda () #f))
+      (check-false (redirect-target-written? out-b))
 
-;; 追加写目标（written? #f）进入作用域后未落盘
-(call-with-redirect-frame (list (make-redirect-entry "out_c.txt" #f))
-  (lambda () (check-false (redirect-target-written? "out_c.txt")))
-) ;call-with-redirect-frame
+      ;; 追加写目标（written? #f）进入作用域后未落盘
+      (call-with-redirect-frame (list (make-redirect-entry out-c #f))
+        (lambda () (check-false (redirect-target-written? out-c)))
+      ) ;call-with-redirect-frame
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (call-with-redirect-frame '()))

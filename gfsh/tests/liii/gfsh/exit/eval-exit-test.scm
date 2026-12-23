@@ -21,6 +21,8 @@
   (scheme file)
   (liii check)
   (liii os)
+  (liii path)
+  (liii tempfile)
   (liii gfsh eval)
   (liii gfsh state)
   (liii gfsh parser)
@@ -56,36 +58,38 @@
   42
 ) ;check
 
-;; 命令替换隔离：$(exit 42) 产出空字符串
-(check
-  (sh-stem-eval
-    '(sh-out "tmp_exit_subst.txt"
-       (printf (sh-concat "[" (sh-cmd (exit "42")) "]")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "tmp_exit_subst.txt")
-  (call-with-input-file "tmp_exit_subst.txt"
-    (lambda (p) (check (read-line p) => "[]"))
-  ) ;call-with-input-file
-  (delete-file "tmp_exit_subst.txt")
-) ;when
+(with-temp-dir
+  (lambda (dir)
+    (let ((subst-out (path->string (path-join dir "exit-subst.txt")))
+          (type-out (path->string (path-join dir "exit-type.txt")))
+         ) ;
+      ;; 命令替换隔离：$(exit 42) 产出空字符串
+      (check
+        (sh-stem-eval
+          (list 'sh-out subst-out '(printf (sh-concat "["
+                                             (sh-cmd (exit "42"))
+                                             "]")))
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file subst-out (lambda (p) (read-line p))) => "[]")
 
-;; 端到端：parser 把 exit 当普通命令解析，eval 接住
-;; bash 文本 "exit 7" → sh-stem (exit "7") → 退出码 7
-(check (sh-stem-eval (bash->sh-stem "exit 7")) => 7)
-(check (sh-stem-eval (bash->sh-stem "echo a; exit 3; echo b")) => 3)
-;; 子 shell 隔离（bash 文本入口）
-(check (sh-stem-eval (bash->sh-stem "( exit 42 ); echo after")) => 0)
+      ;; 端到端：parser 把 exit 当普通命令解析，eval 接住
+      ;; bash 文本 "exit 7" → sh-stem (exit "7") → 退出码 7
+      (check (sh-stem-eval (bash->sh-stem "exit 7")) => 7)
+      (check (sh-stem-eval (bash->sh-stem "echo a; exit 3; echo b")) => 3)
+      ;; 子 shell 隔离（bash 文本入口）
+      (check (sh-stem-eval (bash->sh-stem "( exit 42 ); echo after")) => 0)
 
-;; type exit 报告为 shell builtin（type.scm 的 *type-builtins* 含 exit）
-(check (sh-stem-eval '(sh-out "tmp_exit_type.txt" (type "exit"))) => 0)
-(when (file-exists? "tmp_exit_type.txt")
-  (call-with-input-file "tmp_exit_type.txt"
-    (lambda (p) (check (read-line p) => "exit is a shell builtin"))
-  ) ;call-with-input-file
-  (delete-file "tmp_exit_type.txt")
-) ;when
+      ;; type exit 报告为 shell builtin（type.scm 的 *type-builtins* 含 exit）
+      (check (sh-stem-eval (list 'sh-out type-out '(type "exit"))) => 0)
+      (check (call-with-input-file type-out (lambda (p) (read-line p)))
+        =>
+        "exit is a shell builtin"
+      ) ;check
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)
