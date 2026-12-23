@@ -15,6 +15,7 @@
   (import (scheme base)
     (liii string)
     (liii list)
+    (only (liii unicode) utf8-make-string)
     (only (liii path)
       path
       path->string

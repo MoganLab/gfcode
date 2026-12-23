@@ -51,6 +51,9 @@
       ) ;
   (path-mkdir (path d) :parents #t :exist-ok #t)
   (check-true (extension-component? comp))
+  (let ((screen (string-join ((extension-component-render comp) 90) "\n")))
+    (check-true (string-contains? screen "Enter a .md file path:"))
+  ) ;let
   (for-each (lambda (c) ((extension-component-handle-input comp) c))
     (string->list "plan.md")
   ) ;for-each

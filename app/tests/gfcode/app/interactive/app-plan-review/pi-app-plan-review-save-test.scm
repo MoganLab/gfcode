@@ -72,6 +72,9 @@
   (pi-app-handle-input! app 'down)
   (pi-app-handle-input! app 'enter)
   (check-true (pi-app-plan-review-active? app))
+  (let ((screen (string-join (component-render (pi-app-active-selector app) 90) "\n")))
+    (check-true (string-contains? screen "Enter a .md file path:"))
+  ) ;let
   ;; 输入路径并保存
   (for-each (lambda (c) (pi-app-handle-input! app c)) (string->list target))
   (pi-app-handle-input! app 'enter)
