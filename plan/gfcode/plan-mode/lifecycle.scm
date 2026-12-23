@@ -323,29 +323,33 @@
           #t
         ) ;let
       ) ;define
-      ;; /plan [--auto] [--quit] [任务] [--path xxx.md]：识别正文开头独立的标记。
+      ;; /plan [--auto] [--quit] [任务] [--path xxx.md] [--do]：识别正文开头独立的标记。
       ;; --quit 退出规划阶段；--auto 切换到自动规划态；无 --auto 切换到普通规划态。
       ;; --path xxx.md 只设置输出路径，独立使用、不与 --auto/--quit/任务正文组合。
-      ;; --quit 与 --auto 互斥，--quit 优先。--path 优先级最高且与其它互斥。
+      ;; --do 手动预览已有计划并进入决策菜单；无已保存计划时提示，不调用模型、不执行。
+      ;; --quit 与 --auto 互斥，--quit 优先。--path 与 --do 优先级最高且与其它互斥。
       (define (parse-plan-arg text)
         (let* ((s (if (string? text) text "")) (trim (string-trim-both s)))
           (cond
            ((or (equal? trim "--path") (string-prefix? "--path " trim))
             (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #f #f #f (if (string-null? rest) "" rest))
+              (values #f #f #f (if (string-null? rest) "" rest) #f)
             ) ;let
+           ) ;
+           ((or (equal? trim "--do") (string-prefix? "--do " trim))
+            (values #f #f #f #f #t)
            ) ;
            ((or (equal? trim "--quit") (string-prefix? "--quit " trim))
             (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #t #f (if (string-null? rest) #f rest) #f)
+              (values #t #f (if (string-null? rest) #f rest) #f #f)
             ) ;let
            ) ;
            ((or (equal? trim "--auto") (string-prefix? "--auto " trim))
             (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #f #t (if (string-null? rest) #f rest) #f)
+              (values #f #t (if (string-null? rest) #f rest) #f #f)
             ) ;let
            ) ;
-           (else (values #f #f (if (string-null? trim) #f trim) #f))
+           (else (values #f #f (if (string-null? trim) #f trim) #f #f))
           ) ;cond
         ) ;let*
       ) ;define
@@ -394,7 +398,10 @@
       ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
-        (let-values (((quit? arg-auto? text path-arg) (parse-plan-arg (if (string? args) args ""))))
+        (let-values (((quit? arg-auto? text path-arg do?)
+                      (parse-plan-arg (if (string? args) args ""))
+                     ) ;
+                    ) ;
           (cond
             ;; --path xxx.md：只设置输出路径，不切换模式、不退出、不发送任务
             (path-arg
@@ -406,6 +413,18 @@
               ) ;let
               #t
             ) ;path-arg
+            ;; --do：手动预览已有计划并进入决策菜单；无已保存计划时只提示，
+            ;; 不调用模型、不执行、不切换模式。执行态请用无参数 /plan 回看。
+            (do?
+              (cond
+               ((and (planning? state) (pair? (todos state))) (decide!))
+               ((executing? state)
+                (ui 'notify "Use /plan to review the plan during execution.")
+               ) ;
+               (else (ui 'notify "No plan has been generated yet."))
+              ) ;cond
+              #t
+            ) ;do?
             (else
               (let ((text (and (string? text) (string-trim-both text))))
                 (cond

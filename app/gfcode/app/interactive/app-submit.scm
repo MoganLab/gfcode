@@ -190,6 +190,13 @@
       ) ;let*
     ) ;define
 
+    (define (%plan-do-busy! app)
+      (pi-app-flash! app
+        "Wait for the current generation to finish before using /plan --do."
+      ) ;pi-app-flash!
+      (editor-set-text! (pi-app-editor app) "")
+    ) ;define
+
     (define (pi-app-try-plan-control! app command args)
       (let ((name (extension-command-def-name command)))
         (and (or (equal? name "plan") (equal? name "/plan"))
@@ -197,22 +204,33 @@
           (pi-queue-busy? (pi-app-queue app))
           (let* ((trim (string-trim (if (string? args) args "")))
                  (path? (or (equal? trim "--path") (string-starts? trim "--path ")))
-                 (quit? (and (not path?) (or (equal? trim "--quit") (string-starts? trim "--quit ")))
+                 (do? (and (not path?) (or (equal? trim "--do") (string-starts? trim "--do "))))
+                 (quit? (and (not path?)
+                          (not do?)
+                          (or (equal? trim "--quit") (string-starts? trim "--quit "))
+                        ) ;and
                  ) ;quit?
-                 (auto? (and (not path?) (or (equal? trim "--auto") (string-starts? trim "--auto ")))
+                 (auto? (and (not path?)
+                          (not do?)
+                          (or (equal? trim "--auto") (string-starts? trim "--auto "))
+                        ) ;and
                  ) ;auto?
                  (orig-ed-text (editor-text (pi-app-editor app)))
                  (fail-ed-text (if (string-null? orig-ed-text) trim orig-ed-text))
                  (chan (pi-app-plan-control-chan app))
                 ) ;
-            (and chan
-              (cond (path? (%plan-path-control! app chan trim))
-                    (quit? (%plan-quit-control! app chan))
-                    (else (%plan-switch-control! app chan trim auto? fail-ed-text))
-              ) ;cond
-              (pi-app-render! app)
-              #t
-            ) ;and
+            (cond (do? (%plan-do-busy! app) (pi-app-render! app) #t)
+                  (else
+                    (and chan
+                      (cond (path? (%plan-path-control! app chan trim))
+                            (quit? (%plan-quit-control! app chan))
+                            (else (%plan-switch-control! app chan trim auto? fail-ed-text))
+                      ) ;cond
+                      (pi-app-render! app)
+                      #t
+                    ) ;and
+                  ) ;else
+            ) ;cond
           ) ;let*
         ) ;and
       ) ;let
