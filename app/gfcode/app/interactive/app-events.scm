@@ -32,6 +32,7 @@
     (gfcode app interactive app-resume)
     (gfcode app interactive app-history)
     (gfcode app interactive app-session)
+    (gfcode app interactive extension-ui-queue)
     (liii pi code core session-stats)
     (liii pi code core context-usage)
     (gfcode app interactive common)
@@ -440,6 +441,9 @@
           ) ;let
         ) ;let
         (%pi-app-pump-highlight! app)
+        ;; 内置选择器（/model、/thinking 等）关闭后活动选择器置空，
+        ;; 此时排空扩展 UI 队列，使在它后面排队的请求被安装，避免扩展永久等待。
+        (extension-ui-queue-drain! app)
         (when (or (%markdown-pump! app) has-event)
           (pi-app-render! app)
         ) ;when
