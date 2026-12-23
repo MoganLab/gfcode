@@ -2,7 +2,7 @@
   "package": {
     "name": "pi",
     "organization": "liii",
-    "version": "2026.12.21",
+    "version": "2026.12.23",
     "description": "Pi coding agent for Goldfish Scheme"
   },
   "goldfish-version": ">=18.11.84",
