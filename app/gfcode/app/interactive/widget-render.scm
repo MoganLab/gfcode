@@ -9,12 +9,12 @@
 ;; 渲染层再按终端剩余高度进一步收缩。
 (define-library (gfcode app interactive widget-render)
   (export widget-visible-lines widgets-visible-lines %pi-widget-max-lines
-    flat-line-list %pi-scroll-hint-line
+    flat-line-list %pi-scroll-hint-line fit-status-lines
   ) ;export
   (import (scheme base)
     (liii list)
-    (only (liii string) string-contains? string-split)
-    (only (liii tui text-width) display-width truncate-to-width)
+    (only (liii string) string-contains? string-split string-ends? string-position)
+    (only (liii tui text-width) display-width truncate-to-width strip-ansi)
     (gfcode app interactive views theme)
   ) ;import
   (begin
@@ -52,6 +52,28 @@
     ;; 把“单个字符串或字符串列表”展平为一维行列表：字符串算一行，列表原样保留。
     (define (flat-line-list items)
       (append-map (lambda (p) (if (list? p) p (list p))) items)
+    ) ;define
+
+    (define %plan-quit-hint " · /plan --quit: exit plan mode")
+
+    ;; 规划态状态栏窄屏裁剪：完整文案放不下时隐藏末尾退出提示，保留模式
+    ;; 名称与切换提示，末尾复位符补回，避免串染后续行；其他状态行原样返回。
+    (define (fit-plan-mode-status line w)
+      (cond
+       ((or (<= w 0) (<= (display-width line) w)) line)
+       ((not (string-ends? line %ansi-reset)) line)
+       (else
+         (let* ((body (substring line 0 (- (string-length line) (string-length %ansi-reset))))
+                (pos (string-position %plan-quit-hint body))
+               ) ;
+           (if pos (string-append (substring body 0 pos) %ansi-reset) line)
+         ) ;let*
+       ) ;else
+      ) ;cond
+    ) ;define
+
+    (define (fit-status-lines lines w)
+      (map (lambda (line) (fit-plan-mode-status line w)) lines)
     ) ;define
 
     ;; 未跟随末尾时，在视口底部叠加“跳到最新消息”提示行

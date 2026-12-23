@@ -147,7 +147,8 @@
              (footer-lines
                (if fullscreen-preview?
                  '()
-                 (append (flat-line-list (extension-ui-state-status-values ui-state))
+                 (append (flat-line-list (fit-status-lines (extension-ui-state-status-values ui-state) w)
+                         ) ;flat-line-list
                    (flat-line-list (extension-ui-state-widget-values ui-state 'legacy))
                    (%pi-split-lines (component-render (%pi-app-footer app) w))
                  ) ;append

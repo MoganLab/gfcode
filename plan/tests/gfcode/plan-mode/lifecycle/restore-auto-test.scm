@@ -75,7 +75,7 @@
   (check (member "question" active) => #f)
   (check (car statuses)
     =>
-    "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
   ) ;check
   (let ((sp
           (cdr

@@ -75,7 +75,7 @@
   (handler 'before_agent_start '((system-prompt . "base")))
   (check (status)
     =>
-    "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
   ) ;check
   (check (member "question" active) => #f)
   ;; 生成结束：autoplan 有效计划直接执行（不预览不问卷）

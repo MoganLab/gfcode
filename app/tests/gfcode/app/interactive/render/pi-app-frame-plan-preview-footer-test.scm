@@ -76,7 +76,7 @@
   (handle-extension-ui! app
     'status
     "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode · /plan --quit: exit plan mode"
   ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   (let-values (((frame _) (pi-app-frame-lines app)))
@@ -86,7 +86,7 @@
     (check-false (footer-stats-line? frame))
     ;; 不含 plan-mode 扩展状态栏文本
     (check-false
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-false
     ;; 预览自身内容仍在
     (check-true
@@ -98,21 +98,21 @@
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-true
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-true
   ) ;let-values
   ;; 再 Tab 切回全屏：状态栏再次隐藏
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-false
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-false
   ) ;let-values
   ;; Enter 退出预览：状态栏恢复
   (component-handle-input (pi-app-active-selector app) 'enter)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-true
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-true
   ) ;let-values
   (check (chan-try-recv! answers 'missing) => #t)
@@ -127,12 +127,12 @@
   (handle-extension-ui! app
     'status
     "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode · /plan --quit: exit plan mode"
   ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-true
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-true
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
@@ -148,14 +148,14 @@
   (handle-extension-ui! app
     'status
     "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode · /plan --quit: exit plan mode"
   ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "Code Review" lines)
   ;; Code Review 默认半屏；Tab 切到全屏仍不隐藏应用状态栏
   (component-handle-input (pi-app-active-selector app) 'tab)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-true
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-true
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
@@ -171,20 +171,20 @@
   (handle-extension-ui! app
     'status
     "plan-mode"
-    "📝 autoplan · /plan: switch to plan mode · /plan --quit: exit plan mode"
+    "📝 plan --auto · /plan: switch to plan mode · /plan --quit: exit plan mode"
   ) ;handle-extension-ui!
   (handle-extension-ui! app 'preview "plan.md" lines)
   ;; 80×30 下 40 行自动全屏：状态栏隐藏
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-false
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-false
   ) ;let-values
   ;; 缩窄到 20 列：40 行仍超半屏 body 6，保持全屏，状态栏仍隐藏
   (virtual-terminal-resize! vterm 20 30)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-false
-      (any (lambda (l) (string-contains? (strip-ansi l) "autoplan")) frame)
+      (any (lambda (l) (string-contains? (strip-ansi l) "plan --auto")) frame)
     ) ;check-false
   ) ;let-values
   (component-handle-input (pi-app-active-selector app) 'enter)
