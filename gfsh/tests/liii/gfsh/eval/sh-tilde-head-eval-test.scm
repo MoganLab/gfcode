@@ -52,7 +52,7 @@
           ) ;
       (path-write-bytes (path local-exe) (path-read-bytes (path source-exe)))
       (unless (os-windows?)
-        (g_chmod local-exe 493)
+        (os-call (string-append "chmod +x \"" local-exe "\""))
       ) ;unless
       (dynamic-wind (lambda () (putenv home-var dir))
         (lambda ()

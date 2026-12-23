@@ -148,6 +148,10 @@
   "one\ntwo\n"
 ) ;check
 
+(define (first-line path)
+  (call-with-input-file path (lambda (p) (read-line p)))
+) ;define
+
 (with-temp-dir
   (lambda (dir)
     (let ((group-out (path->string (path-join dir "group.txt")))
@@ -184,7 +188,6 @@
           (check (read-line p) => "group-externalgroup-two")
         ) ;lambda
       ) ;call-with-input-file
-
       ;; 重定向目标展开：> $FNAME 必须写入展开后的文件，而非字面量 $FNAME
       (check
         (sh-stem-eval (list 'sh-seq
@@ -195,21 +198,14 @@
         =>
         0
       ) ;check
-      (check (file-exists? redir-var) => #t)
-      (check (call-with-input-file redir-var (lambda (p) (read-line p)))
-        =>
-        "var-target"
-      ) ;check
-
+      (check (first-line redir-var) => "var-target")
       ;; 内建 echo 的重定向：不得静默丢弃，数据必须落盘（含追加模式）
       (check (sh-stem-eval (list 'sh-out echo-redir '(echo "hi"))) => 0)
-      (check (file-exists? echo-redir) => #t)
-      (check (call-with-input-file echo-redir (lambda (p) (read-line p))) => "hi")
+      (check (first-line echo-redir) => "hi")
       (check (sh-stem-eval (list 'sh-append echo-redir '(echo "more"))) => 0)
       (call-with-input-file echo-redir
         (lambda (p) (check (read-line p) => "hi") (check (read-line p) => "more"))
       ) ;call-with-input-file
-
       ;; 命令替换（sh-cmd）：内存捕获 stdout，不再经由 cwd 下的临时文件。
       ;; 通过「替换输出重定向到文件」间接验证求值链路与捕获内容。
       (check
@@ -222,12 +218,7 @@
         =>
         0
       ) ;check
-      (check (file-exists? cmd-subst) => #t)
-      (check (call-with-input-file cmd-subst (lambda (p) (read-line p)))
-        =>
-        "subst-out"
-      ) ;check
-
+      (check (first-line cmd-subst) => "subst-out")
       ;; 嵌套替换：旧临时文件方案同秒同名冲突会丢失内层输出（X--Y），
       ;; 内存捕获后应完整保留；尾部换行按 bash 语义剔除（X-inner-Y 而非 X-inner\n-Y）。
       (check
@@ -242,11 +233,7 @@
         =>
         0
       ) ;check
-      (check (call-with-input-file cmd-nested (lambda (p) (read-line p)))
-        =>
-        "X-inner-Y"
-      ) ;check
-
+      (check (first-line cmd-nested) => "X-inner-Y")
       ;; 内建命令的替换（echo）同样可捕获
       (check
         (sh-stem-eval
@@ -256,10 +243,7 @@
         =>
         0
       ) ;check
-      (check (call-with-input-file cmd-builtin (lambda (p) (read-line p)))
-        =>
-        "built-in"
-      ) ;check
+      (check (first-line cmd-builtin) => "built-in")
 
       ;; env 前缀赋值：KEY=VAL 必须经 :env 传给子进程（spec 4.5），
       ;; 不得静默丢弃，也不得污染宿主环境。用重定向到文件验证子进程可见性。
@@ -301,10 +285,7 @@
 
       ;; 内建 type：执行、输出重定向与命令替换
       (check (sh-stem-eval (list 'sh-out type-out '(type "cd"))) => 0)
-      (check (call-with-input-file type-out (lambda (p) (read-line p)))
-        =>
-        "cd is a shell builtin"
-      ) ;check
+      (check (first-line type-out) => "cd is a shell builtin")
       (check
         (sh-stem-eval
           (list 'sh-out type-subst '(printf (sh-concat (sh-cmd (type "-t"
@@ -314,10 +295,7 @@
         =>
         0
       ) ;check
-      (check (call-with-input-file type-subst (lambda (p) (read-line p)))
-        =>
-        "builtin"
-      ) ;check
+      (check (first-line type-subst) => "builtin")
 
       ;; 管道成员带 2>&1（(sh-err 'stdout inner)）：该成员的 stderr 应合并进
       ;; stdout 再喂给下游。run-pipe 不支持 per-stage 重定向，eval-pipe 用
@@ -355,7 +333,6 @@
           ) ;let
         ) ;lambda
       ) ;call-with-input-file
-
       ;; 对照：不带 2>&1 时，成员 stderr 不进入管道（仅 stdout 喂下游），
       ;; 末端文件不含 ERR-LINE。
       (check
@@ -377,14 +354,9 @@
           (check (eof-object? (read-line p)) => #t)
         ) ;lambda
       ) ;call-with-input-file
-
       ;; 裸名 2>&1 成员 + 管道：末端直通终端，仅校验退出码。
       (check
-        (sh-stem-eval '(sh-pipe (sh-err 'stdout
-                                  (python3 "-c"
-                                    "import sys; sys.stderr.write('x' + chr(10))"))
-                         (python3 "-c" "import sys; sys.stdin.read()"))
-        ) ;sh-stem-eval
+        (sh-stem-eval '(sh-pipe (sh-err 'stdout (printf "x")) (true)))
         =>
         0
       ) ;check
@@ -441,18 +413,17 @@
         (dynamic-wind (lambda () (chdir dir))
           (lambda ()
             (check (sh-stem-eval '(sh-out "/dev/null" (echo "hi"))) => 0)
-            (check (file-exists? "dev/null") => #f)
-            (check (sh-stem-eval '(sh-append "/dev/null" (echo "hi"))) => 0)
-            (check (file-exists? "dev/null") => #f)
-            (check (sh-stem-eval '(sh-err "/dev/null" (true))) => 0)
-            (check (file-exists? "dev/null") => #f)
-            (check (sh-stem-eval '(sh-in "/dev/null" (true))) => 0)
-            (check (file-exists? "dev/null") => #f)
+            (for-each (lambda (stem)
+                        (check (sh-stem-eval stem) => 0)
+                        (check (file-exists? "dev/null") => #f)
+                      ) ;lambda
+              '((sh-append "/dev/null" (echo "hi"))
+                (sh-err "/dev/null" (true))
+                (sh-in "/dev/null" (true))
+                (sh-out "/DEV/NULL" (echo "hi")))
+            ) ;for-each
             ;; bash 文本入口同样生效（解析层保持字面路径，求值层映射）
             (check (sh-stem-eval (bash->sh-stem "echo hi > /dev/null")) => 0)
-            (check (file-exists? "dev/null") => #f)
-            ;; 大小写变体（Windows 文件系统大小写不敏感）
-            (check (sh-stem-eval '(sh-out "/DEV/NULL" (echo "hi"))) => 0)
             (check (file-exists? "dev/null") => #f)
             ;; NUL 仅在 Windows 识别为空设备；Unix 上保留普通文件语义
             (when (os-windows?)
