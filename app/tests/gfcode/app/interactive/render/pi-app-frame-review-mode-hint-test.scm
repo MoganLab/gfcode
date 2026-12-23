@@ -1,7 +1,9 @@
-;; pi-app-frame-lines 自动审查状态栏配色
-;; 自动审查 review-mode 状态栏保留模式名称原色，仅弱化首个 “ · ” 起的
-;; 轮次后缀，对齐规划态与下方上下文信息的 dim 配色；末尾复位，其他扩展
-;; 状态栏不受影响。
+;; pi-app-frame-lines Review 模式状态栏
+;; 用户切换 Review 模式后状态栏即时反映当前选择：手动为
+;; 🔍 review · /review --auto: switch to auto，自动为
+;; 🔍 review --auto · round N · /review: switch to manual。模式名称保持原色，
+;; 首个 “ · ” 起的后缀以 %fg-dim 弱化并末尾复位；轮次来自后台并随切换保留；
+;; 后台旧模式文案不回退用户最新选择，修复期间保留 🔧 Fix n/total。
 ;;
 ;; 语法
 ;; ----
@@ -24,85 +26,145 @@
   (gfcode app interactive views theme)
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive review-control)
 ) ;import
 (check-set-mode! 'report-failed)
-
-;; 在帧中定位审查状态栏行（按纯文本匹配，去 ANSI 后比较）
 
 (define (find-line frame plain-needle)
   (find (lambda (l) (string-contains? (strip-ansi l) plain-needle)) frame)
 ) ;define
 
-;; 1. review --auto 状态栏：模式名称原色，首个 “ · ” 起的轮次后缀 dim，末尾复位
+;; 1. 手动模式：模式名称原色，反向切换提示 dim，末尾复位
 (let* ((vterm (make-virtual-terminal :width 120 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
-  (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 1")
+  (pi-app-review-control-switch! app #f)
   (let-values (((frame _) (pi-app-frame-lines app)))
-    (let ((line (find-line frame "🔍 review --auto")))
+    (let ((line (find-line frame "🔍 review")))
       (check-true (string? line))
-      ;; 纯文本完整保留轮次内容
-      (check (strip-ansi line) => "🔍 review --auto · round 1")
-      ;; 模式名称（首个 “ · ” 前）不在 dim 区段内：其前无 %fg-dim
-      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto"))
-      ) ;check-false
-      ;; 轮次后缀以 dim 着色并包含首个分隔符及其后全部文本
-      (check-true (string-contains? line (string-append %fg-dim " · round 1" %ansi-reset))
+      (check (strip-ansi line) => "🔍 review · /review --auto: switch to auto")
+      (check-false (string-contains? line (string-append %fg-dim "🔍 review")))
+      (check-true (string-contains? line
+                    (string-append %fg-dim " · /review --auto: switch to auto" %ansi-reset)
+                  ) ;string-contains?
       ) ;check-true
-      ;; 末尾以复位收尾，避免后续 footer 行被串染
       (check-true (string-ends? line %ansi-reset))
     ) ;let
   ) ;let-values
 ) ;let*
 
-;; 2. 轮次递增后缀同样弱化
+;; 2. 自动模式：模式名称原色，轮次与切换提示 dim
 (let* ((vterm (make-virtual-terminal :width 120 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
+  (pi-app-review-control-switch! app #t)
+  (let-values (((frame _) (pi-app-frame-lines app)))
+    (let ((line (find-line frame "🔍 review --auto")))
+      (check-true (string? line))
+      (check (strip-ansi line)
+        =>
+        "🔍 review --auto · round 1 · /review: switch to manual"
+      ) ;check
+      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto"))
+      ) ;check-false
+      (check-true (string-contains? line
+                    (string-append %fg-dim " · round 1 · /review: switch to manual" %ansi-reset)
+                  ) ;string-contains?
+      ) ;check-true
+      (check-true (string-ends? line %ansi-reset))
+    ) ;let
+  ) ;let-values
+) ;let*
+
+;; 3. 后台下轮次到达时不回退用户选择，仅同步轮次：第 3 轮后台文案后仍为 auto
+(let* ((vterm (make-virtual-terminal :width 120 :height 24))
+       (app (make-pi-app :terminal vterm))
+      ) ;
+  (pi-app-review-control-switch! app #t)
   (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 3")
   (let-values (((frame _) (pi-app-frame-lines app)))
     (let ((line (find-line frame "🔍 review --auto")))
       (check-true (string? line))
-      (check (strip-ansi line) => "🔍 review --auto · round 3")
-      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto"))
-      ) ;check-false
-      (check-true (string-contains? line (string-append %fg-dim " · round 3" %ansi-reset))
-      ) ;check-true
-      (check-true (string-ends? line %ansi-reset))
+      (check (strip-ansi line)
+        =>
+        "🔍 review --auto · round 3 · /review: switch to manual"
+      ) ;check
     ) ;let
   ) ;let-values
 ) ;let*
 
-;; 3. 手动审查状态栏无后缀，不应用 dim 配色
+;; 4. 切回手动保留轮次，再切回自动恢复 round 3
 (let* ((vterm (make-virtual-terminal :width 120 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
-  (handle-extension-ui! app 'status "review-mode" "🔍 review")
+  (pi-app-review-control-switch! app #t)
+  (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 3")
+  (pi-app-review-control-switch! app #f)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (let ((line (find-line frame "🔍 review")))
       (check-true (string? line))
-      (check (strip-ansi line) => "🔍 review")
-      (check-false (string-contains? line %fg-dim))
+      (check (strip-ansi line) => "🔍 review · /review --auto: switch to auto")
+    ) ;let
+  ) ;let-values
+  (pi-app-review-control-switch! app #t)
+  (let-values (((frame _) (pi-app-frame-lines app)))
+    (let ((line (find-line frame "🔍 review --auto")))
+      (check-true (string? line))
+      (check (strip-ansi line)
+        =>
+        "🔍 review --auto · round 3 · /review: switch to manual"
+      ) ;check
     ) ;let
   ) ;let-values
 ) ;let*
 
-;; 4. 移除 review-mode（传 #f）后状态栏消失，不再渲染残留配色
+;; 5. 后台旧模式文案不覆盖用户已切到的手动：手动后收到 auto 文案仍展示手动
 (let* ((vterm (make-virtual-terminal :width 120 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
-  (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 1")
-  (handle-extension-ui! app 'status "review-mode" #f)
+  (pi-app-review-control-switch! app #t)
+  (pi-app-review-control-switch! app #f)
+  (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 5")
+  (let-values (((frame _) (pi-app-frame-lines app)))
+    (let ((line (find-line frame "🔍 review")))
+      (check-true (string? line))
+      (check (strip-ansi line) => "🔍 review · /review --auto: switch to auto")
+    ) ;let
+    (check-false (find-line frame "round 5"))
+  ) ;let-values
+) ;let*
+
+;; 6. 修复期间切换不覆盖 🔧 Fix n/total：存在 review-fix 状态时保留 Fix 展示
+(let* ((vterm (make-virtual-terminal :width 120 :height 24))
+       (app (make-pi-app :terminal vterm))
+      ) ;
+  (pi-app-review-control-switch! app #t)
+  (handle-extension-ui! app 'status "review-fix" "🔧 Fix 1/3")
+  (pi-app-review-control-switch! app #f)
+  (let-values (((frame _) (pi-app-frame-lines app)))
+    (let ((fix-line (find-line frame "🔧 Fix 1/3")))
+      (check-true (string? fix-line))
+    ) ;let
+    (check-false (find-line frame "switch to manual"))
+  ) ;let-values
+) ;let*
+
+;; 7. 清理后状态栏消失
+(let* ((vterm (make-virtual-terminal :width 120 :height 24))
+       (app (make-pi-app :terminal vterm))
+      ) ;
+  (pi-app-review-control-switch! app #t)
+  (pi-app-reset-review-control! app)
   (let-values (((frame _) (pi-app-frame-lines app)))
     (check-false (find-line frame "review --auto"))
   ) ;let-values
 ) ;let*
 
-;; 5. review-mode 配色不影响 plan-mode 状态栏，两者并存各自渲染
+;; 8. review-mode 配色不影响 plan-mode 状态栏，两者并存各自渲染
 (let* ((vterm (make-virtual-terminal :width 120 :height 24))
        (app (make-pi-app :terminal vterm))
       ) ;
-  (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 2")
+  (pi-app-review-control-switch! app #t)
   (handle-extension-ui! app
     'status
     "plan-mode"
@@ -114,7 +176,9 @@
          ) ;
       (check-true (string? review-line))
       (check-true (string? plan-line))
-      (check-true (string-contains? review-line (string-append %fg-dim " · round 2" %ansi-reset))
+      (check-true (string-contains? review-line
+                    (string-append %fg-dim " · round 1 · /review: switch to manual" %ansi-reset)
+                  ) ;string-contains?
       ) ;check-true
       (check-true (string-contains? plan-line
                     (string-append %fg-dim

@@ -26,6 +26,7 @@
           (scope "修复 Critical + High" '("CRITICAL" "HIGH"))
           (scope "修复所有问题" PI_REVIEW_SEVERITIES)
           (cons "自定义修复" 'custom)
+          (cons "切换到 /review --auto 自动修复高优问题" 'auto)
         ) ;list
       ) ;filter
     ) ;define
@@ -99,6 +100,7 @@
                  (entry (and choice (assoc choice options)))
                 ) ;
             (cond ((not entry) #f)
+                  ((eq? (cdr entry) 'auto) (list 'auto))
                   ((eq? (cdr entry) 'custom) (or (%custom items ui) (menu)))
                   (else (cdr entry))
             ) ;cond

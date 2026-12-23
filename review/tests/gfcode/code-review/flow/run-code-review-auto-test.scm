@@ -4,7 +4,7 @@
 ;; 语法
 ;; ----
 ;; (run-code-review-auto parsed cfg)
-;; (run-code-review-auto parsed cfg :review-cfg rcfg :isolate isolate :review-emit re :fix-emit fe :session-file sf :report report :prepare prepare :run-review run-review :run-fix run-fix :run-fix-round run-fix-round)
+;; (run-code-review-auto parsed cfg :review-cfg rcfg :isolate isolate :review-emit re :fix-emit fe :session-file sf :report report :prepare prepare :run-review run-review :run-fix run-fix :run-fix-round run-fix-round :decide decide)
 ;;
 ;; 参数
 ;; ----
@@ -22,6 +22,10 @@
 ;; run-fix : procedure? | #f 可选两参数修复函数 (round prompt)，默认提示词不含 FIX 进度协议。
 ;; run-fix-round : procedure? | #f 可选单轮装饰器 (round selection run-fix)，
 ;; 默认调用 (run-fix round (pi-review-fix-prompt selection))，用于交互式按轮包装。
+;; decide : procedure? | #f 可选审查结果决策回调 (round result)：在每轮审查产生
+;; 高优问题、即将自动修复之前调用。返回 'manual 表示停止自动修复循环并交调用方
+;; 手动处理当前结果（复用已完成的审查结果，不重新审查、不重置轮次计数），
+;; 其他返回值保持原有自动修复流程。
 ;;
 ;; 返回值
 ;; ----
@@ -228,6 +232,46 @@
   ) ;run-code-review-auto
   (check fixes => 5)
   (check reviews => 6)
+) ;let
+
+;; decide 返回 'manual 时停止自动修复循环：不执行修复，fixes 保持 0，reviews 为 1
+(let ((fixes 0) (reviews 0) (decided #f))
+  (let ((rc
+          (run-code-review-auto '()
+            '()
+            :prepare
+            (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+            :run-review
+            (lambda args
+              (set! reviews (+ reviews 1))
+              (make-review-ok (list (finding "CRITICAL")))
+            ) ;lambda
+            :run-fix (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
+            :decide  (lambda (round result) (set! decided result) 'manual)
+            :report  (lambda (kind payload) #f)
+          ) ;run-code-review-auto
+        ) ;rc
+       ) ;
+    (check rc => 0)
+    (check reviews => 1)
+    (check fixes => 0)
+    (check-true (review-ok? decided))
+    (check (length (review-ok-findings decided)) => 1)
+  ) ;let
+) ;let
+
+;; decide 返回 #f（或非 'manual）时保持原有自动修复行为
+(let ((fixes 0))
+  (run-code-review-auto '()
+    '()
+    :prepare
+    (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+    :run-review (lambda args (make-review-ok (list (finding "HIGH"))))
+    :run-fix    (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
+    :decide     (lambda (round result) #f)
+    :report     (lambda (kind payload) #f)
+  ) ;run-code-review-auto
+  (check fixes => 5)
 ) ;let
 
 (check-report)

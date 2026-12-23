@@ -9,7 +9,7 @@
   (export %starts-with-char? %pi-app-editor-on-change pi-app-submit!
     pi-app-submit-initial! pi-parse-extension-command
     pi-find-app-extension-command pi-app-submit-extension-command!
-    pi-app-try-plan-control!
+    pi-app-try-plan-control! pi-app-try-review-control!
   ) ;export
   (import (scheme base)
     (liii string)
@@ -35,6 +35,7 @@
     (gfcode app interactive app-view)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
+    (gfcode app interactive review-control)
     (gfcode app interactive render)
     (gfcode app interactive working)
     (liii pi code core skills format)
@@ -203,6 +204,47 @@
       ) ;let
     ) ;define
 
+    ;; Review 运行期间把 /review 与 /review --auto 解析为模式切换指令写入
+    ;; Review 控制通道，不派发 worker、不作为普通消息注入、不发送中止信号。
+    ;; interactive 在当前轮次审查决策点前排空应用，使切换在下一轮生效。
+    ;; 仅在 Review 任务活动且队列忙碌时接管；带文件/标志参数或非 review
+    ;; 命令不接管，交常规路径。无参 /review -> (switch . #f)，
+    ;; /review --auto -> (switch . #t)；连续切换以最后一次为准。
+    (define (pi-app-try-review-control! app command args)
+      (let ((name (extension-command-def-name command)))
+        (and (or (equal? name "review") (equal? name "/review"))
+          (%pi-app-review-active? app)
+          (pi-queue-busy? (pi-app-queue app))
+          (let* ((trim (string-trim (if (string? args) args "")))
+                 (auto? (equal? trim "--auto"))
+                 (plain? (or (string-null? trim) auto?))
+                 (chan (pi-app-review-control-chan app))
+                ) ;
+            (and chan
+              plain?
+              (if (%plan-control-send! chan (cons 'switch auto?) "review-control")
+                (begin
+                  (pi-app-review-control-switch! app auto?)
+                  (pi-app-flash! app
+                    (if auto? "Switched to auto review." "Switched to manual review.")
+                  ) ;pi-app-flash!
+                  (editor-set-text! (pi-app-editor app) "")
+                  (pi-app-render! app)
+                  #t
+                ) ;begin
+                (begin
+                  (pi-app-flash! app
+                    "Review mode switch could not be delivered; the channel may be closed."
+                  ) ;pi-app-flash!
+                  #t
+                ) ;begin
+              ) ;if
+            ) ;and
+          ) ;let*
+        ) ;and
+      ) ;let
+    ) ;define
+
     (define (%submit-command! app label job)
       (let ((saved-text (editor-text (pi-app-editor app))))
         (cond
@@ -318,6 +360,7 @@
                        (or (pi-app-try-todos! app command (cdr parsed-command))
                          (pi-app-try-plan-review! app command (cdr parsed-command))
                          (pi-app-try-plan-control! app command (cdr parsed-command))
+                         (pi-app-try-review-control! app command (cdr parsed-command))
                          (pi-app-submit-extension-command! app command (cdr parsed-command))
                        ) ;or
                      ) ;and

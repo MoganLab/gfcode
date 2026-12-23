@@ -102,4 +102,41 @@
   (check (car (fit-status-lines (list line) 0)) => line)
 ) ;let
 
+;; Review 自动模式状态栏：窄屏隐藏末尾反向切换提示，保留模式名称与轮次
+(let* ((full "🔍 review --auto · round 2 · /review: switch to manual")
+       (narrow "🔍 review --auto · round 2")
+       (line (dim-status full))
+       (full-w (display-width full))
+      ) ;
+  ;; 放得下：原样
+  (check
+    (strip-ansi (car (fit-status-lines (list line) full-w)))
+    =>
+    full
+  ) ;check
+  ;; 少一列：隐藏反向切换提示
+  (let ((cut (car (fit-status-lines (list line) (- full-w 1)))))
+    (check (strip-ansi cut) => narrow)
+    (check-false (string-contains? (strip-ansi cut) "switch to manual"))
+    (check-true (string-ends? cut %ansi-reset))
+  ) ;let
+) ;let*
+
+;; Review 手动模式状态栏：窄屏隐藏反向切换提示，保留模式名称
+(let* ((full "🔍 review · /review --auto: switch to auto")
+       (narrow "🔍 review")
+       (line (dim-status full))
+       (full-w (display-width full))
+      ) ;
+  (check
+    (strip-ansi (car (fit-status-lines (list line) full-w)))
+    =>
+    full
+  ) ;check
+  (let ((cut (car (fit-status-lines (list line) (- full-w 1)))))
+    (check (strip-ansi cut) => narrow)
+    (check-true (string-ends? cut %ansi-reset))
+  ) ;let
+) ;let*
+
 (check-report)

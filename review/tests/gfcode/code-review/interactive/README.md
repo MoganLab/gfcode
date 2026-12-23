@@ -21,11 +21,13 @@ gf doc pi-code-review-command
 - `pi-code-review-command` - 将 `/review` 参数转换为通用 worker 可执行的审查请求；
   结构化审查失败时经 ctx 的 `fallback-runner` 请求一次降级重试
 
-会话在请求携带的 `run-isolated` 窗口内执行：窗口同时抑制自动注入、开启 guard 只读叠加层（见 [policy/README.md](../policy/README.md)），并设置状态栏 `review-mode` 为 `🔍 review`；窗口退出（含异常）时清除该状态并恢复自动注入，主会话与降级重试都受同一约束。无 UI 宿主时跳过状态栏更新。
+会话在请求携带的 `run-isolated` 窗口内执行：窗口同时抑制自动注入、开启 guard 只读叠加层（见 [policy/README.md](../policy/README.md)），并设置状态栏 `review-mode`：手动 `/review` 为 `🔍 review`，`/review --auto` 为 `🔍 review --auto · round N`（随轮次递增）；窗口退出（含异常）时清除该状态并恢复自动注入，主会话与降级重试都受同一约束。无 UI 宿主时跳过状态栏更新。
 
 `/review --auto` 的 `review-mode` 状态栏按轮递增显示 `🔍 review --auto · round n`（从 round 1 起）：每次只读审查进入隔离窗口时递增一轮，同轮 fallback 重试在同一窗口内不重复计数；每次执行 `/review --auto` 重新从 round 1 开始。状态文案随 `review-mode` 状态下发，前台按与 `plan-mode` 一致的规则弱化首个 `·` 起的后缀为 dim，模式名称 `🔍 review --auto` 保持原色。
 
 `/review --auto` 返回 `review-auto-request`（见 `(liii pi code core extension-result)`），携带修复会话基础配置、带 best 模型钩子的审查配置、`run-isolated` 只读审查窗口以及 `runner` 执行过程。TUI worker 识别该类型后调用 `runner(session-file, emit, report)` 运行 `run-code-review-auto`：每轮审查在隔离只读窗口内完成并通过 `report 'review text` 投递报告（持久化到主会话但不弹预览）；若有 `CRITICAL`/`HIGH` 则退出窗口，在正常可写会话中执行 `pi-review-fix-prompt`，完成后自动复审；最多 5 次修复和 6 次审查，错误、非 JSON 结果或中止时提前停止。普通 `/review`（不带 `--auto`）保留原预览与人工选择流程。
+
+运行中切换模式（无需 Esc）：Review 任务活动期间且队列忙碌时，前台 `pi-app-try-review-control!` 把无参 `/review`、`/review --auto` 分别写为 `(switch . #f)`、`(switch . #t)` 到独立的 `review-control-chan`（经扩展上下文 `extra` 的 `review-control-chan` 传给命令），不派发新 worker job、不作为 steering/follow-up 注入、不发中止信号。写入成功后状态栏即时反映用户当前选择的模式（手动为 `🔍 review · /review --auto: switch to auto`，自动为 `🔍 review --auto · round N · /review: switch to manual`），并 flash `Switched to manual review.` / `Switched to auto review.`；模式名称保持原色，轮次与切换提示弱化；发送失败时保留原模式与原状态栏。前台独立保存用户选择与当前轮次：连续切换以最后一次成功选择为准，后台下发的旧模式文案不回退用户选择，同一轮内反复切换不重置轮次，初始手动切到自动时显示 round 1。修复期间（存在 `review-fix` 状态）隐藏 `review-mode`，仅保留 `🔧 Fix n/total`，切换通过 flash 反馈。窄屏优先隐藏反向切换提示，恢复宽屏后重新显示。修复策略仍在审查决策点执行：自动路径在每轮审查 `decide` 前排空控制通道，以最后一条为准；收到切手动指令时复用当前审查 findings 调用 `%present` 进入人工预览并停止自动修复，不重新审查、不重置轮次计数。手动路径的 `%present` 在打开预览前排空控制通道，收到 `(switch . #t)` 时跳过预览，直接按 `pi-review-auto-selection` 选择高优问题并发送修复提示词。此外，人工修复选择菜单新增了“切换到 /review --auto 自动修复高优问题”选项，用户无需按 Esc 即可从菜单切到自动模式。任务结算（`agent_settled` 与 `error`）时前台清除 Review 活动标志、用户选择、轮次、`review-mode` 状态并排空 Review 控制通道，避免残留指令影响下一次 Review。
 
 手动选择修复后（`pi-review-preview` 返回合法的非空 `(原编号 . finding)` 列表且未中止）：
 

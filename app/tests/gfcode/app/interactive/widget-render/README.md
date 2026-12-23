@@ -16,5 +16,4 @@ gf test app/tests/gfcode/app/interactive/widget-render/
 - `widgets-visible-lines`：多个 Widget 按顺序拼接，每个 Widget 独立限高。
 - `flat-line-list`：把“单个字符串或字符串列表”展平为一维行列表。
 - `%pi-scroll-hint-line`：未跟随末尾时在视口底部叠加的“跳到最新消息”提示行。
-- `fit-status-lines`：规划态状态栏按终端宽度裁剪，放不下时隐藏末尾退出提示，
-  保留模式名称与切换提示，末尾复位符补回；其他状态行原样返回。
+- `fit-status-lines`：状态栏按终端宽度裁剪：规划态放不下时隐藏末尾退出提示，Review 态放不下时优先隐藏末尾反向切换提示，保留模式名称与（自动模式的）轮次，末尾复位符补回；其他状态行原样返回。
