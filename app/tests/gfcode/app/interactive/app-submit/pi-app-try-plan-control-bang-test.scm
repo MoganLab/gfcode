@@ -34,6 +34,8 @@
   (gfcode app interactive state)
   (gfcode app interactive app-submit)
   (gfcode app interactive extension-ui)
+  (gfcode app interactive extension-ui-state)
+  (gfcode app interactive plan-control)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -48,7 +50,11 @@
 ;; 标记 app 为规划态：向扩展 UI 状态注入 plan-mode 状态栏文案
 
 (define (mark-planning! app)
-  (handle-extension-ui! app 'status "plan-mode" "📝 plan")
+  (handle-extension-ui! app 'status "plan-mode" %plan-mode-status-manual)
+) ;define
+
+(define (plan-status app)
+  (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode")
 ) ;define
 
 ;; 非规划态或空闲：不接管，回退常规路径
@@ -63,22 +69,27 @@
   (check (pi-app-try-plan-control! app (plan-command) "") => #f)
 ) ;let*
 
-;; 规划态 + 忙碌 + 无参数 /plan：写入 (switch . #f) 切回 plan
+;; 规划态 + 忙碌 + 无参数 /plan：写入 (switch . #f) 切回 plan，状态栏即时切回 manual
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
   (check (pi-app-try-plan-control! app (plan-command) "") => #t)
   (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
+  (check (eq? (%pi-app-plan-user-mode app) 'manual) => #t)
+  (check-true (string-starts? (plan-status app) "📝 plan"))
+  (check-false (string-contains? (plan-status app) "📝 plan --auto"))
   ;; 不派发 worker
   (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
 ) ;let*
 
-;; 规划态 + 忙碌 + /plan --auto：写入 (switch . #t) 切到 autoplan
+;; 规划态 + 忙碌 + /plan --auto：写入 (switch . #t) 切到 autoplan，状态栏即时切到 auto
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
   (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
   (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #t))
+  (check (eq? (%pi-app-plan-user-mode app) 'auto) => #t)
+  (check-true (string-contains? (plan-status app) "📝 plan --auto"))
 ) ;let*
 
 ;; 控制通道已关闭时，--auto 发送失败：仍接管（#t）但 flash 提示失败而非误导性成功
@@ -89,6 +100,10 @@
   (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
   (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
   ) ;check-true
+  ;; 投递失败不更新状态栏、不改写前台模式
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-starts? (plan-status app) "📝 plan"))
+  (check-false (string-contains? (plan-status app) "📝 plan --auto"))
 ) ;let*
 
 ;; 规划态 + 忙碌 + /plan --quit：写入 (quit)
@@ -149,7 +164,7 @@
   ) ;check
 ) ;let*
 
-;; 规划态 + 忙碌 + /plan --auto <task>：switch 后把 task 投递到 follow-up 并清空编辑器
+;; 规划态 + 忙碌 + /plan --auto <task>：switch 后把 task 投递到 follow-up 并清空编辑器，状态栏即时切到 auto
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
@@ -165,6 +180,8 @@
   ) ;check
   (check (%pi-app-follow-up-pending app) => '("build the login flow"))
   (check (editor-text (pi-app-editor app)) => "")
+  (check (eq? (%pi-app-plan-user-mode app) 'auto) => #t)
+  (check-true (string-contains? (plan-status app) "📝 plan --auto"))
 ) ;let*
 
 ;; 规划态 + 忙碌 + /plan <task>：switch 后把正文投递到 follow-up 并清空编辑器
