@@ -123,6 +123,20 @@
   ) ;check
 ) ;let*
 
+;; 规划态 + 忙碌 + /plan --do：不派发 worker、不写控制通道或 follow-up，flash 提示等待生成结束
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (editor-set-text! (pi-app-editor app) "/plan --do")
+  (check (pi-app-try-plan-control! app (plan-command) "--do") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check (editor-text (pi-app-editor app)) => "")
+  (check-true (string-contains? (pi-app-flash-message app) "Wait for the current generation")
+  ) ;check-true
+) ;let*
+
 ;; /plan --path 空参数：不发送，flash 提示需要 .md 文件，仍接管
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
