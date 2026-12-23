@@ -36,6 +36,7 @@
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
     (gfcode app interactive review-control)
+    (gfcode app interactive plan-control)
     (gfcode app interactive render)
     (gfcode app interactive working)
     (liii pi code core skills format)
@@ -145,6 +146,7 @@
                (editor-set-text! (pi-app-editor app) fail-ed-text)
               ) ;
               ((string-null? task)
+               (pi-app-plan-control-switch! app auto?)
                (pi-app-flash! app
                  (if auto?
                    "Switching to autoplan after the current generation."
@@ -154,6 +156,7 @@
                (editor-set-text! (pi-app-editor app) "")
               ) ;
               ((%plan-task-deliver! app task)
+               (pi-app-plan-control-switch! app auto?)
                (pi-app-flash! app
                  (if auto?
                    "Switching to autoplan; task queued as follow-up."

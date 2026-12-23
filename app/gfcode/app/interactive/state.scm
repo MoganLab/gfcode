@@ -146,6 +146,8 @@
     %pi-app-review-user-mode-set!
     %pi-app-review-round
     %pi-app-review-round-set!
+    %pi-app-plan-user-mode
+    %pi-app-plan-user-mode-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -163,9 +165,6 @@
   ) ;import
   (begin
 
-    ;; browser-login 选择器的 component-data 承载结构：
-    ;; 旧实现是裸 (list 'browser-login id on-close on-url)，靠 caddr/list-ref 取值，
-    ;; guard 只挡 (pair? data) 时会越界；改用命名 record + 类型谓词消除位置索引风险。
     (define-record-type <browser-login-state>
       (%make-browser-login-state id on-close on-url)
       browser-login-state?
@@ -239,7 +238,7 @@
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
         plan-control-chan review-control-chan review-active? review-user-mode
-        review-round todos-snapshot
+        review-round todos-snapshot plan-user-mode
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -399,6 +398,7 @@
       (review-user-mode %pi-app-review-user-mode %pi-app-review-user-mode-set!)
       (review-round %pi-app-review-round %pi-app-review-round-set!)
       (todos-snapshot %pi-app-todos-snapshot %pi-app-todos-snapshot-set!)
+      (plan-user-mode %pi-app-plan-user-mode %pi-app-plan-user-mode-set!)
     ) ;define-record-type
 
     (define %pi-app-term pi-app-term)

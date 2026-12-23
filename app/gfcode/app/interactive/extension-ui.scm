@@ -22,6 +22,7 @@
     (gfcode app interactive extension-ui-state)
     (gfcode app interactive extension-ui-queue)
     (gfcode app interactive review-control)
+    (gfcode app interactive plan-control)
   ) ;import
   (begin
     (define %mode-hint-sep " · ")
@@ -267,15 +268,14 @@
          ((and (eq? key 'status) (equal? title "review-mode"))
           (pi-app-review-sync-from-backend! app value)
          ) ;
+         ((and (eq? key 'status) (equal? title "plan-mode"))
+          (pi-app-plan-sync-from-backend! app value)
+         ) ;
          ((memq key '(status widget))
-          (let ((v
-                  (if (and (eq? key 'status)
-                        (member title '("plan-mode" "review-mode"))
-                        (string? value)
-                      ) ;and
-                    (%dim-mode-status value)
-                    value
-                  ) ;if
+          (let ((v (if (and (eq? key 'status) (equal? title "review-mode") (string? value))
+                     (%dim-mode-status value)
+                     value
+                   ) ;if
                 ) ;v
                ) ;
             (extension-ui-state-set! state key title v options)

@@ -14,9 +14,10 @@
     pi-app-review-control-chan %pi-app-review-active?
     %pi-app-review-active?-set! %pi-app-review-user-mode
     %pi-app-review-user-mode-set! %pi-app-review-round %pi-app-review-round-set!
-    pi-app-thinking-level pi-app-supports-thinking? pi-app-cycle-thinking!
-    pi-app-bash-mode? pi-app-active-selector pi-app-slash-command-menu
-    pi-app-handle-input! pi-app-default-thinking-level pi-app-tools-expanded?
+    %pi-app-plan-user-mode %pi-app-plan-user-mode-set! pi-app-thinking-level
+    pi-app-supports-thinking? pi-app-cycle-thinking! pi-app-bash-mode?
+    pi-app-active-selector pi-app-slash-command-menu pi-app-handle-input!
+    pi-app-default-thinking-level pi-app-tools-expanded?
     pi-app-toggle-tool-output! pi-app-bash-jobs-chan pi-app-run-bash!
     pi-app-provider pi-app-model pi-app-models %pi-app-job-payload pi-app-footer
     pi-app-available-thinking-levels pi-app-resume-command?
@@ -90,11 +91,9 @@
       ) ;make-extension-component-factory
     ) ;register-extension-component-factory!
     (register-extension-component-factory! (plan-save-extension-factory))
-    ;; 页脚组件访问器（供测试断言上下文窗口等页脚状态）
     (define (pi-app-footer app)
       (%pi-app-footer app)
     ) ;define
-    ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
       (let ((q (pi-app-queue app)) (ind (pi-app-working app)))
         (if (not (pi-queue-busy? q))
@@ -398,6 +397,7 @@
                     #f
                     plan-control-chan
                     review-control-chan
+                    #f
                     #f
                     #f
                     #f
