@@ -318,9 +318,6 @@
       ) ;let
     ) ;define
 
-    ;; 将 <extension-component> 记录适配为 (liii tui component) 组件：
-    ;; render/handle-input 委托给记录字段；component-data 携带
-    ;; (extension-custom cursor-position)，供整帧渲染对齐硬件光标。
     (define (extension-component->component extcomp done)
       (let* ((render-proc (extension-component-render extcomp))
              (handle-input-proc (extension-component-handle-input extcomp))
@@ -349,8 +346,6 @@
       ) ;let*
     ) ;define
 
-    ;; 处理通用 custom UI 请求：解析工厂，构造组件并挂载为活动选择器，
-    ;; 用户完成后经 answers 回传原始答案向量或 #f。
     (define (handle-extension-custom! app id factory-name args . rest)
       (let* ((answers
                (if (and (pair? rest) (chan? (car rest)))
@@ -375,41 +370,49 @@
     ) ;define
 
     (define (%install-extension-custom! app mk args answers)
-      (define (done value)
-        (pi-app-selection-clear! app)
-        (%pi-app-active-selector-set! app #f)
-        (chan-send! answers value 1000)
-        ;; 后台对话框完成后，若 /view 阅读器被挂起则恢复
-        (pi-app-restore-view! app)
-        (extension-ui-queue-drain! app)
-        #t
-      ) ;define
-      (let ((result
-              (catch #t
-                (lambda ()
-                  (let ((extcomp (mk args done)))
-                    (if (extension-component? extcomp)
-                      (list 'ok (extension-component->component extcomp done))
-                      (list 'invalid extcomp)
-                    ) ;if
-                  ) ;let
-                ) ;lambda
-                (lambda (tag . err-args) (list 'error tag err-args))
-              ) ;catch
-            ) ;result
+      (let ((done? #f))
+        (define (done value)
+          (unless done?
+            (set! done? #t)
+            (pi-app-selection-clear! app)
+            (%pi-app-active-selector-set! app #f)
+            (catch #t (lambda () (chan-send! answers value 1000)) (lambda args #f))
+            (pi-app-restore-view! app)
+            (extension-ui-queue-drain! app)
+          ) ;unless
+          #t
+        ) ;define
+        (let ((result
+                (catch #t
+                  (lambda ()
+                    (let ((extcomp (mk args done)))
+                      (if (extension-component? extcomp)
+                        (list 'ok (extension-component->component extcomp done))
+                        (list 'invalid extcomp)
+                      ) ;if
+                    ) ;let
+                  ) ;lambda
+                  (lambda (tag . err-args) (list 'error tag err-args))
+                ) ;catch
+              ) ;result
+             ) ;
+          (cond
+           ((and (eq? (car result) 'ok) (not done?))
+            (%pi-app-active-selector-set! app (cadr result))
            ) ;
-        (cond ((eq? (car result) 'ok) (%pi-app-active-selector-set! app (cadr result)))
-              ((eq? (car result) 'error)
-               (pi-app-flash! app
-                 (string-append "Extension custom UI factory error: "
-                   (object->string (cdr result))
-                 ) ;string-append
-                 5000
-               ) ;pi-app-flash!
-               (done #f)
-              ) ;
-              (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
-        ) ;cond
+           ((eq? (car result) 'ok) #t)
+           ((eq? (car result) 'error)
+            (pi-app-flash! app
+              (string-append "Extension custom UI factory error: "
+                (object->string (cdr result))
+              ) ;string-append
+              5000
+            ) ;pi-app-flash!
+            (done #f)
+           ) ;
+           (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
+          ) ;cond
+        ) ;let
       ) ;let
     ) ;define
 
