@@ -202,31 +202,31 @@
 
     (define (%report-review-and-check report round result decide)
       (report 'review result)
-      (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
-            ) ;selection
+      ;; 每次成功审查都先评估手动切换决策，避免在自动选择为空（仅 MEDIUM/LOW）
+      ;; 或达到修复轮次上限时提前退出而忽略切换请求；%present 会妥善处理空 findings
+      (if (and (procedure? decide) (eq? (decide round result) 'manual))
+        'switch-manual
+        (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
+              ) ;selection
+             ) ;
+          (cond
+           ((not selection)
+            (report 'info
+              (string-append "Auto-fix complete: no CRITICAL or HIGH findings remaining (reviews: "
+                (number->string round)
+                ")."
+              ) ;string-append
+            ) ;report
+            #f
            ) ;
-        (cond
-         ((not selection)
-          (report 'info
-            (string-append "Auto-fix complete: no CRITICAL or HIGH findings remaining (reviews: "
-              (number->string round)
-              ")."
-            ) ;string-append
-          ) ;report
-          #f
-         ) ;
-         ((> round PI_REVIEW_MAX_AUTO_FIXES)
-          (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
-          #f
-         ) ;
-         ((and (procedure? decide) (eq? (decide round result) 'manual))
-          ;; 运行期请求切到手动模式：停止自动修复循环，把当前审查结果
-          ;; 交回调用方手动展示，保留轮次计数与已有文件范围
-          'switch-manual
-         ) ;
-         (else selection)
-        ) ;cond
-      ) ;let
+           ((> round PI_REVIEW_MAX_AUTO_FIXES)
+            (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
+            #f
+           ) ;
+           (else selection)
+          ) ;cond
+        ) ;let
+      ) ;if
     ) ;define
 
     (define (%handle-auto-step report isolate run-review parsed review-cfg round
