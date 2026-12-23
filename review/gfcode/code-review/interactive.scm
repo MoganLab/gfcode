@@ -59,7 +59,9 @@
       ) ;and
     ) ;define
 
-    (define (%present ctx findings)
+    ;; target 可选：调用方已排空控制通道时传入该快照，避免重复排空吞掉
+    ;; 在切换处理期间入队的 /review --auto 等后续指令。
+    (define* (%present ctx findings (target #f))
       (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
              (extra (if (extension-context? host) (extension-context-extra host) '()))
              (ui
@@ -74,7 +76,7 @@
                  (cdr (assq 'send-user-message! extra))
                ) ;and
              ) ;send
-             (target (%drain-review-control (%review-control-chan ctx)))
+             (target (or target (%drain-review-control (%review-control-chan ctx))))
              (auto-switch? (and (eq? target 'auto) (pair? findings)))
              (picked (if auto-switch? 'auto (and ui (pi-review-preview findings ui))))
              (auto-picked? (or (eq? picked 'auto) (equal? picked '(auto))))
@@ -95,7 +97,7 @@
           ) ;catch
         ) ;when
       ) ;let*
-    ) ;define
+    ) ;define*
 
     (define (%interactive-result ctx msgs auto?)
       (let ((result (pi-code-review-response msgs)))
@@ -210,14 +212,16 @@
       ) ;let
     ) ;define
 
-    ;; 运行期切到手动模式：排空控制通道，若有 (switch . #f) 则展示预览
-    ;; 供人工选择修复，并返回 'manual 停止自动循环。无切换或切到 auto 返回 #f 继续。
+    ;; 运行期切到手动模式：排空控制通道一次，若最终为 (switch . #f) 则把
+    ;; 该快照 target 传入 %present 展示预览，避免 %present 重复排空吞掉切换
+    ;; 处理期间入队的 /review --auto 等后续指令；返回 'manual 停止自动循环。
+    ;; 无切换或切到 auto 返回 #f 继续。
     (define (%maybe-switch-to-manual host findings)
       (let* ((chan (%review-control-chan host)) (target (%drain-review-control chan)))
         (cond
          ((eq? target 'manual)
           (let ((ctx (list (cons 'extension-context host))))
-            (%present ctx findings)
+            (%present ctx findings target)
           ) ;let
           'manual
          ) ;

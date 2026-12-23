@@ -359,4 +359,109 @@
   ) ;let*
 ) ;let
 
+;; 5. 运行期 auto→manual：控制通道预置 (switch . #f)，第 1 轮审查产出
+;; CRITICAL 后 decide 经 %maybe-switch-to-manual 排空通道得 'manual，
+;; 调用 %present 传入该快照 target（不再重复排空）展示人工预览并停止
+;; 自动循环：预览打开、修复未执行。
+(let ((dir (setup-repo!)))
+  (let* ((file (path->string (path-join dir "session.jsonl")))
+         (app
+           (make-pi-app
+             :terminal (make-virtual-terminal :width 120 :height 32)
+             :handler  (lambda args #t)
+             :provider "stub"
+             :model    "A"
+             :models
+             '(((provider . "stub") (id . "A") (name . "A"))
+               ((provider . "all-in-one") (id . "best") (name . "best")))
+           ) ;make-pi-app
+         ) ;app
+         (events (pi-app-event-chan app))
+         (ext-ui (make-extension-ui events #f))
+         (control (make-chan 16))
+         (preview-opened 0)
+         (sent-fix 0)
+         (host
+           (make-extension-context
+             :cwd dir
+             :extra
+             (list
+               (cons 'ui
+                 (lambda (key . args)
+                   (case key
+                    ((preview) (set! preview-opened (+ preview-opened 1)) #f)
+                    ((select) #f)
+                    (else #t)
+                   ) ;case
+                 ) ;lambda
+               ) ;cons
+               (cons 'send-user-message!
+                 (lambda (prompt . rest)
+                   (when (string-contains? prompt "CRITICAL")
+                     (set! sent-fix (+ sent-fix 1))
+                   ) ;when
+                   #t
+                 ) ;lambda
+               ) ;cons
+               (cons 'review-control-chan control)
+             ) ;list
+           ) ;make-extension-context
+         ) ;host
+         (reg (make-extension-registry))
+         (records-box (vector '()))
+         (review-index-box (vector 0))
+         (orig-cwd (getcwd))
+        ) ;
+    (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
+      reg
+    ) ;pi-load-extension
+    (set-default-extension-registry! reg)
+    (pi-abort-reset!)
+    (chan-try-send! control (cons 'switch #f))
+    (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
+    (dynamic-wind (lambda () (chdir dir))
+      (lambda ()
+        (let* ((request (make-request-fn records-box review-index-box '("CRITICAL")))
+               (base (list '(provider . "stub")
+                       '(model-id . "A")
+                       '(api-key . "stub-key")
+                       (cons 'tools '())
+                       (cons 'config-dir dir)
+                       (cons 'models-store (pi-build-user-catalog dir))
+                       (cons 'extension-ui ext-ui)
+                     ) ;list
+               ) ;base
+               (cfg (pi-cfg-set base 'request-fn request))
+               (res ((extension-command-def-handler (find-extension-command reg "review"))
+                     "--auto"
+                     (list (cons 'config cfg) (cons 'extension-context host))
+                    ) ;
+               ) ;res
+               (runner (review-auto-request-runner res))
+               (fake-emit (lambda args #f))
+               (rc (runner file fake-emit (lambda (kind payload) #f)))
+              ) ;
+          (check rc => 0)
+          ;; 第 1 轮审查后切到手动，未进入修复
+          (check (vector-ref review-index-box 0) => 1)
+          (check-true
+            (null?
+              (filter (lambda (r) (eq? (car r) 'fix)) (vector-ref records-box 0))
+            ) ;null?
+          ) ;check-true
+          ;; 预览打开、修复提示词未自动发送
+          (check preview-opened => 1)
+          (check sent-fix => 0)
+        ) ;let*
+      ) ;lambda
+      (lambda ()
+        (chdir orig-cwd)
+        (pi-abort-reset!)
+        (set-default-extension-registry! #f)
+        (rmtree dir #t)
+      ) ;lambda
+    ) ;dynamic-wind
+  ) ;let*
+) ;let
+
 (check-report)
