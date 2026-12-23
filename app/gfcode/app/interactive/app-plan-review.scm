@@ -27,6 +27,7 @@
     (gfcode app interactive render)
     (gfcode app interactive app-queue)
     (gfcode app interactive plan-constants)
+    (gfcode app interactive plan-save)
   ) ;import
   (begin
     (define %plan-review-options
@@ -34,6 +35,7 @@
                 ("label" . "Return to conversation (keep executing)"))
         `(("value" . "pause")
           ("label" . "Pause execution and return to plan mode"))
+        `(("value" . "save") ("label" . "Save plan.md as:"))
       ) ;vector
     ) ;define
 
@@ -124,8 +126,37 @@
         (%pi-app-active-selector-set! app comp)
       ) ;define
       (define (finish result)
-        (%pi-app-active-selector-set! app #f)
-        (on-choice result)
+        (let ((value (and (pair? result) (cdr (assoc "value" result)))))
+          (if (equal? value "save")
+            (save-plan!)
+            (begin
+              (%pi-app-active-selector-set! app #f)
+              (on-choice result)
+            ) ;begin
+          ) ;if
+        ) ;let
+      ) ;define
+      (define (return-to-conversation)
+        (finish #f)
+      ) ;define
+      (define (save-plan!)
+        (let* ((markdown (string-join lines "\n"))
+               (cwd (or (pi-app-completion-cwd app) "."))
+               (comp
+                 (make-plan-save-component markdown
+                   cwd
+                   (lambda (result)
+                     (when (string? result)
+                       (pi-app-flash! app (string-append "Plan saved to " result "."))
+                     ) ;when
+                     (return-to-conversation)
+                   ) ;lambda
+                 ) ;make-plan-save-component
+               ) ;comp
+              ) ;
+          (component-data-set! comp (list 'plan-review on-choice 'plan-save))
+          (%pi-app-active-selector-set! app comp)
+        ) ;let*
       ) ;define
       (define (after-preview continue?)
         (if continue? (install! (%make-choice-menu finish)) (finish #f))
@@ -172,11 +203,12 @@
       ) ;let
     ) ;define
 
-    ;; 回看菜单选择：返回对话不干预；暂停中止当前执行，待任务停止后
-    ;; 由主循环提交哨兵参数触发重新规划
+    ;; 回看菜单选择：返回对话不干预；保存打开另存组件后返回对话；
+    ;; 暂停中止当前执行，待任务停止后由主循环提交哨兵参数触发重新规划
     (define (pi-app-handle-plan-review-choice! app choice)
       (let ((value (and (pair? choice) (cdr (assoc "value" choice)))))
         (cond ((equal? value "pause") (pi-app-plan-review-pause! app))
+              ((equal? value "save") #t)
               (else #t)
         ) ;cond
       ) ;let

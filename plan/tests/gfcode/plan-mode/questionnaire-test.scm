@@ -70,22 +70,10 @@
         :stop-reason "stop"
       ) ;pi-assistant-message
      ) ;
-     ((3) (ask "refine"))
-     ((4)
-      (check tools => '("write" "question" "read"))
-      (check (string-contains? sp "use it to refine the plan") => #t)
-      (pi-assistant-message
-        (list (pi-text-block (string-append "Plan:\n1. Inspect file: " (answer msgs "refine"))
-              ) ;pi-text-block
-        ) ;list
-        :stop-reason "stop"
-      ) ;pi-assistant-message
-     ) ;
-     ((5) (ask "execute"))
+     ((3) (ask "execute"))
      (else (check (answer msgs "execute") => "yes")
        (check tools => original)
        (check (string-contains? sp "resume the current unfinished step") => #t)
-       (check (string-contains? sp "Inspect file: yes") => #t)
        (pi-assistant-message (list (pi-text-block "[DONE:1]")) :stop-reason "stop")
      ) ;else
     ) ;case
@@ -128,7 +116,7 @@
                   (check factory-name => "questionnaire")
                   (check (pair? cargs) => #t)
                   (set! menus (+ menus 1))
-                  (if (= menus 1) #("confirm the file") #(0))
+                  #(0)
                 ) ;lambda
               ) ;cons
             ) ;list
@@ -139,16 +127,15 @@
         (lambda (msgs) #t)
         file
       ) ;run-session-flow
-      (check calls => 6)
-      (check menus => 2)
+      (check calls => 4)
+      (check menus => 1)
       (let ((entries (pi-read-session-entries file)))
         (check
           (map (lambda (e) (json-ref e "customType"))
             (filter (lambda (e) (equal? "custom_message" (json-ref e "type"))) entries)
           ) ;map
           =>
-          '("plan-todo-list" "plan-todo-list" "plan-mode-execute"
-            "plan-complete")
+          '("plan-todo-list" "plan-mode-execute" "plan-complete")
         ) ;check
       ) ;let
     ) ;lambda

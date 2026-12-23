@@ -7,13 +7,8 @@
     (gfcode plan-mode lifecycle)
   ) ;import
   (begin
-    (define (md-suffix? s)
-      (let ((n (string-length s)))
-        (and (>= n 3) (string=? (substring s (- n 3) n) ".md"))
-      ) ;let
-    ) ;define
     (define (extension api . ignored)
-      (let ((flag #f) (auto #f) (path #f) (sessions '()))
+      (let ((flag #f) (auto #f) (sessions '()))
         (define (session ctx)
           (cdr (assq ctx sessions))
         ) ;define
@@ -43,19 +38,11 @@
             :key 'auto
           ) ;make-extension-flag-def
         ) ;register-flag!
-        (register-flag! api
-          (make-extension-flag-def "--path"
-            "With --plan, write the generated plan Markdown to the given .md file"
-            :key        'plan-path
-            :takes-arg? #t
-          ) ;make-extension-flag-def
-        ) ;register-flag!
         (register-validator! api
           (lambda (parsed . ignored)
             (let ((plan (pi-args-ref parsed 'plan))
                   (auto (pi-args-ref parsed 'auto))
                   (code-review (pi-args-ref parsed 'code-review))
-                  (plan-path (pi-args-ref parsed 'plan-path))
                  ) ;
               (when (and auto (not (or plan code-review)))
                 (error 'pi-arg-error "--auto requires --plan or --review")
@@ -63,21 +50,13 @@
               (when (and plan code-review)
                 (error 'pi-arg-error "--plan and --review cannot be used together")
               ) ;when
-              (when (and plan-path (not plan))
-                (error 'pi-arg-error "--path requires --plan")
-              ) ;when
-              (when
-                (and plan-path (or (not (string? plan-path)) (not (md-suffix? plan-path))))
-                (error 'pi-arg-error "--path requires a .md file")
-              ) ;when
             ) ;let
           ) ;lambda
         ) ;register-validator!
         (register-config-augmenter! api
           (lambda (cfg parsed)
             (when parsed
-              (let ((plan (pi-args-ref parsed 'plan)) (plan-path (pi-args-ref parsed 'plan-path)))
-                (set! path plan-path)
+              (let ((plan (pi-args-ref parsed 'plan)))
                 (set! flag plan)
                 (set! auto (pi-args-ref parsed 'auto))
               ) ;let
@@ -88,9 +67,7 @@
         (pi-on! api
           'session_start
           (lambda (p ctx)
-            (set! sessions
-              (cons (cons ctx (make-plan-session ctx flag auto path)) sessions)
-            ) ;set!
+            (set! sessions (cons (cons ctx (make-plan-session ctx flag auto)) sessions))
           ) ;lambda
         ) ;pi-on!
         (for-each
@@ -99,7 +76,7 @@
              agent_end)
         ) ;for-each
         (command "plan"
-          "Toggle planning mode, switch between plan and autoplan, or quit it; --auto enters autoplan, --quit exits, --do previews the saved plan, --path sets output; any positional text becomes the first message"
+          "Toggle planning mode, switch between plan and autoplan, or quit it; --auto enters autoplan, --quit exits, --do previews the saved plan; any positional text becomes the first message"
           'toggle
         ) ;command
         (command "todos" "Show plan steps" 'todos)

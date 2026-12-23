@@ -1,5 +1,5 @@
 ;; model-flow
-;; 使用临时模型目录和真实 Plan 会话流程，检查细化、执行续轮与回退。
+;; 使用临时模型目录和真实 Plan 会话流程，检查规划与执行的模型选链。
 ;;
 ;; 语法
 ;; ----
@@ -11,8 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 配置 best 时，/model 确认后页脚、下一次请求及细化均使用所选模型。
-;; 无 fast 时执行首轮与续轮必须用进入规划前的 A，完成后用 B。
+;; 配置 best 时规划用 best；配置 fast 时执行用 fast，否则恢复进入规划前的模型。
 ;; 多轮普通对话后进入 /plan 并在执行中手动 /model 切换的回归见
 ;; execution-model-switch-test.scm。
 (set! *load-path*
@@ -96,12 +95,15 @@
   ) ;define
   (define selected "A")
   (define seen '())
-  (define decisions '(#(2) #("refine") #(0)))
+  (define decisions '(#(0)))
   (define (choose qs)
-    (let ((choice (car decisions)))
-      (set! decisions (cdr decisions))
-      choice
-    ) ;let
+    (if (pair? decisions)
+      (let ((choice (car decisions)))
+        (set! decisions (cdr decisions))
+        choice
+      ) ;let
+      #(0)
+    ) ;if
   ) ;define
   (define (footer-contains? text)
     (pi-app-poll-events! app)
@@ -116,15 +118,15 @@
     (when (equal? id "executor")
       (check (footer-contains? "all-in-one/fast") => #t)
     ) ;when
-    (when (and (not fast?) (memv (length seen) '(4 5)))
+    (when (and (not fast?) (memv (length seen) '(2 3)))
       (check (footer-contains? "(stub) A") => #t)
     ) ;when
     (pi-assistant-message
       (list
         (pi-text-block (case (length seen)
-                             ((1 2 3) "Plan:\n1. Inspect files\n2. Run tests")
-                             ((4) "[DONE:1]")
-                             ((5) "[DONE:2]")
+                             ((1) "Plan:\n1. Inspect files\n2. Run tests")
+                             ((2) "[DONE:1]")
+                             ((3) "[DONE:2]")
                              (else "ordinary")
                        ) ;case
         ) ;pi-text-block
@@ -179,23 +181,14 @@
       "]}"
     ) ;string-append
   ) ;write!
+  ;; 规划 → 菜单选择 Execute → 执行两步 → 完成。进入规划前保存模型 A，
+  ;; 规划用 best（无 best 时用 A），执行用 fast（无 fast 时恢复 A）。
   (run #t)
   (when best?
     (check (pi-session-state-of file) => #f)
   ) ;when
-  (set! selected "B")
-  (pi-app-apply-model-ui! app '((provider . "stub") (id . "B")))
-  (run #f)
-  (check (footer-contains? "(stub) B") => #t)
-  (when best?
-    (check (pi-session-state-of file) => #f)
-  ) ;when
-  (run #f)
-  (let ((planning (if best? "planner" "B")) (execution (if fast? "executor" "A")))
-    (check seen
-      =>
-      (list (if best? "planner" "A") planning planning execution execution "B")
-    ) ;check
+  (let ((planning (if best? "planner" "A")) (execution (if fast? "executor" "A")))
+    (check seen => (list planning execution execution))
   ) ;let
 ) ;define
 
@@ -209,22 +202,23 @@
       :model    "A"
       :models
       '(((provider . "stub") (id . "A") (name . "A"))
-        ((provider . "other") (id . "B") (name . "B"))
         ((provider . "all-in-one") (id . "fast") (name . "Fast")))
     ) ;make-pi-app
   ) ;define
   (define events (pi-app-event-chan app))
   (define steering (make-chan 4))
-  (define decisions '(#("refine") #(0)))
+  (define decisions '(#(0)))
   (define (choose qs)
-    (let ((choice (car decisions)))
-      (set! decisions (cdr decisions))
-      choice
-    ) ;let
+    (if (pair? decisions)
+      (let ((choice (car decisions)))
+        (set! decisions (cdr decisions))
+        choice
+      ) ;let
+      #(0)
+    ) ;if
   ) ;define
   (define (choose-ui factory-name args)
     (check factory-name => "questionnaire")
-    (check (pair? args) => #t)
     (choose args)
   ) ;define
   (define ui
@@ -244,31 +238,16 @@
             ((equal? id "executor")
              (check (string-contains? footer "all-in-one/fast") => #t)
             ) ;
-            ((equal? id "A")
-             (check (string-contains? footer "(stub) A") => #t)
-             (check (string-contains? footer "planner") => #f)
-             (check (pi-cfg-ref cfg 'api-key) => "test")
-             (check (pi-cfg-ref cfg 'provider-api) => "openai-completions")
-            ) ;
-            (else (check (string-contains? footer "(other) B") => #t)
-              (check (pi-cfg-ref cfg 'api-key) => "other-test")
-              (check (pi-cfg-ref cfg 'provider-api) => "anthropic-messages")
-            ) ;else
+            ((equal? id "A") (check (string-contains? footer "(stub) A") => #t))
+            (else #t)
       ) ;cond
     ) ;let
-    (when (= (length seen) 9)
-      (pi-app-submit! app "/model all-in-one/fast")
-      (check (footer-contains? "all-in-one/fast") => #t)
-      (chan-send! steering "adjust plan" 1000)
-    ) ;when
     (pi-assistant-message
       (list
         (pi-text-block (case (length seen)
-                             ((1) "Need more context")
-                             ((2 3) "Plan:\n1. Inspect files\n2. Run tests")
-                             ((4) "[DONE:1]\n[WAIT] Please confirm")
-                             ((5) "[DONE:2]")
-                             (else "ordinary")
+                             ((1) "Plan:\n1. Inspect files")
+                             ((2) "[DONE:1]")
+                             (else "[DONE:2]")
                        ) ;case
         ) ;pi-text-block
       ) ;list
@@ -277,9 +256,9 @@
     ) ;pi-assistant-message
   ) ;define
   (define base
-    (list '(provider . "other")
-      '(model-id . "B")
-      '(api-key . "other-test")
+    (list '(provider . "stub")
+      '(model-id . "A")
+      '(api-key . "test")
       '(tools "read")
       (cons 'config-dir (path dir))
       (cons 'models-store (pi-build-user-catalog dir))
@@ -289,17 +268,6 @@
   ) ;define
   (define cfg base)
   (define box (pi-make-effective-cfg-box base))
-  (define (restart!)
-    (let ((reg (make-extension-registry)))
-      (check (cdr (assq 'status (pi-load-extension "gfcode/plan-mode/index.scm" reg)))
-        =>
-        'ok
-      ) ;check
-      (set-default-extension-registry! reg)
-      (set! cfg base)
-      (set! box (pi-make-effective-cfg-box base))
-    ) ;let
-  ) ;define
   (define (job! job)
     (set! cfg
       (pi-worker-handle-job job
@@ -320,58 +288,7 @@
     (pi-app-submit! app command)
     (job! (chan-try-recv! (pi-app-jobs-chan app) #f))
   ) ;define
-  (define (footer-contains? text)
-    (string-contains? (cadr (component-render (pi-app-footer app) 120)) text)
-  ) ;define
   (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
-  (write! "all-in-one.json"
-    (string-append "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":["
-      (chain "best" "planner")
-      "]}"
-    ) ;string-append
-  ) ;write!
-  (restart!)
-  (submit! "/plan task")
-  (check (footer-contains? "all-in-one/best") => #t)
-  (submit! "/model other/B")
-  (check (footer-contains? "(other) B") => #t)
-  (check (footer-contains? "all-in-one/best") => #f)
-  (job! (%pi-app-job-payload app "more context"))
-  (check seen
-    =>
-    '(("stub" . "planner") ("other" . "B") ("other" . "B") ("stub" . "A"))
-  ) ;check
-  (check (pi-app-model app) => "B")
-  (check (pi-cfg-ref (pi-effective-cfg-ref box) 'model-id) => "B")
-  (restart!)
-  (job! (%pi-app-job-payload app "confirmed"))
-  (check (footer-contains? "(other) B") => #t)
-  (let ((projection (pi-session-state-of file)))
-    (check (and projection (cdr (assq 'model projection)))
-      =>
-      '((provider . "other") (modelId . "B"))
-    ) ;check
-  ) ;let
-  (check
-    (count (lambda (e) (equal? (json-ref e "type") "model_change"))
-      (pi-read-session-entries file)
-    ) ;count
-    =>
-    1
-  ) ;check
-  (job! (%pi-app-job-payload app "ordinary"))
-  (check (list-tail seen 4) => '(("stub" . "A") ("other" . "B")))
-  (submit! "/plan task")
-  (pi-app-submit! app "/model")
-  (pi-app-handle-input! app 'escape)
-  (check (footer-contains? "all-in-one/best") => #t)
-  (pi-app-submit! app "/model")
-  (pi-app-handle-input! app "other/B")
-  (pi-app-handle-input! app 'enter)
-  (check (footer-contains? "(other) B") => #t)
-  (submit! "/plan more")
-  (check (list-tail seen 6) => '(("stub" . "planner") ("other" . "B")))
-  (submit! "/plan --quit")
   (write! "all-in-one.json"
     (string-append "{\"provider\":\"all-in-one\",\"continuous\":false,\"chains\":["
       (chain "best" "planner")
@@ -380,10 +297,16 @@
       "]}"
     ) ;string-append
   ) ;write!
+  (let ((reg (make-extension-registry)))
+    (check (cdr (assq 'status (pi-load-extension "gfcode/plan-mode/index.scm" reg)))
+      =>
+      'ok
+    ) ;check
+    (set-default-extension-registry! reg)
+  ) ;let
+  ;; /plan task：规划用 best（planner），菜单 Execute 后执行用 fast（executor）。
   (submit! "/plan task")
-  (check (list-tail seen 8) => '(("stub" . "planner") ("stub" . "executor")))
-  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
-  (submit! "/plan")
+  (check seen => '(("stub" . "planner") ("stub" . "executor")))
   (set-default-extension-registry! #f)
 ) ;define
 

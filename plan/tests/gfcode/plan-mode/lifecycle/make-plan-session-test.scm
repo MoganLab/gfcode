@@ -21,8 +21,7 @@
 ;; procedure
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
 ;; toggle 事件携带命令参数（/plan 后的正文）：/plan [--auto] [--quit] [任务] [--do]
-;; 识别正文开头独立的 --quit、--auto 与 --do 标记，剩余文本作为任务正文发送；
-;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词
+;; 识别正文开头独立的 --quit、--auto 与 --do 标记，剩余文本作为任务正文发送；--quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词
 ;; 不主动提问、生成有效计划后直接执行）；无 --auto 切换到普通规划态。
 ;; --do 手动预览已保存计划并进入决策菜单；无计划时只提示“计划没有生成”，
 ;; 不调用模型、不执行；执行态请用无参数 /plan 回看。带任务正文时先进入或切换到
@@ -32,8 +31,10 @@
 ;; 非自动模式下，生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
 ;; 决策问卷通过 ui 'custom "questionnaire" (list (vector->list questions))
 ;; 请求通用问卷组件，不依赖旧的 questionnaire 接口。
-;; 单题问卷提供三个固定选项加自定义输入，Execute 执行、Exit 仅退出、
-;; Stay 留在规划态、自定义输入直接细化，取消则保持规划态。
+;; 单题问卷提供四个固定选项（无自定义输入）：Execute 执行、Exit 仅退出、
+;; Stay 留在规划态、Save plan.md as: 另存当前计划全文。选择另存后经
+;; ui 'custom "plan-save" (list markdown cwd) 请求另存组件，成功写入后
+;; 退出规划态；取消另存则保持规划态。取消问卷也保持规划态。
 ;; 预览高度自适应终端行数：plan.md 默认自动选择半屏或全屏（半屏放不下正文时
 ;; 直接用全屏），按 Tab 后转为手动在半屏/全屏两档间切换。
 ;; 前台预览不可取消（Esc/Ctrl+C 被忽略），只能 Enter 继续；宿主返回 #f 视为取消。
@@ -41,6 +42,7 @@
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
+  (liii string)
   (only (liii path)
     path-parent
     path->string
@@ -48,6 +50,12 @@
     path-read-text
     path-unlink
     path-write-text
+    path-join
+    path-temp-dir
+    path-exists?
+    path-mkdir
+    path-rmdir
+    path
   ) ;only
   (liii pi ai message)
   (liii pi code core extensions)
@@ -129,13 +137,7 @@
 ;; Stay：留在规划态，不发执行消息
 (check (exercise #t 2) => '())
 
-;; 自定义文本：直接细化计划并刷新待办卡
-(check (exercise #t "  use blue  ") => '("plan-todo-list" "use blue"))
-
-;; 自定义空白：问卷不允许空提交，此处仅验证 refine-plan! 对空白不发送
-(check (exercise #t "  ") => '())
-
-;; 问卷取消：保留规划和只读限制，不细化、不执行
+;; 问卷取消：保留规划和只读限制，不保存、不执行
 (check (exercise #t #f) => '())
 
 ;; 预览取消（宿主返回 #f）：不弹问卷，保持规划态
