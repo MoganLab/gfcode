@@ -49,6 +49,17 @@
   (check (chan-recv! events 1000 #f) => '(extension_ui status "progress" #f))
 ) ;let*
 
+;; 非法参数在 worker 端分发前拦截，不发送污染前台的事件
+(let* ((events (make-chan 4))
+       (answers (make-chan 1))
+       (ui (make-extension-ui events answers))
+      ) ;
+  (check ((cdr (assq 'status ui)) "review-mode" 42) => #f)
+  (check (chan-try-recv! events 'missing) => 'missing)
+  (check ((cdr (assq 'select ui)) "choose" 42) => #f)
+  (check (chan-try-recv! events 'missing) => 'missing)
+) ;let*
+
 ;; 正常回答：事件最后一项是本次请求专用回答通道
 (let ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
   (for-each

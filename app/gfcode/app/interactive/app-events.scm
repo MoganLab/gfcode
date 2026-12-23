@@ -32,6 +32,7 @@
     (gfcode app interactive app-resume)
     (gfcode app interactive app-history)
     (gfcode app interactive app-session)
+    (gfcode app interactive extension-ui-queue)
     (liii pi code core session-stats)
     (liii pi code core context-usage)
     (gfcode app interactive common)
@@ -42,12 +43,10 @@
   ) ;import
   (begin
 
-    ;; add-*! 仅修改容器，由 pi-app-drain-queue! / pi-app-render! 上屏
     (define (pi-app-chat app)
       (container-children (%pi-app-chat app))
     ) ;define
 
-    ;; 对话变化会使滚动行数缓存失效，下一次统计时重新渲染。
     (define (%pi-app-invalidate-scroll! app)
       (scroll-view-invalidate! (pi-app-scroll-view app))
     ) ;define
@@ -440,6 +439,7 @@
           ) ;let
         ) ;let
         (%pi-app-pump-highlight! app)
+        (extension-ui-queue-drain! app)
         (when (or (%markdown-pump! app) has-event)
           (pi-app-render! app)
         ) ;when

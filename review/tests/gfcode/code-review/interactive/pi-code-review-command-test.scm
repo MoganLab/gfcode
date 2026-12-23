@@ -167,6 +167,41 @@
   (check events => '((status "review-mode" "🔍 review")))
 ) ;let*
 
+;; 隔离退出清理：review thunk 抛异常且状态清除回调也抛异常时，
+;; 原始审查异常不得被清理的次生失败替换；注入抑制仍必须恢复。
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                   (when (not value)
+                     (error 'review-status-leave-test "status clear failed")
+                   ) ;when
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (check-catch 'review-thunk-test
+    (isolate (lambda () (error 'review-thunk-test "boom")))
+  ) ;check-catch
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check (car (reverse events)) => '(status "review-mode" #f))
+) ;let*
+
 ;; worker 执行限额透传：ctx 中的 timeout / session-timeout / max-turns
 ;; 应进入 parsed，供只读审查与可写修复轮次的 run-session-flow 遵守
 (let* ((seen #f)
@@ -325,6 +360,45 @@
       events
     ) ;any
   ) ;check-false
+) ;let*
+
+;; 状态清除投递失败时有限重试：模拟事件通道瞬时满，状态清除首次返回 #f，
+;; 重试后成功，确保 review-mode 文案被清除、不遗留上一轮文案。
+(let* ((events '())
+       (clear-attempts 0)
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+                 ;; 仅状态清除首次返回 #f（投递失败），重试后返回 #t
+                 (if (and (eq? key 'status) (not value))
+                   (begin
+                     (set! clear-attempts (+ clear-attempts 1))
+                     (if (= clear-attempts 1) #f #t)
+                   ) ;begin
+                   #t
+                 ) ;if
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (isolate (lambda () 'ok))
+  (check clear-attempts => 2)
+  (check (car (reverse events)) => '(status "review-mode" #f))
 ) ;let*
 
 (check-report)

@@ -42,33 +42,46 @@
       (let ((tag (list 'ui-wait-token)))
         (let ((v (catch #t (lambda () (chan-recv! answers timeout-ms tag)) (lambda args tag)))
              ) ;
-          (if (or (eq? v tag) (eof-object? v)) #f v)
+          (if (or (eq? v tag) (eof-object? v))
+            (begin
+              (chan-try-send! answers extension-ui-reply-expired-token)
+              #f
+            ) ;begin
+            v
+          ) ;if
         ) ;let
       ) ;let
     ) ;define
 
     (define* (make-extension-ui events answers (custom-timeout-ms 300000))
+      (define (%valid-dispatch? key args)
+        (or (not (memq key '(status select editor preview)))
+          (if (eq? key 'status)
+            (extension-ui-valid-status-payload? args)
+            (extension-ui-valid-selector-payload? args)
+          ) ;if
+        ) ;or
+      ) ;define
       (define (dispatch key wait?)
         (lambda args
-          (if wait?
-            (let ((reply (make-chan 1)))
-              (and
-                (chan-send! events
-                  (cons 'extension_ui (cons key (append args (list reply))))
-                  2000
-                ) ;chan-send!
-                (%await-ui-reply! reply custom-timeout-ms)
-              ) ;and
-            ) ;let
-            (chan-send! events (cons 'extension_ui (cons key args)) 2000)
-          ) ;if
+          (and (%valid-dispatch? key args)
+            (if wait?
+              (let ((reply (make-chan 1)))
+                (and
+                  (chan-send! events
+                    (cons 'extension_ui (cons key (append args (list reply))))
+                    2000
+                  ) ;chan-send!
+                  (%await-ui-reply! reply custom-timeout-ms)
+                ) ;and
+              ) ;let
+              (chan-send! events (cons 'extension_ui (cons key args)) 2000)
+            ) ;if
+          ) ;and
         ) ;lambda
       ) ;define
-      ;; widget 适配器透传可选 options：旧调用继续发送 (title value)，
-      ;; 新调用追加 ((placement . aboveEditor)) 形成 (title value options)，
-      ;; 事件仍为 (extension_ui widget title value options)。
       (define (widget-dispatch title value . options)
-        (and
+        (and (extension-ui-valid-widget-payload? title value)
           (chan-send! events
             (cons 'extension_ui (cons 'widget (cons title (cons value options))))
             2000
@@ -76,9 +89,6 @@
           #t
         ) ;and
       ) ;define
-      ;; 通用 custom UI 请求：只跨通道携带请求 ID、工厂名与可序列化参数，
-      ;; 事件为 (extension_custom id factory-name args)，回传原始答案值或 #f。
-      ;; 记录实例不跨 go 会话传递（不同会话的类型标记不保证相等）。
       (define (custom-dispatch factory-name args)
         (let ((id (uuid4)) (reply (make-chan 1)))
           (and (chan-send! events (list 'extension_custom id factory-name args reply) 2000)
@@ -229,7 +239,6 @@
                  (extension-ui-state-answers state)
                ) ;if
              ) ;answers
-             ;; widget 请求可携带可选 options alist，其余请求忽略它
              (options
                (if
                  (and (pair? rest) (not (chan? (car rest))) (pair? (car rest)))
@@ -264,44 +273,31 @@
           (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
-          (let ((v
-                  (if (and (eq? key 'status)
-                        (member title '("plan-mode" "review-mode"))
-                        (string? value)
-                      ) ;and
-                    (%dim-mode-status value)
-                    value
-                  ) ;if
-                ) ;v
-               ) ;
-            (extension-ui-state-set! state key title v options)
-          ) ;let
+          (if (and (eq? key 'status) value (not (string? value)))
+            (pi-app-flash! app "Extension status value must be string or #f" 5000)
+            (let ((v
+                    (if (and (eq? key 'status)
+                          (member title '("plan-mode" "review-mode"))
+                          (string? value)
+                        ) ;and
+                      (%dim-mode-status value)
+                      value
+                    ) ;if
+                  ) ;v
+                 ) ;
+              (extension-ui-state-set! state key title v options)
+            ) ;let
+          ) ;if
          ) ;
-         ((pi-app-active-selector app)
-          (extension-ui-queue-install! app
-            (lambda () (install-selector! app key title value answers))
-            answers
-          ) ;extension-ui-queue-install!
-         ) ;
-         (else
-           (let ((ok (catch #t
-                       (lambda () (install-selector! app key title value answers) #t)
-                       (lambda (tag . args) #f)
-                     ) ;catch
-                 ) ;ok
-                ) ;
-             (unless ok
-               (chan-send! answers #f 1000)
-             ) ;unless
-           ) ;let
+         (else (extension-ui-queue-install-request! app
+                 (lambda () (install-selector! app key title value answers))
+                 answers
+               ) ;extension-ui-queue-install-request!
          ) ;else
         ) ;cond
       ) ;let*
     ) ;define
 
-    ;; 组件工厂注册表：前台会话启动时注册，按工厂名解析构造过程。
-    ;; 每个工厂的 make 过程接收 (args reply)，其中 reply 是前台回调，
-    ;; 接收答案值或 #f；返回 <extension-component>。
     (define %extension-component-factories '())
 
     (define (register-extension-component-factory! factory)
@@ -322,9 +318,6 @@
       ) ;let
     ) ;define
 
-    ;; 将 <extension-component> 记录适配为 (liii tui component) 组件：
-    ;; render/handle-input 委托给记录字段；component-data 携带
-    ;; (extension-custom cursor-position)，供整帧渲染对齐硬件光标。
     (define (extension-component->component extcomp done)
       (let* ((render-proc (extension-component-render extcomp))
              (handle-input-proc (extension-component-handle-input extcomp))
@@ -353,8 +346,6 @@
       ) ;let*
     ) ;define
 
-    ;; 处理通用 custom UI 请求：解析工厂，构造组件并挂载为活动选择器，
-    ;; 用户完成后经 answers 回传原始答案向量或 #f。
     (define (handle-extension-custom! app id factory-name args . rest)
       (let* ((answers
                (if (and (pair? rest) (chan? (car rest)))
@@ -365,55 +356,65 @@
              (mk (%lookup-extension-component-factory factory-name))
             ) ;
         (cond ((not mk) (chan-send! answers #f 1000))
-              ((pi-app-active-selector app)
-               (extension-ui-queue-install! app
-                 (lambda () (%install-extension-custom! app mk args answers))
-                 answers
-               ) ;extension-ui-queue-install!
-              ) ;
               (else (pi-app-selection-clear! app)
-                (%install-extension-custom! app mk args answers)
+                (if (extension-ui-reply-expired? answers)
+                  (extension-ui-queue-drain! app)
+                  (extension-ui-queue-install! app
+                    (lambda () (%install-extension-custom! app mk args answers))
+                    answers
+                  ) ;extension-ui-queue-install!
+                ) ;if
               ) ;else
         ) ;cond
       ) ;let*
     ) ;define
 
     (define (%install-extension-custom! app mk args answers)
-      (define (done value)
-        (pi-app-selection-clear! app)
-        (%pi-app-active-selector-set! app #f)
-        (chan-send! answers value 1000)
-        ;; 后台对话框完成后，若 /view 阅读器被挂起则恢复
-        (pi-app-restore-view! app)
-        (extension-ui-queue-drain! app)
-        #t
-      ) ;define
-      (let ((result
-              (catch #t
-                (lambda ()
-                  (let ((extcomp (mk args done)))
-                    (if (extension-component? extcomp)
-                      (list 'ok (extension-component->component extcomp done))
-                      (list 'invalid extcomp)
-                    ) ;if
-                  ) ;let
-                ) ;lambda
-                (lambda (tag . err-args) (list 'error tag err-args))
-              ) ;catch
-            ) ;result
+      (let ((done? #f))
+        (define (done value)
+          (unless done?
+            (set! done? #t)
+            (pi-app-selection-clear! app)
+            (%pi-app-active-selector-set! app #f)
+            (catch #t (lambda () (chan-send! answers value 1000)) (lambda args #f))
+            (pi-app-restore-view! app)
+            (extension-ui-queue-drain! app)
+          ) ;unless
+          #t
+        ) ;define
+        (let ((result
+                (catch #t
+                  (lambda ()
+                    (let ((extcomp (mk args done)))
+                      (if (and (extension-component? extcomp)
+                            (procedure? (extension-component-render extcomp))
+                          ) ;and
+                        (list 'ok (extension-component->component extcomp done))
+                        (list 'invalid extcomp)
+                      ) ;if
+                    ) ;let
+                  ) ;lambda
+                  (lambda (tag . err-args) (list 'error tag err-args))
+                ) ;catch
+              ) ;result
+             ) ;
+          (cond
+           ((and (eq? (car result) 'ok) (not done?))
+            (%pi-app-active-selector-set! app (cadr result))
            ) ;
-        (cond ((eq? (car result) 'ok) (%pi-app-active-selector-set! app (cadr result)))
-              ((eq? (car result) 'error)
-               (pi-app-flash! app
-                 (string-append "Extension custom UI factory error: "
-                   (object->string (cdr result))
-                 ) ;string-append
-                 5000
-               ) ;pi-app-flash!
-               (done #f)
-              ) ;
-              (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
-        ) ;cond
+           ((eq? (car result) 'ok) #t)
+           ((eq? (car result) 'error)
+            (pi-app-flash! app
+              (string-append "Extension custom UI factory error: "
+                (object->string (cdr result))
+              ) ;string-append
+              5000
+            ) ;pi-app-flash!
+            (done #f)
+           ) ;
+           (else (pi-app-flash! app "Extension custom UI factory failed" 5000) (done #f))
+          ) ;cond
+        ) ;let
       ) ;let
     ) ;define
 
@@ -431,14 +432,13 @@
       ) ;let
     ) ;define
 
-    ;; 退出清理：若活动选择器是扩展自定义组件，触发其 done 回调结算 #f，
-    ;; 避免遗留挂起的后台请求。返回是否触发了结算。
     (define (dismiss-extension-custom! app)
       (let* ((sel (pi-app-active-selector app)) (d (and sel (component-data sel))))
         (if (and (pair? d) (eq? (car d) 'extension-custom))
           (begin
-           ((caddr d) #f)
-           #t
+            (extension-ui-queue-dismiss! app)
+            ((caddr d) #f)
+            #t
           ) ;begin
           #f
         ) ;if

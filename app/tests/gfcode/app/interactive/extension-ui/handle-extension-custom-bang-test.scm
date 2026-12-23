@@ -65,6 +65,29 @@
   (check (pi-app-active-selector app) => #f)
 ) ;let*
 
+;; done 回调为一次性：重复触发只回传一次答案，不重复清理后续选择器
+(let* ((app (make-test-app))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (register-extension-component-factory!
+    (make-extension-component-factory "test-double-done-factory"
+      :make
+      (lambda (args done)
+        (make-extension-component
+          :render (lambda (w) '("double"))
+          :handle-input
+          (lambda (key) (when (eq? key 'enter) (done '(first)) (done '(second))) #t)
+        ) ;make-extension-component
+      ) ;lambda
+    ) ;make-extension-component-factory
+  ) ;register-extension-component-factory!
+  (handle-extension-custom! app "c1b" "test-double-done-factory" '())
+  (pi-app-handle-input! app 'enter)
+  (check (chan-recv! answers 100 #f) => '(first))
+  (check (chan-try-recv! answers 'missing) => 'missing)
+  (check (pi-app-active-selector app) => #f)
+) ;let*
+
 ;; Esc 取消：回传 #f
 (let* ((app (make-test-app))
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
@@ -110,6 +133,31 @@
                                        ) ;make-extension-component-factory
 ) ;register-extension-component-factory!
 
+(register-extension-component-factory! (make-extension-component-factory "test-no-render-factory"
+                                         :make
+                                         (lambda (args done) (make-extension-component))
+                                       ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
+(register-extension-component-factory!
+  (make-extension-component-factory "test-sync-done-factory"
+    :make
+    (lambda (args done)
+      (done '(sync))
+      (make-extension-component :render (lambda (w) '("sync")))
+    ) ;lambda
+  ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
+;; 工厂返回前同步调用 done：答案已回传，工厂返回的组件不再被安装
+(let* ((app (make-test-app))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (handle-extension-custom! app "c6" "test-sync-done-factory" '())
+  (check (chan-recv! answers 1000 'missing) => '(sync))
+  (check (pi-app-active-selector app) => #f)
+) ;let*
+
 ;; 工厂抛异常：回传 #f，不遗留 active selector，并显示可读错误提示
 (let* ((app (make-test-app))
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
@@ -125,6 +173,16 @@
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (check (handle-extension-custom! app "c5" "test-invalid-factory" '()) => #t)
+  (check (chan-recv! answers 1000 'timeout) => #f)
+  (check (pi-app-active-selector app) => #f)
+  (check-true (string? (pi-app-flash-message app)))
+) ;let*
+
+;; 工厂返回无 render 访问器的扩展组件：视为非法，回传 #f，不挂载组件
+(let* ((app (make-test-app))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (check (handle-extension-custom! app "c7" "test-no-render-factory" '()) => #t)
   (check (chan-recv! answers 1000 'timeout) => #f)
   (check (pi-app-active-selector app) => #f)
   (check-true (string? (pi-app-flash-message app)))
