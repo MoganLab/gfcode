@@ -72,7 +72,9 @@
   (check (eq? (%pi-app-review-user-mode app) 'manual) => #t)
   (check-false (status-text app))
   (check (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-fix")
-    => "🔧 Fix 1/3")
+    =>
+    "🔧 Fix 1/3"
+  ) ;check
 ) ;let*
 
 (check-report)
