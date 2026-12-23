@@ -19,6 +19,9 @@
 (import (scheme base)
   (scheme file)
   (liii check)
+  (liii string)
+  (liii path)
+  (liii tempfile)
   (liii gfsh parser)
   (liii gfsh eval)
   (liii gfsh state)
@@ -66,8 +69,19 @@
 (check (sh-var-ref "GFSH_ESC_C") => "$x")
 
 ;; 重定向目标中的 \$ 同样是字面字符（不展开）：落盘文件名含 $
-(check (sh-stem-eval (bash->sh-stem "echo hi > gfsh_esc_\\$out.txt")) => 0)
-(check (file-exists? "gfsh_esc_$out.txt") => #t)
-(delete-file "gfsh_esc_$out.txt")
+(with-temp-dir
+  (lambda (dir)
+    (let ((bash-dir (string-replace dir "\\" "/"))
+          (target (path->string (path-join dir "gfsh_esc_$out.txt")))
+         ) ;
+      (check (sh-stem-eval (bash->sh-stem (string-append "echo hi > \"" bash-dir "/gfsh_esc_\\$out.txt\""))
+             ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (file-exists? target) => #t)
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

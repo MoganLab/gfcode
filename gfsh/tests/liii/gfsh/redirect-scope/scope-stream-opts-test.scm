@@ -18,6 +18,8 @@
 
 (import (scheme base)
   (liii check)
+  (liii path)
+  (liii tempfile)
   (liii gfsh opts)
   (liii gfsh redirect-scope)
   (liii gfsh redirect-entry)
@@ -25,29 +27,36 @@
 
 (check-set-mode! 'report-failed)
 
-;; 无落盘目标：原样透传
-(call-with-redirect-frame (list (make-redirect-entry "x.txt" #f))
-  (lambda ()
-    (check (scope-stream-opts '(:stdout "x.txt" :stdout-mode truncate))
-      =>
-      '(:stdout "x.txt" :stdout-mode truncate)
-    ) ;check
-  ) ;lambda
-) ;call-with-redirect-frame
+(with-temp-dir
+  (lambda (dir)
+    (let ((x-f (path->string (path-join dir "x.txt")))
+          (done-f (path->string (path-join dir "done.txt")))
+         ) ;
+      ;; 无落盘目标：原样透传
+      (call-with-redirect-frame (list (make-redirect-entry x-f #f))
+        (lambda ()
+          (check (scope-stream-opts (list :stdout x-f :stdout-mode 'truncate))
+            =>
+            (list :stdout x-f :stdout-mode 'truncate)
+          ) ;check
+        ) ;lambda
+      ) ;call-with-redirect-frame
 
-;; 已落盘的目标改追加模式（在原 :stdout-mode 前插入 append，原项保留；
-;; opts-ref 取首个，故 :stdout-mode 实际取 append）
-(call-with-redirect-frame (list (make-redirect-entry "done.txt" #t))
-  (lambda ()
-    (check (opts-ref (scope-stream-opts '(:stdout "done.txt"
-                                           :stdout-mode truncate))
-             :stdout-mode
-           ) ;opts-ref
-      =>
-      'append
-    ) ;check
+      ;; 已落盘的目标改追加模式（在原 :stdout-mode 前插入 append，原项保留；
+      ;; opts-ref 取首个，故 :stdout-mode 实际取 append）
+      (call-with-redirect-frame (list (make-redirect-entry done-f #t))
+        (lambda ()
+          (check (opts-ref (scope-stream-opts (list :stdout done-f :stdout-mode 'truncate))
+                   :stdout-mode
+                 ) ;opts-ref
+            =>
+            'append
+          ) ;check
+        ) ;lambda
+      ) ;call-with-redirect-frame
+    ) ;let
   ) ;lambda
-) ;call-with-redirect-frame
+) ;with-temp-dir
 
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (scope-stream-opts))

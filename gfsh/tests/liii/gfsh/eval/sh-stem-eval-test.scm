@@ -20,6 +20,9 @@
   (scheme read)
   (liii check)
   (liii os)
+  (liii string)
+  (liii path)
+  (liii tempfile)
   (liii gfsh eval)
   (liii gfsh parser)
   (liii gfsh state)
@@ -73,19 +76,19 @@
 
 ;; 外部命令输出重定向到文件后，文件应包含子进程 stdout，
 ;; 间接验证外部命令派生与 :stdout 重定向链路完整。
-(check
-  (sh-stem-eval '(sh-out "gfsh_ext_out.txt"
-                   (sh-seq (true) (printf "ext-out\n"))))
-  =>
-  0
-) ;check
-(check (file-exists? "gfsh_ext_out.txt") => #t)
-(when (file-exists? "gfsh_ext_out.txt")
-  (call-with-input-file "gfsh_ext_out.txt"
-    (lambda (p) (check (read-line p) => "ext-out"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_ext_out.txt")
-) ;when
+(with-temp-file
+  (lambda (out)
+    (check
+      (sh-stem-eval (list 'sh-out out '(sh-seq (true) (printf "ext-out\n"))))
+      =>
+      0
+    ) ;check
+    (check (file-exists? out) => #t)
+    (check (call-with-input-file out (lambda (p) (read-line p))) => "ext-out")
+  ) ;lambda
+  "gfsh-ext-out-"
+  ".txt"
+) ;with-temp-file
 
 ;; cd 内建：失败时返回退出码 1 而非抛错崩溃，组合子兑底分支可达。
 (let ((orig-dir (getcwd)))
@@ -145,306 +148,330 @@
   "one\ntwo\n"
 ) ;check
 
-;; 整组重定向：两条内建命令的输出都必须写入文件
-(check (sh-stem-eval (bash->sh-stem "{ echo group-one; printf group-external; echo group-two; } > gfsh_group_out.txt"
-                     ) ;bash->sh-stem
-       ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_group_out.txt")
-  (call-with-input-file "gfsh_group_out.txt"
-    (lambda (p)
-      (check (read-line p) => "group-one")
-      (check (read-line p) => "group-externalgroup-two")
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_group_out.txt")
-) ;when
-;; 重定向目标展开：> $FNAME 必须写入展开后的文件，而非字面量 $FNAME
-(check
-  (sh-stem-eval '(sh-seq (sh-set "GFSH_FNAME" "gfsh_redir_var.txt")
-                   (sh-out (sh-ref "GFSH_FNAME") (printf "var-target")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(check (file-exists? "gfsh_redir_var.txt") => #t)
-(when (file-exists? "gfsh_redir_var.txt")
-  (call-with-input-file "gfsh_redir_var.txt"
-    (lambda (p) (check (read-line p) => "var-target"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_redir_var.txt")
-) ;when
+(with-temp-dir
+  (lambda (dir)
+    (let ((group-out (path->string (path-join dir "group.txt")))
+          (redir-var (path->string (path-join dir "var.txt")))
+          (echo-redir (path->string (path-join dir "echo.txt")))
+          (cmd-subst (path->string (path-join dir "subst.txt")))
+          (cmd-nested (path->string (path-join dir "nested.txt")))
+          (cmd-builtin (path->string (path-join dir "builtin.txt")))
+          (env-out (path->string (path-join dir "env.txt")))
+          (pipe-out (path->string (path-join dir "pipe.txt")))
+          (type-out (path->string (path-join dir "type.txt")))
+          (type-subst (path->string (path-join dir "type-subst.txt")))
+          (out-2and1 (path->string (path-join dir "2and1.txt")))
+          (ctrl-2and1 (path->string (path-join dir "2and1-ctrl.txt")))
+          (stage-redir (path->string (path-join dir "stage.txt")))
+          (stage-redir-inner (path->string (path-join dir "stage-inner.txt")))
+          (pipe-fail (path->string (path-join dir "pipe-fail.txt")))
+          (null-dev-ctrl (path->string (path-join dir "null-ctrl.txt")))
+         ) ;
+      ;; 整组重定向：两条内建命令的输出都必须写入文件
+      (check
+        (sh-stem-eval (bash->sh-stem (string-append "{ echo group-one; printf group-external; echo group-two; } > \""
+                                       (string-replace group-out "\\" "/")
+                                       "\""
+                                     ) ;string-append
+                      ) ;bash->sh-stem
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (call-with-input-file group-out
+        (lambda (p)
+          (check (read-line p) => "group-one")
+          (check (read-line p) => "group-externalgroup-two")
+        ) ;lambda
+      ) ;call-with-input-file
 
-;; 内建 echo 的重定向：不得静默丢弃，数据必须落盘（含追加模式）
-(check (sh-stem-eval '(sh-out "gfsh_echo_redir.txt" (echo "hi"))) => 0)
-(check (file-exists? "gfsh_echo_redir.txt") => #t)
-(when (file-exists? "gfsh_echo_redir.txt")
-  (call-with-input-file "gfsh_echo_redir.txt"
-    (lambda (p) (check (read-line p) => "hi"))
-  ) ;call-with-input-file
-  (check (sh-stem-eval '(sh-append "gfsh_echo_redir.txt" (echo "more"))) => 0)
-  (call-with-input-file "gfsh_echo_redir.txt"
-    (lambda (p) (check (read-line p) => "hi") (check (read-line p) => "more"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_echo_redir.txt")
-) ;when
-;; 命令替换（sh-cmd）：内存捕获 stdout，不再经由 cwd 下的临时文件。
-;; 通过「替换输出重定向到文件」间接验证求值链路与捕获内容。
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_cmd_subst_out.txt"
-       (printf (sh-concat (sh-cmd (printf "subst-out")) "\n")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(check (file-exists? "gfsh_cmd_subst_out.txt") => #t)
-(when (file-exists? "gfsh_cmd_subst_out.txt")
-  (call-with-input-file "gfsh_cmd_subst_out.txt"
-    (lambda (p) (check (read-line p) => "subst-out"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_cmd_subst_out.txt")
-) ;when
+      ;; 重定向目标展开：> $FNAME 必须写入展开后的文件，而非字面量 $FNAME
+      (check
+        (sh-stem-eval (list 'sh-seq
+                        (list 'sh-set "GFSH_FNAME" redir-var)
+                        '(sh-out (sh-ref "GFSH_FNAME") (printf "var-target"))
+                      ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (file-exists? redir-var) => #t)
+      (check (call-with-input-file redir-var (lambda (p) (read-line p)))
+        =>
+        "var-target"
+      ) ;check
 
-;; 嵌套替换：旧临时文件方案同秒同名冲突会丢失内层输出（X--Y），
-;; 内存捕获后应完整保留；尾部换行按 bash 语义剔除（X-inner-Y 而非 X-inner\n-Y）。
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_cmd_nested_out.txt"
-       (printf (sh-concat "X-" (sh-cmd (echo (sh-cmd (printf "inner")))) "-Y\n")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_cmd_nested_out.txt")
-  (call-with-input-file "gfsh_cmd_nested_out.txt"
-    (lambda (p) (check (read-line p) => "X-inner-Y"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_cmd_nested_out.txt")
-) ;when
-;; 内建命令的替换（echo）同样可捕获
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_cmd_builtin_out.txt"
-       (printf (sh-concat (sh-cmd (echo "built-in")) "\n")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_cmd_builtin_out.txt")
-  (call-with-input-file "gfsh_cmd_builtin_out.txt"
-    (lambda (p) (check (read-line p) => "built-in"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_cmd_builtin_out.txt")
-) ;when
-;; env 前缀赋值：KEY=VAL 必须经 :env 传给子进程（spec 4.5），
-;; 不得静默丢弃，也不得污染宿主环境。用重定向到文件验证子进程可见性。
-(check (sh-stem-eval '(sh-out "gfsh_env_out.txt"
-                        (env "GFSH_ENV_TEST=envval" "python3" "-c"
-                          "import os,sys; sys.stdout.write(os.environ.get('GFSH_ENV_TEST','MISSING'))"))
-       ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_env_out.txt")
-  (call-with-input-file "gfsh_env_out.txt"
-    (lambda (p) (check (read-line p) => "envval"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_env_out.txt")
-) ;when
+      ;; 内建 echo 的重定向：不得静默丢弃，数据必须落盘（含追加模式）
+      (check (sh-stem-eval (list 'sh-out echo-redir '(echo "hi"))) => 0)
+      (check (file-exists? echo-redir) => #t)
+      (check (call-with-input-file echo-redir (lambda (p) (read-line p))) => "hi")
+      (check (sh-stem-eval (list 'sh-append echo-redir '(echo "more"))) => 0)
+      (call-with-input-file echo-redir
+        (lambda (p) (check (read-line p) => "hi") (check (read-line p) => "more"))
+      ) ;call-with-input-file
 
-;; 管道：中途命令失败不短路，退出码取首个失败码（pipefail 语义）；
-;; 失败命令的 stdout 仍流向下游，使 head 等下游能照常截断显示。
-(check (sh-stem-eval '(sh-pipe (true) (false))) => 1)
-(check (sh-stem-eval '(sh-pipe (false) (true))) => 1)
-;; 管道 + stdout 重定向：返回必须是整数退出码（非 Either），
-;; 且末端 stdout 真实写入目标文件，sh-and 等组合子不致崩溃。
-(check
-  (sh-stem-eval
-    '(sh-and (sh-out "gfsh_pipe_out.txt"
-               (sh-pipe (printf "pipe-data")
-                 (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())")))
-       (true))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_pipe_out.txt")
-  (call-with-input-file "gfsh_pipe_out.txt"
-    (lambda (p) (check (read-line p) => "pipe-data"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_pipe_out.txt")
-) ;when
+      ;; 命令替换（sh-cmd）：内存捕获 stdout，不再经由 cwd 下的临时文件。
+      ;; 通过「替换输出重定向到文件」间接验证求值链路与捕获内容。
+      (check
+        (sh-stem-eval
+          (list 'sh-out
+            cmd-subst
+            '(printf (sh-concat (sh-cmd (printf "subst-out")) "\n"))
+          ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (file-exists? cmd-subst) => #t)
+      (check (call-with-input-file cmd-subst (lambda (p) (read-line p)))
+        =>
+        "subst-out"
+      ) ;check
 
-;; 内建 type：执行、输出重定向与命令替换
-(check (sh-stem-eval '(sh-out "gfsh_type_out.txt" (type "cd"))) => 0)
-(when (file-exists? "gfsh_type_out.txt")
-  (call-with-input-file "gfsh_type_out.txt"
-    (lambda (p) (check (read-line p) => "cd is a shell builtin"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_type_out.txt")
-) ;when
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_type_subst.txt"
-       (printf (sh-concat (sh-cmd (type "-t" "echo")) "\n")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_type_subst.txt")
-  (call-with-input-file "gfsh_type_subst.txt"
-    (lambda (p) (check (read-line p) => "builtin"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_type_subst.txt")
-) ;when
+      ;; 嵌套替换：旧临时文件方案同秒同名冲突会丢失内层输出（X--Y），
+      ;; 内存捕获后应完整保留；尾部换行按 bash 语义剔除（X-inner-Y 而非 X-inner\n-Y）。
+      (check
+        (sh-stem-eval
+          (list 'sh-out
+            cmd-nested
+            '(printf (sh-concat "X-"
+                       (sh-cmd (echo (sh-cmd (printf "inner"))))
+                       "-Y\n"))
+          ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file cmd-nested (lambda (p) (read-line p)))
+        =>
+        "X-inner-Y"
+      ) ;check
 
-;; 管道成员带 2>&1（(sh-err 'stdout inner)）：该成员的 stderr 应合并进
-;; stdout 再喂给下游。run-pipe 不支持 per-stage 重定向，eval-pipe 用
-;; run-either 逐级串联并在该级设 :stderr 'stdout 实现。
-;; 末端用 sh-out（包在 sh-pipe 外层，成员本身仍为合法命令）落到文件比对。
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_2and1_out.txt"
-       (sh-pipe (sh-err 'stdout
-                  (python3 "-c"
-                    "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))"))
-         (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_2and1_out.txt")
-  (call-with-input-file "gfsh_2and1_out.txt"
-    (lambda (p)
-      (let loop
-        ((lines '()))
-        (let ((ln (read-line p)))
-          (if (eof-object? ln)
-            (begin
-              ;; 2>&1 合并后，OUT-LINE 与 ERR-LINE 都应在管道里
-              ;; （顺序取决于 stdout/stderr 刷新，不固定，故集合断言）。
-              (check (length lines) => 2)
-              (check (pair? (member "OUT-LINE" lines)) => #t)
-              (check (pair? (member "ERR-LINE" lines)) => #t)
-            ) ;begin
-            (loop (cons ln lines))
-          ) ;if
-        ) ;let
+      ;; 内建命令的替换（echo）同样可捕获
+      (check
+        (sh-stem-eval
+          (list 'sh-out cmd-builtin '(printf (sh-concat (sh-cmd (echo "built-in"))
+                                               "\n")))
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file cmd-builtin (lambda (p) (read-line p)))
+        =>
+        "built-in"
+      ) ;check
+
+      ;; env 前缀赋值：KEY=VAL 必须经 :env 传给子进程（spec 4.5），
+      ;; 不得静默丢弃，也不得污染宿主环境。用重定向到文件验证子进程可见性。
+      (check (sh-stem-eval (list 'sh-out
+                             env-out
+                             '(env "GFSH_ENV_TEST=envval" "python3" "-c"
+                                "import os,sys; sys.stdout.write(os.environ.get('GFSH_ENV_TEST','MISSING'))")
+                           ) ;list
+             ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file env-out (lambda (p) (read-line p))) => "envval")
+
+      ;; 管道：中途命令失败不短路，退出码取首个失败码（pipefail 语义）；
+      ;; 失败命令的 stdout 仍流向下游，使 head 等下游能照常截断显示。
+      (check (sh-stem-eval '(sh-pipe (true) (false))) => 1)
+      (check (sh-stem-eval '(sh-pipe (false) (true))) => 1)
+      ;; 管道 + stdout 重定向：返回必须是整数退出码（非 Either），
+      ;; 且末端 stdout 真实写入目标文件，sh-and 等组合子不致崩溃。
+      (check
+        (sh-stem-eval
+          (list 'sh-and
+            (list 'sh-out
+              pipe-out
+              '(sh-pipe (printf "pipe-data")
+                 (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())"))
+            ) ;list
+            '(true)
+          ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file pipe-out (lambda (p) (read-line p)))
+        =>
+        "pipe-data"
+      ) ;check
+
+      ;; 内建 type：执行、输出重定向与命令替换
+      (check (sh-stem-eval (list 'sh-out type-out '(type "cd"))) => 0)
+      (check (call-with-input-file type-out (lambda (p) (read-line p)))
+        =>
+        "cd is a shell builtin"
+      ) ;check
+      (check
+        (sh-stem-eval
+          (list 'sh-out type-subst '(printf (sh-concat (sh-cmd (type "-t"
+                                                                 "echo"))
+                                              "\n")))
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file type-subst (lambda (p) (read-line p)))
+        =>
+        "builtin"
+      ) ;check
+
+      ;; 管道成员带 2>&1（(sh-err 'stdout inner)）：该成员的 stderr 应合并进
+      ;; stdout 再喂给下游。run-pipe 不支持 per-stage 重定向，eval-pipe 用
+      ;; run-either 逐级串联并在该级设 :stderr 'stdout 实现。
+      ;; 末端用 sh-out（包在 sh-pipe 外层，成员本身仍为合法命令）落到文件比对。
+      (check
+        (sh-stem-eval
+          (list 'sh-out
+            out-2and1
+            '(sh-pipe (sh-err 'stdout
+                        (python3 "-c"
+                          "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))"))
+               (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())"))
+          ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (call-with-input-file out-2and1
+        (lambda (p)
+          (let loop
+            ((lines '()))
+            (let ((ln (read-line p)))
+              (if (eof-object? ln)
+                (begin
+                  ;; 2>&1 合并后，OUT-LINE 与 ERR-LINE 都应在管道里
+                  ;; （顺序取决于 stdout/stderr 刷新，不固定，故集合断言）。
+                  (check (length lines) => 2)
+                  (check (pair? (member "OUT-LINE" lines)) => #t)
+                  (check (pair? (member "ERR-LINE" lines)) => #t)
+                ) ;begin
+                (loop (cons ln lines))
+              ) ;if
+            ) ;let
+          ) ;let
+        ) ;lambda
+      ) ;call-with-input-file
+
+      ;; 对照：不带 2>&1 时，成员 stderr 不进入管道（仅 stdout 喂下游），
+      ;; 末端文件不含 ERR-LINE。
+      (check
+        (sh-stem-eval (list 'sh-out
+                        ctrl-2and1
+                        '(sh-pipe (python3 "-c"
+                                    "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))")
+                           (python3 "-c"
+                             "import sys; sys.stdout.write(sys.stdin.read())"))
+                      ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (call-with-input-file ctrl-2and1
+        (lambda (p)
+          ;; 不带 2>&1：仅 stdout 进管道，文件只有 OUT-LINE 一行。
+          (check (read-line p) => "OUT-LINE")
+          (check (eof-object? (read-line p)) => #t)
+        ) ;lambda
+      ) ;call-with-input-file
+
+      ;; 裸名 2>&1 成员 + 管道：末端直通终端，仅校验退出码。
+      (check
+        (sh-stem-eval '(sh-pipe (sh-err 'stdout
+                                  (python3 "-c"
+                                    "import sys; sys.stderr.write('x' + chr(10))"))
+                         (python3 "-c" "import sys; sys.stdin.read()"))
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+
+      ;; 成员自带 stdout 重定向（bash 的 a | b > f）：该级 stdout 落文件，
+      ;; 不再进管道。per-stage 重定向的完整用例见
+      ;; sh-pipe-redirect-test.scm。
+      (check
+        (sh-stem-eval
+          (list 'sh-out
+            stage-redir
+            (list 'sh-pipe
+              '(printf "hi")
+              (list 'sh-out
+                stage-redir-inner
+                '(python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())")
+              ) ;list
+            ) ;list
+          ) ;list
+        ) ;sh-stem-eval
+        =>
+        0
+      ) ;check
+      (check (call-with-input-file stage-redir-inner (lambda (p) (read-line p)))
+        =>
+        "hi"
+      ) ;check
+
+      ;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
+      ;; 无法映射为子进程命令），仍报可读 value-error。
+      (check-catch 'value-error
+        (sh-stem-eval '(sh-pipe (gfsh (true)) (python3 "-c" "pass")))
+      ) ;check-catch
+
+      ;; 回归：管道中途失败不短路，返回首个失败级的退出码（stderr 已
+      ;; 实时直通终端，失败级 stdout 仍喂下游）。
+      (check
+        (sh-stem-eval (list 'sh-out
+                        pipe-fail
+                        '(sh-pipe (python3 "-c" "import sys; sys.exit(3)")
+                           (python3 "-c"
+                             "import sys; sys.stdout.write(sys.stdin.read())"))
+                      ) ;list
+        ) ;sh-stem-eval
+        =>
+        3
+      ) ;check
+
+      ;; 空设备重定向：Windows 没有 /dev/null，按字面路径落盘会在 cwd 下
+      ;; 误建 dev/null 垃圾文件；/dev/null（含大小写变体）与 NUL 应映射为
+      ;; 'discard/'null，命令正常执行且不创建任何文件。Unix 上 /dev/null
+      ;; 是真实设备，同样不产生 cwd 垃圾文件。
+      (let ((orig-dir (getcwd)))
+        (dynamic-wind (lambda () (chdir dir))
+          (lambda ()
+            (check (sh-stem-eval '(sh-out "/dev/null" (echo "hi"))) => 0)
+            (check (file-exists? "dev/null") => #f)
+            (check (sh-stem-eval '(sh-append "/dev/null" (echo "hi"))) => 0)
+            (check (file-exists? "dev/null") => #f)
+            (check (sh-stem-eval '(sh-err "/dev/null" (true))) => 0)
+            (check (file-exists? "dev/null") => #f)
+            (check (sh-stem-eval '(sh-in "/dev/null" (true))) => 0)
+            (check (file-exists? "dev/null") => #f)
+            ;; bash 文本入口同样生效（解析层保持字面路径，求值层映射）
+            (check (sh-stem-eval (bash->sh-stem "echo hi > /dev/null")) => 0)
+            (check (file-exists? "dev/null") => #f)
+            ;; 大小写变体（Windows 文件系统大小写不敏感）
+            (check (sh-stem-eval '(sh-out "/DEV/NULL" (echo "hi"))) => 0)
+            (check (file-exists? "dev/null") => #f)
+            ;; NUL 仅在 Windows 识别为空设备；Unix 上保留普通文件语义
+            (when (os-windows?)
+              (check (sh-stem-eval '(sh-out "NUL" (echo "hi"))) => 0)
+              (check (file-exists? "dev/null") => #f)
+            ) ;when
+          ) ;lambda
+          (lambda () (chdir orig-dir))
+        ) ;dynamic-wind
       ) ;let
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_2and1_out.txt")
-) ;when
-;; 对照：不带 2>&1 时，成员 stderr 不进入管道（仅 stdout 喂下游），
-;; 末端文件不含 ERR-LINE。
-(check
-  (sh-stem-eval '(sh-out "gfsh_2and1_ctrl.txt"
-                   (sh-pipe (python3 "-c"
-                              "import sys; print('OUT-LINE', end=chr(10)); sys.stderr.write('ERR-LINE' + chr(10))")
-                     (python3 "-c"
-                       "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_2and1_ctrl.txt")
-  (call-with-input-file "gfsh_2and1_ctrl.txt"
-    (lambda (p)
-      ;; 不带 2>&1：仅 stdout 进管道，文件只有 OUT-LINE 一行。
-      (check (read-line p) => "OUT-LINE")
-      (check (eof-object? (read-line p)) => #t)
-    ) ;lambda
-  ) ;call-with-input-file
-  (delete-file "gfsh_2and1_ctrl.txt")
-) ;when
-;; 裸名 2>&1 成员 + 管道：末端直通终端，仅校验退出码。
-(check
-  (sh-stem-eval '(sh-pipe (sh-err 'stdout
-                            (python3 "-c"
-                              "import sys; sys.stderr.write('x' + chr(10))"))
-                   (python3 "-c" "import sys; sys.stdin.read()"))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-;; 成员自带 stdout 重定向（bash 的 a | b > f）：该级 stdout 落文件，
-;; 不再进管道。per-stage 重定向的完整用例见
-;; sh-pipe-redirect-test.scm。
-(check
-  (sh-stem-eval
-    '(sh-out "gfsh_stage_redir.txt"
-       (sh-pipe (printf "hi")
-         (sh-out "gfsh_stage_redir_inner.txt"
-           (python3 "-c" "import sys; sys.stdout.write(sys.stdin.read())"))))
-  ) ;sh-stem-eval
-  =>
-  0
-) ;check
-(when (file-exists? "gfsh_stage_redir_inner.txt")
-  (call-with-input-file "gfsh_stage_redir_inner.txt"
-    (lambda (p) (check (read-line p) => "hi"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_stage_redir_inner.txt")
-) ;when
-(when (file-exists? "gfsh_stage_redir.txt")
-  (delete-file "gfsh_stage_redir.txt")
-) ;when
-;; gfsh 子shell 标记不是合法管道成员（在本进程求值 stem，
-;; 无法映射为子进程命令），仍报可读 value-error。
-(check-catch 'value-error
-  (sh-stem-eval '(sh-pipe (gfsh (true)) (python3 "-c" "pass")))
-) ;check-catch
-;; 回归：管道中途失败不短路，返回首个失败级的退出码（stderr 已
-;; 实时直通终端，失败级 stdout 仍喂下游）。
-(check
-  (sh-stem-eval '(sh-out "gfsh_pipe_fail.txt"
-                   (sh-pipe (python3 "-c" "import sys; sys.exit(3)")
-                     (python3 "-c"
-                       "import sys; sys.stdout.write(sys.stdin.read())")))
-  ) ;sh-stem-eval
-  =>
-  3
-) ;check
-(when (file-exists? "gfsh_pipe_fail.txt")
-  (delete-file "gfsh_pipe_fail.txt")
-) ;when
 
-;; 空设备重定向：Windows 没有 /dev/null，按字面路径落盘会在 cwd 下
-;; 误建 dev/null 垃圾文件；/dev/null（含大小写变体）与 NUL 应映射为
-;; 'discard/'null，命令正常执行且不创建任何文件。Unix 上 /dev/null
-;; 是真实设备，同样不产生 cwd 垃圾文件。
-(when (file-exists? "dev/null")
-  (delete-file "dev/null")
-) ;when
-(check (sh-stem-eval '(sh-out "/dev/null" (echo "hi"))) => 0)
-(check (file-exists? "dev/null") => #f)
-(check (sh-stem-eval '(sh-append "/dev/null" (echo "hi"))) => 0)
-(check (file-exists? "dev/null") => #f)
-(check (sh-stem-eval '(sh-err "/dev/null" (true))) => 0)
-(check (file-exists? "dev/null") => #f)
-(check (sh-stem-eval '(sh-in "/dev/null" (true))) => 0)
-(check (file-exists? "dev/null") => #f)
-;; bash 文本入口同样生效（解析层保持字面路径，求值层映射）
-(check (sh-stem-eval (bash->sh-stem "echo hi > /dev/null")) => 0)
-(check (file-exists? "dev/null") => #f)
-;; 大小写变体（Windows 文件系统大小写不敏感）
-(check (sh-stem-eval '(sh-out "/DEV/NULL" (echo "hi"))) => 0)
-(check (file-exists? "dev/null") => #f)
-;; NUL 仅在 Windows 识别为空设备；Unix 上保留普通文件语义
-(when (os-windows?)
-  (check (sh-stem-eval '(sh-out "NUL" (echo "hi"))) => 0)
-  (check (file-exists? "dev/null") => #f)
-) ;when
-;; 普通文件目标不受影响：数据仍真实落盘
-(check (sh-stem-eval '(sh-out "gfsh_null_dev_ctrl.txt" (echo "kept"))) => 0)
-(when (file-exists? "gfsh_null_dev_ctrl.txt")
-  (call-with-input-file "gfsh_null_dev_ctrl.txt"
-    (lambda (p) (check (read-line p) => "kept"))
-  ) ;call-with-input-file
-  (delete-file "gfsh_null_dev_ctrl.txt")
-) ;when
+      ;; 普通文件目标不受影响：数据仍真实落盘
+      (check (sh-stem-eval (list 'sh-out null-dev-ctrl '(echo "kept"))) => 0)
+      (check (call-with-input-file null-dev-ctrl (lambda (p) (read-line p)))
+        =>
+        "kept"
+      ) ;check
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

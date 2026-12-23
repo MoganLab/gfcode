@@ -21,6 +21,8 @@
   (liii check)
   (liii os)
   (liii string)
+  (liii path)
+  (liii tempfile)
   (liii gfsh eval)
   (liii gfsh parser)
   (liii gfsh lookup)
@@ -80,10 +82,11 @@
 ;; 回归：已存在的命令经 resolve 解析为绝对路径后不再被误判为未找到。
 ;; ls 命中后 head 已带路径，command-not-found? 应为 #f，照常执行。
 (when (os-windows?)
-  (check (sh-stem-eval '(sh-out "gfsh_cnf_ls.txt" (ls))) => 0)
-  (when (file-exists? "gfsh_cnf_ls.txt")
-    (delete-file "gfsh_cnf_ls.txt")
-  ) ;when
+  (with-temp-file
+    (lambda (out) (check (sh-stem-eval (list 'sh-out out '(ls))) => 0))
+    "gfsh-cnf-ls-"
+    ".txt"
+  ) ;with-temp-file
 ) ;when
 
 ;; 显式路径命令不在本次改进范围（bare-only）：维持现状交底层处理，

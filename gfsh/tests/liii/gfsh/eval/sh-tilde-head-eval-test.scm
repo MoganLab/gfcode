@@ -23,6 +23,9 @@
   (liii os)
   (liii path)
   (liii string)
+  (liii path)
+  (liii shutil)
+  (liii tempfile)
   (liii gfsh eval)
   (liii gfsh parser)
 ) ;import
@@ -36,42 +39,55 @@
 
 (define saved-home (getenv home-var))
 
-(define exe-dir (if (os-windows?) "C:\\Windows\\System32" "/bin"))
 ;; Windows 上 /c 与其后命令必须是单个参数（cmd.exe 命令行约定）
 
 (define tilde-cmd (if (os-windows?) "~/cmd.exe \"/c exit 0\"" "~/sh -c true"))
 
-(putenv home-var exe-dir)
+(with-temp-dir
+  (lambda (dir)
+    (let* ((source-exe (if (os-windows?) "C:\\Windows\\System32\\cmd.exe" (which "sh")))
+           (local-name (if (os-windows?) "cmd.exe" "sh"))
+           (local-exe (path->string (path-join dir local-name)))
+           (out (string-append dir "/tilde-head-out.txt"))
+          ) ;
+      (path-write-bytes (path local-exe) (path-read-bytes (path source-exe)))
+      (unless (os-windows?)
+        (g_chmod local-exe 493)
+      ) ;unless
+      (dynamic-wind (lambda () (putenv home-var dir))
+        (lambda ()
+          ;; 简单命令：tilde 头展开后按外部命令派生
+          (check (sh-stem-eval (bash->sh-stem tilde-cmd)) => 0)
+          ;; 管道成员
+          (check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " | true"))) => 0)
+          ;; 重定向 + 命令链
+          (check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " > \"" out "\" && true"))
+                 ) ;sh-stem-eval
+            =>
+            0
+          ) ;check
+          ;; 后台派生：立即返回 0
+          (check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " &"))) => 0)
+          ;; 参数位的 ~ 同样展开（echo 内建）
+          (check (sh-stem-eval (bash->sh-stem "echo ~/x")) => 0)
 
-;; 简单命令：tilde 头展开后按外部命令派生
-(check (sh-stem-eval (bash->sh-stem tilde-cmd)) => 0)
-;; 管道成员
-(check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " | true"))) => 0)
-;; 重定向 + 命令链
-(check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " > tilde-head-out.txt && true"))
-       ) ;sh-stem-eval
-  =>
-  0
-) ;check
-;; 后台派生：立即返回 0
-(check (sh-stem-eval (bash->sh-stem (string-append tilde-cmd " &"))) => 0)
-;; 参数位的 ~ 同样展开（echo 内建）
-(check (sh-stem-eval (bash->sh-stem "echo ~/x")) => 0)
-
-;; 动态命令头：可读 value-error，而非 symbol->string 的模板占位符 type-error
-(check-catch 'value-error
-  (sh-stem-eval (bash->sh-stem "$NO_SUCH_CMD_VAR --version"))
-) ;check-catch
-(check-catch 'value-error (sh-stem-eval (bash->sh-stem "$(echo true)")))
-;; 混合动态头（~/$VAR/tool）同样拒绝
-(check-catch 'value-error
-  (sh-stem-eval '((sh-concat (sh-tilde) "/" (sh-ref "NO_SUCH_BIN_VAR") "/tool")))
-) ;check-catch
-
-;; 清理：恢复 home 环境变量并删除临时输出
-(if saved-home (putenv home-var saved-home) (unsetenv home-var))
-(when (file-exists? "tilde-head-out.txt")
-  (delete-file "tilde-head-out.txt")
-) ;when
+          ;; 动态命令头：可读 value-error，而非 symbol->string 的模板占位符 type-error
+          (check-catch 'value-error
+            (sh-stem-eval (bash->sh-stem "$NO_SUCH_CMD_VAR --version"))
+          ) ;check-catch
+          (check-catch 'value-error (sh-stem-eval (bash->sh-stem "$(echo true)")))
+          ;; 混合动态头（~/$VAR/tool）同样拒绝
+          (check-catch 'value-error
+            (sh-stem-eval '((sh-concat (sh-tilde)
+                              "/"
+                              (sh-ref "NO_SUCH_BIN_VAR")
+                              "/tool")))
+          ) ;check-catch
+        ) ;lambda
+        (lambda () (if saved-home (putenv home-var saved-home) (unsetenv home-var)))
+      ) ;dynamic-wind
+    ) ;let*
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)
