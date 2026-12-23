@@ -24,7 +24,9 @@
 ;; 其 run-isolated 窗口进入时先通过 ui 设置 review-mode 状态为 "🔍 review"，
 ;; 再启用自动审查注入抑制；正常结束或抛异常退出时清除状态并恢复自动审查注入。
 ;; 进入时状态回调抛异常不会启用注入抑制，也不会执行窗口体。无 UI 宿主时不发送状态更新。
-;; 未知参数不抛异常，以可读错误结果返回。
+;; /review --auto 的隔离窗口改为按轮递增状态文案 "🔍 review --auto · round n"
+;; （从 round 1 起，同轮 fallback 不递增，每次执行重新从 1 开始），其余生命周期与
+;; 手动审查一致；手动 /review 仍固定显示 "🔍 review"。未知参数不抛异常，以可读错误结果返回。
 
 (import (liii check)
   (liii string)
@@ -205,6 +207,124 @@
   (check (assq 'timeout seen) => #f)
   (check (assq 'session-timeout seen) => #f)
   (check (assq 'max-turns seen) => #f)
+) ;let*
+
+;; 自动审查隔离窗口：每轮只读审查递增状态栏轮次，从 round 1 开始；
+;; 退出（含异常）后清除 review-mode 状态并恢复自动注入。
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "--auto a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg)
+                   (make-review-session-request parsed #f "p" #f #f #f '() '())
+                 ) ;lambda
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-auto-request-isolate result))
+      ) ;
+  (check (review-auto-request? result) => #t)
+  (check (procedure? isolate) => #t)
+  (check events => '())
+  ;; 第 1 轮只读审查：状态栏显示 round 1
+  (isolate (lambda () 'round1))
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check-true (pair? (member '(status "review-mode"
+                                "🔍 review --auto · round 1") events))
+  ) ;check-true
+  ;; 第 2 轮只读审查：状态栏递增为 round 2
+  (isolate (lambda () 'round2))
+  (check-true (pair? (member '(status "review-mode"
+                                "🔍 review --auto · round 2") events))
+  ) ;check-true
+  ;; 每轮退出都清除状态
+  (check (car (reverse events)) => '(status "review-mode" #f))
+) ;let*
+
+;; 自动审查隔离窗口异常退出同样清除 review-mode 状态并恢复自动注入
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "--auto a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg)
+                   (make-review-session-request parsed #f "p" #f #f #f '() '())
+                 ) ;lambda
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-auto-request-isolate result))
+      ) ;
+  (check-catch 'review-auto-test
+    (isolate (lambda () (error 'review-auto-test "boom")))
+  ) ;check-catch
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check-true (pair? (member '(status "review-mode"
+                                "🔍 review --auto · round 1") events))
+  ) ;check-true
+  (check (car (reverse events)) => '(status "review-mode" #f))
+) ;let*
+
+;; 手动审查不显示 --auto 与轮次，状态栏固定为 🔍 review
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (check (review-session-request? result) => #t)
+  (isolate (lambda () 'ok))
+  (check-true (pair? (member '(status "review-mode" "🔍 review") events)))
+  (check-false
+    (any
+      (lambda (e)
+        (and (pair? (cddr e)) (string? (caddr e)) (string-contains? (caddr e) "--auto"))
+      ) ;lambda
+      events
+    ) ;any
+  ) ;check-false
 ) ;let*
 
 (check-report)

@@ -129,16 +129,37 @@
       ) ;when
     ) ;define
 
-    (define (%run-isolated ctx)
+    (define (%review-status-text round)
+      (string-append "🔍 review --auto · round " (number->string round))
+    ) ;define
+
+    (define (%run-isolated ctx status-text)
       (let ((ui (%review-ui ctx)))
         (lambda (thunk)
           (dynamic-wind (lambda ()
-                          (%set-review-status ui "🔍 review")
+                          (%set-review-status ui status-text)
                           (pi-code-review-injection-suppress!)
                         ) ;lambda
             (lambda () (pi-review-with-guard-policy thunk))
             (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
           ) ;dynamic-wind
+        ) ;lambda
+      ) ;let
+    ) ;define
+
+    (define (%run-auto-isolated ctx)
+      (let ((ui (%review-ui ctx)) (round 0))
+        (lambda (thunk)
+          (set! round (+ round 1))
+          (let ((status-text (%review-status-text round)))
+            (dynamic-wind (lambda ()
+                            (%set-review-status ui status-text)
+                            (pi-code-review-injection-suppress!)
+                          ) ;lambda
+              (lambda () (pi-review-with-guard-policy thunk))
+              (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
+            ) ;dynamic-wind
+          ) ;let
         ) ;lambda
       ) ;let
     ) ;define
@@ -278,8 +299,10 @@
                      (model-prepare (cdr (assq 'prepare hooks)))
                      (model-isolate (cdr (assq 'isolate hooks)))
                      (request-config (pi-cfg-set config 'prepare-request model-prepare))
+                     (mode-isolated (if auto? (%run-auto-isolated ctx) (%run-isolated ctx "🔍 review"))
+                     ) ;mode-isolated
                      (isolate
-                       (lambda (thunk) (model-isolate (lambda () ((%run-isolated ctx) thunk))))
+                       (lambda (thunk) (model-isolate (lambda () (mode-isolated thunk))))
                      ) ;isolate
                     ) ;
                 (if auto?

@@ -23,6 +23,8 @@ gf doc pi-code-review-command
 
 会话在请求携带的 `run-isolated` 窗口内执行：窗口同时抑制自动注入、开启 guard 只读叠加层（见 [policy/README.md](../policy/README.md)），并设置状态栏 `review-mode` 为 `🔍 review`；窗口退出（含异常）时清除该状态并恢复自动注入，主会话与降级重试都受同一约束。无 UI 宿主时跳过状态栏更新。
 
+`/review --auto` 的 `review-mode` 状态栏按轮递增显示 `🔍 review --auto · round n`（从 round 1 起）：每次只读审查进入隔离窗口时递增一轮，同轮 fallback 重试在同一窗口内不重复计数；每次执行 `/review --auto` 重新从 round 1 开始。状态文案随 `review-mode` 状态下发，前台按与 `plan-mode` 一致的规则弱化首个 `·` 起的后缀为 dim，模式名称 `🔍 review --auto` 保持原色。
+
 `/review --auto` 返回 `review-auto-request`（见 `(liii pi code core extension-result)`），携带修复会话基础配置、带 best 模型钩子的审查配置、`run-isolated` 只读审查窗口以及 `runner` 执行过程。TUI worker 识别该类型后调用 `runner(session-file, emit, report)` 运行 `run-code-review-auto`：每轮审查在隔离只读窗口内完成并通过 `report 'review text` 投递报告（持久化到主会话但不弹预览）；若有 `CRITICAL`/`HIGH` 则退出窗口，在正常可写会话中执行 `pi-review-fix-prompt`，完成后自动复审；最多 5 次修复和 6 次审查，错误、非 JSON 结果或中止时提前停止。普通 `/review`（不带 `--auto`）保留原预览与人工选择流程。
 
 手动选择修复后（`pi-review-preview` 返回合法的非空 `(原编号 . finding)` 列表且未中止）：
