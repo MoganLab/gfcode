@@ -321,10 +321,13 @@
               (make-review-ok (list (finding "HIGH")))
             ) ;lambda
             :run-fix (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
-            :decide  (lambda (round result)
-                      (when (= round 6) (set! decided result))
-                      (if (= round 6) 'manual #f)
-                    ) ;lambda
+            :decide
+            (lambda (round result)
+              (when (= round 6)
+                (set! decided result)
+              ) ;when
+              (if (= round 6) 'manual #f)
+            ) ;lambda
             :report
             (lambda (kind payload)
               (when (and (eq? kind 'info) (string-contains? payload "maximum of 5"))
