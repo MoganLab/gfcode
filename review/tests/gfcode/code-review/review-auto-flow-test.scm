@@ -238,13 +238,14 @@
          (ev-chan (make-chan 64))
          (records-box (vector '()))
          (review-index-box (vector 0))
+         (orig-cwd (getcwd))
         ) ;
     (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
       reg
     ) ;pi-load-extension
     (set-default-extension-registry! reg)
     (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
-    (dynamic-wind (lambda () #t)
+    (dynamic-wind (lambda () (chdir dir))
       (lambda ()
         (let* ((request (make-request-fn records-box review-index-box '("HIGH"
                                                                         "{}")))
@@ -270,6 +271,7 @@
         ) ;let*
       ) ;lambda
       (lambda ()
+        (chdir orig-cwd)
         (pi-abort-reset!)
         (set-default-extension-registry! #f)
         (rmtree dir #t)

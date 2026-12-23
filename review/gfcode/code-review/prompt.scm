@@ -13,8 +13,7 @@
     (gfcode code-review files)
     (gfcode code-review language)
   ) ;import
-  (export pi-build-review-prompt pi-build-fallback-prompt
-  ) ;export
+  (export pi-build-review-prompt pi-build-fallback-prompt)
   (begin
 
     (define (%field key entry default)
@@ -141,14 +140,14 @@
              (ref (cdr (assoc 'ref collected)))
              (staged (cdr (assoc 'staged collected)))
              (diff-cmd (if staged
-                         (pi-review-staged-diff-command)
+                         "git diff --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
                          (string-append "git diff --no-color --no-ext-diff --no-textconv "
                            "--end-of-options " ref " --"
                          ) ;string-append
                        ) ;if
              ) ;diff-cmd
              (file-cmd (if staged
-                         (pi-review-staged-files-command)
+                         "git diff --name-status --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
                          (string-append "git diff --name-status --no-color --no-ext-diff "
                            "--no-textconv --end-of-options " ref " --"
                          ) ;string-append

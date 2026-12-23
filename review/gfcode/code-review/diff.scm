@@ -17,10 +17,7 @@
     (liii pi code core tools bash)
     (gfcode view git)
   ) ;import
-  (export PI_REVIEW_DIFF_MAX_CHARS pi-collect-review-diff pi-review-diff-scope
-    pi-review-diff-command pi-review-files-command pi-review-staged-diff-command
-    pi-review-staged-files-command
-  ) ;export
+  (export PI_REVIEW_DIFF_MAX_CHARS pi-collect-review-diff)
   (begin
 
     ;; Diff Review 内嵌提示词的内容预算（字符数）。不超过预算时把完整 unified
@@ -30,26 +27,6 @@
 
     (define (pi-review-diff-scope ref staged)
       (if staged "staged changes" (string-append "changes against " ref))
-    ) ;define
-
-    (define (pi-review-diff-command ref)
-      (string-append "git diff --no-color --no-ext-diff --no-textconv "
-        "--end-of-options " ref " --"
-      ) ;string-append
-    ) ;define
-
-    (define (pi-review-files-command ref)
-      (string-append "git diff --name-status --no-renames --no-color "
-        "--no-ext-diff --no-textconv --end-of-options " ref " --"
-      ) ;string-append
-    ) ;define
-
-    (define (pi-review-staged-diff-command)
-      "git diff --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
-    ) ;define
-
-    (define (pi-review-staged-files-command)
-      "git diff --name-status --no-renames --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
     ) ;define
 
     (define (%shell-quote text)
@@ -73,7 +50,7 @@
 
     (define (%diff-command ref staged)
       (if staged
-        (pi-review-staged-diff-command)
+        "git diff --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
         (string-append "git diff --no-color --no-ext-diff --no-textconv "
           "--end-of-options "
           (%shell-quote ref)
@@ -84,7 +61,7 @@
 
     (define (%files-command ref staged)
       (if staged
-        (pi-review-staged-files-command)
+        "git diff --name-status --no-renames --no-color --no-ext-diff --no-textconv --cached --end-of-options --"
         (string-append "git diff --name-status --no-renames --no-color "
           "--no-ext-diff --no-textconv --end-of-options "
           (%shell-quote ref)
