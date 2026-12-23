@@ -6,6 +6,7 @@
     (liii go)
     (liii list)
     (only (liii path)
+      path-absolute?
       path-join
       path-file?
       path-read-text
@@ -34,6 +35,8 @@
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
     (gfcode plan-mode policy)
+    (gfcode view todo)
+    (gfcode view todo-item)
   ) ;import
   (begin
     (define (make-plan-dir)
@@ -148,8 +151,9 @@
         (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
       ) ;define
       ;; auto 仅在本次规划生效：进入执行、退出规划或暂停重新规划后由 commit! 清除。
-      ;; 以自动模式新建会话时开启；从历史快照恢复不自动执行旧计划。
-      (define auto? (and auto new-plan? (planning? state)))
+      ;; 显式指定 auto 且当前处于规划态时开启；恢复时不会立即执行旧计划，
+      ;; 后续新生成的有效计划按自动规划流程处理。
+      (define auto? (and auto (planning? state)))
       ;; 生成期间通过控制通道请求退出时置位：agent_end 到达后据此跳过预览与
       ;; 自动执行，直接退出规划态；空闲 --quit 由 toggle! 直接 exit-plan!。
       (define quit-requested? #f)
@@ -179,7 +183,12 @@
       ;; 工作目录解析。后续有效计划覆盖同一文件；退出或执行完成后保留文件。
       (define (resolve-output-path raw)
         (if (and (string? raw) (string-suffix? ".md" raw))
-          (path->string (path-resolve (path-expanduser (path raw))))
+          (let ((p (path-expanduser (path raw))))
+            (path->string
+              (path-resolve (if (path-absolute? p) p (path-join (extension-context-cwd ctx) p))
+              ) ;path-resolve
+            ) ;path->string
+          ) ;let
           #f
         ) ;if
       ) ;define
@@ -207,6 +216,17 @@
       (define set-chain (assq 'set-request-chain! extra))
       (define set-model (assq 'set-request-model! extra))
       (define manual-model? #f)
+      (define guard-owned? #f)
+      (define (push-guard!)
+        (pi-plan-push-guard-policy!)
+        (set! guard-owned? #t)
+      ) ;define
+      (define (pop-guard!)
+        (when guard-owned?
+          (pi-plan-pop-guard-policy!)
+          (set! guard-owned? #f)
+        ) ;when
+      ) ;define
       (define* (sync-model! (selected? #f))
         (when (and selected? (or (planning? state) (executing? state)))
           (set! manual-model? #t)
@@ -221,6 +241,27 @@
           ) ;let
         ) ;if
       ) ;define*
+      (define (plan-todo-items)
+        (map
+          (lambda (item n) (make-todo-item n (car item) (if (cdr item) 'done 'pending)))
+          (todos state)
+          (iota (length (todos state)) 1)
+        ) ;map
+      ) ;define
+      (define (plan-todo-snapshot items)
+        (map
+          (lambda (item)
+            (list (cons 'id (todo-item-id item))
+              (cons 'title (todo-item-title item))
+              (cons 'status (todo-item-status item))
+              (cons 'severity (todo-item-severity item))
+              (cons 'location (todo-item-location item))
+              (cons 'description (todo-item-description item))
+            ) ;list
+          ) ;lambda
+          items
+        ) ;map
+      ) ;define
       (define (render!)
         (ui 'status
           "plan-mode"
@@ -236,7 +277,14 @@
                 (else #f)
           ) ;cond
         ) ;ui
-        (ui 'widget "plan-mode" (and (executing? state) (todo-lines state)))
+        (let ((items (and (executing? state) (plan-todo-items))))
+          (ui 'widget
+            "plan-mode"
+            (and (pair? items) (todo-compact-lines items 120))
+            '((placement . aboveEditor))
+          ) ;ui
+          (ui 'widget "todos-snapshot" (and (pair? items) (plan-todo-snapshot items)))
+        ) ;let
         (ui 'widget
           "plan-mode-preview"
           (and (executing? state)
@@ -270,7 +318,7 @@
       (define (toggle!-enter)
         (let ((next (toggle-plan state (tools) (ordinary-model))))
           (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
-          (pi-plan-push-guard-policy!)
+          (push-guard!)
           (commit! next)
           #t
         ) ;let
@@ -437,7 +485,7 @@
       ) ;define
       (define (execute-plan!)
         (call 'set-active-tools! (saved-tools state))
-        (pi-plan-pop-guard-policy!)
+        (pop-guard!)
         (commit! (start-execution state))
         (card!)
         (call 'send-message!
@@ -449,16 +497,18 @@
         ) ;call
       ) ;define
       (define (exit-plan!)
-        (set! quit-requested? #f)
-        (call 'set-active-tools! (saved-tools state))
-        (pi-plan-pop-guard-policy!)
-        (commit! initial-state)
+        (when (or (planning? state) (executing? state))
+          (set! quit-requested? #f)
+          (call 'set-active-tools! (saved-tools state))
+          (pop-guard!)
+          (commit! initial-state)
+        ) ;when
       ) ;define
       (define (replan!)
         (when (executing? state)
           (let ((next (pause-execution state)))
             (call 'set-active-tools! (planning-tools (saved-tools next) auto?))
-            (pi-plan-push-guard-policy!)
+            (push-guard!)
             (commit! next)
             (card!)
             (call 'send-message!
@@ -533,7 +583,7 @@
         (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
           (when continue?
             (let ((answers (ui 'custom "questionnaire" (list (vector->list (decide-question))))))
-              (when (vector? answers)
+              (when (and (vector? answers) (positive? (vector-length answers)))
                 (let ((a (vector-ref answers 0)))
                   (cond
                    ((integer? a) (case a ((0) (execute-plan!)) ((1) (exit-plan!)) ((2) #t)))
@@ -583,19 +633,18 @@
           ) ;when
         ) ;let
       ) ;define
-      ;; 规划态生成结束：--quit 请求则丢弃结果退出，否则接受有效计划并按模式决策。
+      ;; 规划态生成结束：--quit 请求则丢弃结果退出；仅正常结束（非中止）才接受
+      ;; 有效计划、写入 --path 并按模式决策，否则保持当前规划态不变。
       (define (accept-planning-result! msg)
         (apply-plan-control!)
         (cond (quit-requested? (exit-plan!))
+              ((not (and (normal-stop? msg) (not (pi-aborted?)))) #f)
               (else
                 (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                   (when (pair? lines)
                     (commit! (accept-plan state lines text))
                     (write-plan-path!)
-                    (if (and auto? (normal-stop? msg) (not (pi-aborted?)))
-                      (execute-plan!)
-                      (decide!)
-                    ) ;if
+                    (if auto? (execute-plan!) (decide!))
                   ) ;when
                 ) ;let*
               ) ;else
@@ -606,7 +655,7 @@
         (call 'set-active-tools! (planning-tools (saved-tools state) auto?))
         ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
         ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
-        (pi-plan-push-guard-policy!)
+        (push-guard!)
       ) ;when
       (when (and new-plan? (planning? state))
         (call 'append-state! "plan-mode" (snapshot state))

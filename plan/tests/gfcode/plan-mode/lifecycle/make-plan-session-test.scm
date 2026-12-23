@@ -417,4 +417,30 @@
   ) ;let*
 ) ;let
 
+;; 问卷返回空向量 #()：视为取消，保持规划态不抛异常
+(let* ((active '("edit" "read" "extra"))
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message! (lambda args #t))
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui
+             (lambda (key . args) (case key ((preview) #t) ((custom) #()) (else #f)))
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block "Plan:\n1. Inspect file"))))
+      ) ;cons
+    ) ;list
+  ) ;handler
+  (check active => '("edit" "read"))
+) ;let*
+
 (check-report)
