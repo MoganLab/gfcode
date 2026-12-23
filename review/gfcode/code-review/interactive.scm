@@ -6,6 +6,7 @@
 
 (define-library (gfcode code-review interactive)
   (import (scheme base)
+    (liii go)
     (liii pi code cli args)
     (liii pi ai config runtime)
     (liii pi code core extensions)
@@ -15,6 +16,7 @@
     (gfcode code-review parse)
     (liii pi ai abort)
     (gfcode code-review auto)
+    (gfcode code-review auto-fix)
     (gfcode code-review args)
     (gfcode code-review policy)
     (gfcode code-review format)
@@ -72,7 +74,11 @@
                  (cdr (assq 'send-user-message! extra))
                ) ;and
              ) ;send
-             (selected (and ui (pi-review-preview findings ui)))
+             (target (%drain-review-control (%review-control-chan ctx)))
+             (auto-switch? (and (eq? target 'auto) (pair? findings)))
+             (picked (if auto-switch? 'auto (and ui (pi-review-preview findings ui))))
+             (auto-picked? (or (eq? picked 'auto) (equal? picked '(auto))))
+             (selected (if auto-picked? (pi-review-auto-selection findings) picked))
             ) ;
         (when (and send (%valid-selection? selected) (not (pi-aborted?)))
           (catch #t
@@ -170,6 +176,56 @@
       ) ;and
     ) ;define
 
+    ;; 从扩展上下文取 Review 控制通道（前台 /review 与 /review --auto 写入）
+    (define (%review-control-chan ctx-or-host)
+      (let* ((host
+               (if (extension-context? ctx-or-host)
+                 ctx-or-host
+                 (let ((p (and (list? ctx-or-host) (assq 'extension-context ctx-or-host))))
+                   (and p (cdr p))
+                 ) ;let
+               ) ;if
+             ) ;host
+             (extra (if (extension-context? host) (extension-context-extra host) '()))
+             (entry (assq 'review-control-chan extra))
+            ) ;
+        (and entry (cdr entry))
+      ) ;let*
+    ) ;define
+
+    ;; 排空 Review 控制通道，返回最新请求的目标模式：
+    ;; 'auto = 切到 --auto，'manual = 切到手动，'none = 无切换。连续切换以最后为准。
+    (define (%drain-review-control chan)
+      (let loop
+        ((latest 'none))
+        (let ((cmd
+                (and chan (catch #t (lambda () (chan-try-recv! chan #f)) (lambda args #f)))
+              ) ;cmd
+             ) ;
+          (if (and (pair? cmd) (eq? (car cmd) 'switch))
+            (loop (if (cdr cmd) 'auto 'manual))
+            latest
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
+    ;; 运行期切到手动模式：排空控制通道，若有 (switch . #f) 则展示预览
+    ;; 供人工选择修复，并返回 'manual 停止自动循环。无切换或切到 auto 返回 #f 继续。
+    (define (%maybe-switch-to-manual host findings)
+      (let* ((chan (%review-control-chan host)) (target (%drain-review-control chan)))
+        (cond
+         ((eq? target 'manual)
+          (let ((ctx (list (cons 'extension-context host))))
+            (%present ctx findings)
+          ) ;let
+          'manual
+         ) ;
+         (else #f)
+        ) ;cond
+      ) ;let*
+    ) ;define
+
     (define (%auto-fix-emit host emit)
       (if (not (procedure? emit))
         emit
@@ -225,6 +281,12 @@
               (%run-auto-fix-with-todo host round selection run-fix)
             ) ;lambda
           ) ;and
+          :decide
+          (lambda (round result)
+            (and (review-ok? result)
+              (%maybe-switch-to-manual host (review-ok-findings result))
+            ) ;and
+          ) ;lambda
           :report
           (lambda (kind payload)
             (report kind

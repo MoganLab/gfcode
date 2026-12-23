@@ -238,6 +238,7 @@
                    (cons 'ui call-ui)
                    (cons 'add-dirs add-dirs)
                    (cons 'plan-control-chan (pi-cfg-ref cfg 'plan-control-chan #f))
+                   (cons 'review-control-chan (pi-cfg-ref cfg 'review-control-chan #f))
                  ) ;list
                ) ;extra
                (ctx

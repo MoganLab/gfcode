@@ -564,6 +564,11 @@
           ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
+          ;; Review 任务活动通知：前台据此仅接管 Review 运行中的模式切换指令；
+          ;; 与结算/异常出口的 review_active #f 配对
+          (when (member (cadr job) '("review" "/review"))
+            (pi-tui-send-event! event-chan (list 'review_active #t))
+          ) ;when
           (pi-worker-run-extension-command-job! job
             parsed
             cfg
@@ -612,6 +617,7 @@
                (display-jobs #f)
                (ui-answers #f)
                (plan-control-chan #f)
+               (review-control-chan #f)
              ) ;pi-tui-agent-worker
       (default-extension-registry)
       (let* ((parsed (parse-pi-args (cdr (command-line))))
@@ -624,6 +630,11 @@
              (cfg (if ui-answers (pi-cfg-set cfg 'extension-ui extension-ui) cfg))
              (cfg (pi-cfg-set cfg 'custom-ui custom-dispatch))
              (cfg (if plan-control-chan (pi-cfg-set cfg 'plan-control-chan plan-control-chan) cfg)
+             ) ;cfg
+             (cfg (if review-control-chan
+                    (pi-cfg-set cfg 'review-control-chan review-control-chan)
+                    cfg
+                  ) ;if
              ) ;cfg
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))

@@ -21,8 +21,9 @@
 ;; 成功时返回 review-session-request，含 parsed、config、prompt、on-finish 供通用 worker 执行；
 ;; 请求 config 的 prepare-request 默认将模型临时切换为 all-in-one/best
 ;; （未配置 best 时保持原模型），isolate 窗口退出时恢复原模型。
-;; 其 run-isolated 窗口进入时先通过 ui 设置 review-mode 状态为 "🔍 review"，
-;; 再启用自动审查注入抑制；正常结束或抛异常退出时清除状态并恢复自动审查注入。
+;; 其 run-isolated 窗口进入时先通过 ui 设置 review-mode 状态：手动为 "🔍 review"、
+;; 自动为 "🔍 review --auto"，再启用自动审查注入抑制；正常结束或抛异常退出时
+;; 清除状态并恢复自动审查注入。
 ;; 进入时状态回调抛异常不会启用注入抑制，也不会执行窗口体。无 UI 宿主时不发送状态更新。
 ;; /review --auto 的隔离窗口改为按轮递增状态文案 "🔍 review --auto · round n"
 ;; （从 round 1 起，同轮 fallback 不递增，每次执行重新从 1 开始），其余生命周期与

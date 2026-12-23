@@ -11,14 +11,15 @@
     pi-app-add-tool-result! pi-app-add-assistant-text! pi-app-add-retry-message!
     pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-poll-events!
     pi-app-plan-control-chan pi-app-working pi-app-working-tick!
-    pi-app-thinking-level pi-app-supports-thinking? pi-app-cycle-thinking!
-    pi-app-bash-mode? pi-app-active-selector pi-app-slash-command-menu
-    pi-app-handle-input! pi-app-default-thinking-level pi-app-tools-expanded?
-    pi-app-toggle-tool-output! pi-app-bash-jobs-chan pi-app-run-bash!
-    pi-app-provider pi-app-model pi-app-models %pi-app-job-payload pi-app-footer
-    pi-app-available-thinking-levels pi-app-resume-command?
-    pi-app-submit-resume! pi-app-handle-resume-event! pi-app-scroll-view
-    pi-app-scroll-up! pi-app-scroll-down! pi-app-scroll-top!
+    pi-app-review-control-chan %pi-app-review-active?
+    %pi-app-review-active?-set! pi-app-thinking-level pi-app-supports-thinking?
+    pi-app-cycle-thinking! pi-app-bash-mode? pi-app-active-selector
+    pi-app-slash-command-menu pi-app-handle-input! pi-app-default-thinking-level
+    pi-app-tools-expanded? pi-app-toggle-tool-output! pi-app-bash-jobs-chan
+    pi-app-run-bash! pi-app-provider pi-app-model pi-app-models
+    %pi-app-job-payload pi-app-footer pi-app-available-thinking-levels
+    pi-app-resume-command? pi-app-submit-resume! pi-app-handle-resume-event!
+    pi-app-scroll-view pi-app-scroll-up! pi-app-scroll-down! pi-app-scroll-top!
     pi-app-scroll-bottom! pi-app-scroll-line-up! pi-app-scroll-line-down!
     pi-app-frame-lines pi-app-transcript-lines pi-app-wheel-accelerator
     pi-app-handle-mouse! pi-app-handle-mouse-events! pi-app-toggle-thinking!
@@ -75,7 +76,6 @@
     (gfcode app interactive footer)
   ) ;import
   (begin
-
     (register-extension-component-factory!
       (make-extension-component-factory "questionnaire"
         :source "question"
@@ -87,9 +87,7 @@
         ) ;lambda
       ) ;make-extension-component-factory
     ) ;register-extension-component-factory!
-
     (register-extension-component-factory! (plan-save-extension-factory))
-
     ;; 页脚组件访问器（供测试断言上下文窗口等页脚状态）
     (define (pi-app-footer app)
       (%pi-app-footer app)
@@ -126,7 +124,6 @@
         ) ;if
       ) ;let
     ) ;define
-
     ;; 输入分发：命令菜单激活时处理选择键，其余输入仍交给编辑器；
     ;; thinking 选择器优先，与既有主循环行为一致；
     ;; Windows 使用 alt+q，其他平台使用 alt+enter 排队 follow-up；
@@ -159,13 +156,11 @@
         ) ;cond
       ) ;let
     ) ;define*
-
     ;; 鼠标事件处理：滚轮上下滚动对话记录；点击派发给 doc 组件树
     ;; （由卡片自身回调完成点击切换展开）；批量入口把连续滚轮合并为一次滚动
     (define (pi-app-handle-mouse! app event)
       (pi-app-handle-mouse-events! app (list event))
     ) ;define
-
     (define (pi-app-handle-mouse-events! app events)
       (let ((acc (pi-app-wheel-accelerator app))
             (batch-now (current-monotonic-millis))
@@ -215,7 +210,6 @@
         handled?
       ) ;let
     ) ;define
-
     (define (%make-pi-record-sink record-sink jobs-chan)
       (or record-sink
         (lambda (command text code)
@@ -230,7 +224,6 @@
         ) ;lambda
       ) ;or
     ) ;define
-
     (define (%make-pi-editor app thinking-level)
       (make-editor ""
         :multiline        #t
@@ -324,8 +317,8 @@
              ;; 独立于 jobs-chan 的“最新请求选择”通道（latest-wins）：
              ;; /model 与 /thinking 发布完整选择快照，Worker 请求前排空应用最后一项
              (request-selection-chan (make-chan 16))
-             ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令
              (plan-control-chan (make-chan 16))
+             (review-control-chan (make-chan 16))
              (actual-record-sink (%make-pi-record-sink record-sink jobs-chan))
              (app (%make-pi-app actual-term
                     screen
@@ -402,6 +395,8 @@
                     #f
                     #f
                     plan-control-chan
+                    review-control-chan
+                    #f
                     #f
                   ) ;%make-pi-app
              ) ;app
@@ -435,6 +430,7 @@
             display-jobs
             ui-answers
             (pi-app-plan-control-chan app)
+            (pi-app-review-control-chan app)
           ) ;%pi-worker-spawn!
         ) ;unless
         (unless (or bash-handler bash-jobs-chan)

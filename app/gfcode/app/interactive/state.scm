@@ -138,6 +138,10 @@
     %pi-app-plan-pause-pending?-set!
     pi-app-plan-control-chan
     %pi-app-plan-control-chan-set!
+    pi-app-review-control-chan
+    %pi-app-review-control-chan-set!
+    %pi-app-review-active?
+    %pi-app-review-active?-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -230,7 +234,7 @@
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
-        plan-control-chan todos-snapshot
+        plan-control-chan review-control-chan review-active? todos-snapshot
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -383,6 +387,15 @@
       ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令，
       ;; lifecycle 在 before_agent_start 与 agent_end 前排空应用
       (plan-control-chan pi-app-plan-control-chan %pi-app-plan-control-chan-set!)
+      ;; Review 专用控制通道：审查/修复期间前台发送 /review 与
+      ;; /review --auto 的模式切换指令，interactive 在每轮审查决策点
+      ;; 前排空应用，使切换在当前轮次结束后生效，不中断、不需 Esc
+      (review-control-chan pi-app-review-control-chan
+        %pi-app-review-control-chan-set!
+      ) ;review-control-chan
+      ;; Review 任务活动标志：extension_command 执行期间置位，结算或
+      ;; 异常时清除，前台据此仅接管 Review 运行中的模式切换指令
+      (review-active? %pi-app-review-active? %pi-app-review-active?-set!)
       (todos-snapshot %pi-app-todos-snapshot %pi-app-todos-snapshot-set!)
     ) ;define-record-type
 

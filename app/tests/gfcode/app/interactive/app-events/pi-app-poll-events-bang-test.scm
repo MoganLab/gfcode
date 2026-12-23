@@ -46,4 +46,32 @@
   (check-true (string-contains (pi-footer-stats (%pi-app-footer app)) "CH95.0%"))
 ) ;let*
 
+;; Review 活动标志生命周期：review_active #t 置位，控制通道有残留指令时
+;; agent_settled 清除标志并排空控制通道，避免残留指令污染下一次 Review。
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (ch (pi-app-event-chan app))
+       (rc (pi-app-review-control-chan app))
+      ) ;
+  (chan-send! ch (list 'review_active #t))
+  (pi-app-poll-events! app)
+  (check-true (%pi-app-review-active? app))
+  ;; 预置切换指令
+  (chan-try-send! rc (cons 'switch #t))
+  ;; 正常结算
+  (chan-send! ch '(agent_settled #f))
+  (pi-app-poll-events! app)
+  (check-false (%pi-app-review-active? app))
+  (check (chan-try-recv! rc #f) => #f)
+
+  ;; 异常/中止路径同样清除：再次置位后发送 abort 的 agent_settled
+  (chan-send! ch (list 'review_active #t))
+  (pi-app-poll-events! app)
+  (check-true (%pi-app-review-active? app))
+  (chan-try-send! rc (cons 'switch #f))
+  (chan-send! ch '(agent_settled #t))
+  (pi-app-poll-events! app)
+  (check-false (%pi-app-review-active? app))
+  (check (chan-try-recv! rc #f) => #f)
+) ;let*
+
 (check-report)

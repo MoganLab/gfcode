@@ -200,7 +200,7 @@
       ) ;cond
     ) ;define
 
-    (define (%report-review-and-check report round result)
+    (define (%report-review-and-check report round result decide)
       (report 'review result)
       (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
             ) ;selection
@@ -219,12 +219,19 @@
           (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
           #f
          ) ;
+         ((and (procedure? decide) (eq? (decide round result) 'manual))
+          ;; 运行期请求切到手动模式：停止自动修复循环，把当前审查结果
+          ;; 交回调用方手动展示，保留轮次计数与已有文件范围
+          'switch-manual
+         ) ;
          (else selection)
         ) ;cond
       ) ;let
     ) ;define
 
-    (define (%handle-auto-step report isolate run-review parsed review-cfg round request)
+    (define (%handle-auto-step report isolate run-review parsed review-cfg round
+              request decide
+            ) ;%handle-auto-step
       (let ((result
               (isolate (lambda () (run-review round (pi-code-review-parsed parsed) review-cfg request))
               ) ;isolate
@@ -234,7 +241,7 @@
                (report 'error (%auto-stop-reason result))
                'stop-error
               ) ;
-              (else (%report-review-and-check report round result))
+              (else (%report-review-and-check report round result decide))
         ) ;cond
       ) ;let
     ) ;define
@@ -244,6 +251,7 @@
             ) ;%run-auto-iterations
       (let ((selection (run-one round request)))
         (cond ((eq? selection 'stop-error) 1)
+              ((eq? selection 'switch-manual) 0)
               ((not (pair? selection)) 0)
               (else
                 (if (not (fix-iteration-fn round selection))
@@ -288,6 +296,7 @@
                (run-review #f)
                (run-fix #f)
                (run-fix-round #f)
+               (decide #f)
              ) ;run-code-review-auto
       (let ((initial (prepare parsed cfg)))
         (if (review-no-files? initial)
@@ -314,7 +323,8 @@
                             (report 'review (make-review-ok '()))
                             (report 'info %no-files-text)
                            ) ;
-                           (else (%handle-auto-step report isolate review-fn parsed rcfg round request))
+                           (else (%handle-auto-step report isolate review-fn parsed rcfg round request decide)
+                           ) ;else
                      ) ;cond
                    ) ;lambda
                  ) ;run-one

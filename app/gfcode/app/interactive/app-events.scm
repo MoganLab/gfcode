@@ -39,31 +39,27 @@
     (gfcode app interactive app-recovery)
     (gfcode app interactive app-login)
     (gfcode app interactive app-model)
+    (gfcode app interactive review-control)
   ) ;import
   (begin
-
     ;; add-*! 仅修改容器，由 pi-app-drain-queue! / pi-app-render! 上屏
     (define (pi-app-chat app)
       (container-children (%pi-app-chat app))
     ) ;define
-
     ;; 对话变化会使滚动行数缓存失效，下一次统计时重新渲染。
     (define (%pi-app-invalidate-scroll! app)
       (scroll-view-invalidate! (pi-app-scroll-view app))
     ) ;define
-
     (define (pi-app-add-user-message! app text)
       (%pi-app-invalidate-scroll! app)
       (container-add! (%pi-app-chat app) (make-user-card text))
     ) ;define
-
     (define (pi-app-add-tool-result! app tool-name args status . maybe-result)
       (let ((res (if (pair? maybe-result) (car maybe-result) #f)))
         (%pi-app-invalidate-scroll! app)
         (container-add! (%pi-app-chat app) (make-tool-card tool-name args status res))
       ) ;let
     ) ;define
-
     (define (pi-app-add-assistant-text! app text)
       (%pi-app-invalidate-scroll! app)
       (let ((card (make-assistant-card text)))
@@ -71,12 +67,10 @@
         (%markdown-dirty! app card)
       ) ;let
     ) ;define
-
     (define (pi-app-add-retry-message! app msg)
       (%pi-app-invalidate-scroll! app)
       (container-add! (%pi-app-chat app) (make-retry-card msg))
     ) ;define
-
     ;; 扩展状态行（对齐上游 ctx.ui.notify -> showStatus）：聊天区 dim 提示，不进输入区
     (define (pi-app-add-status-message! app msg)
       (%pi-app-invalidate-scroll! app)
@@ -85,7 +79,6 @@
     (define (%pi-app-close-thinking-card! app)
       (%pi-app-thinking-card-set! app #f)
     ) ;define
-
     (define (%pi-app-close-assistant-card! app)
       (let ((card (pi-app-assistant-card app)))
         (when card
@@ -127,7 +120,6 @@
         ) ;if
       ) ;let
     ) ;define
-
     ;; Job 携带初始模型选择；运行中切换由 prepare-request 读取。
     (define (%pi-app-job-payload app msg)
       (list msg
@@ -137,7 +129,6 @@
         (pi-app-thinking-level-explicit? app)
       ) ;list
     ) ;define
-
     (define (%dispatch-job! app jobs q msg)
       (chan-try-recv! (pi-app-abort-chan app) #f)
       (if
@@ -156,7 +147,6 @@
         ) ;let
       ) ;if
     ) ;define
-
     ;; 队列调度：消费前先上屏深蓝卡片并即时渲染；返回 #t 表示本次消费并渲染
     (define (pi-app-drain-queue! app)
       (let ((q (pi-app-queue app)) (handler (%pi-app-handler app)))
@@ -189,7 +179,6 @@
         ) ;if
       ) ;let
     ) ;define
-
     (define (%pi-app-handle-bash-complete! app ev)
       ;; bash 完成后按 id 回填卡片；未排除结果经 record-sink 注入会话。
       (let* ((id (cadr ev))
@@ -207,7 +196,6 @@
         (%pi-app-record-bash! app command text code excluded?)
       ) ;let*
     ) ;define
-
     (define (%pi-app-handle-branch-changed! app ev)
       ;; 分支变化优先读取 git-dir 下的 HEAD，否则按 cwd 探测。
       (let* ((git-dir (if (> (length ev) 1) (cadr ev) #f))
@@ -219,7 +207,6 @@
         ) ;unless
       ) ;let*
     ) ;define
-
     (define (%pi-app-find-tool-card app id)
       (let ((entry (assoc id (%pi-app-tool-cards app))))
         (and entry (cdr entry))
@@ -388,6 +375,7 @@
              (pi-app-add-tool-result! app "review" '() 'error (cadr ev))
             ) ;
             ((extension_command_report) (pi-app-add-assistant-text! app (cadr ev)))
+            ((review_active) (%pi-app-review-active?-set! app (cadr ev)))
             ((model_restored) (pi-app-restore-model! app (cadr ev) (caddr ev)))
             ;; worker 消费了 steering / follow-up 注入消息：
             ;; 移除待处理显示并上屏正式用户卡片（对齐上游 message_start 双动作）
@@ -423,6 +411,8 @@
                        (pi-app-add-assistant-text! app "Aborted")
                      ) ;when
                      (pi-queue-finish-task! q)
+                     ;; Review 任务结束（正常或中止）：清除活动标志与残留切换指令
+                     (pi-app-reset-review-control! app)
                      (%pi-app-settle-diff! app)
                      (settle!)
                     ) ;
