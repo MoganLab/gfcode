@@ -29,19 +29,28 @@
 ) ;import
 (check-set-mode! 'report-failed)
 
-(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-              :handler (lambda (app msg) #t)
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (app msg) #t)
             ) ;make-pi-app
        ) ;app
        (installed '())
        (answers (make-chan 2))
-       (foreground
-         (make-component :render (lambda (comp w) '("foreground")) :handle-input (lambda (comp k) #t))
+       (foreground (make-component
+                     :render       (lambda (comp w) '("foreground"))
+                     :handle-input (lambda (comp k) #t)
+                   ) ;make-component
        ) ;foreground
       ) ;
   (%pi-app-active-selector-set! app foreground)
-  (extension-ui-queue-add! app (lambda () (set! installed (cons 'first installed))) answers)
-  (extension-ui-queue-add! app (lambda () (set! installed (cons 'second installed))) answers)
+  (extension-ui-queue-add! app
+    (lambda () (set! installed (cons 'first installed)))
+    answers
+  ) ;extension-ui-queue-add!
+  (extension-ui-queue-add! app
+    (lambda () (set! installed (cons 'second installed)))
+    answers
+  ) ;extension-ui-queue-add!
   (extension-ui-queue-drain! app)
   (check installed => '())
   (%pi-app-active-selector-set! app #f)
@@ -50,8 +59,9 @@
   (check (chan-try-recv! answers 'missing) => 'missing)
 ) ;let*
 
-(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-              :handler (lambda (app msg) #t)
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (app msg) #t)
             ) ;make-pi-app
        ) ;app
        (answers (make-chan 1))
@@ -63,8 +73,9 @@
   (check (chan-try-recv! answers 'missing) => 'missing)
 ) ;let*
 
-(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-              :handler (lambda (app msg) #t)
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (app msg) #t)
             ) ;make-pi-app
        ) ;app
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
