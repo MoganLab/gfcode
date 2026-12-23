@@ -75,6 +75,20 @@
   (check (pi-app-active-selector app) => #f)
 ) ;let*
 
+;; 预览完成与 question 请求重叠时排队，关闭预览后自动展示，不返回 #f
+(let* ((app (make-test-app))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (handle-extension-ui! app 'preview "plan.md" '("step"))
+  (handle-extension-custom! app "c-queued" "test-custom-factory" '(queued))
+  (check (chan-try-recv! answers 'missing) => 'missing)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-recv! answers 1000 #f) => #t)
+  (check (car (component-render (pi-app-active-selector app) 80)) => "custom")
+  (pi-app-handle-input! app 'enter)
+  (check (chan-recv! answers 1000 #f) => '(answered))
+) ;let*
+
 ;; 未知工厂名：直接回传 #f，不挂载组件
 (let* ((app (make-test-app))
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))

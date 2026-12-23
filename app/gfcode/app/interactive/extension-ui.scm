@@ -20,6 +20,7 @@
     (gfcode app interactive app-todos)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
+    (gfcode app interactive extension-ui-queue)
   ) ;import
   (begin
     (define %plan-hint-sep " · ")
@@ -175,8 +176,8 @@
             (set! done? #t)
             (%pi-app-active-selector-set! app #f)
             (chan-send! answers result 1000)
-            ;; 后台选择/编辑完成后，若 /view 阅读器被挂起则恢复
             (pi-app-restore-view! app)
+            (extension-ui-queue-drain! app)
           ) ;unless
           #t
         ) ;define
@@ -273,13 +274,10 @@
           ) ;let
          ) ;
          ((pi-app-active-selector app)
-          (cond ((pi-app-view-active? app)
-                 ;; /view 阅读器激活时，暂存阅读器再展示选择/编辑器
-                 (pi-app-suspend-view! app)
-                 (install-selector! app key title value answers)
-                ) ;
-                (else (chan-send! answers #f 1000))
-          ) ;cond
+          (extension-ui-queue-install! app
+            (lambda () (install-selector! app key title value answers))
+            answers
+          ) ;extension-ui-queue-install!
          ) ;
          (else
            (let ((ok (catch #t
@@ -364,12 +362,10 @@
             ) ;
         (cond ((not mk) (chan-send! answers #f 1000))
               ((pi-app-active-selector app)
-               (cond ((pi-app-view-active? app)
-                      (pi-app-suspend-view! app)
-                      (%install-extension-custom! app mk args answers)
-                     ) ;
-                     (else (chan-send! answers #f 1000))
-               ) ;cond
+               (extension-ui-queue-install! app
+                 (lambda () (%install-extension-custom! app mk args answers))
+                 answers
+               ) ;extension-ui-queue-install!
               ) ;
               (else (pi-app-selection-clear! app)
                 (%install-extension-custom! app mk args answers)
@@ -385,6 +381,7 @@
         (chan-send! answers value 1000)
         ;; 后台对话框完成后，若 /view 阅读器被挂起则恢复
         (pi-app-restore-view! app)
+        (extension-ui-queue-drain! app)
         #t
       ) ;define
       (let ((result
@@ -418,6 +415,7 @@
 
     (define (dismiss-extension-ui-requests! app)
       (let ((sel (pi-app-active-selector app)))
+        (extension-ui-queue-dismiss! app)
         (when (and (component? sel) (pair? (component-data sel)))
           (let ((entry (assq 'extension-ui-request (component-data sel))))
             (when (pair? entry)

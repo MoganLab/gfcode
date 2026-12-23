@@ -85,17 +85,7 @@
   (check (chan-try-recv! answers 'missing) => #t)
 ) ;let*
 
-;; 已有选择器激活时，新的 preview 请求立即以 #f 应答，不抢占当前交互
-(let* ((vt (make-virtual-terminal :width 60 :height 30))
-       (app (make-pi-app :terminal vt))
-       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
-      ) ;
-  (handle-extension-ui! app 'select "first" '("a" "b"))
-  (handle-extension-ui! app 'preview "plan.md" '("line"))
-  (check (chan-try-recv! answers 'missing) => #f)
-  ;; 仍保留最初的选择器
-  (check-true (component? (pi-app-active-selector app)))
-) ;let*
+;; 请求冲突与接续见 extension-ui-queue-test.scm
 
 ;; height 30：半屏 target=max(6,15)=15 → body=6；plan.md 全屏隐藏应用页脚 body=21；其它全屏 body=18
 
