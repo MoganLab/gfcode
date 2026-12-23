@@ -206,6 +206,56 @@
   ) ;let
 ) ;define
 
+(define (drain-chan chan)
+  (let loop
+    ((acc '()) (ev (chan-try-recv! chan #f)))
+    (if ev (loop (append acc (list ev)) (chan-try-recv! chan #f)) acc)
+  ) ;let
+) ;define
+
+(define (worker-cfg dir request)
+  (list '(provider . "stub")
+    '(model-id . "A")
+    '(api-key . "stub-key")
+    (cons 'tools '())
+    (cons 'config-dir dir)
+    (cons 'request-fn request)
+    (cons 'extension-context #f)
+  ) ;list
+) ;define
+
+(define (run-worker-auto dir file args ev-chan records-box review-index-box answers)
+  (let* ((reg (make-extension-registry))
+         (orig-cwd (getcwd))
+         (request (make-request-fn records-box review-index-box answers))
+         (cfg (worker-cfg dir request))
+        ) ;
+    (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
+      reg
+    ) ;pi-load-extension
+    (set-default-extension-registry! reg)
+    (dynamic-wind (lambda () (chdir dir))
+      (lambda ()
+        (pi-tui-run-extension-command! (find-extension-command reg "review")
+          "--auto"
+          args
+          cfg
+          file
+          ev-chan
+          #f
+          #f
+        ) ;pi-tui-run-extension-command!
+      ) ;lambda
+      (lambda ()
+        (chdir orig-cwd)
+        (pi-abort-reset!)
+        (set-default-extension-registry! #f)
+      ) ;lambda
+    ) ;dynamic-wind
+    reg
+  ) ;let*
+) ;define
+
 (let ((res (run-auto-case '("HIGH" "MEDIUM"))))
   (check (car res) => '((review "planner" #t)
                         (fix "A" #f)
@@ -234,115 +284,43 @@
 ;; 3. 经真实 worker 命令分发器运行：发送审查报告事件并结算，不进入交互预览
 (let ((dir (setup-repo!)))
   (let* ((file (path->string (path-join dir "worker.jsonl")))
-         (reg (make-extension-registry))
          (ev-chan (make-chan 64))
          (records-box (vector '()))
          (review-index-box (vector 0))
-         (orig-cwd (getcwd))
         ) ;
-    (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
-      reg
-    ) ;pi-load-extension
-    (set-default-extension-registry! reg)
     (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
-    (dynamic-wind (lambda () (chdir dir))
-      (lambda ()
-        (let* ((request (make-request-fn records-box review-index-box '("HIGH"
-                                                                        "{}")))
-               (cfg (list '(provider . "stub")
-                      '(model-id . "A")
-                      '(api-key . "stub-key")
-                      (cons 'tools '())
-                      (cons 'config-dir dir)
-                      (cons 'request-fn request)
-                      (cons 'extension-context #f)
-                    ) ;list
-               ) ;cfg
-              ) ;
-          (pi-tui-run-extension-command! (find-extension-command reg "review")
-            "--auto"
-            '()
-            cfg
-            file
-            ev-chan
-            #f
-            #f
-          ) ;pi-tui-run-extension-command!
-        ) ;let*
-      ) ;lambda
-      (lambda ()
-        (chdir orig-cwd)
-        (pi-abort-reset!)
-        (set-default-extension-registry! #f)
-        (rmtree dir #t)
-      ) ;lambda
-    ) ;dynamic-wind
-    (let ((out-events (list)))
-      (let drain
-        ((ev (chan-try-recv! ev-chan #f)))
-        (when ev
-          (set! out-events (append out-events (list ev)))
-          (drain (chan-try-recv! ev-chan #f))
-        ) ;when
-      ) ;let
+    (run-worker-auto dir
+      file
+      '()
+      ev-chan
+      records-box
+      review-index-box
+      '("HIGH" "{}")
+    ) ;run-worker-auto
+    (let ((out-events (drain-chan ev-chan)))
       (check (vector-ref review-index-box 0) => 2)
       (check-true (pair? (assq 'extension_command_report out-events)))
       (check (assq 'agent_settled (reverse out-events)) => '(agent_settled #f))
     ) ;let
   ) ;let*
+  (rmtree dir #t)
 ) ;let
 
 ;; 4. worker --no-session：auto-review 的修复轮次不得创建会话文件
 (let ((dir (setup-repo!)))
-  (let* ((reg (make-extension-registry))
-         (ev-chan (make-chan 64))
+  (let* ((ev-chan (make-chan 64))
          (records-box (vector '()))
          (review-index-box (vector 0))
-         (orig-cwd (getcwd))
         ) ;
-    (pi-load-extension (path->string (path-resolve (path "gfcode/code-review/index.scm")))
-      reg
-    ) ;pi-load-extension
-    (set-default-extension-registry! reg)
-    (dynamic-wind (lambda () (chdir dir))
-      (lambda ()
-        (let* ((request (make-request-fn records-box review-index-box '("HIGH"
-                                                                        "{}")))
-               (cfg (list '(provider . "stub")
-                      '(model-id . "A")
-                      '(api-key . "stub-key")
-                      (cons 'tools '())
-                      (cons 'config-dir dir)
-                      (cons 'request-fn request)
-                      (cons 'extension-context #f)
-                    ) ;list
-               ) ;cfg
-              ) ;
-          (pi-tui-run-extension-command! (find-extension-command reg "review")
-            "--auto"
-            '((no-session . #t))
-            cfg
-            #f
-            ev-chan
-            #f
-            #f
-          ) ;pi-tui-run-extension-command!
-        ) ;let*
-      ) ;lambda
-      (lambda ()
-        (chdir orig-cwd)
-        (pi-abort-reset!)
-        (set-default-extension-registry! #f)
-      ) ;lambda
-    ) ;dynamic-wind
-    (let ((out-events (list)))
-      (let drain
-        ((ev (chan-try-recv! ev-chan #f)))
-        (when ev
-          (set! out-events (append out-events (list ev)))
-          (drain (chan-try-recv! ev-chan #f))
-        ) ;when
-      ) ;let
+    (run-worker-auto dir
+      #f
+      '((no-session . #t))
+      ev-chan
+      records-box
+      review-index-box
+      '("HIGH" "{}")
+    ) ;run-worker-auto
+    (let ((out-events (drain-chan ev-chan)))
       (check (vector-ref review-index-box 0) => 2)
       (check-true (pair? (assq 'extension_command_report out-events)))
       (check (assq 'agent_settled (reverse out-events)) => '(agent_settled #f))
@@ -355,8 +333,8 @@
       ;; 修复轮次与审查轮次均不得写入任何会话 jsonl 文件
       (check (path-rglob dir "*.jsonl") => '())
     ) ;let
-    (rmtree dir #t)
   ) ;let*
+  (rmtree dir #t)
 ) ;let
 
 ;; 5. 运行期 auto→manual：控制通道预置 (switch . #f)，第 1 轮审查产出
