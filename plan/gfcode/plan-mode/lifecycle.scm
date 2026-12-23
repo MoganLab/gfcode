@@ -233,7 +233,11 @@
                  ) ;if
                 ) ;
                 ((executing? state)
-                 (format #f "📋 ~D/~D" (count cdr (todos state)) (length (todos state)))
+                 (format #f
+                   "📋 plan --do ~D/~D"
+                   (count cdr (todos state))
+                   (length (todos state))
+                 ) ;format
                 ) ;
                 (else #f)
           ) ;cond

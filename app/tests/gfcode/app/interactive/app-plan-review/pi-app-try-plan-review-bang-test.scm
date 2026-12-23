@@ -123,7 +123,7 @@
   (set-default-extension-registry! registry)
   ;; 安装执行态状态栏与快照（模拟执行阶段 plan-mode lifecycle render!）
   (pi-queue-set-busy! q)
-  (handle-extension-ui! app 'status "plan-mode" "📋 1/2")
+  (handle-extension-ui! app 'status "plan-mode" "📋 plan --do 1/2")
   (handle-extension-ui! app
     'widget
     "plan-mode-preview"

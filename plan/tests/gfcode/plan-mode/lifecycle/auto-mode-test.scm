@@ -246,7 +246,10 @@
       ) ;cons
     ) ;list
   ) ;handler
-  (check (assoc "plan-mode" (reverse statuses)) => '("plan-mode" . "📋 0/1"))
+  (check (assoc "plan-mode" (reverse statuses))
+    =>
+    '("plan-mode" . "📋 plan --do 0/1")
+  ) ;check
   ;; 执行轮开始：置位完成基线，使 DONE 能推进进度
   (handler 'agent_start #f)
   ;; 执行完成回到普通态：状态标记清除（#f）
