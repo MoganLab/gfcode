@@ -1,6 +1,8 @@
 (define-library (gfcode app interactive extension-ui-queue)
   (export extension-ui-queue-add! extension-ui-queue-install!
     extension-ui-queue-drain! extension-ui-queue-dismiss!
+    extension-ui-reply-expired-token extension-ui-reply-expired?
+    extension-ui-queue-install-request!
   ) ;export
   (import (scheme base)
     (liii list)
@@ -60,6 +62,33 @@
         ) ;extension-ui-state-set!
         (for-each (lambda (request) ((cdr request))) (or pending '()))
       ) ;let
+    ) ;define
+
+    ;; worker 超时后向其专用回答通道投入此标记，前台处理迟到事件时
+    ;; 非阻塞取出并跳过安装，避免遗留拦截输入的僵死对话框。
+    (define extension-ui-reply-expired-token 'extension-ui-reply-expired)
+    (define (extension-ui-reply-expired? answers)
+      (and (chan? answers)
+        (eq? (chan-try-recv! answers #f) extension-ui-reply-expired-token)
+      ) ;and
+    ) ;define
+
+    ;; 统一处理等待型选择器请求：answer 已过期则排空队列并跳过安装，
+    ;; 否则按是否有活动选择器走排队或直接安装，安装异常时回告 #f。
+    (define (extension-ui-queue-install-request! app install answers)
+      (if (extension-ui-reply-expired? answers)
+        (extension-ui-queue-drain! app)
+        (let ((ok (catch #t
+                    (lambda () (extension-ui-queue-install! app install answers) #t)
+                    (lambda (tag . args) #f)
+                  ) ;catch
+              ) ;ok
+             ) ;
+          (unless ok
+            (chan-send! answers #f 1000)
+          ) ;unless
+        ) ;let
+      ) ;if
     ) ;define
   ) ;begin
 ) ;define-library

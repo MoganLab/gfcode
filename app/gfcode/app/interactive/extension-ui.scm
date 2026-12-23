@@ -42,7 +42,13 @@
       (let ((tag (list 'ui-wait-token)))
         (let ((v (catch #t (lambda () (chan-recv! answers timeout-ms tag)) (lambda args tag)))
              ) ;
-          (if (or (eq? v tag) (eof-object? v)) #f v)
+          (if (or (eq? v tag) (eof-object? v))
+            (begin
+              (chan-try-send! answers extension-ui-reply-expired-token)
+              #f
+            ) ;begin
+            v
+          ) ;if
         ) ;let
       ) ;let
     ) ;define
@@ -264,9 +270,9 @@
           (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
-          (when (and (eq? key 'status) (not (or (string? value) (not value))))
-            (error 'extension-ui-status-type-error
-              "status value must be a string or #f" value))
+          (when (and (eq? key 'status) value (not (string? value)))
+            (error 'extension-ui-status-type-error "status must be string or #f" value)
+          ) ;when
           (let ((v
                   (if (and (eq? key 'status)
                         (member title '("plan-mode" "review-mode"))
@@ -280,23 +286,10 @@
             (extension-ui-state-set! state key title v options)
           ) ;let
          ) ;
-         ((pi-app-active-selector app)
-          (extension-ui-queue-install! app
-            (lambda () (install-selector! app key title value answers))
-            answers
-          ) ;extension-ui-queue-install!
-         ) ;
-         (else
-           (let ((ok (catch #t
-                       (lambda () (install-selector! app key title value answers) #t)
-                       (lambda (tag . args) #f)
-                     ) ;catch
-                 ) ;ok
-                ) ;
-             (unless ok
-               (chan-send! answers #f 1000)
-             ) ;unless
-           ) ;let
+         (else (extension-ui-queue-install-request! app
+                 (lambda () (install-selector! app key title value answers))
+                 answers
+               ) ;extension-ui-queue-install-request!
          ) ;else
         ) ;cond
       ) ;let*
@@ -368,14 +361,14 @@
              (mk (%lookup-extension-component-factory factory-name))
             ) ;
         (cond ((not mk) (chan-send! answers #f 1000))
-              ((pi-app-active-selector app)
-               (extension-ui-queue-install! app
-                 (lambda () (%install-extension-custom! app mk args answers))
-                 answers
-               ) ;extension-ui-queue-install!
-              ) ;
               (else (pi-app-selection-clear! app)
-                (%install-extension-custom! app mk args answers)
+                (if (extension-ui-reply-expired? answers)
+                  (extension-ui-queue-drain! app)
+                  (extension-ui-queue-install! app
+                    (lambda () (%install-extension-custom! app mk args answers))
+                    answers
+                  ) ;extension-ui-queue-install!
+                ) ;if
               ) ;else
         ) ;cond
       ) ;let*
