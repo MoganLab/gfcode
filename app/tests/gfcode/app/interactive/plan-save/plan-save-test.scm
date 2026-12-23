@@ -50,11 +50,15 @@
 ) ;define
 
 (define (cleanup-file p)
-  (when (path-exists? (path p)) (path-unlink p #t))
+  (when (path-exists? (path p))
+    (path-unlink p #t)
+  ) ;when
 ) ;define
 
 (define (cleanup-dir p)
-  (when (path-dir? (path p)) (path-rmdir p))
+  (when (path-dir? (path p))
+    (path-rmdir p)
+  ) ;when
 ) ;define
 
 ;; 成功保存：输入相对路径，Enter 写入，回调收到绝对路径，文件内容与全文一致
@@ -82,7 +86,9 @@
        (comp (make-plan-save-component sample-markdown d (lambda (r) (set! result r))))
       ) ;
   (path-mkdir (path d) :parents #t :exist-ok #t)
-  (for-each (lambda (c) (component-handle-input comp c)) (string->list "notes.txt"))
+  (for-each (lambda (c) (component-handle-input comp c))
+    (string->list "notes.txt")
+  ) ;for-each
   (component-handle-input comp 'enter)
   (check-false result)
   (component-handle-input comp 'escape)
