@@ -274,4 +274,73 @@
   (check fixes => 5)
 ) ;let
 
+;; 当审查结果仅含 MEDIUM/LOW 时，自动选择为空；decide 仍应被评估，
+;; 返回 'manual 时停止自动循环并交回手动处理（fixes 保持 0、reviews 为 1）
+(let ((fixes 0) (reviews 0) (decided #f) (complete-notice 0))
+  (let ((rc
+          (run-code-review-auto '()
+            '()
+            :prepare
+            (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+            :run-review
+            (lambda args
+              (set! reviews (+ reviews 1))
+              (make-review-ok (list (finding "MEDIUM")))
+            ) ;lambda
+            :run-fix (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
+            :decide  (lambda (round result) (set! decided result) 'manual)
+            :report
+            (lambda (kind payload)
+              (when (and (eq? kind 'info) (string-contains? payload "no CRITICAL or HIGH"))
+                (set! complete-notice (+ complete-notice 1))
+              ) ;when
+            ) ;lambda
+          ) ;run-code-review-auto
+        ) ;rc
+       ) ;
+    (check rc => 0)
+    (check reviews => 1)
+    (check fixes => 0)
+    (check-true (review-ok? decided))
+    ;; 切到手动后不再报告“无高优问题”完成信息
+    (check complete-notice => 0)
+  ) ;let
+) ;let
+
+;; 超过修复轮次上限（第 6 轮审查）后，decide 仍应被评估，返回 'manual 时
+;; 停止自动循环（不报告轮次上限信息），fixes 为已执行的 5 次
+(let ((fixes 0) (reviews 0) (decided #f) (limit-notice 0))
+  (let ((rc
+          (run-code-review-auto '()
+            '()
+            :prepare
+            (lambda (p c) (make-review-session-request #f #f "p" #f #f #f #f '("a.scm")))
+            :run-review
+            (lambda args
+              (set! reviews (+ reviews 1))
+              (make-review-ok (list (finding "HIGH")))
+            ) ;lambda
+            :run-fix (lambda (round prompt) (set! fixes (+ fixes 1)) #t)
+            :decide  (lambda (round result)
+                      (when (= round 6) (set! decided result))
+                      (if (= round 6) 'manual #f)
+                    ) ;lambda
+            :report
+            (lambda (kind payload)
+              (when (and (eq? kind 'info) (string-contains? payload "maximum of 5"))
+                (set! limit-notice (+ limit-notice 1))
+              ) ;when
+            ) ;lambda
+          ) ;run-code-review-auto
+        ) ;rc
+       ) ;
+    (check rc => 0)
+    (check reviews => 6)
+    (check fixes => 5)
+    (check-true (review-ok? decided))
+    ;; 切到手动后不再报告轮次上限信息
+    (check limit-notice => 0)
+  ) ;let
+) ;let
+
 (check-report)
