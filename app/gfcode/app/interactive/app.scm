@@ -53,6 +53,7 @@
     (gfcode app interactive extension-ui-state)
     (liii pi code core extensions render)
     (gfcode question interactive)
+    (gfcode app interactive plan-save)
     (gfcode app interactive diff-worker)
     (gfcode app interactive bash)
     (gfcode app interactive app-bash)
@@ -87,14 +88,13 @@
       ) ;make-extension-component-factory
     ) ;register-extension-component-factory!
 
-    ;; bash 编排（! 执行、!! 排除、结果注入上下文、Ctrl+O 展开/折叠）已拆至
-    ;; (gfcode app interactive app-bash)，此处经 import 再导出保持对外接口不变
-    ;; 消息卡片、队列调度与后台事件处理位于 app-events，同样经 import 再导出
+    (register-extension-component-factory! (plan-save-extension-factory))
+
+    ;; bash 编排（! 执行、!! 排除、结果注入上下文、Ctrl+O 展开/折叠）与消息卡片、队列
+    ;; 调度、后台事件处理分别位于 app-bash 与 app-events，此处经 import 再导出保持对外接口不变。
 
     ;; 页脚组件访问器（供测试断言上下文窗口等页脚状态）
-    (define (pi-app-footer app)
-      (%pi-app-footer app)
-    ) ;define
+    (define (pi-app-footer app) (%pi-app-footer app))
     ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
       (let ((q (pi-app-queue app)) (ind (pi-app-working app)))

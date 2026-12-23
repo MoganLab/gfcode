@@ -102,8 +102,7 @@
     ) ;define
 
     ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
-    ;; 无 --auto -> (switch . #f)；--path xxx.md -> (path . "xxx.md")，
-    ;; 独立使用，不与 --auto/--quit/任务正文组合；带任务正文时控制指令后随正文写入。
+    ;; 无 --auto -> (switch . #f)；带任务正文时控制指令后随正文写入。
     ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
     (define (%plan-task-deliver! app text)
       (let ((sent?
@@ -120,25 +119,6 @@
         ) ;when
         sent?
       ) ;let
-    ) ;define
-
-    (define (%plan-path-control! app chan trim)
-      (let* ((raw (string-trim (substring trim 6 (string-length trim))))
-             (ok (and (not (string-null? raw))
-                   (%plan-control-send! chan (cons 'path raw) "path")
-                 ) ;and
-             ) ;ok
-            ) ;
-        (cond ((string-null? raw) (pi-app-flash! app "--path requires a .md file."))
-              (ok (pi-app-flash! app "Plan output path will be set after the current generation.")
-              ) ;ok
-              (else (pi-app-flash! app
-                      "Plan control (path) could not be delivered; the channel may be closed."
-                    ) ;pi-app-flash!
-              ) ;else
-        ) ;cond
-        (editor-set-text! (pi-app-editor app) "")
-      ) ;let*
     ) ;define
 
     (define (%plan-quit-control! app chan)
@@ -203,34 +183,21 @@
           (%pi-app-planning? app)
           (pi-queue-busy? (pi-app-queue app))
           (let* ((trim (string-trim (if (string? args) args "")))
-                 (path? (or (equal? trim "--path") (string-starts? trim "--path ")))
-                 (do? (and (not path?) (or (equal? trim "--do") (string-starts? trim "--do "))))
-                 (quit? (and (not path?)
-                          (not do?)
-                          (or (equal? trim "--quit") (string-starts? trim "--quit "))
-                        ) ;and
-                 ) ;quit?
-                 (auto? (and (not path?)
-                          (not do?)
-                          (or (equal? trim "--auto") (string-starts? trim "--auto "))
-                        ) ;and
-                 ) ;auto?
+                 (do? (or (equal? trim "--do") (string-starts? trim "--do ")))
+                 (quit? (or (equal? trim "--quit") (string-starts? trim "--quit ")))
+                 (auto? (or (equal? trim "--auto") (string-starts? trim "--auto ")))
                  (orig-ed-text (editor-text (pi-app-editor app)))
                  (fail-ed-text (if (string-null? orig-ed-text) trim orig-ed-text))
                  (chan (pi-app-plan-control-chan app))
                 ) ;
-            (cond (do? (%plan-do-busy! app) (pi-app-render! app) #t)
-                  (else
-                    (and chan
-                      (cond (path? (%plan-path-control! app chan trim))
-                            (quit? (%plan-quit-control! app chan))
-                            (else (%plan-switch-control! app chan trim auto? fail-ed-text))
-                      ) ;cond
-                      (pi-app-render! app)
-                      #t
-                    ) ;and
-                  ) ;else
-            ) ;cond
+            (and (or do? chan)
+              (cond (do? (%plan-do-busy! app))
+                    (quit? (%plan-quit-control! app chan))
+                    (else (%plan-switch-control! app chan trim auto? fail-ed-text))
+              ) ;cond
+              (pi-app-render! app)
+              #t
+            ) ;and
           ) ;let*
         ) ;and
       ) ;let

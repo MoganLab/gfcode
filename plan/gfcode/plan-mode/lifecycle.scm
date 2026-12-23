@@ -6,7 +6,6 @@
     (liii go)
     (liii list)
     (only (liii path)
-      path-absolute?
       path-join
       path-file?
       path-read-text
@@ -16,8 +15,6 @@
       path-mkdir
       path-unlink
       path-rmdir
-      path-resolve
-      path-expanduser
       path-parent
       path-exists?
       path->string
@@ -25,7 +22,7 @@
     ) ;only
     (only (liii uuid) uuid4)
     (liii string)
-    (only (srfi srfi-13) string-prefix? string-suffix?)
+    (only (srfi srfi-13) string-prefix?)
     (liii json)
     (liii pi ai abort)
     (liii pi ai message)
@@ -90,7 +87,7 @@
             (else #f)
       ) ;cond
     ) ;define
-    (define* (make-plan-session ctx flag (auto #f) (plan-path #f))
+    (define* (make-plan-session ctx flag (auto #f))
       (define (call key . args)
         (let ((entry (assq key (extension-context-extra ctx))))
           (unless (pair? entry)
@@ -111,10 +108,9 @@
           (and entry (cdr entry))
         ) ;let
       ) ;define
-      ;; 排空规划控制通道并逐条应用：切换 plan/autoplan 模式、请求退出或
-      ;; 只更新 --path 输出路径。在 before_agent_start（每轮请求前）与
-      ;; accept-planning-result!（生成结束）前排空，使生成期间提交的切换、
-      ;; 退出与路径设置在下一个检查点生效。
+      ;; 排空规划控制通道并逐条应用：切换 plan/autoplan 模式或请求退出。
+      ;; 在 before_agent_start（每轮请求前）与 accept-planning-result!（生成结束）
+      ;; 前排空，使生成期间提交的切换与退出在下一个检查点生效。
       (define (apply-plan-control!)
         (when plan-control-chan
           (let loop
@@ -122,11 +118,10 @@
             (let ((cmd (catch #t (lambda () (chan-try-recv! plan-control-chan #f)) (lambda args #f))
                   ) ;cmd
                  ) ;
-              (when (and (pair? cmd) (memq (car cmd) '(switch quit path)))
+              (when (and (pair? cmd) (memq (car cmd) '(switch quit)))
                 (case (car cmd)
                       ((switch) (switch-mode! (cdr cmd)))
                       ((quit) (set! quit-requested? #t))
-                      ((path) (set-output-path! (cdr cmd)))
                 ) ;case
                 (loop)
               ) ;when
@@ -177,40 +172,6 @@
           (set! plan-dir #f)
         ) ;when
       ) ;define
-      ;; --path 指定的输出文件：由 plan-mode 代码直接写入，不走 write 工具，
-      ;; 因此不限制目标位置，也不受 planning 态 guard 写边界影响。CLI --path
-      ;; 经配置增强器传入；TUI /plan --path 经 toggle! 设置。相对路径按会话
-      ;; 工作目录解析。后续有效计划覆盖同一文件；退出或执行完成后保留文件。
-      (define (resolve-output-path raw)
-        (if (and (string? raw) (string-suffix? ".md" raw))
-          (let ((p (path-expanduser (path raw))))
-            (path->string
-              (path-resolve (if (path-absolute? p) p (path-join (extension-context-cwd ctx) p))
-              ) ;path-resolve
-            ) ;path->string
-          ) ;let
-          #f
-        ) ;if
-      ) ;define
-      (define (write-plan-path!)
-        (when
-          (and output-path (not (string-null? (plan-markdown state))))
-          (catch #t
-            (lambda ()
-              (let* ((target (path output-path)) (parent (path-parent target)))
-                (when (and parent (not (path-exists? parent)))
-                  (path-mkdir parent :parents #t :exist-ok #t)
-                ) ;when
-                (path-write-text target (plan-markdown state))
-              ) ;let*
-            ) ;lambda
-            (lambda args
-              (ui 'notify (string-append "Cannot write plan to " output-path "."))
-            ) ;lambda
-          ) ;catch
-        ) ;when
-      ) ;define
-      (define output-path (resolve-output-path plan-path))
       (define config (assq 'config-dir extra))
       (define dir (and config (cdr config)))
       (define set-chain (assq 'set-request-chain! extra))
@@ -323,33 +284,23 @@
           #t
         ) ;let
       ) ;define
-      ;; /plan [--auto] [--quit] [任务] [--path xxx.md] [--do]：识别正文开头独立的标记。
+      ;; /plan [--auto] [--quit] [任务] [--do]：识别正文开头独立的标记。
       ;; --quit 退出规划阶段；--auto 切换到自动规划态；无 --auto 切换到普通规划态。
-      ;; --path xxx.md 只设置输出路径，独立使用、不与 --auto/--quit/任务正文组合。
-      ;; --do 手动预览已有计划并进入决策菜单；无已保存计划时提示，不调用模型、不执行。
-      ;; --quit 与 --auto 互斥，--quit 优先。--path 与 --do 优先级最高且与其它互斥。
+      ;; --quit 与 --auto 互斥，--quit 优先。
       (define (parse-plan-arg text)
         (let* ((s (if (string? text) text "")) (trim (string-trim-both s)))
-          (cond
-           ((or (equal? trim "--path") (string-prefix? "--path " trim))
-            (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #f #f #f (if (string-null? rest) "" rest) #f)
-            ) ;let
-           ) ;
-           ((or (equal? trim "--do") (string-prefix? "--do " trim))
-            (values #f #f #f #f #t)
-           ) ;
-           ((or (equal? trim "--quit") (string-prefix? "--quit " trim))
-            (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #t #f (if (string-null? rest) #f rest) #f #f)
-            ) ;let
-           ) ;
-           ((or (equal? trim "--auto") (string-prefix? "--auto " trim))
-            (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-              (values #f #t (if (string-null? rest) #f rest) #f #f)
-            ) ;let
-           ) ;
-           (else (values #f #f (if (string-null? trim) #f trim) #f #f))
+          (cond ((or (equal? trim "--do") (string-prefix? "--do " trim)) (values #f #f #f #t))
+                ((or (equal? trim "--quit") (string-prefix? "--quit " trim))
+                 (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
+                   (values #t #f (if (string-null? rest) #f rest) #f)
+                 ) ;let
+                ) ;
+                ((or (equal? trim "--auto") (string-prefix? "--auto " trim))
+                 (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
+                   (values #f #t (if (string-null? rest) #f rest) #f)
+                 ) ;let
+                ) ;
+                (else (values #f #f (if (string-null? trim) #f trim) #f))
           ) ;cond
         ) ;let*
       ) ;define
@@ -366,24 +317,6 @@
           ) ;when
         ) ;unless
       ) ;define
-      ;; /plan --path xxx.md：只设置输出路径，不切换模式、不退出、不发送任务。
-      ;; 非法路径（空或非 .md 后缀）只提示，不改当前路径与状态。已在规划态且
-      ;; 已有有效计划时立即把当前计划写入新路径；尚无计划时等待下次生成。
-      (define (set-output-path! raw)
-        (let ((resolved (resolve-output-path raw)))
-          (if resolved
-            (begin
-              (set! output-path resolved)
-              (ui 'notify (string-append "Plan will be written to " resolved "."))
-              (when
-                (and (planning? state) (not (string-null? (plan-markdown state))))
-                (write-plan-path!)
-              ) ;when
-            ) ;begin
-            (ui 'notify "--path requires a .md file.")
-          ) ;if
-        ) ;let
-      ) ;define
       ;; 已在规划态且无任务正文：同步到目标模式后，autoplan 保持、
       ;; plan 有计划走预览决策、plan 无计划保持规划态。
       (define (stay-or-decide!)
@@ -398,58 +331,39 @@
       ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
-        (let-values (((quit? arg-auto? text path-arg do?)
-                      (parse-plan-arg (if (string? args) args ""))
-                     ) ;
-                    ) ;
-          (cond
-            ;; --path xxx.md：只设置输出路径，不切换模式、不退出、不发送任务
-            (path-arg
-              (let ((raw (and (string? path-arg) (string-trim-both path-arg))))
-                (if (and raw (not (string-null? raw)))
-                  (set-output-path! raw)
-                  (ui 'notify "--path requires a .md file.")
-                ) ;if
-              ) ;let
-              #t
-            ) ;path-arg
-            ;; --do：手动预览已有计划并进入决策菜单；无已保存计划时只提示，
-            ;; 不调用模型、不执行、不切换模式。执行态请用无参数 /plan 回看。
-            (do?
-              (cond
-               ((and (planning? state) (pair? (todos state))) (decide!))
-               ((executing? state)
-                (ui 'notify "Use /plan to review the plan during execution.")
-               ) ;
-               (else (ui 'notify "No plan has been generated yet."))
-              ) ;cond
-              #t
-            ) ;do?
-            (else
-              (let ((text (and (string? text) (string-trim-both text))))
+        (let-values (((quit? arg-auto? text do?) (parse-plan-arg (if (string? args) args ""))))
+          (let ((text (and (string? text) (string-trim-both text))))
+            (cond
+              (do?
                 (cond
-                  ;; --quit：退出规划阶段（无计划时也无副作用）
-                  (quit? (exit-plan!) #t)
-                  ;; 哨兵参数触发执行态暂停重新规划
-                  ((and text (equal? text plan-replan-arg)) (replan!))
-                  ;; 带任务正文：按 --auto 决定目标模式，进入或切换后发送正文
-                  ((and text (not (string-null? text)))
-                   (unless (planning? state)
-                     (set! auto? arg-auto?)
-                     (toggle!-enter)
-                   ) ;unless
-                   (switch-mode! arg-auto?)
-                   (call 'send-user-message! text 'follow-up #t)
-                   #t
-                  ) ;
-                  ;; 无正文：从普通态进入规划态
-                  ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
-                  ;; 已在规划态：先同步到目标模式
-                  (else (switch-mode! arg-auto?) (stay-or-decide!))
+                 ((and (planning? state) (pair? (todos state))) (decide!))
+                 ((executing? state)
+                  (ui 'notify "Use /plan to review the plan during execution.")
+                 ) ;
+                 (else (ui 'notify "No plan has been generated yet."))
                 ) ;cond
-              ) ;let
-            ) ;else
-          ) ;cond
+                #t
+              ) ;do?
+              ;; --quit：退出规划阶段（无计划时也无副作用）
+              (quit? (exit-plan!) #t)
+              ;; 哨兵参数触发执行态暂停重新规划
+              ((and text (equal? text plan-replan-arg)) (replan!))
+              ;; 带任务正文：按 --auto 决定目标模式，进入或切换后发送正文
+              ((and text (not (string-null? text)))
+               (unless (planning? state)
+                 (set! auto? arg-auto?)
+                 (toggle!-enter)
+               ) ;unless
+               (switch-mode! arg-auto?)
+               (call 'send-user-message! text 'follow-up #t)
+               #t
+              ) ;
+              ;; 无正文：从普通态进入规划态
+              ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
+              ;; 已在规划态：先同步到目标模式
+              (else (switch-mode! arg-auto?) (stay-or-decide!))
+            ) ;cond
+          ) ;let
         ) ;let-values
       ) ;define
       (define (prompt base)
@@ -546,12 +460,17 @@
           ) ;let
         ) ;when
       ) ;define
-      (define (refine-plan! text)
-        (when
-          (and (string? text) (not (string-null? (string-trim-both text))))
-          (card!)
-          (call 'send-user-message! (string-trim-both text) 'follow-up #t)
-        ) ;when
+      (define (save-plan!)
+        (let ((markdown (plan-markdown state)) (cwd (extension-context-cwd ctx)))
+          (when (and (string? markdown) (not (string-null? markdown)))
+            (let ((result (ui 'custom "plan-save" (list markdown cwd))))
+              (when (and (string? result) (not (string-null? result)))
+                (ui 'notify (string-append "Plan saved to " result "."))
+                (exit-plan!)
+              ) ;when
+            ) ;let
+          ) ;when
+        ) ;let
       ) ;define
       (define (read-plan-file! markdown)
         (catch #t
@@ -594,8 +513,9 @@
                                 ("label" . "Execute the plan (track progress)"))
                         `(("value" . "exit")
                           ("label" . "Exit plan mode without executing"))
-                        `(("value" . "stay") ("label" . "Stay in plan mode"))))
-                  ("allowOther" . #t))
+                        `(("value" . "stay") ("label" . "Stay in plan mode"))
+                        `(("value" . "save") ("label" . "Save plan.md as:"))))
+                  ("allowOther" . #f))
         ) ;vector
       ) ;define
       (define (decide!)
@@ -605,8 +525,14 @@
               (when (and (vector? answers) (positive? (vector-length answers)))
                 (let ((a (vector-ref answers 0)))
                   (cond
-                   ((integer? a) (case a ((0) (execute-plan!)) ((1) (exit-plan!)) ((2) #t)))
-                   ((string? a) (refine-plan! a))
+                   ((integer? a)
+                    (case a
+                     ((0) (execute-plan!))
+                     ((1) (exit-plan!))
+                     ((2) #t)
+                     ((3) (save-plan!))
+                    ) ;case
+                   ) ;
                   ) ;cond
                 ) ;let
               ) ;when
@@ -653,7 +579,7 @@
         ) ;let
       ) ;define
       ;; 规划态生成结束：--quit 请求则丢弃结果退出；仅正常结束（非中止）才接受
-      ;; 有效计划、写入 --path 并按模式决策，否则保持当前规划态不变。
+      ;; 有效计划并按模式决策，否则保持当前规划态不变。
       (define (accept-planning-result! msg)
         (apply-plan-control!)
         (cond (quit-requested? (exit-plan!))
@@ -662,7 +588,6 @@
                 (let* ((text (assistant-text msg #t)) (lines (plan-lines text)))
                   (when (pair? lines)
                     (commit! (accept-plan state lines text))
-                    (write-plan-path!)
                     (if auto? (execute-plan!) (decide!))
                   ) ;when
                 ) ;let*

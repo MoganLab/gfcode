@@ -15,7 +15,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; #t 表示已写入控制通道；#f 表示非规划态或空闲，交常规路径。
+;; #t 表示前台已接管（--do 仅提示等待，不写控制通道）；#f 表示交常规路径。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -109,7 +109,8 @@
   ) ;check-true
 ) ;let*
 
-;; 规划态 + 忙碌 + /plan --path xxx.md：写入 (path . "xxx.md")，独立于 --auto/--quit
+;; /plan --path 已移除：--path 不再被识别为控制指令，--path xxx.md 作为任务正文
+;; 走 switch 路径（不带 --auto），不再写入 path 消息。
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
@@ -117,10 +118,8 @@
     =>
     #t
   ) ;check
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f)
-    =>
-    '(path . "docs/plan.md")
-  ) ;check
+  ;; --path 不再优先：走 switch 分支（不带 --auto），写入 (switch . #f)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
 ) ;let*
 
 ;; 规划态 + 忙碌 + /plan --do：不派发 worker、不写控制通道或 follow-up，flash 提示等待生成结束
@@ -135,26 +134,6 @@
   (check (editor-text (pi-app-editor app)) => "")
   (check-true (string-contains? (pi-app-flash-message app) "Wait for the current generation")
   ) ;check-true
-) ;let*
-
-;; /plan --path 空参数：不发送，flash 提示需要 .md 文件，仍接管
-(let* ((app (make-app)) (q (pi-app-queue app)))
-  (pi-queue-set-busy! q)
-  (mark-planning! app)
-  (check (pi-app-try-plan-control! app (plan-command) "--path ") => #t)
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
-  (check-true (string-contains? (pi-app-flash-message app) "--path requires a .md file.")
-  ) ;check-true
-) ;let*
-
-;; /plan --path 与 --auto/--quit 互斥：--path 优先，不写入 switch 或 quit
-(let* ((app (make-app)) (q (pi-app-queue app)))
-  (pi-queue-set-busy! q)
-  (mark-planning! app)
-  (check (pi-app-try-plan-control! app (plan-command) "--path a.md") => #t)
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(path . "a.md"))
-  ;; 无后续 switch/quit 消息
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
 ) ;let*
 
 ;; 非 /plan 命令：不接管

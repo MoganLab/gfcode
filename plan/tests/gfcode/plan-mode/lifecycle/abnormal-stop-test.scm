@@ -1,15 +1,16 @@
 ;; abnormal-stop
 ;; 规划态仅在 stopReason 为 "stop" 且未中止时接受计划；length、error、
-;; aborted 或已置位的中止信号均保留原规划状态，不写 --path、不预览也不执行。
-
+;; aborted 或已置位的中止信号均保留原规划状态，不预览也不执行。
+;; --path 已移除：接受有效计划后不再写入外部文件。
+;;
 ;; 语法
 ;; ----
-;; (make-plan-session ctx #t auto #f)
-
+;; (make-plan-session ctx #t auto)
+;;
 ;; 参数
 ;; ----
-;; auto : boolean，#f 为手动规划态，#t 为自动规划态。
-
+;; auto : boolean，#f 为手动规划态，#t 为自动态。
+;;
 ;; 返回值
 ;; ----
 ;; procedure，事件处理过程。
@@ -17,8 +18,6 @@
 (import (scheme base)
   (liii check)
   (liii go)
-  (only (liii path) path path-temp-dir path-join path->string path-exists?)
-  (liii uuid)
   (liii pi ai abort)
   (liii pi ai message)
   (liii pi code core extensions)
@@ -27,8 +26,7 @@
 (check-set-mode! 'report-failed)
 
 (define (check-abnormal-stops auto)
-  (let* ((out-file (path->string (path-join (path-temp-dir) (uuid4))))
-         (active '("edit" "read"))
+  (let* ((active '("edit" "read"))
          (previews 0)
          (executed 0)
          (extra
@@ -55,8 +53,7 @@
              ) ;cons
            ) ;list
          ) ;extra
-         (handler (make-plan-session (make-extension-context :extra extra) #t auto out-file)
-         ) ;handler
+         (handler (make-plan-session (make-extension-context :extra extra) #t auto))
         ) ;
     (for-each
       (lambda (reason)
@@ -92,7 +89,6 @@
     (check previews => 0)
     (check executed => 0)
     (check active => '("edit" "read"))
-    (check-false (path-exists? (path out-file)))
     (let ((msg (pi-assistant-message (list (pi-text-block "Plan:\n1. Complete step"))
                  :stop-reason "stop"
                ) ;pi-assistant-message
@@ -110,7 +106,6 @@
         (check executed => 1)
       ) ;begin
     ) ;if
-    (check-false (path-exists? (path out-file)))
   ) ;let*
 ) ;define
 
