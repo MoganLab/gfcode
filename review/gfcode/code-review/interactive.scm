@@ -123,10 +123,21 @@
       ) ;let*
     ) ;define
 
+    ;; 设置/清除 review-mode 状态。状态更新经 ui 分发到事件通道，
+    ;; 可能因通道瞬时满而返回 #f（投递失败）。为避免状态清除丢失、
+    ;; 遗留上一轮文案，对 #f 结果做有限次重试；仍失败则原样返回 #f，
+    ;; 由调用方区分 UI 不可用与投递失败。非 #f 返回视为成功。
+    (define %status-send-retries 3)
     (define (%set-review-status ui text)
-      (when ui
-        (ui 'status "review-mode" text)
-      ) ;when
+      (if (not ui)
+        #t
+        (let loop
+          ((left %status-send-retries))
+          (let ((ok (ui 'status "review-mode" text)))
+            (if (eq? ok #f) (if (> left 0) (loop (- left 1)) #f) #t)
+          ) ;let
+        ) ;let
+      ) ;if
     ) ;define
 
     (define (%review-status-text round)

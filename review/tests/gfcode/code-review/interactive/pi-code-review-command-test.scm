@@ -362,4 +362,43 @@
   ) ;check-false
 ) ;let*
 
+;; 状态清除投递失败时有限重试：模拟事件通道瞬时满，状态清除首次返回 #f，
+;; 重试后成功，确保 review-mode 文案被清除、不遗留上一轮文案。
+(let* ((events '())
+       (clear-attempts 0)
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                 ) ;when
+                 ;; 仅状态清除首次返回 #f（投递失败），重试后返回 #t
+                 (if (and (eq? key 'status) (not value))
+                   (begin
+                     (set! clear-attempts (+ clear-attempts 1))
+                     (if (= clear-attempts 1) #f #t)
+                   ) ;begin
+                   #t
+                 ) ;if
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (isolate (lambda () 'ok))
+  (check clear-attempts => 2)
+  (check (car (reverse events)) => '(status "review-mode" #f))
+) ;let*
+
 (check-report)
