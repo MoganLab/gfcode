@@ -436,8 +436,9 @@
       (let* ((sel (pi-app-active-selector app)) (d (and sel (component-data sel))))
         (if (and (pair? d) (eq? (car d) 'extension-custom))
           (begin
-           ((caddr d) #f)
-           #t
+            (extension-ui-queue-dismiss! app)
+            ((caddr d) #f)
+            #t
           ) ;begin
           #f
         ) ;if
