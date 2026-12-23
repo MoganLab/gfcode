@@ -23,10 +23,10 @@
     (gfcode app interactive extension-ui-queue)
   ) ;import
   (begin
-    (define %plan-hint-sep " · ")
+    (define %mode-hint-sep " · ")
 
-    (define (%dim-plan-mode-status text)
-      (let ((idx (string-position %plan-hint-sep text)))
+    (define (%dim-mode-status text)
+      (let ((idx (string-position %mode-hint-sep text)))
         (if (not idx)
           text
           (string-append (substring text 0 idx)
@@ -264,10 +264,14 @@
           (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
-          (let ((v (if (and (eq? key 'status) (equal? title "plan-mode") (string? value))
-                     (%dim-plan-mode-status value)
-                     value
-                   ) ;if
+          (let ((v
+                  (if (and (eq? key 'status)
+                        (member title '("plan-mode" "review-mode"))
+                        (string? value)
+                      ) ;and
+                    (%dim-mode-status value)
+                    value
+                  ) ;if
                 ) ;v
                ) ;
             (extension-ui-state-set! state key title v options)
