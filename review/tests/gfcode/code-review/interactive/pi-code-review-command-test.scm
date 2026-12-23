@@ -167,6 +167,41 @@
   (check events => '((status "review-mode" "🔍 review")))
 ) ;let*
 
+;; 隔离退出清理：review thunk 抛异常且状态清除回调也抛异常时，
+;; 原始审查异常不得被清理的次生失败替换；注入抑制仍必须恢复。
+(let* ((events '())
+       (host
+         (make-extension-context
+           :extra
+           (list
+             (cons 'ui
+               (lambda (key title value)
+                 (when (eq? key 'status)
+                   (set! events (append events (list (list key title value))))
+                   (when (not value)
+                     (error 'review-status-leave-test "status clear failed")
+                   ) ;when
+                 ) ;when
+               ) ;lambda
+             ) ;cons
+           ) ;list
+         ) ;make-extension-context
+       ) ;host
+       (result (pi-code-review-command "a.scm"
+                 (list (cons 'extension-context host))
+                 :prepare
+                 (lambda (parsed cfg) (make-review-session-request #f #f "p" #f #f #f '() '()))
+               ) ;pi-code-review-command
+       ) ;result
+       (isolate (review-session-request-run-isolated result))
+      ) ;
+  (check-catch 'review-thunk-test
+    (isolate (lambda () (error 'review-thunk-test "boom")))
+  ) ;check-catch
+  (check (pi-code-review-injection-enabled?) => #t)
+  (check (car (reverse events)) => '(status "review-mode" #f))
+) ;let*
+
 ;; worker 执行限额透传：ctx 中的 timeout / session-timeout / max-turns
 ;; 应进入 parsed，供只读审查与可写修复轮次的 run-session-flow 遵守
 (let* ((seen #f)

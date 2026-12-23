@@ -133,6 +133,15 @@
       (string-append "🔍 review --auto · round " (number->string round))
     ) ;define
 
+    ;; 集中化隔离退出清理：先恢复自动注入（必须完成，避免遗留只读叠加层），
+    ;; 再清除 review-mode 状态。状态清除失败不得覆盖原始审查异常——
+    ;; dynamic-wind 的 after thunk 若抛出会替换 body 抛出的原始异常，
+    ;; 因此这里捕获状态清除的次生失败，保证原始审查异常继续传播。
+    (define (%isolation-leave ui)
+      (pi-code-review-injection-restore!)
+      (catch #t (lambda () (%set-review-status ui #f)) (lambda args #f))
+    ) ;define
+
     (define (%run-isolated ctx status-text)
       (let ((ui (%review-ui ctx)))
         (lambda (thunk)
@@ -141,7 +150,7 @@
                           (pi-code-review-injection-suppress!)
                         ) ;lambda
             (lambda () (pi-review-with-guard-policy thunk))
-            (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
+            (lambda () (%isolation-leave ui))
           ) ;dynamic-wind
         ) ;lambda
       ) ;let
@@ -157,7 +166,7 @@
                             (pi-code-review-injection-suppress!)
                           ) ;lambda
               (lambda () (pi-review-with-guard-policy thunk))
-              (lambda () (pi-code-review-injection-restore!) (%set-review-status ui #f))
+              (lambda () (%isolation-leave ui))
             ) ;dynamic-wind
           ) ;let
         ) ;lambda
