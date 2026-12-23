@@ -293,36 +293,39 @@
                  ) ;parsed
                  (request (prepare parsed config))
                 ) ;
-            (if (review-no-files? request)
-              (make-review-no-files %no-files-message #f)
-              (let* ((hooks (make-review-model-hooks config ctx))
-                     (model-prepare (cdr (assq 'prepare hooks)))
-                     (model-isolate (cdr (assq 'isolate hooks)))
-                     (request-config (pi-cfg-set config 'prepare-request model-prepare))
-                     (mode-isolated (if auto? (%run-auto-isolated ctx) (%run-isolated ctx "🔍 review"))
-                     ) ;mode-isolated
-                     (isolate
-                       (lambda (thunk) (model-isolate (lambda () (mode-isolated thunk))))
-                     ) ;isolate
-                    ) ;
-                (if auto?
-                  (%auto-request parsed
-                    config
-                    request-config
-                    isolate
-                    (ctx-ref 'extension-context)
-                  ) ;%auto-request
-                  (make-review-session-request (pi-code-review-parsed parsed)
-                    request-config
-                    (review-session-request-prompt request)
-                    (%on-finish ctx request #f)
-                    isolate
-                    (review-session-request-notice request)
-                    (review-session-request-records request)
-                    (review-session-request-paths request)
-                  ) ;make-review-session-request
-                ) ;if
-              ) ;let*
+            (if (review-error? request)
+              request
+              (if (review-no-files? request)
+                (make-review-no-files %no-files-message #f)
+                (let* ((hooks (make-review-model-hooks config ctx))
+                       (model-prepare (cdr (assq 'prepare hooks)))
+                       (model-isolate (cdr (assq 'isolate hooks)))
+                       (request-config (pi-cfg-set config 'prepare-request model-prepare))
+                       (mode-isolated (if auto? (%run-auto-isolated ctx) (%run-isolated ctx "🔍 review"))
+                       ) ;mode-isolated
+                       (isolate
+                         (lambda (thunk) (model-isolate (lambda () (mode-isolated thunk))))
+                       ) ;isolate
+                      ) ;
+                  (if auto?
+                    (%auto-request parsed
+                      config
+                      request-config
+                      isolate
+                      (ctx-ref 'extension-context)
+                    ) ;%auto-request
+                    (make-review-session-request (pi-code-review-parsed parsed)
+                      request-config
+                      (review-session-request-prompt request)
+                      (%on-finish ctx request #f)
+                      isolate
+                      (review-session-request-notice request)
+                      (review-session-request-records request)
+                      (review-session-request-paths request)
+                    ) ;make-review-session-request
+                  ) ;if
+                ) ;let*
+              ) ;if
             ) ;if
           ) ;let*
         ) ;if

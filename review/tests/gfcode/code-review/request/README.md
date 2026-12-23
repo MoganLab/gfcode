@@ -1,25 +1,14 @@
-# (gfcode code-review request) 模块函数分类索引
+# (gfcode code-review request) 模块单元测试
 
-`(gfcode code-review request)` 提供代码审查会话执行前的请求准备逻辑：收集变更文件、构造提示词和审查参数。审查会话的只读约束改由 guard 临时叠加层负责（见 [policy/README.md](../policy/README.md)），本模块不再包装 `execute-tool-call`，也不再裁剪工具列表。
+测试 `review/gfcode/code-review/request.scm` 的审查请求准备逻辑。
 
-使用时导入：
+`pi-prepare-code-review` 按是否显式指定文件区分两种审查模式：
 
-```scheme
-(import (gfcode code-review request))
-```
+- **Diff Review**（默认）：未显式指定文件时，按比较范围收集 `git diff`，只审查本次变更引入的问题。diff 为空时返回 `review-no-files`，git 失败返回 `review-error`，有变更返回 `review-session-request`，其 `records` 携带 diff 收集结果。
+- **File Review**：显式指定文件路径时，读取这些文件的内容并审查文件本身，沿用 `pi-collect-changed-files` 与 `pi-review-file-records`。
 
-## 查看函数文档
-
-使用以下命令查看函数文档和测试用例：
+运行命令：
 
 ```bash
-gf doc pi-prepare-code-review
-gf doc pi-code-review-parsed
+gf test review/tests/gfcode/code-review/request/
 ```
-
-## 函数分类索引
-
-### 请求准备
-
-- `pi-prepare-code-review` - 收集变更并构建可复用的审查请求
-- `pi-code-review-parsed` - 构造含默认审查系统提示词的参数

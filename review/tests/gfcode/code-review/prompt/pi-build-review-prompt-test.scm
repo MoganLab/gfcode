@@ -85,4 +85,94 @@
   (check-false (string-contains? p "### "))
 ) ;let
 
+;; Diff Review：inline diff，仅审查本次变更
+
+(define (diff-collected diff-text files)
+  (list (cons 'status 'ok)
+    (cons 'scope "changes against main")
+    (cons 'ref "main")
+    (cons 'staged #f)
+    (cons 'files files)
+    (cons 'paths (map (lambda (f) (cdr (assoc 'path f))) files))
+    (cons 'diff diff-text)
+    (cons 'inline? #t)
+  ) ;list
+) ;define
+
+(let* ((files (list (list (cons 'path "src/app.ts") (cons 'status "modified"))))
+       (diff-text "diff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1 @@\n-const x = 1;\n+const x = 0;\n"
+       ) ;diff-text
+       (p (pi-build-review-prompt (diff-collected diff-text files)))
+      ) ;
+  (check-true (string-contains? p "Review the changes introduced by the following Git diff")
+  ) ;check-true
+  (check-true (string-contains? p "Only report issues introduced by these changes")
+  ) ;check-true
+  (check-true (string-contains? p "Do not report pre-existing issues"))
+  (check-true (string-contains? p "Return your findings as JSON"))
+  (check-true (string-contains? p "CRITICAL: Security vulnerabilities"))
+  (check-true (string-contains? p "### Typescript"))
+  (check-true (string-contains? p "## Review Scope"))
+  (check-true (string-contains? p "changes against main"))
+  (check-true (string-contains? p "## Diff to Review"))
+  (check-true (string-contains? p "```diff"))
+  (check-true (string-contains? p diff-text))
+  (check-false (string-contains? p "## Files to Review"))
+  (check-true (string-contains? p "If no issues are found, return: `{\"findings\": []}`")
+  ) ;check-true
+) ;let*
+
+;; Diff Review：大 diff，不内嵌补丁，改为分段读取指令
+(let* ((big (string-append "diff --git a/big b/big\n" (make-string 30000 #\x)))
+       (files (list (list (cons 'path "big.ts") (cons 'status "modified"))
+                (list (cons 'path "del.py") (cons 'status "deleted"))
+              ) ;list
+       ) ;files
+       (collected (list (cons 'status 'ok)
+                    (cons 'scope "changes against main")
+                    (cons 'ref "main")
+                    (cons 'staged #f)
+                    (cons 'files files)
+                    (cons 'paths '("big.ts" "del.py"))
+                    (cons 'diff big)
+                    (cons 'inline? #f)
+                  ) ;list
+       ) ;collected
+       (p (pi-build-review-prompt collected))
+      ) ;
+  (check-true (string-contains? p "Review the changes introduced by the following Git diff")
+  ) ;check-true
+  (check-true (string-contains? p "## Changed Files"))
+  (check-true (string-contains? p "- big.ts (modified)"))
+  (check-true (string-contains? p "- del.py (deleted)"))
+  (check-true (string-contains? p "The diff is too large to inline"))
+  (check-true (string-contains? p
+                "git diff --no-color --no-ext-diff --no-textconv --end-of-options main -- -- <path>"
+              ) ;string-contains?
+  ) ;check-true
+  (check-true (string-contains? p "Cover every changed file before reporting"))
+  (check-false (string-contains? p big))
+) ;let*
+
+;; Diff Review：--staged 使用 --cached 命令
+(let* ((files (list (list (cons 'path "s.scm") (cons 'status "added"))))
+       (collected (list (cons 'status 'ok)
+                    (cons 'scope "staged changes")
+                    (cons 'ref "main")
+                    (cons 'staged #t)
+                    (cons 'files files)
+                    (cons 'paths '("s.scm"))
+                    (cons 'diff "diff --git a/s.scm b/s.scm\n")
+                    (cons 'inline? #f)
+                  ) ;list
+       ) ;collected
+       (p (pi-build-review-prompt collected))
+      ) ;
+  (check-true (string-contains? p "staged changes"))
+  (check-true (string-contains? p
+                "git diff --no-color --no-ext-diff --no-textconv --cached --end-of-options -- -- <path>"
+              ) ;string-contains?
+  ) ;check-true
+) ;let*
+
 (check-report)

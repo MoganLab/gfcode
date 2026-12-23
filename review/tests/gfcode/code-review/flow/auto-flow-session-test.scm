@@ -53,11 +53,27 @@
 
 (define calls '())
 
+(define review-prompts '())
+
 (define (fake-request provider cfg msgs sp tools emit timeout)
   (let* ((sys (if (string? sp) sp (object->string sp)))
          (is-review (string-contains? sys "You are a code reviewer"))
         ) ;
     (set! calls (append calls (list (if is-review 'review 'fix))))
+    (when is-review
+      (let ((user-text
+              (and (pair? msgs)
+                (let ((u (filter pi-user-message? msgs)))
+                  (and (pair? u) (pi-user-message-content (car (reverse u))))
+                ) ;let
+              ) ;and
+            ) ;user-text
+           ) ;
+        (when user-text
+          (set! review-prompts (cons user-text review-prompts))
+        ) ;when
+      ) ;let
+    ) ;when
     (pi-assistant-message
       (list
         (pi-text-block
@@ -101,6 +117,17 @@
   (check code => 0)
   (check calls => '(review fix review))
   (check (pair? (member 'review (reverse reports))) => #t)
+  ;; 自动复审保持 Diff Review 模式：两轮审查提示词都只审查本次变更，
+  ;; 不退化为把首轮变更文件当成显式文件来审查完整文件。
+  (check (length review-prompts) => 2)
+  (for-each (lambda (p)
+              (check-true (string-contains? p "Review the changes introduced by the following Git diff")
+              ) ;check-true
+              (check-true (string-contains? p "## Diff to Review"))
+              (check-false (string-contains? p "## Files to Review"))
+            ) ;lambda
+    (reverse review-prompts)
+  ) ;for-each
 ) ;let
 
 (rmtree dir #t)

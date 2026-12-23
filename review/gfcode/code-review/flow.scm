@@ -253,7 +253,7 @@
                     ) ;run-one
                     1
                   ) ;begin
-                  (let ((next (prepare (pi-args-set parsed 'messages paths) cfg)))
+                  (let ((next (prepare parsed cfg)))
                     (if (review-no-files? next)
                       (begin
                         (run-one 'empty-result #f)
