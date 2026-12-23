@@ -22,7 +22,7 @@
       ;; 1. 注册 flags
       (register-flag! api
         (make-extension-flag-def "--review"
-          "Review changes against main and print a report; combine with --auto to fix CRITICAL and HIGH findings"
+          "Review the changes in the diff (default: against main) and print a report; name files explicitly to review those files; combine with --auto to fix CRITICAL and HIGH findings"
           :key     'code-review
           :aliases '("--code-review")
         ) ;make-extension-flag-def
@@ -38,7 +38,7 @@
       ) ;register-flag!
       (register-flag! api
         (make-extension-flag-def "--ref"
-          "Diff against the given ref"
+          "Diff against the given ref (default: main); ignored when files are named explicitly"
           :key        'review-ref
           :takes-arg? #t
         ) ;make-extension-flag-def
@@ -48,7 +48,7 @@
       (for-each (lambda (n)
                   (register-command! api
                     (make-extension-command-def n
-                      "Run code review on changes"
+                      "Review the changes in the diff (default: against main); name files to review those files"
                       pi-code-review-command
                       :params '()
                     ) ;make-extension-command-def

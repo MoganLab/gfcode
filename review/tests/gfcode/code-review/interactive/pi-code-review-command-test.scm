@@ -78,6 +78,18 @@
   (check-true (string? (review-no-files-message result)))
 ) ;let
 
+;; prepare 返回 review-error（如 git diff 失败）时直接返回错误，不进入模型会话
+(let ((result (pi-code-review-command ""
+                '()
+                :prepare
+                (lambda (parsed cfg) (make-review-error "git diff: fatal: bad rev"))
+              ) ;pi-code-review-command
+      ) ;result
+     ) ;
+  (check (review-error? result) => #t)
+  (check-true (string-contains? (review-error-message result) "git diff"))
+) ;let
+
 (let* ((events '())
        (host
          (make-extension-context

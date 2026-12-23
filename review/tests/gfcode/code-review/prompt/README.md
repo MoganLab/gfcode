@@ -1,24 +1,13 @@
-# (gfcode code-review prompt) 模块函数分类索引
+# (gfcode code-review prompt) 模块单元测试
 
-`(gfcode code-review prompt)` 提供代码审查提示词构建能力，包含结构化 JSON 提示词与非结构化降级提示词。
+测试 `review/gfcode/code-review/prompt.scm` 的审查提示词构建逻辑，覆盖 Diff Review 与 File Review 两种模式及其降级提示词。
 
-使用时导入：
+- `pi-build-review-prompt` 根据传入的 records 形态分发：含 `status` 字段时构建 Diff Review 提示词，否则构建 File Review 提示词。
+- Diff Review 提示词要求只审查本次变更引入的问题，小 diff 内嵌完整补丁，大 diff 改为内嵌变更文件清单与准确的比较范围并要求模型通过 Bash 分段读取剩余 diff。
+- `pi-build-fallback-prompt` 同样按模式分发，Diff Review 降级提示词保留相同的 diff 范围约束。
 
-```scheme
-(import (gfcode code-review prompt))
-```
-
-## 查看函数文档
-
-使用以下命令查看函数文档和测试用例：
+运行命令：
 
 ```bash
-gf doc pi-build-review-prompt
-gf doc pi-build-fallback-prompt
+gf test review/tests/gfcode/code-review/prompt/
 ```
-
-## 函数分类索引
-
-### 提示词构建
-- `pi-build-review-prompt` - 构建结构化代码审查提示词，包含 JSON 契约与语言规则清单
-- `pi-build-fallback-prompt` - 构建非结构化降级审查提示词

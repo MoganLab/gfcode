@@ -127,7 +127,7 @@
     (check fixes => 5)
     (check limit-notice => #t)
     (check prepare-calls => 6)
-    (check last-msgs => '("a.scm"))
+    (check last-msgs => #f)
   ) ;let
 ) ;let
 
