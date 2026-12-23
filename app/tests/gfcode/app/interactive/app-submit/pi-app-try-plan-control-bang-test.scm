@@ -151,6 +151,47 @@
   ) ;check-true
 ) ;let*
 
+;; 执行态（📋 plan --do i/n）+ 忙碌 + /plan --auto：后端 switch-mode! 不会切换
+;; 模式，前台不应接管或改写状态栏，回退常规路径、保留执行进度文案
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app 'status "plan-mode" "📋 plan --do 1/3")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto") => #f)
+  ;; 不写控制通道、不投递 follow-up、不派发 worker
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  ;; 不改写前台模式与状态栏，保留执行进度文案
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-contains? (plan-status app) "📋 plan --do 1/3"))
+) ;let*
+
+;; 执行态 + 忙碌 + /plan --auto <task>：不接管，状态栏仍显示执行进度
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app 'status "plan-mode" "📋 plan --do 2/3")
+  (editor-set-text! (pi-app-editor app) "/plan --auto build the login flow")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto build the login flow")
+    =>
+    #f
+  ) ;check
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-contains? (plan-status app) "📋 plan --do 2/3"))
+) ;let*
+
+;; 执行态 + 忙碌 + /plan --quit：不接管，保留执行进度文案
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app 'status "plan-mode" "📋 plan --do 3/3")
+  (check (pi-app-try-plan-control! app (plan-command) "--quit") => #f)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-contains? (plan-status app) "📋 plan --do 3/3"))
+) ;let*
+
 ;; 非 /plan 命令：不接管
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
