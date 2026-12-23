@@ -76,6 +76,16 @@
   (check (extension-ui-state-ref state 'widget "todos-snapshot") => #f)
   (handle-extension-ui! app 'widget "todos-snapshot" #f)
   (check (%pi-app-todos-snapshot app) => #f)
+  ;; status 值必须是字符串或 #f；非字符串非 #f 的值在落库前即报错，
+  ;; 避免渲染时 display-width 触发类型错误导致事件循环崩溃。
+  (check (catch #t
+           (lambda () (handle-extension-ui! app 'status "review-mode" 42) #f)
+           (lambda args #t)
+         ) ;catch
+    =>
+    #t
+  ) ;check
+  (check (extension-ui-state-ref state 'status "review-mode") => #f)
 ) ;let*
 
 (check-report)

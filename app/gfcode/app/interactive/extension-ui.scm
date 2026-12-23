@@ -264,6 +264,9 @@
           (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
+          (when (and (eq? key 'status) (not (or (string? value) (not value))))
+            (error 'extension-ui-status-type-error
+              "status value must be a string or #f" value))
           (let ((v
                   (if (and (eq? key 'status)
                         (member title '("plan-mode" "review-mode"))
