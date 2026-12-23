@@ -295,9 +295,6 @@
       ) ;let*
     ) ;define
 
-    ;; 组件工厂注册表：前台会话启动时注册，按工厂名解析构造过程。
-    ;; 每个工厂的 make 过程接收 (args reply)，其中 reply 是前台回调，
-    ;; 接收答案值或 #f；返回 <extension-component>。
     (define %extension-component-factories '())
 
     (define (register-extension-component-factory! factory)
@@ -386,7 +383,9 @@
                 (catch #t
                   (lambda ()
                     (let ((extcomp (mk args done)))
-                      (if (extension-component? extcomp)
+                      (if (and (extension-component? extcomp)
+                            (procedure? (extension-component-render extcomp))
+                          ) ;and
                         (list 'ok (extension-component->component extcomp done))
                         (list 'invalid extcomp)
                       ) ;if

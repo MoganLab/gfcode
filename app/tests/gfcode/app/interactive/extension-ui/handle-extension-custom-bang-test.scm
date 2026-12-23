@@ -133,6 +133,12 @@
                                        ) ;make-extension-component-factory
 ) ;register-extension-component-factory!
 
+(register-extension-component-factory! (make-extension-component-factory "test-no-render-factory"
+                                         :make
+                                         (lambda (args done) (make-extension-component))
+                                       ) ;make-extension-component-factory
+) ;register-extension-component-factory!
+
 (register-extension-component-factory!
   (make-extension-component-factory "test-sync-done-factory"
     :make
@@ -167,6 +173,16 @@
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
   (check (handle-extension-custom! app "c5" "test-invalid-factory" '()) => #t)
+  (check (chan-recv! answers 1000 'timeout) => #f)
+  (check (pi-app-active-selector app) => #f)
+  (check-true (string? (pi-app-flash-message app)))
+) ;let*
+
+;; 工厂返回无 render 访问器的扩展组件：视为非法，回传 #f，不挂载组件
+(let* ((app (make-test-app))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (check (handle-extension-custom! app "c7" "test-no-render-factory" '()) => #t)
   (check (chan-recv! answers 1000 'timeout) => #f)
   (check (pi-app-active-selector app) => #f)
   (check-true (string? (pi-app-flash-message app)))
