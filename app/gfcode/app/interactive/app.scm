@@ -94,7 +94,9 @@
     ;; 调度、后台事件处理分别位于 app-bash 与 app-events，此处经 import 再导出保持对外接口不变。
 
     ;; 页脚组件访问器（供测试断言上下文窗口等页脚状态）
-    (define (pi-app-footer app) (%pi-app-footer app))
+    (define (pi-app-footer app)
+      (%pi-app-footer app)
+    ) ;define
     ;; Working 动画：busy 时按 80ms 节拍重绘，返回本拍是否渲染
     (define (pi-app-working-tick! app)
       (let ((q (pi-app-queue app)) (ind (pi-app-working app)))
