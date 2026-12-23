@@ -44,11 +44,10 @@
       ;; 纯文本完整保留轮次内容
       (check (strip-ansi line) => "🔍 review --auto · round 1")
       ;; 模式名称（首个 “ · ” 前）不在 dim 区段内：其前无 %fg-dim
-      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto")))
+      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto"))
+      ) ;check-false
       ;; 轮次后缀以 dim 着色并包含首个分隔符及其后全部文本
-      (check-true (string-contains? line
-                    (string-append %fg-dim " · round 1" %ansi-reset)
-                  ) ;string-contains?
+      (check-true (string-contains? line (string-append %fg-dim " · round 1" %ansi-reset))
       ) ;check-true
       ;; 末尾以复位收尾，避免后续 footer 行被串染
       (check-true (string-ends? line %ansi-reset))
@@ -65,10 +64,9 @@
     (let ((line (find-line frame "🔍 review --auto")))
       (check-true (string? line))
       (check (strip-ansi line) => "🔍 review --auto · round 3")
-      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto")))
-      (check-true (string-contains? line
-                    (string-append %fg-dim " · round 3" %ansi-reset)
-                  ) ;string-contains?
+      (check-false (string-contains? line (string-append %fg-dim "🔍 review --auto"))
+      ) ;check-false
+      (check-true (string-contains? line (string-append %fg-dim " · round 3" %ansi-reset))
       ) ;check-true
       (check-true (string-ends? line %ansi-reset))
     ) ;let
@@ -105,17 +103,18 @@
        (app (make-pi-app :terminal vterm))
       ) ;
   (handle-extension-ui! app 'status "review-mode" "🔍 review --auto · round 2")
-  (handle-extension-ui! app 'status "plan-mode"
+  (handle-extension-ui! app
+    'status
+    "plan-mode"
     "📝 plan --auto · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
   ) ;handle-extension-ui!
   (let-values (((frame _) (pi-app-frame-lines app)))
     (let ((review-line (find-line frame "🔍 review --auto"))
-          (plan-line (find-line frame "📝 plan --auto")))
+          (plan-line (find-line frame "📝 plan --auto"))
+         ) ;
       (check-true (string? review-line))
       (check-true (string? plan-line))
-      (check-true (string-contains? review-line
-                    (string-append %fg-dim " · round 2" %ansi-reset)
-                  ) ;string-contains?
+      (check-true (string-contains? review-line (string-append %fg-dim " · round 2" %ansi-reset))
       ) ;check-true
       (check-true (string-contains? plan-line
                     (string-append %fg-dim
