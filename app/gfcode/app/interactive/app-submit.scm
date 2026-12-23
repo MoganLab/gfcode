@@ -67,7 +67,7 @@
       ) ;or
     ) ;define
 
-    ;; 规划态状态栏文案非空时表示处于规划中（📝 plan / 📝 autoplan）。
+    ;; 规划态状态栏文案非空时表示处于规划中（📝 plan / 📝 plan --auto）。
     ;; 生成期间前台据此识别 /plan、/plan --auto、/plan --quit 并写入规划控制通道。
     (define (%pi-app-planning? app)
       (let ((entry (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode"))

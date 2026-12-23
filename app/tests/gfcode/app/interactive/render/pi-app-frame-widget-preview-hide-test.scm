@@ -46,7 +46,7 @@
   (handle-extension-ui! app
     'status
     "plan-mode"
-    "📝 autoplan · /plan --quit: exit"
+    "📝 plan --auto · /plan --quit: exit"
   ) ;handle-extension-ui!
   (handle-extension-ui! app 'widget "legacy" '("LEGACY"))
   (handle-extension-ui! app 'widget "top" '("TOP-W") '((placement . aboveEditor)))
@@ -59,7 +59,7 @@
     (check-false (contains? frame "TOP-W"))
     (check-false (contains? frame "BOT-W"))
     (check-false (contains? frame "LEGACY"))
-    (check-false (contains? frame "autoplan"))
+    (check-false (contains? frame "plan --auto"))
     ;; 预览正文仍在
     (check-true (contains? frame "Line 1 of the plan"))
   ) ;let-values
@@ -69,7 +69,7 @@
     (check-true (contains? frame "TOP-W"))
     (check-true (contains? frame "BOT-W"))
     (check-true (contains? frame "LEGACY"))
-    (check-true (contains? frame "autoplan"))
+    (check-true (contains? frame "plan --auto"))
   ) ;let-values
   ;; 再 Tab 切回全屏：再次隐藏
   (component-handle-input (pi-app-active-selector app) 'tab)

@@ -84,7 +84,7 @@
   (run-start (list (cons 'plan #t) (cons 'auto #t)) '())
   (check (member "question" active) => #f)
   (check-true
-    (string-prefix? "📝 autoplan" (cdr (assoc "plan-mode" (reverse statuses))))
+    (string-prefix? "📝 plan --auto" (cdr (assoc "plan-mode" (reverse statuses))))
   ) ;check-true
   ;; 恢复会话（--continue，无 --plan）：普通对话态，不自动规划
   (reset)

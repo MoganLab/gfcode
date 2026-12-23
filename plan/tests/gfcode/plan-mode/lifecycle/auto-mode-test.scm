@@ -18,7 +18,7 @@
 ;; 不主动提问、生成有效计划后直接执行）。plan ↔ autoplan 双向切换保留已有
 ;; 计划、待办进度与手动模型；同模式重复输入保持状态不预览不退出。
 ;; 自动模式仅在本次规划生效，阶段转换后失效。规划态状态栏文案区分普通
-;; 规划（📝 plan）与自动规划（📝 autoplan），两者末尾均提示切换与退出命令，阶段转换时同步刷新。
+;; 规划（📝 plan）与自动规划（📝 plan --auto），两者末尾均提示切换与退出命令，阶段转换时同步刷新。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -45,7 +45,7 @@
 ) ;define
 
 (define autoplan-status
-  "📝 autoplan · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
+  "📝 plan --auto · /plan: switch to plan mode (Q&A + approval) · /plan --quit: exit plan mode"
 ) ;define
 
 ;; /plan --auto 任务：识别开头的 --auto 标记并开启自动模式，
