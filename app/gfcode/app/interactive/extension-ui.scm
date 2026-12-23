@@ -54,27 +54,34 @@
     ) ;define
 
     (define* (make-extension-ui events answers (custom-timeout-ms 300000))
+      (define (%valid-dispatch? key args)
+        (or (not (memq key '(status select editor preview)))
+          (if (eq? key 'status)
+            (extension-ui-valid-status-payload? args)
+            (extension-ui-valid-selector-payload? args)
+          ) ;if
+        ) ;or
+      ) ;define
       (define (dispatch key wait?)
         (lambda args
-          (if wait?
-            (let ((reply (make-chan 1)))
-              (and
-                (chan-send! events
-                  (cons 'extension_ui (cons key (append args (list reply))))
-                  2000
-                ) ;chan-send!
-                (%await-ui-reply! reply custom-timeout-ms)
-              ) ;and
-            ) ;let
-            (chan-send! events (cons 'extension_ui (cons key args)) 2000)
-          ) ;if
+          (and (%valid-dispatch? key args)
+            (if wait?
+              (let ((reply (make-chan 1)))
+                (and
+                  (chan-send! events
+                    (cons 'extension_ui (cons key (append args (list reply))))
+                    2000
+                  ) ;chan-send!
+                  (%await-ui-reply! reply custom-timeout-ms)
+                ) ;and
+              ) ;let
+              (chan-send! events (cons 'extension_ui (cons key args)) 2000)
+            ) ;if
+          ) ;and
         ) ;lambda
       ) ;define
-      ;; widget 适配器透传可选 options：旧调用继续发送 (title value)，
-      ;; 新调用追加 ((placement . aboveEditor)) 形成 (title value options)，
-      ;; 事件仍为 (extension_ui widget title value options)。
       (define (widget-dispatch title value . options)
-        (and
+        (and (extension-ui-valid-widget-payload? title value)
           (chan-send! events
             (cons 'extension_ui (cons 'widget (cons title (cons value options))))
             2000
@@ -82,9 +89,6 @@
           #t
         ) ;and
       ) ;define
-      ;; 通用 custom UI 请求：只跨通道携带请求 ID、工厂名与可序列化参数，
-      ;; 事件为 (extension_custom id factory-name args)，回传原始答案值或 #f。
-      ;; 记录实例不跨 go 会话传递（不同会话的类型标记不保证相等）。
       (define (custom-dispatch factory-name args)
         (let ((id (uuid4)) (reply (make-chan 1)))
           (and (chan-send! events (list 'extension_custom id factory-name args reply) 2000)
@@ -235,7 +239,6 @@
                  (extension-ui-state-answers state)
                ) ;if
              ) ;answers
-             ;; widget 请求可携带可选 options alist，其余请求忽略它
              (options
                (if
                  (and (pair? rest) (not (chan? (car rest))) (pair? (car rest)))
@@ -270,21 +273,21 @@
           (pi-app-sync-todos-snapshot! app value)
          ) ;
          ((memq key '(status widget))
-          (when (and (eq? key 'status) value (not (string? value)))
-            (error 'extension-ui-status-type-error "status must be string or #f" value)
-          ) ;when
-          (let ((v
-                  (if (and (eq? key 'status)
-                        (member title '("plan-mode" "review-mode"))
-                        (string? value)
-                      ) ;and
-                    (%dim-mode-status value)
-                    value
-                  ) ;if
-                ) ;v
-               ) ;
-            (extension-ui-state-set! state key title v options)
-          ) ;let
+          (if (and (eq? key 'status) value (not (string? value)))
+            (pi-app-flash! app "Extension status value must be string or #f" 5000)
+            (let ((v
+                    (if (and (eq? key 'status)
+                          (member title '("plan-mode" "review-mode"))
+                          (string? value)
+                        ) ;and
+                      (%dim-mode-status value)
+                      value
+                    ) ;if
+                  ) ;v
+                 ) ;
+              (extension-ui-state-set! state key title v options)
+            ) ;let
+          ) ;if
          ) ;
          (else (extension-ui-queue-install-request! app
                  (lambda () (install-selector! app key title value answers))
@@ -429,8 +432,6 @@
       ) ;let
     ) ;define
 
-    ;; 退出清理：若活动选择器是扩展自定义组件，触发其 done 回调结算 #f，
-    ;; 避免遗留挂起的后台请求。返回是否触发了结算。
     (define (dismiss-extension-custom! app)
       (let* ((sel (pi-app-active-selector app)) (d (and sel (component-data sel))))
         (if (and (pair? d) (eq? (car d) 'extension-custom))

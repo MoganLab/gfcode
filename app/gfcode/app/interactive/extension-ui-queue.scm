@@ -3,6 +3,8 @@
     extension-ui-queue-drain! extension-ui-queue-dismiss!
     extension-ui-reply-expired-token extension-ui-reply-expired?
     extension-ui-queue-install-request!
+    extension-ui-valid-status-payload? extension-ui-valid-selector-payload?
+    extension-ui-valid-widget-payload?
   ) ;export
   (import (scheme base)
     (liii list)
@@ -72,6 +74,15 @@
         (eq? (chan-try-recv! answers #f) extension-ui-reply-expired-token)
       ) ;and
     ) ;define
+
+    (define (extension-ui-valid-status-payload? args)
+      (and (pair? args) (pair? (cdr args)) (string? (car args))
+        (let ((v (cadr args))) (or (not v) (string? v)))))
+    (define (extension-ui-valid-selector-payload? args)
+      (and (pair? args) (string? (car args)) (pair? (cdr args))
+        (or (string? (cadr args)) (list? (cadr args)))))
+    (define (extension-ui-valid-widget-payload? title value)
+      (and (string? title) (or (not value) (list? value))))
 
     ;; 统一处理等待型选择器请求：answer 已过期则排空队列并跳过安装，
     ;; 否则按是否有活动选择器走排队或直接安装，安装异常时回告 #f。

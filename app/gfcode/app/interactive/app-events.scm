@@ -43,12 +43,10 @@
   ) ;import
   (begin
 
-    ;; add-*! 仅修改容器，由 pi-app-drain-queue! / pi-app-render! 上屏
     (define (pi-app-chat app)
       (container-children (%pi-app-chat app))
     ) ;define
 
-    ;; 对话变化会使滚动行数缓存失效，下一次统计时重新渲染。
     (define (%pi-app-invalidate-scroll! app)
       (scroll-view-invalidate! (pi-app-scroll-view app))
     ) ;define
@@ -441,8 +439,6 @@
           ) ;let
         ) ;let
         (%pi-app-pump-highlight! app)
-        ;; 内置选择器（/model、/thinking 等）关闭后活动选择器置空，
-        ;; 此时排空扩展 UI 队列，使在它后面排队的请求被安装，避免扩展永久等待。
         (extension-ui-queue-drain! app)
         (when (or (%markdown-pump! app) has-event)
           (pi-app-render! app)
