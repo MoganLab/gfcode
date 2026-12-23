@@ -12,14 +12,16 @@
     pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-poll-events!
     pi-app-plan-control-chan pi-app-working pi-app-working-tick!
     pi-app-review-control-chan %pi-app-review-active?
-    %pi-app-review-active?-set! pi-app-thinking-level pi-app-supports-thinking?
-    pi-app-cycle-thinking! pi-app-bash-mode? pi-app-active-selector
-    pi-app-slash-command-menu pi-app-handle-input! pi-app-default-thinking-level
-    pi-app-tools-expanded? pi-app-toggle-tool-output! pi-app-bash-jobs-chan
-    pi-app-run-bash! pi-app-provider pi-app-model pi-app-models
-    %pi-app-job-payload pi-app-footer pi-app-available-thinking-levels
-    pi-app-resume-command? pi-app-submit-resume! pi-app-handle-resume-event!
-    pi-app-scroll-view pi-app-scroll-up! pi-app-scroll-down! pi-app-scroll-top!
+    %pi-app-review-active?-set! %pi-app-review-user-mode
+    %pi-app-review-user-mode-set! %pi-app-review-round %pi-app-review-round-set!
+    pi-app-thinking-level pi-app-supports-thinking? pi-app-cycle-thinking!
+    pi-app-bash-mode? pi-app-active-selector pi-app-slash-command-menu
+    pi-app-handle-input! pi-app-default-thinking-level pi-app-tools-expanded?
+    pi-app-toggle-tool-output! pi-app-bash-jobs-chan pi-app-run-bash!
+    pi-app-provider pi-app-model pi-app-models %pi-app-job-payload pi-app-footer
+    pi-app-available-thinking-levels pi-app-resume-command?
+    pi-app-submit-resume! pi-app-handle-resume-event! pi-app-scroll-view
+    pi-app-scroll-up! pi-app-scroll-down! pi-app-scroll-top!
     pi-app-scroll-bottom! pi-app-scroll-line-up! pi-app-scroll-line-down!
     pi-app-frame-lines pi-app-transcript-lines pi-app-wheel-accelerator
     pi-app-handle-mouse! pi-app-handle-mouse-events! pi-app-toggle-thinking!
@@ -396,6 +398,8 @@
                     #f
                     plan-control-chan
                     review-control-chan
+                    #f
+                    #f
                     #f
                     #f
                   ) ;%make-pi-app

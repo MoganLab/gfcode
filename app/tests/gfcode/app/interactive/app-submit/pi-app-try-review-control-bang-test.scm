@@ -22,12 +22,15 @@
 (import (scheme base)
   (liii check)
   (liii go)
+  (liii string)
   (liii tui)
   (liii pi agent queue)
   (liii pi code core extensions)
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive app-submit)
+  (gfcode app interactive extension-ui-state)
+  (gfcode app interactive views theme)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -67,6 +70,15 @@
   (check-true (pi-queue-busy? q))
   ;; 清空编辑器
   (check (editor-text (pi-app-editor app)) => "")
+  ;; flash 即时完成语义
+  (check (pi-app-flash-message app) => "Switched to manual review.")
+  ;; 状态栏即时切换为手动模式
+  (check (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-mode")
+    =>
+    (string-append "🔍 review" %fg-dim " · /review --auto: switch to auto"
+      %ansi-reset
+    ) ;string-append
+  ) ;check
 ) ;let*
 
 ;; Review 活动 + 忙碌 + /review --auto：写入 (switch . #t)
@@ -75,6 +87,13 @@
   (%pi-app-review-active?-set! app #t)
   (check (pi-app-try-review-control! app (review-command) "--auto") => #t)
   (check (chan-try-recv! (pi-app-review-control-chan app) #f) => '(switch . #t))
+  (check (pi-app-flash-message app) => "Switched to auto review.")
+  (check (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-mode")
+    =>
+    (string-append "🔍 review --auto" %fg-dim
+      " · round 1 · /review: switch to manual" %ansi-reset
+    ) ;string-append
+  ) ;check
 ) ;let*
 
 ;; 连续切换以最后一次为准
@@ -86,6 +105,11 @@
   (check (chan-try-recv! (pi-app-review-control-chan app) #f) => '(switch . #t))
   (check (chan-try-recv! (pi-app-review-control-chan app) #f) => '(switch . #f))
   (check (chan-try-recv! (pi-app-review-control-chan app) #f) => #f)
+  ;; 状态栏以最后一次成功选择为准（手动）
+  (check-true (string-contains? (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-mode")
+                "switch to auto"
+              ) ;string-contains?
+  ) ;check-true
 ) ;let*
 
 ;; 控制通道已关闭时仍接管（#t）并提示失败
@@ -94,6 +118,9 @@
   (%pi-app-review-active?-set! app #t)
   (chan-close! (pi-app-review-control-chan app))
   (check (pi-app-try-review-control! app (review-command) "--auto") => #t)
+  ;; 发送失败时不更新状态栏、不清空编辑器内容（保留原输入）
+  (check-false (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-mode")
+  ) ;check-false
 ) ;let*
 
 ;; 带文件路径参数不接管（保持原有 /review <files> 语义）

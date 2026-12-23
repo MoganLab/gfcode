@@ -421,6 +421,7 @@
                      (%pi-app-close-assistant-card! app)
                      (pi-app-add-tool-result! app "error" '() 'error (cadr ev))
                      (pi-queue-finish-task! q)
+                     (pi-app-reset-review-control! app)
                      (settle!)
                     ) ;
                     (else (%pi-app-handle-event! app ev))

@@ -23,6 +23,7 @@
   (gfcode app interactive app)
   (gfcode app interactive state)
   (gfcode app interactive review-control)
+  (gfcode app interactive extension-ui-state)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -33,8 +34,13 @@
   (%pi-app-review-active?-set! app #t)
   (chan-try-send! rc (cons 'switch #t))
   (chan-try-send! rc (cons 'switch #f))
+  (pi-app-review-control-switch! app #t)
   (pi-app-reset-review-control! app)
   (check-false (%pi-app-review-active? app))
+  (check-false (%pi-app-review-user-mode app))
+  (check-false (%pi-app-review-round app))
+  (check-false (extension-ui-state-ref (%pi-app-extension-ui app) 'status "review-mode")
+  ) ;check-false
   (check (chan-try-recv! rc #f) => #f)
   ;; 重复调用幂等
   (pi-app-reset-review-control! app)

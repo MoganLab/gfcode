@@ -35,6 +35,7 @@
     (gfcode app interactive app-view)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-events)
+    (gfcode app interactive review-control)
     (gfcode app interactive render)
     (gfcode app interactive working)
     (liii pi code core skills format)
@@ -223,11 +224,9 @@
               plain?
               (if (%plan-control-send! chan (cons 'switch auto?) "review-control")
                 (begin
+                  (pi-app-review-control-switch! app auto?)
                   (pi-app-flash! app
-                    (if auto?
-                      "Switching to auto review after the current round."
-                      "Switching to manual review after the current round."
-                    ) ;if
+                    (if auto? "Switched to auto review." "Switched to manual review.")
                   ) ;pi-app-flash!
                   (editor-set-text! (pi-app-editor app) "")
                   (pi-app-render! app)

@@ -74,4 +74,20 @@
   (check (chan-try-recv! rc #f) => #f)
 ) ;let*
 
+;; error 结算路径同样清除 Review 状态：置位后下发 error 事件，
+;; 活动标志与控制通道都被清理，避免残留指令污染下一次 Review。
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (ch (pi-app-event-chan app))
+       (rc (pi-app-review-control-chan app))
+      ) ;
+  (chan-send! ch (list 'review_active #t))
+  (pi-app-poll-events! app)
+  (check-true (%pi-app-review-active? app))
+  (chan-try-send! rc (cons 'switch #t))
+  (chan-send! ch (list 'error "boom"))
+  (pi-app-poll-events! app)
+  (check-false (%pi-app-review-active? app))
+  (check (chan-try-recv! rc #f) => #f)
+) ;let*
+
 (check-report)

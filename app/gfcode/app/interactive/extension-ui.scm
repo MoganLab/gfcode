@@ -21,6 +21,7 @@
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
     (gfcode app interactive extension-ui-queue)
+    (gfcode app interactive review-control)
   ) ;import
   (begin
     (define %mode-hint-sep " · ")
@@ -263,6 +264,9 @@
          ((and (eq? key 'widget) (equal? title %todos-snapshot-widget-title))
           (pi-app-sync-todos-snapshot! app value)
          ) ;
+         ((and (eq? key 'status) (equal? title "review-mode"))
+          (pi-app-review-sync-from-backend! app value)
+         ) ;
          ((memq key '(status widget))
           (let ((v
                   (if (and (eq? key 'status)
@@ -300,8 +304,7 @@
     ) ;define
 
     ;; 组件工厂注册表：前台会话启动时注册，按工厂名解析构造过程。
-    ;; 每个工厂的 make 过程接收 (args reply)，其中 reply 是前台回调，
-    ;; 接收答案值或 #f；返回 <extension-component>。
+    ;; make 过程接收 (args reply)，reply 回传答案值或 #f，返回 <extension-component>。
     (define %extension-component-factories '())
 
     (define (register-extension-component-factory! factory)
@@ -322,9 +325,8 @@
       ) ;let
     ) ;define
 
-    ;; 将 <extension-component> 记录适配为 (liii tui component) 组件：
-    ;; render/handle-input 委托给记录字段；component-data 携带
-    ;; (extension-custom cursor-position)，供整帧渲染对齐硬件光标。
+    ;; 将 <extension-component> 适配为 (liii tui component) 组件：render/handle-input
+    ;; 委托给记录字段；component-data 携带 (extension-custom cursor-position)。
     (define (extension-component->component extcomp done)
       (let* ((render-proc (extension-component-render extcomp))
              (handle-input-proc (extension-component-handle-input extcomp))
@@ -377,7 +379,6 @@
         ) ;cond
       ) ;let*
     ) ;define
-
     (define (%install-extension-custom! app mk args answers)
       (define (done value)
         (pi-app-selection-clear! app)

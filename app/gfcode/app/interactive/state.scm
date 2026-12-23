@@ -142,6 +142,10 @@
     %pi-app-review-control-chan-set!
     %pi-app-review-active?
     %pi-app-review-active?-set!
+    %pi-app-review-user-mode
+    %pi-app-review-user-mode-set!
+    %pi-app-review-round
+    %pi-app-review-round-set!
     ;; browser-login 选择器的私有状态 record（放底层以避免 state → browser-login 循环依赖）
     %make-browser-login-state
     browser-login-state?
@@ -234,7 +238,8 @@
         recovery-card tool-timer-last-tick request-selection-chan exit-requested
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
-        plan-control-chan review-control-chan review-active? todos-snapshot
+        plan-control-chan review-control-chan review-active? review-user-mode
+        review-round todos-snapshot
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -375,27 +380,24 @@
       ;; 新建/--continue 启动时为 #f，worker 首次处理消息后惰性创建并回投
       ;; session_file 事件设置。未发消息即退出时保持 #f，不打印退出摘要。
       (session-file pi-app-session-file %pi-app-session-file-set!)
-      ;; plan-mode 计划快照：执行中 /plan 回看用，由扩展 widget 事件同步的
-      ;; 完整计划行列表（#f 表示无可回看的计划）。前台非阻塞阅读直接取此缓存，
-      ;; 不向 worker 发请求，避免与运行中的执行任务争用 worker goroutine
+      ;; plan-mode 计划快照：执行中 /plan 回看用，由扩展 widget 事件同步的完整计划行列表
+      ;; （#f 表示无可回看）。前台非阻塞阅读直接取此缓存，不向 worker 发请求
       (plan-snapshot %pi-app-plan-snapshot %pi-app-plan-snapshot-set!)
-      ;; 暂停重新规划意图：用户在执行回看菜单选择“暂停”后置位，
-      ;; agent_settled（原任务停止）后据此提交重新规划任务
+      ;; 暂停重新规划意图：执行回看菜单选择“暂停”后置位，agent_settled 后提交重新规划任务
       (plan-pause-pending? %pi-app-plan-pause-pending?
         %pi-app-plan-pause-pending?-set!
       ) ;plan-pause-pending?
-      ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令，
-      ;; lifecycle 在 before_agent_start 与 agent_end 前排空应用
+      ;; 规划专用控制通道：生成期间前台发送模式切换与退出指令，lifecycle 在 agent_end 前排空
       (plan-control-chan pi-app-plan-control-chan %pi-app-plan-control-chan-set!)
-      ;; Review 专用控制通道：审查/修复期间前台发送 /review 与
-      ;; /review --auto 的模式切换指令，interactive 在每轮审查决策点
-      ;; 前排空应用，使切换在当前轮次结束后生效，不中断、不需 Esc
+      ;; Review 专用控制通道：审查/修复期间前台发送 /review 与 /review --auto 的模式切换指令，
+      ;; interactive 在每轮审查决策点前排空应用
       (review-control-chan pi-app-review-control-chan
         %pi-app-review-control-chan-set!
       ) ;review-control-chan
-      ;; Review 任务活动标志：extension_command 执行期间置位，结算或
-      ;; 异常时清除，前台据此仅接管 Review 运行中的模式切换指令
+      ;; Review 任务活动标志：extension_command 执行期间置位，结算或异常时清除
       (review-active? %pi-app-review-active? %pi-app-review-active?-set!)
+      (review-user-mode %pi-app-review-user-mode %pi-app-review-user-mode-set!)
+      (review-round %pi-app-review-round %pi-app-review-round-set!)
       (todos-snapshot %pi-app-todos-snapshot %pi-app-todos-snapshot-set!)
     ) ;define-record-type
 
