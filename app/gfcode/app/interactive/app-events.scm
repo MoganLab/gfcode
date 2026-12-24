@@ -213,23 +213,25 @@
         (and entry (cdr entry))
       ) ;let
     ) ;define
+    (define (%pi-app-register-pending-tool-card! app id name args)
+      (let ((card (make-tool-card name args 'pending)))
+        (tool-card-set-expanded! card (pi-app-tools-expanded? app))
+        (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
+        (container-add! (%pi-app-chat app) card)
+        card
+      ) ;let
+    ) ;define
+
     (define (%pi-app-handle-tool-start! app ev)
-      (let* ((id (cadr ev))
-             (name (caddr ev))
-             (args (cadddr ev))
-             (card (%pi-app-find-tool-card app id))
-            ) ;
-        (unless card
-          (let ((card (make-tool-card name args 'pending)))
-            (tool-card-set-expanded! card (pi-app-tools-expanded? app))
-            (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
-            (container-add! (%pi-app-chat app) card)
-            (when (tool-card-pending-bash? card)
-              (%pi-app-tool-pending-bash-inc! app)
-            ) ;when
-          ) ;let
-        ) ;unless
-      ) ;let*
+      (unless (%pi-app-find-tool-card app (cadr ev))
+        (let ((card (%pi-app-register-pending-tool-card! app (cadr ev) (caddr ev) (cadddr ev))
+              ) ;card
+             ) ;
+          (when (tool-card-pending-bash? card)
+            (%pi-app-tool-pending-bash-inc! app)
+          ) ;when
+        ) ;let
+      ) ;unless
     ) ;define
 
     (define (%pi-app-handle-tool-update! app ev)
@@ -251,15 +253,12 @@
                (duration (and (> (length ev) 6) (list-ref ev 6)))
                (card (%pi-app-find-tool-card app id))
               ) ;
-          (unless card
-            (set! card (make-tool-card name args 'pending))
-            (tool-card-set-expanded! card (pi-app-tools-expanded? app))
-            (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
-            (container-add! (%pi-app-chat app) card)
-          ) ;unless
           (when (and card (tool-card-pending-bash? card))
             (%pi-app-tool-pending-bash-dec! app)
           ) ;when
+          (unless card
+            (set! card (%pi-app-register-pending-tool-card! app id name args))
+          ) ;unless
           (tool-card-set-complete! card raw-res is-err? duration)
           (%pi-app-apply-diff! app id card)
         ) ;let*

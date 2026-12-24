@@ -22,6 +22,7 @@
 (import (scheme base)
   (scheme file)
   (liii check)
+  (liii date-time current-time)
   (liii go)
   (liii path)
   (liii tempfile)
@@ -102,6 +103,26 @@
   ;; 未收到 start 直接收到 end：卡片建成即完成，计数不为负
   ;; （前一个 run 遗留的 chat 卡片仍 pending，查询接口保持原 chat 兜底语义）
   (chan-send! ch '(tool_execution_end "orphan" "bash" "done" #f 10))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+) ;let*
+
+;; 3b. A 正在运行时收到缺失 start 的 B 的 end：不扣减 A 的计数，计时器继续刷新
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  (chan-send! ch '(tool_execution_start "bA" "bash" '(("command" . "sleep 5"))))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (pi-app-tool-timer-tick! app)
+  (check-true (number? (pi-app-tool-timer-last-tick app)))
+  (chan-send! ch '(tool_execution_end "bB" "bash" "done" #f 10))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (check-true (pi-app-has-pending-bash-tool? app))
+  (pi-app-tool-timer-last-tick-set! app (- (current-monotonic-millis) 1000))
+  (check-true (pi-app-tool-timer-tick! app))
+  (chan-send! ch '(tool_execution_end "bA" "bash" "done" #f 10))
   (pi-app-poll-events! app)
   (check (%pi-app-tool-pending-bash-count app) => 0)
 ) ;let*
