@@ -33,7 +33,8 @@
 ) ;let
 
 ;; MSYS 风格路径拦截：仅 Windows 上 cd 不识别 /c/... /tmp/...，
-;; 直接返回 1 并提示改用 Windows 风格，不改 cwd。
+;; 直接返回 1 并提示改用 Windows 风格（可映射路径附改写命令），不改 cwd。
+;; /usr 等不可映射挂载点同样返回 1 但不附改写命令。
 (when (os-windows?)
   (let ((orig-dir (getcwd)))
     (check (eval-cd '("/c/Users/darcy")) => 1)
@@ -41,6 +42,9 @@
     (check (eval-cd '("/c")) => 1)
     (check (getcwd) => orig-dir)
     (check (eval-cd '("/tmp")) => 1)
+    (check (getcwd) => orig-dir)
+    ;; 不可映射挂载点：返回 1，不附改写命令
+    (check (eval-cd '("/usr/bin")) => 1)
     (check (getcwd) => orig-dir)
     ;; 正确的 Windows 风格不受影响
     (check (eval-cd '("C:/")) => 0)

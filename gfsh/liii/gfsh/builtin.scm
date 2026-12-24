@@ -58,6 +58,13 @@
               ) ;
               ((sh-msys-drive-path? target)
                (sh-error-display (sh-msys-error-message "cd" target))
+               (let ((mapped (sh-msys-mapped-path target)))
+                 (when mapped
+                   (display "Try: cd " *stderr*)
+                   (display (sh-msys-suggest target) *stderr*)
+                   (newline *stderr*)
+                 ) ;when
+               ) ;let
                1
               ) ;
               (else

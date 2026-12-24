@@ -53,12 +53,10 @@
   ) ;check
   (check (default-listener (file-payload "read" "/c/x.txt")) => 'continue)
 
-  ;; 无通用映射的挂载点仍 block 并给出 MSYS 文案（含 Windows 风格建议）。
+  ;; 无通用映射的挂载点仍 block，MSYS 错误行不附加冗长的路径建议。
   (check (default-listener (file-payload "write" "/usr/bin/x"))
     =>
-    (list 'block
-      "write: MSYS-style path not supported: \"/usr/bin/x\"; please use Windows style, e.g. \"no equivalent Windows path; please use a real Windows path\""
-    ) ;list
+    (list 'block "write: MSYS-style path not supported: \"/usr/bin/x\"")
   ) ;check
 
   ;; 非 MSYS 路径不受影响：工作区内的 read / write 仍放行。
