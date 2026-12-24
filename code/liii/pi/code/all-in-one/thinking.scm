@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; all-in-one 节点的 Thinking Level 解析与能力收敛：
 ;; 用户显式等级 > 节点 all-in-one.json 的 thinkingLevel > 缺省 off，
 ;; 随后必须按真实物理模型能力收敛，探活与业务请求共用同一结果。

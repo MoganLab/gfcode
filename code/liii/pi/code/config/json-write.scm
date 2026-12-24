@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 用户配置目录的 JSON 序列化与写盘层：
 ;;   pi-config-json-pretty  多行、2 空格缩进的 JSON 序列化（json->string :indent 2）
 ;;   pi-write-atomic        原子写单个文件（.tmp -> .bak -> 原文件）

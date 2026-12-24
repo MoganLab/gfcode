@@ -13,7 +13,6 @@
 ;; License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 规则描述 record、上下文切换解析与规则匹配分发。
 ;; 各规则的 do-match 实现见 (liii highlight rule-matcher)。
 

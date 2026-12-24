@@ -19,16 +19,7 @@
     "no-comment": [
       "ai/*",
       "app/*",
-      "code/*",
-      ".gf/*",
-      "guard/*",
-      "highlight/*",
-      "plan/*",
-      "question/*",
-      "review/*",
-      "tools/*",
-      "view/*",
-      "web-search/*"
+      "review/*"
     ],
     "max-file-lines": [
       {

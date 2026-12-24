@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; question 工具的调用标题与结果摘要渲染：对齐 pi questionnaire
 ;; 的 renderCall / renderResult。从工具结果中提取 details.answers /
 ;; details.cancelled 生成可读摘要；缺 details 时返回 #f 交通用文本降级。

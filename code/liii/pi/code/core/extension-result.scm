@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 扩展命令执行结果的统一类型。
 ;; 用 define-record-type 取代 ad-hoc alist（以 'status 作 tag 的联合体），
 ;; 通过 record 谓词与不可变访问器消除 "对 #f 调 cdr" 一类崩溃，并使每个

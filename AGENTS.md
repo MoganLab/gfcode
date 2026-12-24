@@ -50,13 +50,13 @@ error behavior documented at the top of each test file.
 头部注释连续。`gf fmt` 生成的右括号行尾标记（如 `) ;define`）属豁免标记。
 单元测试文件与 `tests/` 下的夹具由规则自动跳过，无需配置豁免。
 
-当前 `gf_check.json` 中该规则对 `bash/`、`gfsh/` 与 `agent/` 生效，其余顶层目录
-（`ai/`、`app/`、`code/`、`.gf/`、`guard/`、`highlight/`、`plan/`、
-`question/`、`review/`、`tools/`、`view/`、`web-search/`）以锚定通配 `dir/*`
-形式列入 `excludes.no-comment` 豁免。新增顶层目录时需同步追加豁免条目，否则
-其源码会立即受 `no-comment` 约束。注意豁免模式必须用 `dir/*`（含斜杠的通配
-走 `glob-match?`，仅命中仓库根下该目录）；写成 `dir/` 会误豁免任意层级的同名
-子目录（例如 `gfsh/` 会连 `bash/liii/gfsh/` 一并跳过）。
+当前 `gf_check.json` 中该规则对 `bash/`、`gfsh/`、`agent/`、`code/`、
+`.gf/`、`guard/`、`highlight/`、`plan/`、`question/`、`tools/`、`view/`、
+`web-search/` 生效；仅 `ai/`、`app/`、`review/` 暂以锚定通配 `dir/*` 形式列入
+`excludes.no-comment` 豁免（待对应域注释清理完成后移除）。新增顶层目录时需
+同步追加豁免条目，否则其源码会立即受 `no-comment` 约束。注意豁免模式必须用
+`dir/*`（含斜杠的通配走 `glob-match?`，仅命中仓库根下该目录）；写成 `dir/` 会
+误豁免任意层级的同名子目录（例如 `gfsh/` 会连 `bash/liii/gfsh/` 一并跳过）。
 
 与「源码不加注释」约定一致：实现代码中的说明性注释应迁移到对应单元测试文件
 顶部文档小节或 `README.md`，源码只保留文件头部的版权声明与模块说明连续

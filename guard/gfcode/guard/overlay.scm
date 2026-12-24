@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 临时叠加层：宿主（如 code-review 的只读审查会话）可以在既有三层 policy
 ;; 之上临时叠加内置规则库里的若干 rule-id，作用域结束后自动恢复。
 ;; 叠加层只追加/覆盖规则，不改写三层配置，也不落盘任何文件。

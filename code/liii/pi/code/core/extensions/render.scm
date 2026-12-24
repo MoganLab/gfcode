@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 工具渲染与自定义组件协议记录。
 ;;
 ;; 与执行接口分离：工具定义可选携带 render-call / render-result（见

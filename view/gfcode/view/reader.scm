@@ -1,7 +1,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
 ;; Licensed under the MIT License.
-
 ;; `gf view` 与交互式 /view 共用的参数校验、内容加载与阅读器构造逻辑。
 ;; 两个入口采用完全相同的参数规则（-h/--help、--ref <ref> 或单个文件），
 ;; 不依赖 Pi 应用状态：CLI 自行管理终端事件循环，交互模式把返回的只读

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 跨模型交接前回滚尾部不可用 assistant，保留完整消息和已执行工具结果。
 (define-library (liii pi code all-in-one boundary)
   (import (scheme base) (liii string) (liii pi ai message))

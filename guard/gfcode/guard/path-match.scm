@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 路径前缀匹配子系统：@tmpdir / @workspace 记号展开、相对 cwd 规范化、
 ;; 按路径分量逐段比较，以及符号链接物理落点判定。供 (gfcode guard policy)
 ;; 在 filter 谓词之外完成前缀与写目标的解析。

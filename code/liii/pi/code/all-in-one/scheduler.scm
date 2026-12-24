@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; all-in-one 调度算法：正常选择、故障切换、探活、真实执行、候选管理与日志。
 ;; 进程级粘性/冷却状态由 (liii pi code all-in-one state) 持有，本模块只读写其
 ;; 公开接口，因此不保存任何跨调用状态。

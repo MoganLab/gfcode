@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `<chain-node>` 领域记录：链内的一个物理候选节点（provider/model/thinkingLevel），
 ;; 记录定义、构造器、访问器与 JSON 双向转换放在同一文件。
 (define-library (liii pi code all-in-one chain-node)

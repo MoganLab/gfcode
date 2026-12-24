@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OAuth 凭据在独立的内存 store 中维护，请求配置保持副本语义。
 ;; Go 在落盘成功后才更新 store，解锁后才取目录；其余供应商保留原保存策略。
 ;; invalid_grant 时同时清除内存与 auth.json 条目（对应原 OAuth2 语义）。

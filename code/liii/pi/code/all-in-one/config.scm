@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `<all-in-one-cfg>` 领域记录：all-in-one 全局调度参数与链定义列表，
 ;; 记录定义、构造器、访问器、秒/毫秒时长解析与 JSON 双向转换放在同一文件。
 (define-library (liii pi code all-in-one config)

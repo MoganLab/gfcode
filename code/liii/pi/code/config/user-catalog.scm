@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 用户配置目录的模型目录装配：
 ;;   provider 集与顺序 = models/providers.json 白名单（缺失时全部内置 provider，字典序）
 ;;   provider 层字段    = models/<provider>.json

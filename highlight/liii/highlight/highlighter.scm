@@ -13,7 +13,6 @@
 ;; License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 高亮状态机、扫描循环与公开入口 highlight-line / highlight-text。
 ;; 上下文栈切换见 (liii highlight context-stack)，围栏代码块解析见
 ;; (liii highlight code-block)。

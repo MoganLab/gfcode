@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 写目标静态分析上下文：cwd 与变量的无副作用跟踪、词节点展开、
 ;; 路径规范化与重定向目标解析。供 (gfcode guard walker) 在遍历 sh-stem 时
 ;; 确定重定向写目标的实际落点，不执行命令、不修改真实环境。

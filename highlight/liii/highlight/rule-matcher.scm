@@ -13,7 +13,6 @@
 ;; License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 各规则 do-match 实现与匹配结果 record。
 ;; 从 (liii highlight rule) 拆出，使规则匹配逻辑与规则描述/分发分离，
 ;; 两者均控制在 gfcheck 单文件行数上限内。

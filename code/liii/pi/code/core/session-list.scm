@@ -5,7 +5,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; --resume 会话枚举：从 JSONL 提取选择器所需摘要，不投影完整对话上下文。
 (define-library (liii pi code core session-list)
   (import (scheme base)

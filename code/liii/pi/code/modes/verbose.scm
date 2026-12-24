@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 兼容入口：拆分到 verbose/ 子模块后，原有 import 路径
 ;; (liii pi code modes verbose) 与公开导出保持不变。
 ;; 公开函数实现已移至 events.scm 与 thinking.scm。
