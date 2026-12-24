@@ -52,7 +52,6 @@
       ) ;let
     ) ;define
 
-    ;; 错误、中止、截断、空内容和未执行的 toolUse 均不可交接（协议不变量）。
     (define (%assistant-usable? msg)
       (let ((error (cond ((pi-assistant-message? msg) (pi-assistant-message-error-message msg))
                          ((pair? msg) (%field msg "errorMessage" #f))

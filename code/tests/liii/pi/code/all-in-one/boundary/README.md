@@ -34,3 +34,8 @@ gf doc pi-boundary-recover-messages
 
 回滚逐条进行，直到尾部是用户消息、已完成的 `toolResult`，或内容完整的 assistant。
 工具本身的失败结果（`isError` 为真）仍视为已完成，保留在上下文中。
+
+
+## 补充说明（源码注释迁移）
+
+- 错误、中止、截断、空内容和未执行的 toolUse 均不可交接（协议不变量）。

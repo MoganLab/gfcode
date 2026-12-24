@@ -61,9 +61,6 @@
       (attempt-fn)
     ) ;define
 
-    ;; 等待阶段不变量：Esc 中止 > 用户新消息唤醒 > 到期重试。新消息到达时不
-    ;; 盲目重试（重试仍可能枯竭并重新进入等待），而是返回 'interrupted 交回
-    ;; 前台，由前台把该消息当作新任务处理。
     (define (%step-until-retry! ctx)
       (let* ((now-fn (%opt-ref ctx 'now-fn #f))
              (sleep-fn (%opt-ref ctx 'sleep-fn #f))
@@ -92,7 +89,6 @@
                            (emit 'recovery_end chain-id 'interrupted)
                            (cons (%interrupted-message) user-msgs)
                           ) ;
-                          ;; 到期：触发一次重试
                           ((<= rem-in-wait 0) (cons (%attempt! attempt-fn emit chain-id) #f))
                           (else
                             (let* ((curr-sec (quotient (+ rem-in-wait 999) 1000))
@@ -131,8 +127,6 @@
       ) ;let
     ) ;define
 
-    ;; 等待结果分派：aborted / interrupted 就地结束交回上层；恢复成功返回真实
-    ;; 响应；仍枯竭则进入下一轮等待。
     (define (%after-step! ctx resp loop)
       (let ((chain-id (%opt-ref ctx 'chain-id "all-in-one"))
             (emit (%opt-ref ctx 'emit #f))
@@ -141,7 +135,6 @@
          ((and (pi-assistant-message? resp)
             (equal? (pi-assistant-message-stop-reason resp) "aborted")
           ) ;and
-          ;; 中止事件已由 %step-until-retry! 发出
           resp
          ) ;
          ((not (eq? resp 'all-nodes-exhausted))
@@ -168,7 +161,6 @@
         (let* ((chain-id (%opt-ref options 'chain-id "all-in-one"))
                (now-fn (%opt-ref options 'now-fn current-monotonic-millis))
                (max-wait-ms (max 1 (all-in-one-cfg-max-wait-ms aio-cfg)))
-               ;; retryIntervalMs 非法（0 或负）时回退 loader 默认 60s，避免立即超时
                (retry-interval-ms
                  (let ((r (all-in-one-cfg-retry-interval-ms aio-cfg)))
                    (if (and (number? r) (> r 0)) r 60000)
@@ -193,7 +185,6 @@
                ) ;ctx
               ) ;
           (emit 'recovery_wait chain-id max-wait-ms max-wait-ms)
-          ;; 跨重试累计消耗全局 maxWaitMs 预算
           (let loop
             ()
             (let* ((remaining-budget (- max-wait-ms (- (now-fn) start-ms)))

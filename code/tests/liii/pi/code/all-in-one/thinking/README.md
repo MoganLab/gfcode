@@ -33,3 +33,8 @@ gf doc pi-log-thinking-clamp!
 
 显式值被改变时写一条 `[THINKING_CLAMP]` 日志；没有 `emit` 回调时同时在 stderr
 输出一行提示，使脚本模式也能看到收敛结果。
+
+
+## 补充说明（源码注释迁移）
+
+- 优先级不变量：用户显式等级 > 节点 thinkingLevel > off，随后必须按真实物理模型能力 clamp（`#f` 收敛为 off，否则先向高、再向低）。

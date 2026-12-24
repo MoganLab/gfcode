@@ -23,8 +23,6 @@
       ) ;list
     ) ;define
 
-    ;; 默认调度参数的唯一真值源：任何默认值调整只改这一处，
-    ;; 调用方不得再自行拼写默认参数。
     (define (make-default-all-in-one-config)
       (make-all-in-one-cfg #t 3600000 60000 8000 (all-in-one-default-chains))
     ) ;define

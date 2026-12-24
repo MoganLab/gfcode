@@ -14,11 +14,8 @@
     (liii pi code all-in-one loader)
   ) ;import
 
-  ;; 模型目录
   (export all-in-one-models all-in-one-provider-entry)
-  ;; 可用性
   (export all-in-one-provider-available?)
-  ;; 链元数据
   (export chain-conservative-context-window)
   (begin
 
@@ -35,8 +32,6 @@
       ) ;let*
     ) ;define
 
-    ;; 保守窗口不变量：取链内所有候选节点 contextWindow 的最小值，避免压缩判定
-    ;; 按最强节点高估容量。
     (define (chain-conservative-context-window chain)
       (let ((nodes (chain-def-nodes chain)))
         (if (not (pair? nodes))
@@ -69,8 +64,6 @@
       ) ;let
     ) ;define
 
-    ;; 可用性判定只表示“用户显式配置过 all-in-one”，不因默认回退而恒为真，
-    ;; 因此不会被误当成内置 provider 反复出现在目录里。
     (define (all-in-one-provider-available? . opt-config-dir)
       (let ((cfg (apply all-in-one-load-config opt-config-dir)))
         (and cfg (all-in-one-cfg? cfg) (pair? (all-in-one-cfg-chains cfg)))

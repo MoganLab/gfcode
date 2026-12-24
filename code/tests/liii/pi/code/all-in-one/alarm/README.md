@@ -19,3 +19,9 @@ gf doc pi-alarm-log!
 
 - `resolve-alarm-log-path` - 解析当天日志文件的完整路径
 - `pi-alarm-log!` - 向当天日志安全追加单行异常汇总记录
+
+
+## 补充说明（源码注释迁移）
+
+- 日志路径规则：未传配置目录时写用户配置目录下的 `logs/`，传入非空配置目录时写该目录下的 `logs/`。单行记录格式 `[TIMESTAMP] [TYPE] provider=P model=M error=E message="MSG"`。
+- 时间戳用机器本地时区，带显式 UTC 偏移；UTC 环境输出 `Z`。

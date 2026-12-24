@@ -22,18 +22,13 @@
     (liii pi code cli args query)
     (liii pi code config)
   ) ;import
-  ;; 探活入口
   (export pi-probe-node)
-  ;; 探活常量与配置
   (export pi-probe-prompt pi-probe-max-tokens-metadata pi-probe-retry-config)
-  ;; 错误分类
   (export pi-probe-error-code)
   (begin
 
     (define pi-probe-prompt "ping")
 
-    ;; 探活不消耗思考预算：只保留极小输出上限，让响应只返回结构化状态
-    ;; （stop/length 也算链路健康）。
     (define %probe-max-tokens 16)
 
     (define (pi-probe-max-tokens-metadata meta)
@@ -50,9 +45,6 @@
       ) ;if
     ) ;define
 
-    ;; 重试预算不变量：最多 3 次、退避基数取用户配置（封顶 2000ms）、
-    ;; 单次退避上限 10s，用户显式禁用重试时探活也不重试。探活因此不会被
-    ;; provider 级大额重试预算拖成长达数分钟的等待。
     (define (pi-probe-retry-config settings)
       (let* ((retry (and (pi-settings? settings) (pi-settings-retry settings)))
              (valid? (and retry (pi-retry-config? retry)))
@@ -104,11 +96,6 @@
       (list code message)
     ) ;define
 
-    ;; 节点配置解析：与真实请求路径一致走 resolve-pi-config，不再用全类型 catch
-    ;; 构造空 baseUrl 的兜底配置。模型未启用等 pi-config-error 会冒泡到 pi-probe-node
-    ;; 的外层 catch，由 %request-exception-failure 以 config-error 分类记 [FAIL]
-    ;; 并保留原始 "Model ... is not available for provider ..." 原因后返回 #f，
-    ;; 避免把配置错误伪装成网络失败或空地址请求。
     (define (%probe-node-config node dir-str)
       (let* ((parsed (make-pi-cli-args
                        :provider       (chain-node-provider node)
@@ -189,8 +176,6 @@
             ) ;if
           ) ;%failure
          ) ;
-         ;; 探活只验证链路可用：非 error/aborted 的结构化 assistant 即健康，
-         ;; 即使 max_tokens 截断导致正文为空（stop=length）。
          (else #f)
         ) ;cond
       ) ;let
@@ -217,8 +202,6 @@
                ) ;if
              ) ;detail
              (parsed (pi-probe-error-code detail))
-             ;; 配置解析失败（如未启用模型）单独归类为 config-error，保留原始文本；
-             ;; 其余异常沿用既有 error=>exception 收敛，使现有探活日志格式不变。
              (code (cond ((eq? tag 'pi-config-error) 'config-error)
                          ((eq? parsed 'error) 'exception)
                          (else parsed)
@@ -229,7 +212,6 @@
       ) ;let*
     ) ;define
 
-    ;; 失败统一写 FAIL 日志后返回 #f，成功不写日志；调用方只看布尔值。
     (define* (pi-probe-node node
                (timeout-ms 8000)
                (config-dir #f)
@@ -251,7 +233,6 @@
                    (let* ((node-cfg (%probe-node-config node dir))
                           (msgs (list (pi-user-message pi-probe-prompt)))
                           (timeout-sec (/ timeout-ms 1000))
-                          ;; opt-retry 缺省为 #f：沿用 gf pi 既有重试机制，429 耗尽才判不可用
                           (resp (req provider node-cfg msgs #f '() timeout-sec opt-retry))
                          ) ;
                      (%probe-response-failure resp)

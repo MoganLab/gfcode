@@ -56,3 +56,8 @@ gf doc all-in-one-cfg->json
 - 名称与历史公开接口完全一致，调用方无需改动；
 - 不新增 `%make-*` 兼容别名、setter 或 `xxx->alist` / `xxx-from-alist`；
 - `types` 不依赖 loader / provider / request，也不依赖调度、TUI 或请求门面。
+
+
+## 补充说明（源码注释迁移）
+
+- 源码按链节点记录 `<chain-node>`、链定义记录 `<chain-def>`、全局配置记录 `<all-in-one-cfg>` 三段组织，每段内再按构造、谓词、属性访问、JSON 转换四节排列。
