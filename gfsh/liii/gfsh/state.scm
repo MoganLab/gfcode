@@ -18,7 +18,8 @@
   (import (scheme base) (scheme char) (liii os) (liii path) (liii string))
   (export sh-home-dir sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
     sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
-    sh-tilde-head? sh-expand-command-head
+    sh-tilde-head? sh-expand-command-head sh-tmp-dir sh-ensure-tmp!
+    sh-map-windows-path sh-map-windows-path-reducible?
   ) ;export
   (begin
 
@@ -29,6 +30,82 @@
       (let ((home (getenv (if (os-windows?) "USERPROFILE" "HOME"))))
         (and home (not (string=? home "")) home)
       ) ;let
+    ) ;define
+
+    (define (non-empty-env name)
+      (let ((value (getenv name)))
+        (and (string? value) (not (string=? value "")) value)
+      ) ;let
+    ) ;define
+
+    ;; Windows 路径别名映射为真实绝对路径，供文件工具与执行层在明确支持
+    ;; 路径语义的位置使用（区别于 Guard 权限层专用规范）。仅在 Windows 生效，
+    ;; 非 Windows 原样返回。/tmp 与 /tmp/... → sh-ensure-tmp! 补全后 TMP 真实值
+    ;; 拼接；/a 与 /a/... → A:/ 与 A:/...（全部 ASCII 字母盘符，大小写不敏感）；
+    ;; 其余路径原样返回。不修改原始 AST，仅做字符串转换。
+    (define (windows-drive-path? s)
+      (and (string? s)
+        (>= (string-length s) 2)
+        (char=? (string-ref s 0) #\/)
+        (char-alphabetic? (string-ref s 1))
+        (or (= (string-length s) 2) (char=? (string-ref s 2) #\/))
+      ) ;and
+    ) ;define
+
+    (define (tmp-prefix? s)
+      (let ((lower (string-downcase s)))
+        (or (string=? lower "/tmp") (string-starts? lower "/tmp/"))
+      ) ;let
+    ) ;define
+
+    (define (sh-map-windows-path s)
+      (if (not (os-windows?))
+        s
+        (cond
+         ((tmp-prefix? s)
+          (sh-ensure-tmp!)
+          (string-append (sh-tmp-dir) (substring s 4 (string-length s)))
+         ) ;
+         ((windows-drive-path? s)
+          (string-append (string (char-upcase (string-ref s 1)) #\:)
+            (if (> (string-length s) 2) (substring s 2 (string-length s)) "/")
+          ) ;string-append
+         ) ;
+         (else s)
+        ) ;cond
+      ) ;if
+    ) ;define
+
+    ;; 判断路径是否可被 sh-map-windows-path 规范化（/tmp 或单字母盘符），
+    ;; 供 MSYS 预检决定是否放行（可规范化的交权限层处理，其余仍提示不支持）。
+    (define (sh-map-windows-path-reducible? s)
+      (and (string? s) (or (tmp-prefix? s) (windows-drive-path? s)))
+    ) ;define
+
+    ;; 平台临时目录：Windows 取 TMP > TEMP > TMPDIR，Linux/macOS 取
+    ;; TMPDIR > TEMP > TMP。全部缺失时回退系统临时目录（Unix 即 /tmp）。
+    ;; 只读取环境变量，不做初始化；初始化见 sh-ensure-tmp!。
+    (define (sh-tmp-dir)
+      (let ((names (if (os-windows?) '("TMP" "TEMP" "TMPDIR") '("TMPDIR"
+                                                                "TEMP"
+                                                                "TMP"))))
+        (let loop
+          ((rest names))
+          (if (null? rest)
+            (path->string (path-temp-dir))
+            (or (non-empty-env (car rest)) (loop (cdr rest)))
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
+    ;; Windows 按需补全 TMP：仅在实际需要 TMP 语义时调用（如显式展开
+    ;; $TMP、Guard 在 Windows 上把 /tmp 解析为真实临时目录）。若 TMP 未设置
+    ;; 或为空，用 sh-tmp-dir 解析出的真实绝对路径 putenv 设置（仅影响当前
+    ;; 进程，子进程继承）。Linux/macOS 与 TMP 已设置的情况均不修改环境。
+    ;; 返回值：是否执行了补全。
+    (define (sh-ensure-tmp!)
+      (and (os-windows?) (not (non-empty-env "TMP")) (putenv "TMP" (sh-tmp-dir)))
     ) ;define
 
     (define *sh-variables* '())
@@ -135,13 +212,14 @@
       ) ;let
     ) ;define
 
-    ;; 命令头位置的波浪号展开节点（~/bin/tool、~）：仅含字面串与
-    ;; sh-tilde/sh-concat，不执行命令、不依赖会话变量，可安全经
-    ;; sh-expand-arg 展开为路径。执行层各分派点（简单命令/管道/后台）
-    ;; 共用此判定；$VAR/$(...) 等其余动态头不命中。
+    ;; 命令头位置的静态路径头：仅含字面串与 sh-tilde/sh-concat，或 sh-path
+    ;; 节点（明确路径形态的字面量），不执行命令、不依赖会话变量，可安全经
+    ;; sh-expand-arg 展开为路径。执行层各分派点（简单命令/管道/后台）共用
+    ;; 此判定；$VAR/$(...) 等其余动态头不命中。
     (define (sh-tilde-head? op)
       (and (pair? op)
         (cond ((eq? (car op) 'sh-tilde) #t)
+              ((eq? (car op) 'sh-path) #t)
               ((eq? (car op) 'sh-concat) (tilde-parts? (cdr op)))
               (else #f)
         ) ;cond
@@ -162,8 +240,24 @@
       ) ;cond
     ) ;define
 
+    ;; sh-path 节点局部识别：避免跨域导入 (liii gfsh path)（gfsh 运行时
+    ;; 不一定加载 bash 域库）。节点形态与 (liii gfsh path) 一致：
+    ;; (sh-path <string>)。
+    (define (sh-path-node? arg)
+      (and (pair? arg)
+        (eq? (car arg) 'sh-path)
+        (pair? (cdr arg))
+        (string? (cadr arg))
+      ) ;and
+    ) ;define
+
+    (define (sh-path-node-value arg)
+      (cadr arg)
+    ) ;define
+
     (define (sh-expand-arg arg eval-cmd-proc)
       (cond ((string? arg) arg)
+            ((sh-path-node? arg) (sh-path-node-value arg))
             ((pair? arg)
              (let ((op (car arg)) (args (cdr arg)))
                (case op

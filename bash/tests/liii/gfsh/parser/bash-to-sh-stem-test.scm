@@ -36,7 +36,7 @@
 
 ;; 多行脚本：换行是命令分隔符，后续命令不得被当作前条参数
 (check (bash->sh-stem "echo a\necho b") => '(sh-seq (echo "a") (echo "b")))
-(check (bash->sh-stem "cd /tmp\nls\n") => '(sh-seq (cd "/tmp") (ls)))
+(check (bash->sh-stem "cd /tmp\nls\n") => '(sh-seq (cd (sh-path "/tmp")) (ls)))
 (check (bash->sh-stem "if true; then\n  echo a\nfi\n")
   =>
   '(sh-if (true) (echo "a") (noop))
@@ -45,16 +45,18 @@
   =>
   '(sh-for "x" (sh-list "a" "b") (echo (sh-ref "x")))
 ) ;check
-(check (bash->sh-stem "(\n cd /tmp\n pwd\n)") => '(gfsh (cd "/tmp") (pwd)))
+(check (bash->sh-stem "(\n cd /tmp\n pwd\n)")
+  =>
+  '(gfsh (cd (sh-path "/tmp")) (pwd))
+) ;check
 (check (bash->sh-stem "\n\necho a\n\n") => '(echo "a"))
-
 ;; 4.2 命令组合
 (check (bash->sh-stem "git add . && git commit -m \"x\"")
   =>
   '(sh-and (git "add" ".") (git "commit" "-m" "x"))
 ) ;check
 (check (bash->sh-stem "false || echo ok") => '(sh-or (false) (echo "ok")))
-(check (bash->sh-stem "cd /tmp ; ls") => '(sh-seq (cd "/tmp") (ls)))
+(check (bash->sh-stem "cd /tmp ; ls") => '(sh-seq (cd (sh-path "/tmp")) (ls)))
 (check (bash->sh-stem "ls | grep foo") => '(sh-pipe (ls) (grep "foo")))
 (check (bash->sh-stem "if true; then echo a; else echo b; fi")
   =>
@@ -67,14 +69,12 @@
 ;; elif 链与 test 裸 "=" 运算符的解析测试见 bash-if-elif-test.scm（本文件行数受限）
 (check (bash->sh-stem "! grep x f") => '(sh-not (grep "x" "f")))
 (check (bash->sh-stem "! true") => '(sh-not (true)))
-
 ;; 4.2.1 `[ ]`/test 内的 `!` 与 `!=`：`!` 在参数位是 test 的否定
 ;; 运算符而非命令否定，`!=` 是字符串不等运算符，均按字面量参数解析。
 (check (bash->sh-stem "[ ! -z x ]") => '([ "!" "-z" "x" "]"))
 (check (bash->sh-stem "test ! -z x") => '(test "!" "-z" "x"))
 (check (bash->sh-stem "[ a != b ]") => '([ "a" "!=" "b" "]"))
 (check (bash->sh-stem "!true") => '(!true))
-
 ;; 4.3 重定向
 (check (bash->sh-stem "git status > out.txt")
   =>
@@ -87,7 +87,10 @@
 (check (bash->sh-stem "make 2> err.txt") => '(sh-err "err.txt" (make)))
 (check (bash->sh-stem "make 2>&1") => '(sh-err 'stdout (make)))
 (check (bash->sh-stem "wc -l < in.txt") => '(sh-in "in.txt" (wc "-l")))
-(check (bash->sh-stem "cmd > /dev/null") => '(sh-out "/dev/null" (cmd)))
+(check (bash->sh-stem "cmd > /dev/null")
+  =>
+  '(sh-out (sh-path "/dev/null") (cmd))
+) ;check
 (check (bash->sh-stem "cmd > f 2> g") => '(sh-err "g" (sh-out "f" (cmd))))
 
 ;; 重定向目标里的变量/命令替换与普通参数一样展开为节点，
@@ -128,7 +131,6 @@
 (check-catch 'value-error (bash->sh-stem "echo hi > ; ls"))
 ;; 裸 for：可读 value-error 而非 car 空列表崩溃
 (check-catch 'value-error (bash->sh-stem "for"))
-
 ;; 4.4 后台
 (check (bash->sh-stem "make &") => '(sh-bg (make)))
 (check (bash->sh-stem "A && B &") => '(sh-bg (sh-and (A) (B))))
@@ -140,7 +142,6 @@
 (check (bash->sh-stem "true & true") => '(sh-seq (sh-bg (true)) (true)))
 (check (bash->sh-stem "a; b & c") => '(sh-seq (a) (sh-bg (b)) (c)))
 (check (bash->sh-stem "a & b &") => '(sh-seq (sh-bg (a)) (sh-bg (b))))
-
 ;; 4.5 环境变量
 (check (bash->sh-stem "env FOO=bar git status")
   =>
@@ -160,7 +161,6 @@
   =>
   '(sh-set "MSG" "hello world")
 ) ;check
-
 ;; 4.6 变量赋值与展开
 (check (bash->sh-stem "export FOO=bar") => '(sh-set "FOO" "bar"))
 (check (bash->sh-stem "FOO=bar") => '(sh-set "FOO" "bar"))
@@ -220,18 +220,18 @@
 ) ;check
 (check (bash->sh-stem "echo $(date)") => '(echo (sh-cmd (date))))
 (check (bash->sh-stem "echo `seq 1 10`") => '(echo (sh-cmd (seq "1" "10"))))
-
 ;; 4.6.1 命令名位的命令替换：词首 $() 与 `...` 同样展开为 sh-cmd 节点，
 ;; 不再被当作带 $ 的字面 symbol。内部可含 || 等复合结构。
 (check (bash->sh-stem "$(echo hi)") => '((sh-cmd (echo "hi"))))
 (check (bash->sh-stem "`echo hi`") => '((sh-cmd (echo "hi"))))
 (check (bash->sh-stem "$(a || b)") => '((sh-cmd (sh-or (a) (b)))))
 (check (bash->sh-stem "$(echo hi) extra") => '((sh-cmd (echo "hi")) "extra"))
-
 ;; 4.7 子shell
-(check (bash->sh-stem "( cd /tmp; pwd )") => '(gfsh (cd "/tmp") (pwd)))
+(check (bash->sh-stem "( cd /tmp; pwd )")
+  =>
+  '(gfsh (cd (sh-path "/tmp")) (pwd))
+) ;check
 (check (bash->sh-stem "( make; make test )") => '(gfsh (make) (make "test")))
-
 ;; 4.7.1 输入进程替换 <(...)：解析为 sh-proc-in 节点，内部命令递归解析
 (check (bash->sh-stem "cat <(echo hello)")
   =>
@@ -253,9 +253,11 @@
   '(diff (sh-proc-in (echo "a"))
      (sh-proc-in (diff (sh-proc-in (echo "x")) (sh-proc-in (echo "y")))))
 ) ;check
-
 ;; 4.8 当前 shell 命令分组：保留 sh-group 边界，不隔离 cwd 或变量
-(check (bash->sh-stem "{ cd /tmp; pwd; }") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{ cd /tmp; pwd; }")
+  =>
+  '(sh-group (cd (sh-path "/tmp")) (pwd))
+) ;check
 ;; { 后紧跟普通字符不构成组（bash 中 { 是保留字，需后跟空白；
 ;; 词首 {} / {a,b} 等字面词的用例见 bash-brace-word-test.scm）
 (check-catch 'value-error (bash->sh-stem "{echo one;echo two;}"))
@@ -271,7 +273,10 @@
   =>
   '(sh-out "out.txt" (sh-group (echo "a") (echo "b")))
 ) ;check
-(check (bash->sh-stem "{\n cd /tmp\n pwd\n}") => '(sh-group (cd "/tmp") (pwd)))
+(check (bash->sh-stem "{\n cd /tmp\n pwd\n}")
+  =>
+  '(sh-group (cd (sh-path "/tmp")) (pwd))
+) ;check
 (check (bash->sh-stem "{ { echo inner; }; }")
   =>
   '(sh-group (sh-group (echo "inner")))
@@ -287,7 +292,6 @@
 (check-catch 'value-error (bash->sh-stem "{ echo one;"))
 (check-catch 'value-error (bash->sh-stem "{ echo one }"))
 (check-catch 'value-error (bash->sh-stem "{ true; } trailing"))
-
 ;; 4.9 for 循环
 (check (bash->sh-stem "for x in a b c; do echo $x; done")
   =>
@@ -311,7 +315,6 @@
   =>
   '(sh-for "x" (sh-list "a" "b" (sh-cmd (seq "1" "3"))) (echo (sh-ref "x")))
 ) ;check
-
 ;; 4.10 while 循环语法识别
 ;; while 解析为 (sh-while cond body)，执行层不支持会在 sh-stem-eval
 ;; 时报错；但解析阶段必须成功，否则 guard 会对含 while 的命令整条拦截。
@@ -371,7 +374,6 @@
 (check (bash->sh-stem "type in") => '(type "in"))
 (check (bash->sh-stem "type do") => '(type "do"))
 (check (bash->sh-stem "type done") => '(type "done"))
-
 ;; 4.11 波浪号展开：词首 ~ 标记为 sh-tilde，~/rest 包成 sh-concat
 (check (bash->sh-stem "cd ~") => '(cd (sh-tilde)))
 (check (bash->sh-stem "cd ~/git") => '(cd (sh-concat (sh-tilde) "/git")))
@@ -385,7 +387,6 @@
 ;; ~user 不支持：保留字面量（graceful 降级，与 bash 中该用户不存在时一致）
 (check (bash->sh-stem "cd ~user") => '(cd "~user"))
 (check (bash->sh-stem "cd ~user/git") => '(cd "~user/git"))
-
 ;; 4.12 函数定义不支持：name() { ... } 与 function name { ... }
 ;; 两种形式均明确报可读 value-error，而非模糊的 "expected word or string token"
 (check-catch 'value-error (bash->sh-stem "demo() { echo hi; }"))
@@ -417,7 +418,6 @@
     "gfsh: function definition is not supported, e.g. 'name() { ... }' and 'function name { ... }'"
   ) ;check
 ) ;let
-
 ;; 4.13 词中花括号原样保留（git @{u} / HEAD@{1} 等引用表达式；
 ;; 词首 {} / {a,b} 见 bash-brace-word-test.scm）
 ;; 与 bash 一致：非 $ 引导的 { } 是普通字面字符，不做配对。

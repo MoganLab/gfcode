@@ -15,6 +15,7 @@
     (liii os)
     (liii path)
     (srfi srfi-13)
+    (gfcode guard path-match)
   ) ;import
   (export unknown-write-target make-ctx ctx-cwd ctx-cwd-known? ctx-set-cwd!
     ctx-set-cwd-unknown! ctx-put-var! ctx-snapshot ctx-restore!
@@ -189,6 +190,7 @@
                     ) ;let
                    ) ;
                    ((sh-tilde) (home-dir))
+                   ((sh-path) (cadr word))
                    ((sh-concat)
                     (let loop
                       ((parts (cdr word)) (acc ""))
@@ -209,9 +211,11 @@
     ) ;define
 
     ;; 规范化为绝对路径：绝对路径直接 resolve；相对路径按当前 cwd 拼接。
-    ;; cwd 不可定或展开失败时返回 unknown-write-target。
+    ;; cwd 不可定或展开失败时返回 unknown-write-target。Windows 下 POSIX/MSYS
+    ;; 风格路径（/tmp、/c/...）先经 normalize-windows-permission-path 解析为
+    ;; 真实绝对路径，再进入通用 resolve；仅用于权限判断，不改写原始 AST。
     (define (resolve-path-string s ctx)
-      (let ((p (path s)))
+      (let ((p (path (normalize-windows-permission-path s))))
         (if (path-absolute? p)
           (path->string (path-resolve p))
           (if (ctx-cwd-known? ctx)
@@ -226,8 +230,9 @@
 
     ;; 目录项变更（如 mv 源）：解析父目录但保留最终项名，不跟随最终符号链接。
     ;; 绝对路径取父目录 resolve 后拼接 basename；相对路径按 cwd 拼后再同样处理。
+    ;; Windows 下 POSIX/MSYS 路径先规范化为真实绝对路径（仅用于权限判断）。
     (define (resolve-entry-path-string s ctx)
-      (let ((p (path s)))
+      (let ((p (path (normalize-windows-permission-path s))))
         (let ((base-path
                 (if (path-absolute? p)
                   p
