@@ -243,4 +243,93 @@
   ) ;let
 ) ;let*
 
+;; 7. High 1 回归：run_started 重置后孤儿卡片被多次周期性审计仍不应重新激活
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  ;; 上一轮遗留一个运行中的 bash 卡片
+  (chan-send! ch
+    '(tool_execution_start "bash-old" "bash" '(("command" . "sleep 5")))
+  ) ;chan-send!
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  ;; 新一轮 run_started 清空工具索引并同步，旧卡片成为孤儿，计数归零
+  (chan-send! ch '(run_started 2))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  ;; 连续多次周期性审计：孤儿卡片不得重新激活计数
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  ;; 计时器不再为退休的 run 触发整帧重绘
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-false (pi-app-tool-timer-last-tick app))
+  ;; 孤儿卡片仍保留在 chat 中，查询接口保持原扫描语义
+  (check-true (pi-app-has-pending-bash-tool? app))
+  ;; 新一轮加入新的 pending bash：只统计新卡片，孤儿仍不计入
+  (chan-send! ch
+    '(tool_execution_start "bash-new" "bash" '(("command" . "sleep 1")))
+  ) ;chan-send!
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (chan-send! ch '(tool_execution_end "bash-new" "bash" "ok" #f 10))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+) ;let*
+
+;; 8. High 2 回归：已跟踪卡片被移出界面后审计应释放跟踪并修正计数
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24))))
+  ;; 非事件路径：直接加入聊天容器的 pending bash 卡片
+  (let ((card (make-tool-card "bash" '(("command" . "ls")) 'pending)))
+    (container-add! (%pi-app-chat app) card)
+    ;; 首次审计纳入跟踪，计数为 1，跟踪表持有该卡片
+    (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+    (check (%pi-app-tool-pending-bash-count app) => 1)
+    (check (hash-table-ref (%pi-app-pending-bash-cards app) card) => 'tracked)
+    ;; 卡片从聊天容器移除，但未走完成事件
+    (container-clear! (%pi-app-chat app))
+    (check-false (pi-app-has-pending-bash-tool? app))
+    (check (%pi-app-tool-pending-bash-count app) => 1)
+    ;; 下一次审计应清理已脱离界面的条目，计数归零
+    (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+    ;; 跟踪表不再持有已移除的卡片，on-complete 回调已解除
+    (check-false (hash-table-ref (%pi-app-pending-bash-cards app) card))
+    ;; 连续多次审计不重复扣减，计数保持 0
+    (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+    ;; 计数归零后计时器不再触发整帧重绘
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+    ;; 迟到的完成事件不会误扣其他计数
+    (tool-card-set-complete! card "late" #f 10)
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+  ) ;let
+) ;let*
+
+;; 9. High 2 补充：移除一张卡片不影响其他仍存在的活跃卡片
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24))))
+  (let ((card-a (make-tool-card "bash" '(("command" . "a")) 'pending))
+        (card-b (make-tool-card "bash" '(("command" . "b")) 'pending))
+       ) ;
+    (container-add! (%pi-app-chat app) card-a)
+    (container-add! (%pi-app-chat app) card-b)
+    (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+    (check (%pi-app-tool-pending-bash-count app) => 2)
+    ;; 仅移除 card-a，保留 card-b
+    (container-clear! (%pi-app-chat app))
+    (container-add! (%pi-app-chat app) card-b)
+    (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+    (check (%pi-app-tool-pending-bash-count app) => 1)
+    (check (hash-table-ref (%pi-app-pending-bash-cards app) card-b) => 'tracked)
+    (check-false (hash-table-ref (%pi-app-pending-bash-cards app) card-a))
+    ;; 完成剩余卡片后计数归零
+    (tool-card-set-complete! card-b "ok" #f 10)
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+  ) ;let
+) ;let*
+
 (check-report)
