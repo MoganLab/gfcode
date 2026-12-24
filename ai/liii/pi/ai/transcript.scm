@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 请求前转录规范化（对应上游 pi-ai 的 api/transform-messages.ts）。
 ;; 在构建 provider 请求体前统一规范化消息列表，仅作用于请求构建，
 ;; 不改会话持久化。保证请求前缀跨轮稳定、孤儿 toolCall 不再击穿缓存。
@@ -38,7 +37,6 @@
       ) ;cond
     ) ;define
 
-    ;; 消息 role 统一以字符串比较；支持 record 与 alist；非 alist/record 原样跳过（防御）
     (define (%msg-role m)
       (cond ((pi-message? m) (pi-message-role m))
             ((pair? m) (%val "role" m ""))
@@ -46,7 +44,6 @@
       ) ;cond
     ) ;define
 
-    ;; 提取字符串起始连续数字构成的数值，未匹配返回 #f
     (define (%extract-leading-digits s)
       (let dl
         ((i 0))
@@ -58,9 +55,6 @@
       ) ;let
     ) ;define
 
-    ;; ---- Gemini 模型版本判定（对齐上游 requiresToolCallId 的 gemini 部分） ----
-    ;; gemini-3-* / gemini-3.1-* / gemini-live-3-* 等主版本 >= 3 的模型
-    ;; 要求显式 toolCall id 且 id 须匹配 [a-zA-Z0-9_-]（<= 64 字符）
     (define (%gemini-major-version model-id)
       (let* ((s (if (string? model-id) (string-downcase model-id) ""))
              (prefices '("gemini-live-" "gemini-"))
@@ -79,7 +73,6 @@
       ) ;let*
     ) ;define
 
-    ;; 当前请求是否需要归一化 toolCall id：仅 Gemini 3+
     (define (pi-transcript-normalize-tool-call-id? config)
       (let ((api (%val "provider-api" config (%val 'provider-api config "")))
             (model-id (%val "model-id" config (%val 'model-id config "")))
@@ -96,7 +89,6 @@
       (or (char-alphabetic? c) (char-numeric? c) (char=? c #\_) (char=? c #\-))
     ) ;define
 
-    ;; id 字符归一化：非法字符 → _，超 64 截断（对齐上游）
     (define (%normalize-tool-call-id id)
       (if (not (string? id))
         "tool_call_0"
@@ -117,7 +109,6 @@
       ) ;map
     ) ;define
 
-    ;; 转换单个内容块：跨模型时过滤 thinking，剥离 toolCall 的 thoughtSignature 与 text 的签名
     (define (%transform-one-block blk normalize? same-model? id-map)
       (let ((nb (pi-transcript-normalize-block blk same-model?)))
         (if (not nb)
@@ -132,7 +123,6 @@
       ) ;let
     ) ;define
 
-    ;; 转换 assistant 消息中的内容块，返回 (values new-blocks new-id-map)
     (define (%transform-assistant-blocks blocks normalize? same-model? id-map)
       (let loop
         ((rest blocks) (acc '()) (m id-map))
@@ -145,7 +135,6 @@
       ) ;let
     ) ;define
 
-    ;; 处理 assistant 消息：若 error/aborted 则丢弃；跨模型过滤与按需归一化 toolCall id
     (define (%transform-assistant msg normalize? same-model? id-map)
       (let ((stop (%val "stopReason" msg "")))
         (cond ((or (equal? stop "error") (equal? stop "aborted")) (values #f id-map))
@@ -172,7 +161,6 @@
       ) ;let
     ) ;define
 
-    ;; 处理 toolResult 消息：按 id-map 替换 toolCallId
     (define (%transform-tool-result msg normalize? id-map)
       (if (not normalize?)
         (values msg id-map)
@@ -202,7 +190,6 @@
       ) ;if
     ) ;define
 
-    ;; ---- 第一遍：error/aborted 过滤 + 跨模型转换 + toolCall id 归一化 ----
     (define (%transform-one raw-msg normalize? config id-map)
       (let* ((msg (%msg->alist raw-msg)) (role (%msg-role msg)))
         (cond
@@ -229,7 +216,6 @@
       ) ;let
     ) ;define
 
-    ;; ---- 第二遍：孤儿 toolCall 合成 toolResult ----
     (define (%make-synthetic-tool-result id name)
       (list (cons "role" "toolResult")
         (cons "toolCallId" id)
@@ -255,7 +241,6 @@
       ) ;let
     ) ;define
 
-    ;; 冲刷 pending 中尚未被 answered 的 toolCall
     (define (%flush-pending pending answered acc)
       (let loop
         ((ps pending) (a acc))
@@ -273,7 +258,6 @@
       ) ;let
     ) ;define
 
-    ;; pending: 待回应 toolCall 块列表（按出现顺序）；answered: 已出现的 toolCallId
     (define (%orphan-pass messages)
       (let loop
         ((rest messages) (acc '()) (pending '()) (answered '()))

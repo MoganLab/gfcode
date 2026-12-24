@@ -35,7 +35,6 @@
         (hide-thinking-block #f)
         (model-thinking-levels '())
         (enable-skill-commands #t)
-        ;; 工具批次执行模式：parallel（默认）或 sequential
         (tool-execution 'parallel)
       ) ;pi-settings
       pi-settings?
@@ -52,8 +51,6 @@
       (tool-execution pi-settings-tool-execution)
     ) ;define*-record-type
 
-    ;; 工具批次执行模式：仅接受 'parallel / 'sequential（或对应字符串），
-    ;; 其他取值回退默认 'parallel，避免配置笔误静默改变执行语义
     (define (pi-parse-tool-execution val)
       (cond ((memq val '(parallel sequential)) val)
             ((equal? val "sequential") 'sequential)
@@ -153,8 +150,6 @@
       ) ;if
     ) ;define
 
-    ;; per-model 思考级别覆盖：键为 "provider/modelId"（对齐上游 modelThinkingLevels）
-    ;; 本实现的 assoc 对字符串键不按 equal? 比较，故自行遍历
     (define (pi-settings-model-thinking-level settings provider model-id)
       (unless (pi-settings? settings)
         (type-error "pi-settings-model-thinking-level: expected pi-settings" settings)

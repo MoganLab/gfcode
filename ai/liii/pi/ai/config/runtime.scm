@@ -25,7 +25,6 @@
         (cli-proxy #f)
         (proxy-url #f)
         (tools '())
-        ;; 工具批次执行模式：parallel（默认）或 sequential
         (tool-execution 'parallel)
         (tool-resolver #f)
         (execute-tool-call #f)

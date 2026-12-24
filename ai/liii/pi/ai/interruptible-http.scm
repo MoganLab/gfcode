@@ -51,8 +51,6 @@
       ) ;list->vector
     ) ;define
 
-    ;; Only interactive requests need an independently cancellable socket.
-    ;; The provider decoder, callbacks, retries and session remain in the caller.
     (define* (pi-stream-post url data headers proxy cb progress timeout idle)
       (cond ((pi-aborted?) '())
             ((not (pi-abort-armed?))

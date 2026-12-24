@@ -26,8 +26,6 @@
   ) ;export
   (begin
 
-    ;; 额度耗尽（5 小时窗口 / 周额度等）属于账户级限额，重试无意义。
-    ;; 业务码按 provider 命名空间判定，未提供 provider 时不做额度判定。
     (define* (pi-is-retriable-error? status-code response-body-str (provider #f))
       (if (pi-usage-limit-error? status-code response-body-str provider)
         #f
@@ -199,8 +197,6 @@
       (set! *pi-retry-logger* logger)
     ) ;define
 
-    ;; 核心层通用日志通道：优先走已注入的 logger（如 TUI 界面卡片），
-    ;; 否则写 stderr；内置/外部扩展经此输出脱敏切换日志。
     (define* (pi-ai-log! msg (port #f))
       (if (procedure? *pi-retry-logger*)
         (*pi-retry-logger* msg)

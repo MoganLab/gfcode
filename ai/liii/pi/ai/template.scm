@@ -29,8 +29,6 @@
       ) ;and
     ) ;define
 
-    ;; custom-env 为裸 alist：'(("NAME" . "value") ...)；缺省 #f 时读进程环境。
-    ;; 校验：custom-env 非 #f 时必须是合法 alist；命中项的值必须是 string。
     (define* (lookup-env-var name (custom-env #f))
       (cond ((not custom-env) (get-environment-variable name))
             ((not (alist? custom-env))
@@ -133,8 +131,6 @@
       ) ;unless
       (if (string-starts? str "!")
         (error 'pi-config-error "command syntax not supported in config value" str)
-        ;; custom-env 为可选的 rest list (env-alist)；取出裸 alist 透传给下游。
-        ;; 调用方不传时为 ()，回退进程环境（#f）。
         (let ((env (if (pair? custom-env) (car custom-env) #f)))
           (%loop-template-parts str (string-length str) env)
         ) ;let

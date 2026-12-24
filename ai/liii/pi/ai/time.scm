@@ -15,7 +15,6 @@
       (string-pad (number->string n) width #\0)
     ) ;define
 
-    ;; 当前 UTC 的 POSIX 时间（精确有理数，含小数秒）
     (define (%current-utc-posix-time)
       (timestamp->utc-posix-time (current-utc-timestamp))
     ) ;define

@@ -19,10 +19,16 @@ gf doc pi-iso-8601-utc-now
 ## 函数分类索引
 
 ### 墙钟时间
+
 - `pi-iso-8601-utc-now` - 获取当前 UTC 时间的 ISO 8601 字符串
 - `pi-current-time-seconds` - 获取当前 Unix 整秒时间戳
 - `pi-current-time-millis` - 获取当前 Unix 毫秒时间戳
 
 ### 单调时钟
+
 - `pi-current-monotonic-seconds` - 获取系统自开机以来的单调秒数
 - `pi-current-monotonic-millis` - 获取系统自开机以来的单调毫秒数
+
+## 实现说明
+
+- `pi-current-time-seconds` 返回当前 UTC 的 POSIX 时间戳（精确有理数，含小数秒精度，非仅整数秒）；`pi-current-monotonic-seconds` / `pi-current-monotonic-millis` 使用单调时钟，不受系统时间回拨影响，用于超时与 deadline 计算。
