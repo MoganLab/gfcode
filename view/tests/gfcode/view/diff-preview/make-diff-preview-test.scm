@@ -21,6 +21,7 @@
 ;; 返回值
 ;; ----
 ;; TUI 组件。正文独占文件列表和统计之外的全部空间。列表最多 5 行并自动跟随滚动。
+;; 组件携带 read-only-preview 与固定全屏的 preview-mode 槽，全屏时回收应用页脚。
 
 (import (scheme base)
   (liii check)
@@ -32,6 +33,7 @@
   (liii tempfile)
   (liii subprocess run)
   (gfcode view diff-preview)
+  (gfcode view preview)
   (gfcode view theme)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -57,6 +59,9 @@
        (page (plain comp 80))
       ) ;
   (check-true (component? comp))
+  ;; 声明只读预览标记与固定全屏的 preview-mode 槽，供整帧渲染隐藏应用页脚
+  (check-true (read-only-preview? comp))
+  (check-true (preview-fullscreen? comp 80))
   (check-true (string-contains? (car page) "1/2"))
   (check-true (string-contains? (car page) "Git Diff: main"))
   (check-true (string-contains? (car page) "a"))

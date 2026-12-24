@@ -308,6 +308,7 @@
                (height 'full)
                (standalone? #t)
                (cancellable? #t)
+               (reclaim-full? #f)
              ) ;make-file-preview
       (make-read-only-preview term
         filename
@@ -316,7 +317,7 @@
         height
         standalone?
         cancellable?
-        #f
+        reclaim-full?
       ) ;make-read-only-preview
     ) ;define*
 

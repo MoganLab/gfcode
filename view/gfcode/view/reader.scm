@@ -137,10 +137,12 @@
              (text (vector-ref content 3))
              (extra-args (vector-ref content 4))
              (lines (string-split (string-remove-suffix text "\n") "\n"))
+             (file? (eq? make-preview make-file-preview))
             ) ;
         (apply make-preview
           (append (list term title lines on-finish)
             (list :height 'full :standalone? #t)
+            (if file? (list :reclaim-full? #t) '())
             extra-args
           ) ;append
         ) ;apply

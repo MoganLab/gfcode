@@ -17,9 +17,12 @@
 ;; 返回值
 ;; ----
 ;; component? 只读阅读器组件，退出时回调 on-finish。
+;; 文件阅读器全屏时回收应用页脚，Tab 可切换半屏；差异阅读器始终全屏。
+;; 两者均声明 read-only-preview 与 preview-mode 槽，供整帧渲染隐藏应用页脚。
 
 (import (scheme base)
   (liii check)
+  (liii list)
   (only (liii os) getcwd chdir)
   (liii path)
   (liii string)
@@ -28,6 +31,7 @@
   (liii tui)
   (liii tui component)
   (gfcode view reader)
+  (gfcode view preview)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -54,6 +58,29 @@
         (component-handle-input reader "q")
         (check finished => #f)
       ) ;let*
+    ) ;let*
+  ) ;lambda
+) ;with-temp-dir
+
+;; 文件阅读器声明预览元数据与全屏状态：全屏回收页脚，Tab 切换半屏
+(with-temp-dir
+  (lambda (dir)
+    (let* ((f (path->string (path-join dir "plan.md")))
+           (parsed (parse-view-args (list f)))
+           (term (make-virtual-terminal 80 24))
+           (lines (map (lambda (n) (format #f "Line ~D of the plan" n)) (iota 40 1)))
+          ) ;
+      (path-write-text f (string-join lines "\n"))
+      (let ((reader (make-view-reader term (view-content parsed) (lambda (result) #t))))
+        (check-true (read-only-preview? reader))
+        (check-true (preview-fullscreen? reader 80))
+        ;; Tab 切到半屏：preview-fullscreen? 返回 #f
+        (component-handle-input reader 'tab)
+        (check-false (preview-fullscreen? reader 80))
+        ;; 再 Tab 切回全屏：返回 #t
+        (component-handle-input reader 'tab)
+        (check-true (preview-fullscreen? reader 80))
+      ) ;let
     ) ;let*
   ) ;lambda
 ) ;with-temp-dir
@@ -85,6 +112,9 @@
            ) ;reader
           ) ;
       (check-true (component? reader))
+      ;; 差异阅读器始终全屏：声明预览元数据并回收应用页脚
+      (check-true (read-only-preview? reader))
+      (check-true (preview-fullscreen? reader 90))
       (let ((lines (component-render reader 90)))
         (check-true (string-contains? (string-join lines "\n") "Git Diff: main"))
         (check-true (any (lambda (l) (string-contains? l "+new-a")) lines))
