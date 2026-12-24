@@ -110,9 +110,6 @@
           (and entry (cdr entry))
         ) ;let
       ) ;define
-      ;; 排空规划控制通道并逐条应用：切换 plan/autoplan 模式或请求退出。
-      ;; 在 before_agent_start（每轮请求前）与 accept-planning-result!（生成结束）
-      ;; 前排空，使生成期间提交的切换与退出在下一个检查点生效。
       (define (apply-plan-control!)
         (when plan-control-chan
           (let loop
@@ -147,12 +144,7 @@
       (define state
         (restore-state entries (tools) flag (and new-plan? (ordinary-model)))
       ) ;define
-      ;; auto 仅在本次规划生效：进入执行、退出规划或暂停重新规划后由 commit! 清除。
-      ;; 显式指定 auto 且当前处于规划态时开启；恢复时不会立即执行旧计划，
-      ;; 后续新生成的有效计划按自动规划流程处理。
       (define auto? (and auto (planning? state)))
-      ;; 生成期间通过控制通道请求退出时置位：agent_end 到达后据此跳过预览与
-      ;; 自动执行，直接退出规划态；空闲 --quit 由 toggle! 直接 exit-plan!。
       (define quit-requested? #f)
       (define completed-at-start #f)
       (define plan-dir #f)
@@ -269,8 +261,6 @@
           ) ;when
           (unless (and (eq? (p state) (p next)) (eq? (e state) (e next)))
             (set! manual-model? #f)
-            ;; 自动执行是单次规划的行为：离开规划态（进入执行或退出）后失效，
-            ;; 不跨阶段延续；从普通态进入规划态时保留由 /plan --auto 置位的标记。
             (when
               (or (e next) (and (p state) (not (p next))))
               (set! auto? #f)
@@ -290,9 +280,6 @@
           #t
         ) ;let
       ) ;define
-      ;; 切换规划模式（plan ↔ autoplan）：仅更新 auto?、活动工具集与状态栏，
-      ;; 保留已有计划、待办进度、临时计划文件与手动选择的模型；不重新进入
-      ;; 规划态、不重复 push 只读 guard、不覆盖进入规划前保存的工具快照。
       (define (switch-mode! target-auto?)
         (unless (eq? auto? target-auto?)
           (set! auto? target-auto?)
@@ -303,48 +290,35 @@
           ) ;when
         ) ;unless
       ) ;define
-      ;; 已在规划态且无任务正文：同步到目标模式后，autoplan 保持、
-      ;; plan 有计划走预览决策、plan 无计划保持规划态。
       (define (stay-or-decide!)
-        (cond
-          ;; autoplan 同模式：保持自动规划，不预览、不执行旧计划
-          (auto? #t)
-          ;; plan 同模式且已有计划：只读预览并决策
-          ((pair? (todos state)) (decide!))
-          ;; plan 同模式无计划：保持规划态
-          (else #t)
+        (cond (auto? #t)
+              ((pair? (todos state)) (decide!))
+              (else #t)
         ) ;cond
       ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
         (let ((raw (if (string? args) args "")))
-          ;; 内部重新规划哨兵经 /plan 正文提交，是独立的控制协议，
-          ;; 不走面向用户的参数语法，优先于严格校验处理。
           (if (equal? (string-trim-both raw) plan-replan-arg)
             (begin
               (replan!)
               #t
             ) ;begin
             (let-values (((quit? arg-auto? do? error) (parse-plan-command-args raw)))
-              (cond
-                ;; 非法参数：报错前不产生任何副作用，不切换模式、不发消息
-                ((plan-command-arg-error? error) (ui 'notify error) #f)
-                (do?
-                  (cond
-                   ((and (planning? state) (pair? (todos state))) (decide!))
-                   ((executing? state)
-                    (ui 'notify "Use /plan to review the plan during execution.")
-                   ) ;
-                   (else (ui 'notify "No plan has been generated yet."))
-                  ) ;cond
-                  #t
-                ) ;do?
-                ;; --quit：退出规划阶段（无计划时也无副作用）
-                (quit? (exit-plan!) #t)
-                ;; --auto / 无参：从普通态进入规划态
-                ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
-                ;; 已在规划态：先同步到目标模式
-                (else (switch-mode! arg-auto?) (stay-or-decide!))
+              (cond ((plan-command-arg-error? error) (ui 'notify error) #f)
+                    (do?
+                      (cond
+                       ((and (planning? state) (pair? (todos state))) (decide!))
+                       ((executing? state)
+                        (ui 'notify "Use /plan to review the plan during execution.")
+                       ) ;
+                       (else (ui 'notify "No plan has been generated yet."))
+                      ) ;cond
+                      #t
+                    ) ;do?
+                    (quit? (exit-plan!) #t)
+                    ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
+                    (else (switch-mode! arg-auto?) (stay-or-decide!))
               ) ;cond
             ) ;let-values
           ) ;if
@@ -543,7 +517,6 @@
       ) ;define
       (define (finish-execution-run! msg)
         (let ((baseline completed-at-start))
-          ;; Consume this run before doing anything that could trigger another one.
           (set! completed-at-start #f)
           (when (and baseline (normal-stop? msg) (not (pi-aborted?)))
             (let* ((text (assistant-text msg #t)) (wait? (waiting? text)))
@@ -562,8 +535,6 @@
           ) ;when
         ) ;let
       ) ;define
-      ;; 规划态生成结束：--quit 请求则丢弃结果退出；仅正常结束（非中止）才接受
-      ;; 有效计划并按模式决策，否则保持当前规划态不变。
       (define (accept-planning-result! msg)
         (apply-plan-control!)
         (cond (quit-requested? (exit-plan!))
@@ -581,8 +552,6 @@
       (sync-model!)
       (when (planning? state)
         (call 'set-active-tools! (planning-tools (saved-tools state) auto?))
-        ;; 从历史快照恢复到 planning 态时补 push 一次只读叠加层，
-        ;; 使后续工具调用受 guard 拦截（与运行时 toggle 进入 planning 对齐）。
         (push-guard!)
       ) ;when
       (when (and new-plan? (planning? state))
