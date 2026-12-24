@@ -24,6 +24,7 @@
     (gfcode app interactive working)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-diff)
+    (gfcode app interactive app-tool-timer)
     (gfcode app interactive app-markdown)
     (gfcode app interactive app-highlight)
     (gfcode app interactive bash)
@@ -212,18 +213,20 @@
         (and entry (cdr entry))
       ) ;let
     ) ;define
-
     (define (%pi-app-handle-tool-start! app ev)
       (let* ((id (cadr ev))
              (name (caddr ev))
              (args (cadddr ev))
-             (existing (%pi-app-find-tool-card app id))
+             (card (%pi-app-find-tool-card app id))
             ) ;
-        (unless existing
+        (unless card
           (let ((card (make-tool-card name args 'pending)))
             (tool-card-set-expanded! card (pi-app-tools-expanded? app))
             (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
             (container-add! (%pi-app-chat app) card)
+            (when (tool-card-pending-bash? card)
+              (%pi-app-tool-pending-bash-inc! app)
+            ) ;when
           ) ;let
         ) ;unless
       ) ;let*
@@ -254,6 +257,9 @@
             (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
             (container-add! (%pi-app-chat app) card)
           ) ;unless
+          (when (and card (tool-card-pending-bash? card))
+            (%pi-app-tool-pending-bash-dec! app)
+          ) ;when
           (tool-card-set-complete! card raw-res is-err? duration)
           (%pi-app-apply-diff! app id card)
         ) ;let*
@@ -411,6 +417,7 @@
                        (pi-app-add-assistant-text! app "Aborted")
                      ) ;when
                      (pi-queue-finish-task! q)
+                     (%pi-app-tool-pending-bash-sync! app)
                      ;; Review 任务结束（正常或中止）：清除活动标志与残留切换指令
                      (pi-app-reset-review-control! app)
                      (%pi-app-settle-diff! app)
@@ -421,6 +428,7 @@
                      (%pi-app-close-assistant-card! app)
                      (pi-app-add-tool-result! app "error" '() 'error (cadr ev))
                      (pi-queue-finish-task! q)
+                     (%pi-app-tool-pending-bash-sync! app)
                      (pi-app-reset-review-control! app)
                      (settle!)
                     ) ;

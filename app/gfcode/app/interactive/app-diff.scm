@@ -15,6 +15,7 @@
     (gfcode app interactive views theme)
     (gfcode app interactive views tool-card)
     (gfcode app interactive status-card)
+    (only (gfcode app interactive app-tool-timer) %pi-app-tool-pending-bash-sync!)
   ) ;import
   (begin
     (define-record-type <app-diff-run>
@@ -36,6 +37,7 @@
       ;; Dispatch retires the old live index even if the optional run marker
       ;; is dropped by a saturated event channel.
       (%pi-app-tool-cards-set! app '())
+      (%pi-app-tool-pending-bash-sync! app)
       (%pi-app-diff-run-set! app #f)
     ) ;define
 
@@ -169,6 +171,7 @@
           ;; Agent events are ordered on their channel. A reused call ID
           ;; in a live run must not resolve to an earlier/history card.
           (%pi-app-tool-cards-set! app '())
+          (%pi-app-tool-pending-bash-sync! app)
           (%pi-app-diff-run-set! app (%make-app-diff-run id (make-hash-table) #f #f))
          ) ;
          ((and run (equal? id (%app-diff-run-id run)))

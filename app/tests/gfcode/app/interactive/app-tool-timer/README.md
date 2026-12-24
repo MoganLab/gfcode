@@ -16,6 +16,15 @@
 gf doc <函数名>
 ```
 
+## 运行中 bash 计数
+
+计时器节拍通过 `<pi-app>` 上的运行中 bash 计数字段（`%pi-app-tool-pending-bash-count`）判断是否需要重绘，避免在没有 bash 运行时每 10ms 遍历全部工具卡片与聊天历史。
+
+- 工具 `tool_execution_start` 新建 pending bash 卡片时递增，`tool_execution_end` 完成 pending bash 卡片时递减；重复 `start`、重复 `end` 或非 bash 工具不会使计数重复累加或降为负数。
+- `run_started`、`%pi-app-reset-diff!`、`agent_settled`、`error` 与历史重建后调用 `%pi-app-tool-pending-bash-sync!` 按当前活跃工具索引重算计数，修正中止或异常结算后的残留。
+- `pi-app-tool-timer-tick!` 在计数为 0 时直接返回 `#f`（按需复位 `last-tick`），计数非零时按原 1000ms 节拍触发整帧重绘。
+- 查询接口 `pi-app-has-pending-bash-tool?` 保持原有语义不变，仍直接扫描工具索引与聊天容器，兼容非标准路径直接放入 `chat` 的卡片。
+
 ## 函数分类索引
 
 详见当前目录下的单元测试用例。

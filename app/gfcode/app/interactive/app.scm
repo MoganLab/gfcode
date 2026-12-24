@@ -402,6 +402,7 @@
                     #f
                     #f
                     #f
+                    0
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))
