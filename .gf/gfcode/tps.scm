@@ -33,8 +33,6 @@
   (export extension)
   (begin
 
-    ;; 盒子记录本轮 agent_start 的单调毫秒时间戳；多 run 串扰由 run 入口重置兜底。
-
     (define %start-ms-box (cons #f #f))
 
     (define (%start-ms-set! v)
@@ -44,8 +42,6 @@
     (define (%start-ms)
       (car %start-ms-box)
     ) ;define
-
-    ;; 健壮取数：usage 中的值可能是数字或字符串（持久化后），统一转 inexact。
 
     (define (%->num v)
       (cond ((number? v) (if (exact? v) (exact->inexact v) v))
@@ -57,8 +53,6 @@
             (else 0.0)
       ) ;cond
     ) ;define
-
-    ;; 在 usage alist 中按符号/字符串两种键查找并取数。
 
     (define (%usage-num usage key)
       (if (not (pair? usage))
@@ -75,8 +69,6 @@
       ) ;if
     ) ;define
 
-    ;; 判定是否 assistant 消息：兼容 record 与 dict（pair）形态。
-
     (define (%assistant? m)
       (cond ((pi-assistant-message? m) #t)
             ((pair? m)
@@ -88,8 +80,6 @@
       ) ;cond
     ) ;define
 
-    ;; 取 assistant 消息的 usage alist。
-
     (define (%assistant-usage m)
       (if (pi-assistant-message? m)
         (or (pi-assistant-message-usage m) '())
@@ -97,17 +87,12 @@
       ) ;if
     ) ;define
 
-    ;; 对列表中的所有 usage 按 key 求和。
-
     (define (%sum-usage-key usages key)
       (let loop
         ((lst usages) (acc 0.0))
         (if (null? lst) acc (loop (cdr lst) (+ acc (%usage-num (car lst) key))))
       ) ;let
     ) ;define
-
-    ;; 把非负实数格式化为指定位数的小数字符串（不分组，不后缀）。
-    ;; digits=0 时输出整数；digits>0 时按 digits 位小数输出并补零。
 
     (define (%fixed-decimals x digits)
       (let* ((scale (expt 10 digits))
@@ -132,9 +117,6 @@
       ) ;let*
     ) ;define
 
-    ;; human readable 紧凑记法：把非负实数格式化为带 K/M 后缀的字符串。
-    ;; raw-digits 控制原值档位（<1000）的小数位；km-digits 控制 K/M 档位的小数位。
-
     (define (%human-readable x raw-digits km-digits)
       (cond ((not (number? x)) "0")
             ((< x 1000) (%fixed-decimals x raw-digits))
@@ -142,11 +124,6 @@
             (else (string-append (%fixed-decimals (/ x 1000000.0) km-digits) "M"))
       ) ;cond
     ) ;define
-
-    ;; 把 time-delta 格式化为 human readable 时长（从分量读回）：
-    ;;   无 h 无 m      "29.4s"（秒保留 1 位小数）
-    ;;   有 m 无 h      "1m30s"（余秒非零）或 "12m"（整分）
-    ;;   有 h           "1h5m"（分取整数）。
 
     (define (%format-duration dt)
       (let ((minutes (time-delta-minutes dt)) (hours (time-delta-hours dt)))
@@ -171,8 +148,6 @@
       ) ;let
     ) ;define
 
-    ;; 组装最终的 TPS 行。
-
     (define (%tps-line tps out in cr cw total elapsed-dt)
       (string-append "TPS "
         (%human-readable tps 1 1)
@@ -195,22 +170,15 @@
       ) ;string-append
     ) ;define
 
-    ;; 取 stderr 端口：优先 *stderr*，否则 current-error-port。
-
     (define (%stderr-port)
       (if (defined? '*stderr*) *stderr* (current-error-port))
     ) ;define
-
-    ;; 从 agent_end payload 中取消息列表。
 
     (define (%payload-messages payload)
       (let ((p (and (pair? payload) (assq 'messages payload))))
         (if (pair? p) (cdr p) '())
       ) ;let
     ) ;define
-
-    ;; 输出 TPS 行：优先 ctx 携带的 notify（TUI 已 arm），
-    ;; 其次全局注入点，最后回退 stderr。
 
     (define (%emit-tps-line line ctx)
       (let ((ctx-notify (and ctx (extension-context-notify ctx))))
@@ -225,11 +193,8 @@
       ) ;let
     ) ;define
 
-    ;; agent_end 钩子：累加 usage、计算 TPS 并输出。
-
     (define (%on-agent-end payload ctx)
       (let ((start-ms (%start-ms)))
-        ;; 无配对的 start 时戳则跳过（避免误触发）
         (when start-ms
           (%start-ms-set! #f)
           (let* ((messages (%payload-messages payload))
@@ -244,7 +209,6 @@
                  (elapsed-s (if (number? elapsed-ms) (/ elapsed-ms 1000.0) 0.0))
                  (tps (if (> elapsed-s 0) (/ out elapsed-s) 0.0))
                 ) ;
-            ;; 仅在确实有输出 token 时输出。
             (when (> out 0)
               (%emit-tps-line (%tps-line tps out in cr cw total elapsed-dt) ctx)
             ) ;when
