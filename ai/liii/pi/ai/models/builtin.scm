@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 内置模型目录聚合层：数据源已迁移至 (liii pi ai providers *)，
 ;; 此处保留原接口供 models 目录及外部使用方引用
 (define-library (liii pi ai models builtin)
@@ -69,8 +68,6 @@
       (find (lambda (e) (equal? (%provider-entry-name e) p-str)) models-store)
     ) ;define
 
-    ;; 把 provider 的内置模型目录补进 models-store。已有条目保留原顺序，
-    ;; 缺失的内置模型按键序追加；未知 provider 原样返回。
     (define (pi-builtin-augment-store models-store provider)
       (let* ((p-str (if (symbol? provider) (symbol->string provider) provider))
              (builtin (%dict-ref PI_PROVIDER_BUILTIN_MODELS p-str '()))
@@ -98,7 +95,6 @@
       ) ;let*
     ) ;define
 
-    ;; 对全部内置 provider 执行缺失模型补齐
     (define (pi-builtin-augment-all models-store)
       (fold (lambda (entry acc) (pi-builtin-augment-store acc (car entry)))
         models-store

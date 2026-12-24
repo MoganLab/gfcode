@@ -8,9 +8,6 @@
   (export %minimax-decode %minimax-url)
   (import (scheme base) (liii json) (liii list) (liii string))
   (begin
-    ;; Anthropic 兼容模型列表端点（GET /anthropic/v1/models），Coding Plan
-    ;; 订阅 Key 与按量付费 Key 共用；请求走 Authorization: Bearer（%catalog-get）。
-    ;; 列表只提供模型身份，全目录共用同一套规格。
     (define %minimax-url "https://api.minimaxi.com/anthropic/v1/models")
     (define (nonblank? value)
       (and (string? value) (not (string-null? (string-trim-both value))))

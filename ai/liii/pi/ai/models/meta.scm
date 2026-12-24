@@ -45,9 +45,6 @@
       ) ;let
     ) ;define
 
-    ;; 在 URI 层面比较两个 API base URL：
-    ;; - 空 path 与 "/"、显式默认端口与无端口视为等价（RFC 3986 6.2.3）
-    ;; - path 尾斜杠不敏感（API base URL 的尾斜杠无语义，属本模块的宽松策略）
     (define (%url=? a b)
       (let ((ua (uri-normalize (make-uri a))) (ub (uri-normalize (make-uri b))))
         (uri=?
@@ -171,10 +168,6 @@
                            (is-ant? 64000)
                            (is-kimi? 8192)
                            (is-ds? 8192)
-                           ;; MiniMax 全系 max_tokens 上限 262144：同步目录只返回
-                           ;; id/display_name，规格缺失时兜底值不能超过服务端上限，
-                           ;; 否则 HTTP 400 invalid params ... does not support
-                           ;; max tokens > 262144 (2013)。
                            (is-mm? 262144)
                            (is-zai? 131072)
                            (is-opencode? 131072)

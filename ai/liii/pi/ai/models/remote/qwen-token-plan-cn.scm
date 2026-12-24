@@ -13,8 +13,6 @@
         (error 'catalog-error "Invalid or incomplete Qwen Token Plan model catalog")
       ) ;unless
     ) ;define
-    ;; DashScope compatible-mode rows only carry identity fields. Keep the
-    ;; provider protocol, address and thinking format local, never remote.
     (define (project obj)
       (let ((id (json-ref obj "id")) (name (json-ref obj "name")))
         (require!

@@ -22,3 +22,8 @@ gf doc pi-catalog-provider-names
 - `pi-catalog-provider-names` - 获取模型目录中所有服务商名称
 - `pi-catalog-provider-models` - 获取指定服务商包含的模型列表
 - `pi-catalog-merge-provider-models` - 按模型 ID 覆盖合并模型列表
+
+## 补充说明
+
+- `pi-catalog-merge-provider-models`：按模型 `id` 覆盖合并 `base` 与 `overlay` 两个模型 alist 列表，`overlay` 中同 id 条目覆盖 `base` 项（`overlay` 优先级高于 `base`）。
+- `pi-catalog-provider-models` 返回指定 provider 的模型列表（list of alists）；`pi-catalog-provider-names` 收集目录 alist 中不重复的 provider 名称并按字典序（`string<?`）排序返回字符串列表。
