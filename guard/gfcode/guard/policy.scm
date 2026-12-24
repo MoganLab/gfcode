@@ -202,15 +202,20 @@
         ;; 路径字符串表示已确定的写目标，'unknown-write-target 表示无法静态确定。
         ;; 无写操作 -> %no-target（路径规则不命中）；无法确定 -> #f（fail-closed：
         ;; block 命中、allow 不命中，与符号链接落点不可解析一致）。
+        ;; Windows 下 POSIX/MSYS 写目标（/tmp、/c/...）先规范化为真实绝对路径，
+        ;; 仅供权限匹配，不改写原始 invocation。
         (cond ((eq? target 'unknown-write-target) (cons invocation #f))
               ((and (pair? target) (eq? (car target) 'entry) (string? (cdr target)))
                ;; 目录项变更（如 mv 源、touch -h 链接本身）：按词法路径裁决，
                ;; 不跟随最终符号链接，不做 link-free 物理校验。父目录仍物理解析，
                ;; 最终分量只词法保留。
-               (cons invocation (resolve-entry-against (cdr target) cwd))
+               (cons invocation
+                 (resolve-entry-against (normalize-windows-permission-path (cdr target)) cwd)
+               ) ;cons
               ) ;
               ((not (string? target)) (cons invocation %no-target))
-              (else (cons invocation (physical-path target cwd)))
+              (else (cons invocation (physical-path (normalize-windows-permission-path target) cwd))
+              ) ;else
         ) ;cond
       ) ;let
     ) ;define

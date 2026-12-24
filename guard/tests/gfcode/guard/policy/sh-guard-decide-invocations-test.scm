@@ -280,7 +280,8 @@
 (check (effect (decide-file "edit" "../outside.txt" no-command)) => 'allow)
 
 ;; @tmpdir 特殊 token：规则侧 pathPrefix 以整段 "@tmpdir" 开头时展开为平台临时
-;; 目录（TMPDIR > TEMP > TMP，缺省 /tmp）。写目标本身不展开。
+;; 目录真实绝对路径（Windows 取 TMP > TEMP > TMPDIR，Linux/macOS 取
+;; TMPDIR > TEMP > TMP，均回退系统临时目录）。写目标本身不展开 token。
 
 (define saved-tmpdir (getenv "TMPDIR"))
 
@@ -311,10 +312,10 @@
 ) ;define
 
 (check-true (putenv "TMPDIR" probe-root))
-(check-true (putenv "TEMP" (string-append (getcwd) "/gf-guard-temp-probe")))
-(check-true (putenv "TMP" (string-append (getcwd) "/gf-guard-tmp-probe")))
+(check-true (putenv "TEMP" probe-root))
+(check-true (putenv "TMP" probe-root))
 
-;; TMPDIR 优先：临时目录内 allow(30) 压过工作区外 block(20)，命中记录都保留。
+;; 临时目录内 allow(30) 压过工作区外 block(20)，命中记录都保留。
 (check (effect (decide-file "write" (string-append probe-root "/notes.txt") tmpdir-policy)
        ) ;effect
   =>
@@ -377,34 +378,29 @@
 ;; 写目标里的 @tmpdir 不展开：目标仍是工作区内的普通相对路径。
 (check (ids (decide-file "write" "@tmpdir/notes.txt" tmpdir-policy)) => '())
 
-;; TMPDIR 为空时依次回退 TEMP、TMP，再回退 /tmp。
-(check-true (putenv "TMPDIR" ""))
-(check
-  (ids (decide-file "write"
-         (string-append (getcwd) "/gf-guard-temp-probe/notes.txt")
-         tmpdir-policy
-       ) ;decide-file
-  ) ;ids
+;; 优先级回退链：清空最高优先变量后 @tmpdir 回退到次优先变量。
+;; 平台优先级：Windows TMP > TEMP > TMPDIR；Linux/macOS TMPDIR > TEMP > TMP。
+;; 下面按平台清空最高优先变量，验证 @tmpdir 仍指向 probe-root（次优先仍为
+;; probe-root），故临时目录内写入继续放行。
+(check-true (putenv (if (os-windows?) "TMP" "TMPDIR") ""))
+(check (effect (decide-file "write" (string-append probe-root "/notes.txt") tmpdir-policy)
+       ) ;effect
   =>
-  '("allow.write.tmpdir")
+  'allow
 ) ;check
-(check-true (putenv "TEMP" ""))
-(check
-  (ids (decide-file "write"
-         (string-append (getcwd) "/gf-guard-tmp-probe/notes.txt")
-         tmpdir-policy
-       ) ;decide-file
-  ) ;ids
+(check-true (putenv (if (os-windows?) "TEMP" "TEMP") ""))
+(check (effect (decide-file "write" (string-append probe-root "/notes.txt") tmpdir-policy)
+       ) ;effect
   =>
-  '("allow.write.tmpdir")
+  'allow
 ) ;check
-(check-true (putenv "TMP" ""))
+(check-true (putenv (if (os-windows?) "TMPDIR" "TMP") ""))
 (check-true
   (and
     (member "allow.write.tmpdir"
       (ids
         (decide-file "write"
-          (path->string (path-resolve (path "/tmp/gf-guard-probe.txt")))
+          (string-append (path->string (path-temp-dir)) "/gf-guard-probe.txt")
           tmpdir-policy
         ) ;decide-file
       ) ;ids

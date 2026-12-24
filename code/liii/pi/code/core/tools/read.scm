@@ -15,6 +15,7 @@
     (liii path)
     (liii os)
     (liii base64)
+    (liii gfsh state)
     (liii pi ai message)
     (liii pi ai tools result)
 
@@ -67,7 +68,10 @@
     ) ;define
 
     (define (pi-resolve-path raw-path cwd)
-      (let* ((p (path raw-path)) (expanded (path-expanduser p)))
+      (let* ((mapped (sh-map-windows-path raw-path))
+             (p (path mapped))
+             (expanded (path-expanduser p))
+            ) ;
         (if (path-absolute? expanded)
           (path->string (path-resolve expanded))
           (path->string (path-resolve (path-join (path cwd) expanded)))

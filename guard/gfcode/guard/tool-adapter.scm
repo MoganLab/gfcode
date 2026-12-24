@@ -131,12 +131,15 @@
       (make-sh-guard-block (sh-guard-msys-message tool raw-path) "block.msys-path")
     ) ;define
 
-    ;; 命中 MSYS 路径则返回 block 决策，否则 #f。path 缺失或非 MSYS 一律不命中，
-    ;; 把"无 path"的 fail-closed 留给 sh-guard-check-file-tool 按工具语义处理。
+    ;; 命中需拦截的 MSYS 路径则返回 block 决策，否则 #f。/tmp 与单字母盘符
+    ;; 路径已由权限层规范化为真实绝对路径，不再拦截；其余 MSYS 虚拟挂载点
+    ;; （/usr 等）无通用 Windows 映射，仍按原语义提示。path 缺失或非字符串
+    ;; 一律不命中，把"无 path"的 fail-closed 留给 sh-guard-check-file-tool。
     (define (sh-guard-msys-block tool input)
       (let ((raw-path (input-path input)))
         (and (string? raw-path)
           (sh-msys-drive-path? raw-path)
+          (not (sh-map-windows-path-reducible? raw-path))
           (sh-guard-block-msys-path tool raw-path)
         ) ;and
       ) ;let

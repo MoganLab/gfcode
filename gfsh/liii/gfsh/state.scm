@@ -19,6 +19,7 @@
   (export sh-home-dir sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
     sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
     sh-tilde-head? sh-expand-command-head sh-tmp-dir sh-ensure-tmp!
+    sh-map-windows-path sh-map-windows-path-reducible?
   ) ;export
   (begin
 
@@ -35,6 +36,50 @@
       (let ((value (getenv name)))
         (and (string? value) (not (string=? value "")) value)
       ) ;let
+    ) ;define
+
+    ;; Windows 路径别名映射为真实绝对路径，供文件工具与执行层在明确支持
+    ;; 路径语义的位置使用（区别于 Guard 权限层专用规范）。仅在 Windows 生效，
+    ;; 非 Windows 原样返回。/tmp 与 /tmp/... → sh-ensure-tmp! 补全后 TMP 真实值
+    ;; 拼接；/a 与 /a/... → A:/ 与 A:/...（全部 ASCII 字母盘符，大小写不敏感）；
+    ;; 其余路径原样返回。不修改原始 AST，仅做字符串转换。
+    (define (windows-drive-path? s)
+      (and (string? s)
+        (>= (string-length s) 2)
+        (char=? (string-ref s 0) #\/)
+        (char-alphabetic? (string-ref s 1))
+        (or (= (string-length s) 2) (char=? (string-ref s 2) #\/))
+      ) ;and
+    ) ;define
+
+    (define (tmp-prefix? s)
+      (let ((lower (string-downcase s)))
+        (or (string=? lower "/tmp") (string-starts? lower "/tmp/"))
+      ) ;let
+    ) ;define
+
+    (define (sh-map-windows-path s)
+      (if (not (os-windows?))
+        s
+        (cond
+         ((tmp-prefix? s)
+          (sh-ensure-tmp!)
+          (string-append (sh-tmp-dir) (substring s 4 (string-length s)))
+         ) ;
+         ((windows-drive-path? s)
+          (string-append (string (char-upcase (string-ref s 1)) #\:)
+            (if (> (string-length s) 2) (substring s 2 (string-length s)) "/")
+          ) ;string-append
+         ) ;
+         (else s)
+        ) ;cond
+      ) ;if
+    ) ;define
+
+    ;; 判断路径是否可被 sh-map-windows-path 规范化（/tmp 或单字母盘符），
+    ;; 供 MSYS 预检决定是否放行（可规范化的交权限层处理，其余仍提示不支持）。
+    (define (sh-map-windows-path-reducible? s)
+      (and (string? s) (or (tmp-prefix? s) (windows-drive-path? s)))
     ) ;define
 
     ;; 平台临时目录：Windows 取 TMP > TEMP > TMPDIR，Linux/macOS 取

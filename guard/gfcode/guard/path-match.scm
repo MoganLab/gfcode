@@ -157,42 +157,10 @@
 
     ;; Windows 权限路径别名规范化：把 POSIX/MSYS 风格路径解析为真实绝对路径，
     ;; 供 Guard 权限匹配使用。仅在权限层生效，不改写原始 AST 或执行 argv。
-    ;; /tmp 与 /tmp/... → 以 sh-ensure-tmp! 补全后 TMP 的真实值拼接（属于
-    ;;   使用 TMP 语义，缺失时按需 putenv）；
-    ;; /a 与 /a/... → A:/ 与 A:/...（全部 ASCII 字母盘符，输入大小写不敏感）；
-    ;; 其余路径（含 Windows 原生、相对路径、/abc、/1、/tmpfoo 等）原样返回。
+    ;; 复用 gfsh 的 sh-map-windows-path，保证规则侧、权限侧与文件工具一致。
     ;; 非 Windows 原样返回。
-    (define (windows-drive-path? s)
-      (and (string? s)
-        (>= (string-length s) 2)
-        (char=? (string-ref s 0) #\/)
-        (char-alphabetic? (string-ref s 1))
-        (or (= (string-length s) 2) (char=? (string-ref s 2) #\/))
-      ) ;and
-    ) ;define
-
-    (define (tmp-prefix? s)
-      (let ((lower (string-downcase s)))
-        (or (string=? lower "/tmp") (string-starts? lower "/tmp/"))
-      ) ;let
-    ) ;define
-
     (define (normalize-windows-permission-path s)
-      (if (not (os-windows?))
-        s
-        (cond
-         ((tmp-prefix? s)
-          (sh-ensure-tmp!)
-          (string-append (sh-tmp-dir) (substring s 4 (string-length s)))
-         ) ;
-         ((windows-drive-path? s)
-          (string-append (string (char-upcase (string-ref s 1)) #\:)
-            (if (> (string-length s) 2) (substring s 2 (string-length s)) "/")
-          ) ;string-append
-         ) ;
-         (else s)
-        ) ;cond
-      ) ;if
+      (sh-map-windows-path s)
     ) ;define
 
   ) ;begin

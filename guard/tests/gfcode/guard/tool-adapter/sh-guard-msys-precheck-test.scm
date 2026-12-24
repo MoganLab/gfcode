@@ -1,6 +1,6 @@
-;; Plan A 行为验证：guard 阶段先于 outside-workspace 规则拦截 MSYS 路径。
-;; 仅在 Windows 上断言；非 Windows 跳过（MSYS 检测不生效，outside-workspace
-;; 仍按相对路径误解析由既有用例覆盖）。
+;; 文件工具 Windows 路径处理：/tmp 与单字母盘符路径规范化为真实绝对路径后
+;; 交策略匹配，不再笼统报 outside-workspace；无通用映射的挂载点仍提示 MSYS。
+;; 仅在 Windows 上断言；非 Windows 跳过。
 ;;
 ;; 语法
 ;; ----
@@ -12,14 +12,15 @@
 ;;
 ;; 返回值
 ;; ------
-;; 返回 tool_call 监听器 procedure?。对 read / edit / write 的 MSYS 风格路径
-;; （/c/... /tmp/... /usr/...）在策略匹配前即 block，文案为 MSYS 提示
-;; （含 Windows 风格建议，不含 gfsh 前缀）；非 MSYS 路径不受影响。
+;; 返回 tool_call 监听器 procedure?。read / edit / write 的 /tmp 与单字母盘符
+;; 路径规范化后走正常策略匹配；/usr 等无通用映射的挂载点仍 block 并给出
+;; Windows 风格建议（不含 gfsh 前缀）；非 MSYS 路径不受影响。
 
 (import (scheme base)
   (liii check)
   (liii os)
   (liii path)
+  (liii gfsh state)
   (gfcode guard config)
   (gfcode guard tool-adapter)
 ) ;import
@@ -38,41 +39,32 @@
 ) ;define
 
 (when (os-windows?)
-  ;; /tmp/... 不再被笼统报"禁止向工作区之外的文件写入"，而是给出 MSYS 文案。
-  (check (default-listener (file-payload "write" "/tmp/hello.txt"))
-    =>
-    (list 'block
-      "write: MSYS-style path not supported: \"/tmp/hello.txt\"; please use Windows style, e.g. \"$TMP/hello.txt\""
-    ) ;list
-  ) ;check
+  ;; /tmp/... 规范化为真实临时目录后由 allow.*.tmpdir 放行（write/edit）。
+  (check (default-listener (file-payload "write" "/tmp/hello.txt")) => 'continue)
+  (check (default-listener (file-payload "edit" "/tmp/hello.txt")) => 'continue)
+  ;; read 未受管策略，规范化后放行。
+  (check (default-listener (file-payload "read" "/tmp/hello.txt")) => 'continue)
 
-  ;; /c/... 盘符映射同样先命中 MSYS 文案。
+  ;; /c/... 盘符映射为 C:/... 后按工作区判定：工作区外仍被 outside-workspace
+  ;; 拦截（回归既有文案），不再报 MSYS 文案。
   (check (default-listener (file-payload "edit" "/c/Users/darcy/x.txt"))
     =>
-    (list 'block
-      "edit: MSYS-style path not supported: \"/c/Users/darcy/x.txt\"; please use Windows style, e.g. \"C:/Users/darcy/x.txt\""
-    ) ;list
+    (list 'block "禁止编辑工作区之外的文件")
   ) ;check
+  (check (default-listener (file-payload "read" "/c/x.txt")) => 'continue)
 
-  ;; read 同样受 guard 阶段 MSYS 预检保护（read 未受管策略，但形态预检先行）。
-  (check (default-listener (file-payload "read" "/c/x.txt"))
+  ;; 无通用映射的挂载点仍 block 并给出 MSYS 文案（含 Windows 风格建议）。
+  (check (default-listener (file-payload "write" "/usr/bin/x"))
     =>
     (list 'block
-      "read: MSYS-style path not supported: \"/c/x.txt\"; please use Windows style, e.g. \"C:/x.txt\""
+      "write: MSYS-style path not supported: \"/usr/bin/x\"; please use Windows style, e.g. \"no equivalent Windows path; please use a real Windows path\""
     ) ;list
   ) ;check
-
-  ;; 无通用映射的挂载点也拦截。
-  (check-true
-    (and (pair? (default-listener (file-payload "write" "/usr/bin/x")))
-      (eq? (car (default-listener (file-payload "write" "/usr/bin/x"))) 'block)
-    ) ;and
-  ) ;check-true
 
   ;; 非 MSYS 路径不受影响：工作区内的 read / write 仍放行。
   (check (default-listener (file-payload "read" "README.md")) => 'continue)
   (check (default-listener (file-payload "write" "notes.txt")) => 'continue)
-  ;; 工作区外、非 MSYS 路径仍由 outside-workspace 规则拦截（回归既有文案）。
+  ;; 工作区外、非 MSYS 路径仍由 outside-workspace 规则拦截。
   (check (default-listener (file-payload "write" "C:\\gf-guard-msys-outside.txt"))
     =>
     (list 'block "禁止向工作区之外的文件写入")

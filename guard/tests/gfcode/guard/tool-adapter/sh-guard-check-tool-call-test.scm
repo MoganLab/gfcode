@@ -105,9 +105,12 @@
 ) ;check
 
 ;; 系统临时目录（@tmpdir token）内的 edit / write 放行：allow 优先级 30 高于
-;; 工作区外拦截的 20。用 TMPDIR 固定探测目录，避免依赖宿主机的临时目录布局。
+;; 工作区外拦截的 20。用平台最高优先级的临时目录环境变量固定探测目录：
+;; Windows 为 TMP，其他平台为 TMPDIR，与 sh-tmp-dir 取值顺序一致。
 
-(define saved-tmpdir (getenv "TMPDIR"))
+(define tmpdir-env-name (if (os-windows?) "TMP" "TMPDIR"))
+
+(define saved-tmpdir (getenv tmpdir-env-name))
 
 (define tmpdir-probe-root
   (string-append
@@ -117,10 +120,11 @@
 ) ;define
 
 (define tmpdir-probe-file (string-append tmpdir-probe-root "/probe.txt"))
-(check-true (putenv "TMPDIR" tmpdir-probe-root))
+(check-true (putenv tmpdir-env-name tmpdir-probe-root))
 (check (default-listener (file-payload "write" tmpdir-probe-file)) => 'continue)
 (check (default-listener (file-payload "edit" tmpdir-probe-file)) => 'continue)
-(check-true (putenv "TMPDIR" (if (string? saved-tmpdir) saved-tmpdir "")))
+(check-true (putenv tmpdir-env-name (if (string? saved-tmpdir) saved-tmpdir ""))
+) ;check-true
 
 ;; 根目录下尚不存在的新文件：目标在工作区外，默认规则应 block 而不是放行。
 (check (default-listener (file-payload "write" outside-path))
