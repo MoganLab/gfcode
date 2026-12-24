@@ -16,29 +16,21 @@
     (liii path stat)
     (liii string)
     (srfi srfi-13)
+    (liii gfsh state)
   ) ;import
   (export expand-tmpdir resolve-against resolve-entry-against parts-prefix?
-    physical-path prefix-path
+    physical-path prefix-path normalize-windows-permission-path
   ) ;export
   (begin
 
     ;; @tmpdir 特殊前缀：规则 pathPrefix 以整段 token "@tmpdir" 开头时，展开为当前
-    ;; 平台的临时目录。取值顺序 TMPDIR > TEMP > TMP，都缺省时回退 "/tmp"。
-    ;; 只展开规则侧路径：invocation 的写目标保持原样，避免与工具自身的路径解析
-    ;; 语义分叉（工具不认 @tmpdir，展开后反而会放行到别处）。
+    ;; 平台的临时目录。展开后必须是真实绝对路径，不保留占位符。与 sh-tmp-dir
+    ;; 共用同一取值顺序，保证规则侧与写目标侧判定一致。只展开规则侧路径：
+    ;; invocation 的写目标保持原样，避免与工具自身的路径解析语义分叉。
     (define %tmpdir-token "@tmpdir")
 
     (define (tmpdir-root)
-      (let loop
-        ((names '("TMPDIR" "TEMP" "TMP")))
-        (cond ((null? names) "/tmp")
-              (else
-                (let ((value (getenv (car names))))
-                  (if (and (string? value) (not (string-null? value))) value (loop (cdr names)))
-                ) ;let
-              ) ;else
-        ) ;cond
-      ) ;let
+      (sh-tmp-dir)
     ) ;define
 
     (define (path-separator? char)
@@ -161,6 +153,46 @@
             ) ;
         (or (physical-path expanded cwd) (resolve-against expanded cwd))
       ) ;let*
+    ) ;define
+
+    ;; Windows 权限路径别名规范化：把 POSIX/MSYS 风格路径解析为真实绝对路径，
+    ;; 供 Guard 权限匹配使用。仅在权限层生效，不改写原始 AST 或执行 argv。
+    ;; /tmp 与 /tmp/... → 以 sh-ensure-tmp! 补全后 TMP 的真实值拼接（属于
+    ;;   使用 TMP 语义，缺失时按需 putenv）；
+    ;; /a 与 /a/... → A:/ 与 A:/...（全部 ASCII 字母盘符，输入大小写不敏感）；
+    ;; 其余路径（含 Windows 原生、相对路径、/abc、/1、/tmpfoo 等）原样返回。
+    ;; 非 Windows 原样返回。
+    (define (windows-drive-path? s)
+      (and (string? s)
+        (>= (string-length s) 2)
+        (char=? (string-ref s 0) #\/)
+        (char-alphabetic? (string-ref s 1))
+        (or (= (string-length s) 2) (char=? (string-ref s 2) #\/))
+      ) ;and
+    ) ;define
+
+    (define (tmp-prefix? s)
+      (let ((lower (string-downcase s)))
+        (or (string=? lower "/tmp") (string-starts? lower "/tmp/"))
+      ) ;let
+    ) ;define
+
+    (define (normalize-windows-permission-path s)
+      (if (not (os-windows?))
+        s
+        (cond
+         ((tmp-prefix? s)
+          (sh-ensure-tmp!)
+          (string-append (sh-tmp-dir) (substring s 4 (string-length s)))
+         ) ;
+         ((windows-drive-path? s)
+          (string-append (string (char-upcase (string-ref s 1)) #\:)
+            (if (> (string-length s) 2) (substring s 2 (string-length s)) "/")
+          ) ;string-append
+         ) ;
+         (else s)
+        ) ;cond
+      ) ;if
     ) ;define
 
   ) ;begin
