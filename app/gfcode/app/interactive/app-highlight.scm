@@ -20,20 +20,20 @@
                   (else
                     (let* ((entry (car cards))
                            (card (cdr entry))
-                           (view (%pi-app-highlight-submit-view card)))
-                      (cond
-                       ((not view) (loop (cdr cards)))
-                       ((chan-try-send! jobs
-                          (list 'diff_highlight_job
-                            id
-                            (car entry)
-                            (%highlight-revision view)
-                            (%tool-card-raw-diff card)
-                          ) ;list
-                        ) ;chan-try-send!
-                        (%highlight-requested-set! view (%highlight-revision view))
-                        (loop (cdr cards))
-                       ) ;
+                           (view (%pi-app-highlight-submit-view card))
+                          ) ;
+                      (cond ((not view) (loop (cdr cards)))
+                            ((chan-try-send! jobs
+                               (list 'diff_highlight_job
+                                 id
+                                 (car entry)
+                                 (%highlight-revision view)
+                                 (%tool-card-raw-diff card)
+                               ) ;list
+                             ) ;chan-try-send!
+                             (%highlight-requested-set! view (%highlight-revision view))
+                             (loop (cdr cards))
+                            ) ;
                       ) ;cond
                     ) ;let*
                   ) ;else
