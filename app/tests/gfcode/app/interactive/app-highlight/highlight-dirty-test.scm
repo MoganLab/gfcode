@@ -24,6 +24,8 @@
   (gfcode app interactive app-diff)
   (gfcode app interactive app-highlight)
   (gfcode app interactive state)
+  (only (gfcode app interactive views tool-card) %tool-card-live-view)
+  (only (gfcode app interactive views highlight-view) %highlight-requested)
 ) ;import
 
 (check-set-mode! 'report-failed)
@@ -246,8 +248,17 @@
     (check (list-ref (car jobs-list) 4) => "+new\n")
   ) ;let
   (chan-close! jobs)
+  (emit app (start "other" "edit") (end "other" "edit" #t))
   (emit app (diff 2 "other" "+closed\n" 1 0))
-  (%pi-app-pump-highlight! app)
+  (let ((view (%tool-card-live-view (cdr (assoc "other" (%pi-app-tool-cards app))))))
+    (check-true (%pi-app-highlight-dirty? app))
+    (do ((i 0 (+ i 1)))
+      ((= i 5))
+      (%pi-app-pump-highlight! app)
+    ) ;do
+    (check-true (%pi-app-highlight-dirty? app))
+    (check-false (%highlight-requested view))
+  ) ;let
 ) ;let*
 
 (check-report)
