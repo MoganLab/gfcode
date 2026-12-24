@@ -4,7 +4,6 @@
   (import (scheme base) (liii json))
   (export openai-parse-tool-arguments)
   (begin
-    ;; 只在参数完整后调用。空白输入返回 EOF 而不抛异常，须显式映射为 {}。
     (define (openai-parse-tool-arguments raw)
       (cond
        ((string? raw)

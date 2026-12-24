@@ -50,7 +50,6 @@
       ) ;catch
     ) ;define
 
-    ;; 查找已有 thinking 块下标（每轮最多一个）
     (define (%thinking-block-index blocks)
       (let loop
         ((i 0) (rest blocks))
@@ -247,7 +246,6 @@
             (blocks (openai-stream-state-blocks stream-state))
             (usage (openai-stream-state-usage stream-state))
            ) ;
-        ;; 纯思考无正文时也要显式结束思考卡片
         (let ((think-idx (%thinking-block-index blocks)))
           (when (and think-idx (procedure? on-event))
             (on-event (list (cons 'type "thinking_end")
@@ -293,7 +291,6 @@
       ) ;let
     ) ;define
 
-    ;; 映射后的 usage 是否携带有效 token 计数（四项之和 > 0）
     (define (%usage-has-tokens? usage)
       (and (pair? usage)
         (any
@@ -324,8 +321,6 @@
              ) ;raw-stop
              (delta (if (json-object? choice) (json-ref choice "delta") '()))
             ) ;
-        ;; 仅非零 usage 才覆盖：部分网关逐 chunk 下发全零 usage 占位，
-        ;; 若末 chunk 缺失 usage 会把已累积的真实用量清零（页脚闪回 0.0%）
         (when (json-object? eff-usage)
           (let ((mapped (openai-map-usage eff-usage)))
             (when (%usage-has-tokens? mapped)

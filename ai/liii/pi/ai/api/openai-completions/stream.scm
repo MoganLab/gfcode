@@ -73,25 +73,23 @@
              (decoder (make-openai-stream-decoder stream-state on-event))
             ) ;
         (lambda (chunk)
-          (cond
-            ;; 用户中止（ESC）：返回 #f 令 C 层中止 HTTP 下载
-            ((pi-aborted?) (on-abort) #f)
-            (else
-              (let ((now (pi-current-monotonic-seconds)))
-                (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
-                (if (and effective-idle (> (- now last-act) effective-idle))
-                  (begin
-                    (on-idle)
-                    #f
-                  ) ;begin
-                  (begin
-                    (set! last-act now)
-                    (decoder chunk)
-                    #t
-                  ) ;begin
-                ) ;if
-              ) ;let
-            ) ;else
+          (cond ((pi-aborted?) (on-abort) #f)
+                (else
+                  (let ((now (pi-current-monotonic-seconds)))
+                    (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
+                    (if (and effective-idle (> (- now last-act) effective-idle))
+                      (begin
+                        (on-idle)
+                        #f
+                      ) ;begin
+                      (begin
+                        (set! last-act now)
+                        (decoder chunk)
+                        #t
+                      ) ;begin
+                    ) ;if
+                  ) ;let
+                ) ;else
           ) ;cond
         ) ;lambda
       ) ;let*
@@ -112,7 +110,6 @@
         ) ;pi-assistant-message
       ) ;let*
     ) ;define
-    ;; 用户中止（ESC）：保留已收到的部分内容，stop-reason 强制为 aborted
     (define (%finalize-aborted-stream stream-state provider model-id)
       (finish-openai-stream stream-state #f)
       (pi-assistant-message (openai-stream-state-blocks stream-state)
@@ -148,7 +145,6 @@
         ) ;if
       ) ;let
     ) ;define
-    ;; 流式响应中的错误正文：优先取回调累积的 chunk，其次取 http 响应体
     (define (%stream-error-body resp err-acc)
       (let ((acc-body (vector-ref err-acc 0)) (resp-body (or (%resp-field resp 'text) "")))
         (cond
@@ -254,9 +250,6 @@
                          err-acc
                        ) ;%build-stream-cb
                    ) ;cb
-                   ;; 空闲期中止探测：libcurl 无数据时也按节拍（≤1s）调用 progress，
-                   ;; 探测到用户中止即返回 #f 令 libcurl 中止传输（CURLE_ABORTED_BY_CALLBACK）；
-                   ;; 同时置位本地 aborted?，结算时优先走 aborted 分支，不进重试/换 key
                    (progress
                      (lambda (dlt dln ult uln) (if (pi-aborted?) (begin (set! aborted? #t) #f) #t))
                    ) ;progress
@@ -264,7 +257,6 @@
                    ) ;resp
                    (status (or (%resp-field resp 'status-code) 0))
                   ) ;
-              ;; 异常请求（非 200 / 空闲超时）连同原始响应落盘，便于事后排障
               (when
                 (and (not aborted?)
                   (not (pi-aborted?))
@@ -283,14 +275,10 @@
                   ) ;list
                 ) ;pi-log-http-error!
               ) ;when
-              ;; 流尾补探测一次中止信号：单 chunk 交付时 on-event 发出的 abort
-              ;; 无后续 chunk 检查点，此处探测保证确定性结算为 aborted
               (cond ((or aborted? (pi-aborted?))
                      (%finalize-aborted-stream stream-state provider model-id)
                     ) ;
                     (idle-timed-out? (%make-idle-timeout-error eff-idle provider model-id))
-                    ;; 额度耗尽（5 小时/周额度）属于账户级限额，换 key 也无济于事，
-                    ;; 直接给出可读提示，不再重试。
                     ((and (pi-usage-limit-error? status (%stream-error-body resp err-acc) provider)
                        (not key-rotation?)
                      ) ;and
@@ -319,8 +307,6 @@
                        (%make-stream-error status resp err-acc provider model-id)
                      ) ;if
                     ) ;
-                    ;; 1404：oauth 凭据收到 401 后强制刷新重试一次（仅一次）；
-                    ;; refresh 失败（401/403/invalid_grant）凭据已清除，走 401 报错提示重 /login。
                     ((and (= status 401) (pi-oauth-refresh-enabled? config) (not refreshed-once?))
                      (let ((next (pi-refresh-oauth-key! config api-key)))
                        (%log-oauth-401 provider attempt api-key next)

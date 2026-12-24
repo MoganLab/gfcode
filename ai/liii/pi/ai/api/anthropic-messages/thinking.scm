@@ -57,7 +57,6 @@
       ) ;cond
     ) ;define
 
-    ;; 自适应思考的 effort 档位；off 或未知级别返回 #f
     (define (anthropic-thinking-level->effort level)
       (cond ((equal? level "low") "low")
             ((equal? level "medium") "medium")
@@ -72,10 +71,6 @@
       (and (string? s) (not (string-null? s)) (string-every char-numeric? s))
     ) ;define
 
-    ;; 解析 Claude 模型 id，返回 (family major minor)；无法识别时返回 #f。
-    ;; 例："claude-opus-5-5" -> ("opus" 5 5)，"claude-haiku-4-5-20251001" -> ("haiku" 4 5)，
-    ;; "claude-fable-5" -> ("fable" 5 0)；允许 "anthropic/claude-..." 这类前缀。
-    ;; 旧命名（如 "claude-3-7-sonnet"）的第二段不是系列名，返回 #f。
     (define (%claude-version model-id)
       (let loop
         ((parts (if (string? model-id) (string-split (string-downcase model-id) #\-) '())
@@ -103,10 +98,6 @@
       ) ;let
     ) ;define
 
-    ;; Claude 4.6 起（Fable / Mythos 全系，Opus / Sonnet 4.6+，Haiku 5+）改用自适应思考：
-    ;; thinking.type = "adaptive" + output_config.effort；这些模型对
-    ;; {"type": "enabled", "budget_tokens": N} 返回 HTTP 400。未声明其他格式的
-    ;; 非自适应模型仍走 budget_tokens。
     (define (anthropic-adaptive-thinking-model? model-id)
       (let ((v (%claude-version model-id)))
         (and v
@@ -126,9 +117,6 @@
       ) ;let
     ) ;define
 
-    ;; 自适应思考：display 显式设为 summarized，否则新模型默认 omitted，
-    ;; thinking 块只有签名、没有文本，界面上看不到思考过程。
-    ;; off 时不发 thinking 字段，由模型按默认行为处理（Opus 5.5 等无法关闭思考）。
     (define (%inject-effort req-body level adaptive?)
       (let ((effort (anthropic-thinking-level->effort level)))
         (if effort

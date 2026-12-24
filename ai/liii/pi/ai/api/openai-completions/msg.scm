@@ -209,9 +209,6 @@
                       ) ;memq
              ) ;replay?
             ) ;
-        ;; ESC abort 后可能残留空 content 的 assistant 消息（stopReason=aborted），
-        ;; 空 assistant 消息会被部分 API 拒绝：返回 #f 跳过
-        ;; （对齐上游 blocks 为空时 continue，允许产生连续 user 消息）
         (and (or (pair? tc-acc) (not (string-null? text-acc)))
           (append (list (cons "role" "assistant") (cons "content" text-acc))
             (if replay?
@@ -346,7 +343,6 @@
         ) ;if
       ) ;let
     ) ;define*
-    ;; OpenAI prompt_cache_key 最大长度（对齐上游 OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH）
     (define %prompt-cache-key-max-length 64)
 
     (define (openai-clamp-prompt-cache-key key)
@@ -355,7 +351,6 @@
         key
       ) ;if
     ) ;define
-    ;; 仅 OpenAI 官方端点注入：第三方兼容端点对未知字段可能报错
     (define (openai-resolve-prompt-cache-key base-url session-id)
       (if (and (string? base-url)
             (string-contains? base-url "api.openai.com")
@@ -380,8 +375,6 @@
              (pairs
                (append thinking-pairs
                  (list (and stream? (cons "stream" #t))
-                   ;; 流式请求声明返回 usage：OpenAI/DashScope 兼容端点缺省
-                   ;; 不在流末 chunk 携带 usage，导致上下文占比/费用统计全零
                    (and stream? (cons "stream_options" '(("include_usage" . #t))))
                    (and (integer? max-tokens) (> max-tokens 0) (cons "max_tokens" max-tokens))
                    (and (pair? tool-decls) (cons "tools" (list->vector tool-decls)))

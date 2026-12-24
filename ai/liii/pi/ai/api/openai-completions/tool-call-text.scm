@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI 兼容端点里"模型把工具调用写在正文里"的兜底解析：
 ;; 一些本地模型（Qwen / DeepSeek-Coder 等）不会返回结构化的 tool_calls，
 ;; 而是把调用以 XML 标签或 JSON 片段的形式直接写进 assistant 文本。
@@ -21,11 +20,8 @@
   ) ;export
   (begin
 
-    ;; XML 工具调用标签的起始偏移量（标签本身含 11 个字符）
     (define %openai-tool-call-open-len 11)
 
-    ;; alist 取键（字符串键或符号键均可），与 (liii pi code config user-fs)
-    ;; 的 pi-user-dict-ref 语义一致；此处本地实现以避免 ai 层依赖 code 层
     (define (%dict-ref obj key default-val)
       (if (not (pair? obj))
         default-val
@@ -38,15 +34,10 @@
       ) ;if
     ) ;define
 
-    ;; 安全地把字符串解析为 JSON alist，失败返回 #f
     (define (%safe-json text)
       (catch #t (lambda () (string->json (string-trim-both text))) (lambda args #f))
     ) ;define
 
-    ;; 从正文里截取可能的 JSON 片段：
-    ;; 1) 显式 XML 工具调用标签包裹的片段；
-    ;; 2) json 代码块 / 通用代码块；
-    ;; 3) 含 name 字段的最短片段。
     (define (extract-openai-json-snippet text)
       (let* ((trimmed (string-trim-both text))
              (tc-start (string-position "<tool_call>" trimmed))
@@ -64,7 +55,6 @@
       ) ;let*
     ) ;define
 
-    ;; 去掉代码块围栏，返回围栏内的正文
     (define (%strip-code-fence trimmed prefix-len)
       (let* ((rest (string-trim-both (substring trimmed prefix-len (string-length trimmed))))
              (end (string-position "```" rest))
@@ -73,7 +63,6 @@
       ) ;let*
     ) ;define
 
-    ;; 截取从 name 字段起始到最后一个右花括号的片段
     (define (%extract-named-json trimmed)
       (let* ((b-start (or (string-position "{\"name\":" trimmed)
                         (string-position "{\"name\" :" trimmed)
@@ -93,7 +82,6 @@
       ) ;let*
     ) ;define
 
-    ;; 解析 parameter 标签列表，返回 ((name . value) ...)
     (define (%parse-xml-parameters inner pos)
       (let loop
         ((pos pos) (params '()))
@@ -106,7 +94,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析单个 parameter 片段，解析成功后继续处理后续片段
     (define (%parse-xml-parameter inner p-start params loop)
       (let* ((p-name-start (+ p-start 11))
              (p-name-end (string-position ">" inner p-name-start))
@@ -131,7 +118,6 @@
       ) ;let*
     ) ;define
 
-    ;; 解析 function 标签形式的工具调用（参数在 parameter 标签里）
     (define (%parse-xml-function-call inner)
       (let ((fn-start (string-position "<function=" inner)))
         (if (not fn-start)
@@ -150,8 +136,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析 XML 工具调用标签内的内容：
-    ;; 优先当作 JSON（name + arguments），否则按 function 标签形式解析
     (define (%parse-xml-tool-call-body inner)
       (let ((json-parsed (%safe-json inner)))
         (if (and (pair? json-parsed) (assoc "name" json-parsed))
@@ -168,7 +152,6 @@
       ) ;let
     ) ;define
 
-    ;; 从正文里解析 XML 形式的工具调用，非 XML 形式返回 #f
     (define (parse-openai-xml-tool-call text)
       (let* ((tc-start (string-position "<tool_call>" text))
              (tc-end (string-position "</tool_call>" text))
@@ -182,8 +165,6 @@
       ) ;let*
     ) ;define
 
-    ;; 把工具调用的原始参数规整为 alist：
-    ;; 已是 alist 直接用；是 JSON 字符串则解析；bash 归一为 command 参数
     (define (%normalize-tool-args name raw-args)
       (cond ((pair? raw-args) raw-args)
             ((string? raw-args)
@@ -198,7 +179,6 @@
       ) ;cond
     ) ;define
 
-    ;; 从任意正文里解析工具调用（先 XML 后 JSON），没有则返回 #f
     (define (parse-openai-text-tool-call text)
       (if (not (string? text))
         #f
@@ -206,7 +186,6 @@
       ) ;if
     ) ;define
 
-    ;; 从正文里解析 JSON 形式的工具调用
     (define (%parse-json-tool-call text)
       (let ((parsed (%safe-json (extract-openai-json-snippet text))))
         (if (and (pair? parsed) (assoc "name" parsed))
@@ -224,9 +203,6 @@
       ) ;let
     ) ;define
 
-    ;; 流结束时从正文里补齐内联工具调用：
-    ;; 1) 文本或思考内容里能解析出工具调用时，写入 toolCall 块；
-    ;; 2) 没有工具调用但只有思考内容时，把思考内容转成普通文本块。
     (define (maybe-extract-openai-text-tool-call! stream-state on-event)
       (let* ((blocks (openai-stream-state-blocks stream-state))
              (last-text (openai-stream-state-last-text stream-state))
@@ -248,7 +224,6 @@
       ) ;let*
     ) ;define
 
-    ;; 把解析出的内联工具调用写入 blocks 并派发 toolcall_start/end
     (define (%emit-inline-tool-call! stream-state tc on-event)
       (let* ((name (car tc))
              (args (cdr tc))
@@ -277,7 +252,6 @@
       ) ;let*
     ) ;define
 
-    ;; 仅有思考内容时，把思考内容转成普通文本块
     (define (%promote-reasoning-to-text! stream-state last-reasoning)
       (let* ((clean-text (string-trim-both last-reasoning))
              (txt-blk (pi-text-block clean-text))

@@ -27,9 +27,13 @@ gf doc liii/pi/ai/api/openai-completions/msg "openai-build-messages"
 ## 函数分类索引
 
 ### 请求消息与工具
+
 - `openai-build-tool-declarations` - 将内部 tool-definition records 转换为 OpenAI function calling 格式
 - `openai-build-messages` - 将内部消息历史转换为 OpenAI Chat Completions messages
+  - ESC abort 后可能残留空 content 且无 tool\_calls 的 assistant 消息（`stopReason=aborted`），部分 API 会拒绝，返回 `#f` 跳过（对齐上游 `blocks` 为空时 `continue`，允许产生连续 user 消息）。
 - `openai-build-request-body` - 组装 OpenAI Chat Completions 请求体 alist
+  - `prompt_cache_key`：最大长度 64（对齐上游 `OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH`），仅向 OpenAI 官方端点注入（`openai-resolve-prompt-cache-key`），第三方兼容端点对未知字段可能报错。
+  - 流式请求自动附带 `"stream_options" '(("include_usage" . #t))`：OpenAI / DashScope 兼容端点缺省不在流末 chunk 携带 usage，不声明会导致上下文占比/费用统计全零。
 
 ## 运行测试
 

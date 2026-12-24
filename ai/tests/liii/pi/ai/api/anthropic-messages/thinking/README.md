@@ -31,9 +31,17 @@ gf doc liii/pi/ai/api/anthropic-messages/thinking "anthropic-inject-thinking"
 ### 思考级别与请求体
 
 - `anthropic-thinking-level->budget` - 将 Anthropic 思考级别映射为对应的 thinking 预算 token 数
+  - `minimal`→1024、`low`→2048、`medium`→8192、`high`/`xhigh`/`max`→16384，其余（如 `off`）返回 `#f`。
 - `anthropic-thinking-level->effort` - 将思考级别映射为自适应思考的 output\_config.effort 档位
+  - 支持 `low`/`medium`/`high`/`xhigh`/`max` 映射为同名 effort 字符串；`off` 或未知级别返回 `#f`。
 - `anthropic-adaptive-thinking-model?` - 判断模型是否使用自适应思考（Claude 4.6 起）
+  - Claude 4.6 起（Fable / Mythos 全系，Opus / Sonnet 4.6+，Haiku 5+）改用自适应思考：`thinking.type = "adaptive"` + `output_config.effort`；这些模型对 `{"type": "enabled", "budget_tokens": N}` 返回 HTTP 400。未声明其他格式的非自适应模型仍走 `budget_tokens`。
+  - `%claude-version` 解析模型 id 返回 `(family major minor)`（允许 `anthropic/claude-...` 前缀）：如 `"claude-opus-5-5"` → `("opus" 5 5)`、`"claude-haiku-4-5-20251001"` → `("haiku" 4 5)`、`"claude-fable-5"` → `("fable" 5 0)`；旧命名（如 `"claude-3-7-sonnet"`，第二段不是 opus/sonnet/haiku/fable/mythos 之一）返回 `#f`。
 - `anthropic-inject-thinking` - 按思考级别向 Anthropic 请求体注入 thinking 配置
+  - 自适应思考时 `display` 显式设为 `"summarized"`，否则新模型默认 `"omitted"`，thinking 块只有签名没有文本，界面上看不到思考过程。
+  - `off` 时不发 `thinking` 字段，由模型按默认行为处理（Opus 5.5 等模型无法关闭思考）。
+  - 非自适应模型走 `budget_tokens` 时，若 `max_tokens`（缺省视为 8192）`<= budget`，自动上调为 `budget + 4096` 以满足 API 约束。
+  - 显式传入 `format` 为 `"output_config.effort"` 时只注入 `output_config` 不加 `thinking` 块（兼容自行声明格式的模型）。
 
 ### 流式 thinking 块
 

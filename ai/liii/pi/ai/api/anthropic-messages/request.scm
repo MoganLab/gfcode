@@ -199,7 +199,6 @@
                  (status (or (%resp-field resp 'status-code) 0))
                  (body-str (or (%resp-field resp 'text) ""))
                 ) ;
-            ;; 异常请求（非 200）连同响应体原文落盘，便于事后排障
             (when (not (= status 200))
               (pi-log-http-error! status
                 body-str

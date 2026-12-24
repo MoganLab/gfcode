@@ -58,7 +58,6 @@
              (out-tok (%val "output_tokens" usage-meta 0))
              (c-read (%val "cache_read_input_tokens" usage-meta 0))
              (c-write (%val "cache_creation_input_tokens" usage-meta 0))
-             ;; reasoning 为 output 的子集（output_tokens 已含 thinking_tokens）
              (reasoning-tok (%val "thinking_tokens" (%val "output_tokens_details" usage-meta '()) 0)
              ) ;reasoning-tok
             ) ;
@@ -253,9 +252,6 @@
                      (c-list (cond ((vector? c) (vector->list c)) ((pair? c) c) (else '())))
                      (blks (map %assistant-blk->anthropic-blk c-list))
                     ) ;
-                ;; ESC abort 后可能残留空 content 的 assistant 消息（stopReason=aborted），
-                ;; 空 assistant 消息会被 API 拒绝（HTTP 400 must not be empty）：
-                ;; 整体跳过（对齐上游 blocks 为空时 continue），允许产生连续 user 消息
                 (if (null? blks)
                   (loop (cdr rest) acc)
                   (loop (cdr rest) (cons (%build-turn-msg "assistant" (list->vector blks)) acc))
@@ -268,9 +264,6 @@
         ) ;if
       ) ;let
     ) ;define
-
-    ;; prompt caching 三断点（system 块 / 最后一个 tool / 末条 user 消息末块）
-    ;; 的构造实现在 (liii pi ai api anthropic-messages cache)
 
     (define (anthropic-build-request-body model-id messages system-prompt
               tool-decls max-tokens
@@ -379,7 +372,6 @@
       ) ;if
     ) ;define*
 
-    ;; 额度耗尽（5 小时窗口 / 周额度等）不是瞬时错误，重试无意义
     (define* (anthropic-is-retriable-error? status-code response-body-str (provider #f))
       (if (pi-usage-limit-error? status-code response-body-str provider)
         #f
