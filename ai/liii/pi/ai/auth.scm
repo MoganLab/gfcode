@@ -21,13 +21,8 @@
     (liii pi ai auth storage)
     (liii pi ai auth whitelist)
   ) ;import
-  (export pi-load-auth
-    pi-resolve-provider-key
-    pi-save-auth-key
-    pi-save-auth-oauth!
-    pi-remove-auth-provider!
-    ;; go worker 会话重求值调用链：刷新/落盘路径上的助手须导出
-    %resolve-oauth-credential-key
+  (export pi-load-auth pi-resolve-provider-key pi-save-auth-key
+    pi-save-auth-oauth! pi-remove-auth-provider! %resolve-oauth-credential-key
   ) ;export
   (begin
 
@@ -66,8 +61,6 @@
             ) ;let
            ) ;
            ((equal? type "oauth")
-            ;; oauth 条目：access/refresh 为非空字符串，expires 为毫秒 epoch；
-            ;; region 可选（登录时的 OAuth host 覆盖值）
             (let ((access (%dict-ref val "access" #f))
                   (refresh (%dict-ref val "refresh" #f))
                   (expires (%dict-ref val "expires" #f))
@@ -104,7 +97,6 @@
           (filter (lambda (credential) credential)
             (map
               (lambda (entry)
-                ;; 防御空对象 {}（string->json 产出 '(()))：无条目可解析
                 (and (pair? entry) (%parse-credential-item (car entry) (cdr entry) opt-env))
               ) ;lambda
               data
@@ -257,8 +249,6 @@
       ) ;and
     ) ;define
 
-    ;; 配置解析只返回凭据快照中的 access，不在启动/切模时联网刷新。
-    ;; 请求前的 request-oauth-key 钩子统一检查 expires 并更新内存 store。
     (define (%resolve-oauth-credential-key cred opt-env opt-config-dir)
       (and
         (or (not (equal? (pi-credential-provider cred) "gfcode-go-cn"))
@@ -270,12 +260,6 @@
       ) ;and
     ) ;define
 
-    ;; 解析服务商生效密钥。opt 尾参兼容旧调用形态：
-    ;;   (provider auth-alist)
-    ;;   (provider auth-alist env)
-    ;;   (provider auth-alist env config-dir)
-    ;; oauth 仅返回内存快照中的 access；请求前由动态钩子按需刷新。
-    ;; env API Key 优先于一切 auth 条目。
     (define (pi-resolve-provider-key provider auth-alist . opt)
       (let* ((p-str (if (symbol? provider) (symbol->string provider) provider))
              (opt-env
@@ -332,17 +316,11 @@
              (auth-path (%auth-update! dir-path (lambda (old) (%update-auth-alist old p-str k-str)))
              ) ;auth-path
             ) ;
-        ;; auth.json 落盘后把该 provider 合并进 models/providers.json 白名单，
-        ;; 使 /model 与 --list-models 立即把该 provider 视为已启用（对齐上游 login
-        ;; 后 refresh catalog 的语义）。白名单写失败不影响已成功保存的凭证。
         (pi-auth-save-provider-whitelist! (path->string dir-path) p-str)
         auth-path
       ) ;let*
     ) ;define
 
-    ;; 保存 oauth 凭据：{provider: {type:"oauth", access, refresh, expires
-    ;; [, region]}}，复用 pi-save-auth-key 的原子写策略（tmp + rename +
-    ;; chmod 0600）；region 为 #f 时不写（默认 host 不落 region，1402 §7）
     (define (pi-save-auth-oauth! provider access refresh expires region . opt-config-dir)
       (unless (number? expires)
         (type-error "pi-save-auth-oauth!: expires must be a number")
@@ -375,15 +353,11 @@
                ) ;%auth-update!
              ) ;auth-path
             ) ;
-        ;; 与 API Key 登录一致：OAuth 凭据落盘后自动激活 provider，
-        ;; 随后的 reload_models/models_updated 会让 /model 与 --list-models 立即可见。
         (pi-auth-save-provider-whitelist! (path->string dir-path) p-str)
         auth-path
       ) ;let*
     ) ;define
 
-    ;; 清除某 provider 的凭据条目（oauth 刷新失败 401/403/invalid_grant 时
-    ;; 调用，对应 pi Models 的凭据清除）；文件不存在时直接返回路径
     (define (pi-remove-auth-provider! provider . opt-config-dir)
       (let* ((p-str (pi-auth-normalize-provider "pi-remove-auth-provider!" provider))
              (dir-path (pi-auth-dir-path opt-config-dir))

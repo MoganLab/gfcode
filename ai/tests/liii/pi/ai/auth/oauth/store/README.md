@@ -19,13 +19,17 @@ gf doc pi-oauth-store-ref
 ## 函数分类索引
 
 ### 创建与判定
+
 - `pi-make-oauth-store` - 创建 store，可选初始凭据列表
+  - 内部为单元素 vector 保存凭据 alist，更新时替换条目而非修改凭据 record。
 - `pi-oauth-store?` - 判断值是否为 store（单元素 vector）
 
 ### 读取
+
 - `pi-oauth-store-ref` - 按 provider 精确匹配 oauth 凭据
 
 ### 更新
+
 - `pi-oauth-store-set!` - 替换同 provider 条目
 - `pi-oauth-store-load!` - 用凭据列表整体重载（只保留 oauth）
 - `pi-oauth-store-remove!` - 移除指定 provider 条目

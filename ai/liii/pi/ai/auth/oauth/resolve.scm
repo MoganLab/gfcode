@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; oauth 凭据解析与透明刷新（1402 §5.2）：pi-resolve-provider-key 的
 ;; oauth 分支。落盘/清除通过注入的 save!/remove! 回调完成，避免与
 ;; (liii pi ai auth) 循环依赖；gfcode 单进程无需文件锁（对应 pi
@@ -17,17 +16,12 @@
     (liii pi ai time)
     (liii pi ai log)
   ) ;import
-  (export pi-find-oauth-credential
-    pi-resolve-oauth-credential-key
-    ;; go worker 会话重求值调用链上的助手须导出
-    %pi-refresh-oauth-credential!
-    ;; 1404：请求层收到 401 后的强制刷新（不查 expires）与凭据探测
-    pi-force-refresh-oauth-credential-key
+  (export pi-find-oauth-credential pi-resolve-oauth-credential-key
+    %pi-refresh-oauth-credential! pi-force-refresh-oauth-credential-key
     pi-has-oauth-credential?
   ) ;export
   (begin
 
-    ;; 在凭据列表中按 provider 精确匹配 oauth 凭据
     (define (pi-find-oauth-credential target auth-list)
       (and target
         (let loop
@@ -45,15 +39,10 @@
       ) ;and
     ) ;define
 
-    ;; 无 region 的旧凭据属于默认站点，不能随登录后的环境变动迁移。
     (define (%oauth-credential-host cred)
       (or (pi-credential-region cred) KIMI_OAUTH_DEFAULT_HOST)
     ) ;define
 
-    ;; 刷新 oauth 凭据并经 save! 落盘。401/403/invalid_grant 时经 remove!
-    ;; 清除凭据并返回 #f 触发重新 /login；其余失败（网络/5xx 重试用尽）
-    ;; 保留凭据返回 #f，不携带失效 token 继续请求。
-    ;; save! : (lambda (cred) ...)  remove! : (lambda (provider) ...)
     (define (%pi-refresh-oauth-credential! cred opt-env save! remove!)
       (let* ((provider (pi-credential-provider cred))
              (host (%oauth-credential-host cred))
@@ -104,8 +93,6 @@
       ) ;let*
     ) ;define
 
-    ;; oauth 凭据 → access token：未过期（留 60s 缓冲）直接返回 access，
-    ;; 过期则透明刷新并落盘后返回新 access
     (define (pi-resolve-oauth-credential-key cred opt-env save! remove!)
       (let ((expires (pi-credential-expires cred)))
         (if (> expires (+ (pi-current-time-millis) 60000))
@@ -115,14 +102,8 @@
       ) ;let
     ) ;define
 
-    ;; 1404：强制刷新（不查 expires），供请求层收到 401 后回退使用。
-    ;; 语义与 pi-resolve-oauth-credential-key 的过期分支一致，仅省略 expires
-    ;; 判断：直接走 %pi-refresh-oauth-credential!，成功落盘返回新 access，
-    ;; 401/403/invalid_grant 经 remove! 清除并返回 #f，其余失败保留凭据返回 #f。
     (define pi-force-refresh-oauth-credential-key %pi-refresh-oauth-credential!)
 
-    ;; 1404：在凭据列表中探测 provider 是否有 oauth 凭据，供 config 注入
-    ;; refresh-oauth-key 钩子时判定（无 oauth 凭据则不注入，401 按现状失败）
     (define (pi-has-oauth-credential? target auth-list)
       (and (pi-find-oauth-credential target auth-list) #t)
     ) ;define
