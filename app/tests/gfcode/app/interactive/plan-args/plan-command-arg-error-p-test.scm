@@ -21,10 +21,7 @@
     *load-path*
   ) ;append
 ) ;set!
-(import (scheme base)
-  (liii check)
-  (gfcode app interactive plan-args)
-) ;import
+(import (scheme base) (liii check) (gfcode app interactive plan-args))
 (check-set-mode! 'report-failed)
 
 (check (plan-command-arg-error? "Unknown /plan argument: x") => #t)
