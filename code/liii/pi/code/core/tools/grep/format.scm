@@ -5,7 +5,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; grep 结果的格式化：匹配块、结果前缀与提示（notice）。
 ;; 单独成模块以遵守 300 行/文件的硬约束（见 gf_check.json）。
 

@@ -1,7 +1,6 @@
 ;;
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
-
 ;; 磁盘 prompt 历史读取：把会话 JSONL 里的 user 提问按新到旧提取出来，
 ;; 供交互层在首次按 Arrow Up 时灌进编辑器历史。
 ;;

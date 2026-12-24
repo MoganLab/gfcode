@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `<chain-def>` 领域记录：一条链式定义（链 ID 即伪模型 ID）及其候选节点列表，
 ;; 记录定义、构造器、访问器与 JSON 双向转换放在同一文件。
 (define-library (liii pi code all-in-one chain-def)

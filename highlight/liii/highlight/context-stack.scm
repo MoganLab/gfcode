@@ -13,7 +13,6 @@
 ;; License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 高亮上下文栈切换与栈顶查询工具。
 ;; 这些函数只操作纯上下文名栈与 include 帧，不构造/读取高亮状态机记录，
 ;; 从 (liii highlight highlighter) 拆出，使主模块控制在行数上限内。

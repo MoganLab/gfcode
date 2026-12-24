@@ -4,7 +4,6 @@
 ;; Licensed under the MIT License
 ;;
 ;; All-in-one 元供应商的领域记录聚合入口。
-
 ;; 只重导出平铺 record 模块的正式领域接口：
 ;;   chain-node.scm / chain-def.scm / config.scm 各自承载 record 定义、构造器、
 ;;   访问器与 JSON 双向转换，types 不再保存任何重复实现。

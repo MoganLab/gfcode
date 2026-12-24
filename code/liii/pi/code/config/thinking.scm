@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 思考级别与模型元数据查询：按 models-store 目录条目判断模型能力。
 (define-library (liii pi code config thinking)
   (import (scheme base)

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话路径回溯：从叶子条目沿 parentId 回溯到根，得到根到叶顺序的路径条目。
 ;; 这是 fork 分支切换与后续投影（1203/1204）的基础。
 ;; 投影在 1204 的基础上补齐 context_edit（上游 /undo 的存储形式）：

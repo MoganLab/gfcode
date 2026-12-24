@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 模型目录 headers 解析：${API_KEY} 保留至请求时展开，环境变量在配置阶段插值。
 (define-library (liii pi code config headers)
   (import (scheme base)

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话显示名：session_info 元数据持久化与启动名称恢复
 (define-library (liii pi code core session-name)
   (import (scheme base)

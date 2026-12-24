@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Guard 扩展包入口：gfcode/guard/ 下存在 index.scm 时，扩展发现机制
 ;; 只把 index.scm 当作入口，同目录其余 .scm 为内部子库，不会被单独加载。
 

@@ -2,7 +2,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;; Licensed under the MIT License
 ;;
-
 ;; 并行批次的默认执行器：bash 子进程先全部启动，父进程轮询期间运行快工具。
 ;; 同文件 write/edit 严格按源顺序排队；不同文件不增加人为等待。
 (define-library (liii pi code core tools parallel)

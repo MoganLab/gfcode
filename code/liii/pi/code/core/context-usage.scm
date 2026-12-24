@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 上下文占用：由单轮 usage 换算上下文 Token 数、占窗口比例，
 ;; 并格式化为页脚左下角的 "x.x%/1.0M (auto)" 描述
 ;; （对齐上游 pi packages/coding-agent 的 getContextUsage 与 Footer 显示）

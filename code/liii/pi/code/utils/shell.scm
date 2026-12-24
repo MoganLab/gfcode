@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 对齐上游 pi packages/coding-agent/src/utils/shell.ts 的 sanitizeBinaryOutput：
 ;; 清理命令输出中会导致显示错乱或宽度计算崩溃的字符。
 ;; 注意：本实现工作在字节层（与 (liii tui text-width core) 一致）。

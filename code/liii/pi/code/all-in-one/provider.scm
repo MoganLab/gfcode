@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;; all-in-one 元供应商的伪模型目录投影。
-
 ;; provider 只负责把配置里的链投影成模型目录条目：
 ;; 默认链与默认配置的唯一真值源在 defaults.scm，
 ;; 加载与缺省回退的统一入口在 loader.scm。

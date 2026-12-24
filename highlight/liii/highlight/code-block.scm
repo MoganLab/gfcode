@@ -13,7 +13,6 @@
 ;; License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; Markdown 围栏代码块的纯解析与语言解析工具，以及 IncludeRules 的子定义缓存。
 ;; 这些函数不触及高亮状态机与上下文栈，从 (liii highlight highlighter) 拆出，
 ;; 使主模块控制在 gfcheck 单文件行数上限内。

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; pi 端口统一的「子进程失败」策略：诊断文本与「失败 → 工具错误」的转换。
 ;; 只有这一处实现，各工具（grep/find/install/...）都经由它转换，
 ;; 避免每个工具各写一套消息格式。

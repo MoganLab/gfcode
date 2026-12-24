@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; all-in-one 全链故障长程守护与原请求重试引擎：
 ;; 1. 全链节点耗尽时，若 continuous 开启则进入可中断的步进式等待；
 ;; 2. maxWaitMs 作为单次连续故障 episode 的累计时间预算，超时记录 [EXHAUSTED] 日志；

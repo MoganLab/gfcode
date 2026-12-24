@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; resolve-pi-config 的 base-cfg 组装段：把已解析的 provider/model/工具/
 ;; 代理等字段收敛为 <pi-config>，供 config.scm 主流程注入 oauth 钩子。
 (define-library (liii pi code config base)

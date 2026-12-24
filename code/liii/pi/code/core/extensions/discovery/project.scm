@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 项目结构探测：gfproject.json 定位与 domain 声明解析。
 ;; 供 discovery 判定项目根、区分 domain 内部库子树与扩展目录。
 

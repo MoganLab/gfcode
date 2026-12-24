@@ -5,7 +5,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话条目到 LLM 上下文消息的单一映射（投影基础）：
 ;; 抽取自压缩层的 %as-pi-message，固化为纯函数，供投影层独立使用
 (define-library (liii pi code core session-manager messages)
