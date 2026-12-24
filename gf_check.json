@@ -17,7 +17,6 @@
   },
   "excludes": {
     "no-comment": [
-      "ai/*",
       "app/*",
       "review/*"
     ],
