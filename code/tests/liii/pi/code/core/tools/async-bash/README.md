@@ -76,3 +76,11 @@ start ──→ <async-bash> record ──→ poll 循环 ──→ (done ...) �
 - `pi-async-bash-close!` - 终止存活进程并释放进程句柄
 - `pi-async-bash-proc` - 读取底层 process，供生命周期测试检查
 - `async-bash?` - 判断对象是否为异步 bash 作业记录
+
+
+## 补充说明（源码注释迁移）
+
+- 每轮最多读取 16 * 64KiB，持续输出也必须返回外层检查退出、abort 和超时。读空哨兵用唯一对象区分"未传预算"与"显式传 `#f`（不限预算）"。较早的行可能已从尾窗丢弃，截断提示采用流式累计的总行数。
+- abort/超时语义：无优雅期立即强杀整组（POSIX 进程组广播 / Windows Job Object，平台差异由 subprocess 库承担）。
+- budget 为每轮最多读取的真实数据块数；`#f` 表示不限，读到 EOF 为止。EOF 不消耗预算，避免空轮询烧光配额后丢弃管道内剩余数据。返回 `'running` 或 `(done text is-error? clean-text)`。
+- 进程已退出：优先以真实退出码落定，避免被在此之后到达的 abort 信号或已过期的 deadline 误判为中止/超时。退出后管道中仍可能有未取走的数据：不限预算排空到 EOF（read 非阻塞，管道读尽即停），保证快速退出的大量输出不被 16 块配额截断丢弃。

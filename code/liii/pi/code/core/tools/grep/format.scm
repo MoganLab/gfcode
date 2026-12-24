@@ -43,7 +43,6 @@
       ) ;let*
     ) ;define
 
-    ;; 有文件读不出来时明确告知：静默跳过会让「无匹配」掩盖真实失败
     (define (%skipped-files-notice skipped)
       (string-append (number->string (length skipped))
         " files skipped (unreadable or removed). First: "
@@ -51,7 +50,6 @@
       ) ;string-append
     ) ;define
 
-    ;; 没有匹配结果时，期间有文件读不出来就必须说明，不能谎报 No matches found
     (define (%grep-empty-result skipped)
       (if (null? skipped) "No matches found" (%skipped-files-notice skipped))
     ) ;define

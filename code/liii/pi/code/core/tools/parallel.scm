@@ -55,7 +55,6 @@
       ) ;and
     ) ;define
 
-    ;; 只接收 ready 条目。blocked/skipped 已由分发层直接落定，绝不执行。
     (define (%prepare-slot entry timeout opt-config cwd queue)
       (let* ((slot (make-parallel-slot entry (current-jiffy)))
              (call (%entry-ref entry 'call))

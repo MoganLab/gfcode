@@ -11,8 +11,6 @@
     (liii os)
   ) ;import
   (begin
-    ;; gfsh 的每个外部命令都可能另建进程组；只杀根进程组会留下孙进程。
-    ;; 先暂停父进程，避免枚举期间再 fork。仅沿实际父子关系向下清理。
     (define (%stop-tree! pid)
       (let ((id (number->string pid)))
         (when (either-right? (run-either (list "/bin/kill" "-STOP" id) :stderr 'capture))

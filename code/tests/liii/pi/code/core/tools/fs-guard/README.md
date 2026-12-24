@@ -21,3 +21,8 @@ bin/gf doc "函数名"
 - `pi-guard-read-text`
 - `pi-guard-read-bytes`
 - `pi-guard-write-text`
+
+
+## 补充说明（源码注释迁移）
+
+- 早失败预检：mode 取 `'R_OK` 或 `'W_OK`。文本读取 `path-read-text` 失败返回 `#f` 转 `#f` 工具错误；二进制读取 `path-read-bytes` 失败返回 `#f` 转工具错误；写入 `path-write-text` 成功返回写入字节数、失败返回 -1。

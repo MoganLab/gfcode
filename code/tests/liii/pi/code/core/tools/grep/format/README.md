@@ -16,3 +16,8 @@ bin/gf doc "函数名"
 - `%format-grep-matches`
 - `%skipped-files-notice`
 - `%grep-empty-result`
+
+
+## 补充说明（源码注释迁移）
+
+- 有文件读不出来时明确告知：静默跳过会让"无匹配"掩盖真实失败。没有匹配结果时，期间有文件读不出来就必须说明，不能谎报 No matches found。

@@ -37,3 +37,8 @@ bin/gf doc "函数名"
 - `pi-trunc-result-last-line-partial?`
 - `pi-trunc-result-last-line-truncated`
 - `pi-trunc-result->alist`
+
+
+## 补充说明（源码注释迁移）
+
+- 字节长度按原始字节统计（`string->byte-vector`），不再经 `string->utf8`：工具输出与文件内容可能含非法 UTF-8 字节（GBK 输出、二进制、被截断的多字节序列），`string->utf8` 遇非法字节会抛 value-error 使整次工具调用失败（read 的截断统计、并行 bash 的 async-bash 字节计数都走这里）。合法字符串的字节数与 `string->utf8` 完全一致。

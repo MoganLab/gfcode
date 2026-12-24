@@ -73,10 +73,6 @@
       ) ;let*
     ) ;define
 
-    ;; git ls-files 失败时：退出码 128 表示「不在 git 仓库中」，此时回退到
-    ;; 文件系统遍历是正确的（没有 .gitignore 语义可遵守）；其它失败说明
-    ;; .gitignore 无法生效，若静默回退就会谎报「respects .gitignore」，
-    ;; 故按统一策略抛工具错误。
     (define (%git-files-in-dir abs-dir timeout)
       (let ((res (run-either (list "git" "ls-files" "--cached" "--others" "--exclude-standard")
                    :cwd     abs-dir
@@ -135,7 +131,6 @@
              (pattern (pi-arg-ref args "pattern"))
              (raw-path (pi-arg-ref args "path" "."))
              (limit (pi-arg-ref args "limit" 1000))
-             ;; 模型偶尔用 1000.0 这类浮点形式表示数量，这里统一规范化为整数
              (effective-limit (if (number? limit) (pi-int-arg limit "limit") 1000))
             ) ;
         (when timed-out?

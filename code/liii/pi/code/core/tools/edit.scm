@@ -221,7 +221,6 @@
           (when (path-dir? (path abs-path))
             (error 'error (string-append "Not a file: " raw-path))
           ) ;when
-          ;; 无权限时早失败；读到的内容必须字符串，底层失败只返回 #f
           (pi-guard-access abs-path raw-path "edit" 'R_OK)
           (let* ((content (pi-guard-read-text abs-path raw-path "edit"))
                  (matched-edits (map (lambda (e i) (%match-single-edit e i total-edits content raw-path))
@@ -255,7 +254,6 @@
                   ) ;error
                 ) ;if
               ) ;when
-              ;; 写入失败（只读 / 无权限 / 被占用）底层只返回 -1，必须转成工具错误
               (pi-guard-write-text abs-path raw-path "edit" new-content)
               (string-append "Successfully replaced "
                 (number->string total-edits)
