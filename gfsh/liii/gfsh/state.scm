@@ -18,7 +18,7 @@
   (import (scheme base) (scheme char) (liii os) (liii path) (liii string))
   (export sh-home-dir sh-var-set! sh-var-ref sh-expand-arg sh-msys-drive-path?
     sh-msys-suggest sh-msys-error-message sh-last-status sh-set-last-status!
-    sh-tilde-head? sh-expand-command-head
+    sh-tilde-head? sh-expand-command-head sh-tmp-dir sh-ensure-tmp!
   ) ;export
   (begin
 
@@ -29,6 +29,36 @@
       (let ((home (getenv (if (os-windows?) "USERPROFILE" "HOME"))))
         (and home (not (string=? home "")) home)
       ) ;let
+    ) ;define
+
+    (define (non-empty-env name)
+      (let ((value (getenv name)))
+        (and (string? value) (not (string=? value "")) value)
+      ) ;let
+    ) ;define
+
+    ;; 平台临时目录：Windows 取 TMP > TEMP > TMPDIR，Linux/macOS 取
+    ;; TMPDIR > TEMP > TMP。全部缺失时回退系统临时目录（Unix 即 /tmp）。
+    ;; 只读取环境变量，不做初始化；初始化见 sh-ensure-tmp!。
+    (define (sh-tmp-dir)
+      (let ((names (if (os-windows?) '("TMP" "TEMP" "TMPDIR") '("TMPDIR"
+                                                                "TEMP"
+                                                                "TMP"))))
+        (let loop
+          ((rest names))
+          (if (null? rest)
+            (path->string (path-temp-dir))
+            (or (non-empty-env (car rest)) (loop (cdr rest)))
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
+    ;; Windows 启动补全：若 TMP 未设置或为空，用 sh-tmp-dir 解析出的真实
+    ;; 绝对路径设置 TMP（putenv 影响当前进程，子进程继承）。Linux/macOS
+    ;; 与 TMP 已设置的情况均不修改环境。返回值：是否执行了补全。
+    (define (sh-ensure-tmp!)
+      (and (os-windows?) (not (non-empty-env "TMP")) (putenv "TMP" (sh-tmp-dir)))
     ) ;define
 
     (define *sh-variables* '())
