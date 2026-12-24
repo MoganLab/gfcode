@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; gfsh `type` 内建命令实现：按 PATH（与内建/关键字）解析命令头，
 ;; Windows 上裸名 find 经 sh-lookup-find-path 解析为 GNU find。
 ;; 从 (liii gfsh builtin) 拆出，归入其子库 (liii gfsh builtin type)，

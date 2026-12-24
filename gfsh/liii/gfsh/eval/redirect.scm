@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 节点 → 流选项的纯映射：从 eval.scm 抽出的重定向映射簇。
 ;;
 ;; 单条重定向 → 底层 I/O opts（> >> 2> 2>&1 < <<），eval-redirect 与管道成员

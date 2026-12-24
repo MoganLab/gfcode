@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; Windows 命令解析共享层：PATH + PATHEXT 查找逻辑同时供
 ;; type（查询命令类型）与 resolve（执行路径解析命令头）复用，
 ;; 避免两处重复实现且行为分叉。

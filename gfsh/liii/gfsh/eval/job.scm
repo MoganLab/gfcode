@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 后台任务：从 eval.scm 抽出的后台簇。
 ;;
 ;; sh-bg：简单命令直接异步派生；组合子（spec 4.4 的 A && B &）序列化为 stem

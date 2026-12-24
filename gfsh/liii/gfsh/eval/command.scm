@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; gfsh 简单命令分派：内建分派（cd/echo/type/command/exit/true/false/noop）
 ;; + 外部命令派生 + KEY=VAL 前缀赋值执行。
 ;;

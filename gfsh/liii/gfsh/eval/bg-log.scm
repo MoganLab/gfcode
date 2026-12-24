@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; 后台任务落盘与登记（sh-bg 驻留特性 PR-1）。
 ;;
 ;; 职责拆分：日志归 shell —— ~/.gf/shell/jobs/<YYYYMMDD>/<id>.log，

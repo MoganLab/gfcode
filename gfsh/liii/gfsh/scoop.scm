@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; Windows 上常用 GNU/Unix 命令常由 scoop 安装。裸名命令在 PATH 中
 ;; 找不到时，除了对齐 bash 报 "command not found" 外，若该命令已知可由
 ;; scoop 的 main bucket 提供，再附一行安装指引，方便用户一行装好。
