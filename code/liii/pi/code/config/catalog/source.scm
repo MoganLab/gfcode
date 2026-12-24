@@ -28,7 +28,6 @@
         ) ;let*
       ) ;and
     ) ;define
-    ;; #f 表示其他来源；空列表表示同步目录为空，不能再向其他来源查找。
     (define (%source-models dir provider)
       (and (pi-provider-catalog? provider)
         (let* ((root (source-root dir provider))

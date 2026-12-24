@@ -24,3 +24,8 @@ bin/gf test code/tests/liii/pi/code/config/oauth-hook/
   返回 access 不联网；无 oauth 凭据 / 无 provider 返回 #f
 - `pi-oauth-store-for-config-test.scm` — 取配置绑定 store（保持身份）
   或从 auth.json 初始化；无 auth.json 返回空 store
+
+
+## 补充说明（源码注释迁移）
+
+- 按 cfg 当前 provider 同步 `request-oauth-key` / `refresh-oauth-key`。初始无 store 时从 `auth.json` 初始化；切模复制配置保留同一 store，`/login` 后 reload 移除旧 store 并重新载入登录后的 `auth.json`。

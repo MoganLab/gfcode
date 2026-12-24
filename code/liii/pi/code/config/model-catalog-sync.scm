@@ -30,7 +30,6 @@
           ((attempts 100))
           (cond
            ((catch #t (lambda () (mkdir (path->string p))) (lambda args #f))
-            ;; Catch inside dynamic-wind so cleanup cannot replace the pending error.
             (let ((result
                     (dynamic-wind (lambda () #f)
                       (lambda () (catch #t thunk (lambda args 'commit-error)))

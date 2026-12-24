@@ -27,7 +27,6 @@
       ) ;unless
       (vector->list models)
     ) ;define
-    ;; /model 先按供应商白名单装配；缺省的内置目录不含 gfcode-go-cn。
     (define (%enable-provider! dir base)
       (let* ((current (or (pi-auth-read-provider-whitelist dir) (pi-auth-builtin-provider-ids))
              ) ;current
@@ -55,7 +54,6 @@
             (when (json-contains-key? obj "models")
               (let* ((enabled (%enabled-ids (json-ref obj "models")))
                      (kept (filter (lambda (id) (member id ids)) enabled))
-                     ;; 写入器按完成顺序逆序累积 ID；保留用户顺序，再按目录顺序补齐。
                      (active (delete-duplicates (append kept (reverse ids))))
                     ) ;
                 (unless (equal? active enabled)
@@ -75,9 +73,7 @@
       ) ;let*
     ) ;define
     (define (go-name obj entries)
-      ;; 不沿用旧路径：写入器按 ID 合并旧副本，目标替换成功后才清理。
       (let* ((id (json-ref-string obj "id" ""))
-             ;; 冒号不能用于 Windows 文件名；先转义 %，避免与字面量 %3A 冲突。
              (stem (string-replace (string-replace id "%" "%25") ":" "%3A"))
             ) ;
         (require! (every (lambda (part) (%part? part #t)) (string-split stem "/")))

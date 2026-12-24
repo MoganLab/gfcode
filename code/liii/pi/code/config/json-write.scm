@@ -18,11 +18,6 @@
   (export pi-config-json-pretty pi-write-atomic pi-apply-writes)
   (begin
 
-    ;; ---------- JSON 序列化（多行、2 空格缩进，保序） ----------
-
-    ;; 委托 (liii json) 的 json->string :indent 2（1244 引入的格式化选项）：
-    ;; 键序保持、数组逐元素展开、'() 序列化为 {}，与 bin/gf json
-    ;; 及上游 JSON.stringify(x, null, 2) 的多行风格一致
     (define (pi-config-json-pretty v)
       (json->string v :indent 2)
     ) ;define

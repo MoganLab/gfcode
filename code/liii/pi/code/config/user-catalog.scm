@@ -27,18 +27,12 @@
     (liii pi code config user-models)
     (liii pi code config json-write)
   ) ;import
-  (export pi-build-user-catalog
-    pi-build-config-catalog
-    pi-user-provider-config
-    ;; 白名单加载由 (liii pi code config user-providers) 提供，此处再导出保持入口单一
-    pi-load-providers-whitelist
-    pi-resolve-default-target
-    pi-auto-activate-default-model!
-    pi-user-model-exists?
+  (export pi-build-user-catalog pi-build-config-catalog pi-user-provider-config
+    pi-load-providers-whitelist pi-resolve-default-target
+    pi-auto-activate-default-model! pi-user-model-exists?
   ) ;export
   (begin
 
-    ;; provider 名（内置注册表优先，缺失时用 id 本身）
     (define (%provider-name p-entry p-id)
       (or (and p-entry (pi-provider-entry-name p-entry)) p-id)
     ) ;define
@@ -49,7 +43,6 @@
       ) ;let*
     ) ;define
 
-    ;; provider 层 baseUrl/api：用户文件优先，回退内置注册表；api 归一化为全名
     (define (%provider-base-url p-entry p-id)
       (or (and p-entry (pi-provider-entry-base-url p-entry))
         (%builtin-field p-id 'baseUrl)
@@ -77,7 +70,6 @@
       ) ;let
     ) ;define
 
-    ;; 单个 provider 的目录条目（models 取可用模型；配置视图另用 %config-entry）
     (define (%provider-entry config-dir p-id)
       (let* ((p-entry (pi-load-provider-entry config-dir p-id))
              (inherit? (not (equal? p-id "gfcode-go-cn")))
@@ -96,8 +88,6 @@
       ) ;let*
     ) ;define
 
-    ;; provider id 列表：普通 provider 由白名单控制；all-in-one 不依赖白名单，
-    ;; 配置有效时默认追加（兼容旧白名单中已显式包含 all-in-one 的配置）。
     (define (%provider-ids config-dir)
       (let ((ids (or (pi-load-providers-whitelist config-dir) (pi-auth-builtin-provider-ids))
             ) ;ids
@@ -111,8 +101,6 @@
       ) ;let
     ) ;define
 
-    ;; 配置浏览视图：全部内置 provider（白名单顺序在前）+ 每个 provider 的全部模型，
-    ;; 各自带 "enabled" 标记，供 `gf pi config` 区分可用/不可用。
     (define (%config-entry config-dir p-id enabled?)
       (let* ((p-entry (pi-load-provider-entry config-dir p-id))
              (base-url (%provider-base-url p-entry p-id))
@@ -130,7 +118,6 @@
       ) ;let*
     ) ;define
 
-    ;; 白名单外的内置 provider（按 id 排序），用于配置视图灰显
     (define (%disabled-provider-ids config-dir whitelist)
       (let* ((candidates
                (filter (lambda (p) (not (member p whitelist)))
@@ -155,19 +142,16 @@
       ) ;let*
     ) ;define
 
-    ;; 构造用户 catalog（provider 集与顺序由白名单决定）
     (define (pi-build-user-catalog config-dir)
       (map (lambda (p-id) (%provider-entry config-dir p-id))
         (%provider-ids config-dir)
       ) ;map
     ) ;define
 
-    ;; 从 catalog 取 provider 层配置，无则 #f
     (define (pi-user-provider-config catalog p-id)
       (pi-user-dict-ref catalog p-id #f)
     ) ;define
 
-    ;; 解析 settings 中的默认 provider 与 model（支持 provider/model 斜杠语法）
     (define (pi-resolve-default-target settings)
       (let* ((p (pi-settings-default-provider settings))
              (m (pi-settings-default-model settings))
@@ -223,10 +207,6 @@
       ) ;let*
     ) ;define
 
-    ;; 自动激活检测与写盘：
-    ;;   若默认 provider / 模型处于未激活状态，且该模型在内置目录或模型文件中真实存在，
-    ;;   将其追加进对应白名单（原子落盘并保持文件其余键及顺序不变）。
-    ;;   返回 #t 表示执行了写入，#f 表示无需激活或无法激活。
     (define (pi-auto-activate-default-model! config-dir settings)
       (let-values (((p-id m-id) (pi-resolve-default-target settings)))
         (if (not (pi-user-model-exists? config-dir p-id m-id))

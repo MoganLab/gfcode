@@ -24,7 +24,6 @@
       ) ;if
     ) ;define
 
-    ;; 读取 JSON 文件；缺失或语法错误返回 #f
     (define (pi-user-read-json filepath)
       (and (file-exists? filepath)
         (catch #t
@@ -44,7 +43,6 @@
       (if (vector? v) (vector->list v) v)
     ) ;define
 
-    ;; 配置目录下的路径拼接（返回字符串）
     (define (pi-user-config-path config-dir . segments)
       (path->string (apply path-join (cons (path config-dir) (map path segments))))
     ) ;define

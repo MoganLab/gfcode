@@ -24,9 +24,6 @@
   ) ;export
   (begin
 
-    ;; JSON 对象（alist）取键值：键可为字符串或符号。空 JSON 对象在
-    ;; (liii json) 中解析为 (())，故不能直接交给 assoc（要求每项都是 pair），
-    ;; 这里自行遍历并跳过非 pair 项。
     (define (%json-dict-pair obj str-key sym-key)
       (let loop
         ((rest obj))
@@ -133,7 +130,6 @@
       level
     ) ;define
 
-    ;; /model Ctrl+S 持久化：只更新 defaultProvider/defaultModel，保留其他设置
     (define (pi-save-default-model! config-dir provider model-id)
       (pi-save-settings-patch! config-dir
         (list (cons "defaultProvider" provider) (cons "defaultModel" model-id))
@@ -141,8 +137,6 @@
       (list provider model-id)
     ) ;define
 
-    ;; Ctrl+T 切换思考块显隐后持久化：只更新 hideThinkingBlock，保留其他设置
-    ;; （对齐上游 setHideThinkingBlock；JSON 布尔值为符号 true/false）
     (define (pi-save-hide-thinking-block! config-dir hide)
       (pi-save-settings-patch! config-dir
         (list (cons "hideThinkingBlock" (if hide 'true 'false)))

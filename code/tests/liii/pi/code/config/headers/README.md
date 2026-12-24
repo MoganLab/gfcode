@@ -14,3 +14,8 @@ bin/gf test code/tests/liii/pi/code/config/headers/
 
 - `pi-resolve-request-headers-test.scm` — header 名称/取值校验、环境变量插值、
   `${API_KEY}` 保留与缺失密钥报错
+
+
+## 补充说明（源码注释迁移）
+
+- 将模型目录的 headers 对象转换为请求层使用的 header alist。`${API_KEY}` 保留至每次请求时按当前 key 展开，支持密钥轮换；环境变量在此解析。

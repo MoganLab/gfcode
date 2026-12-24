@@ -109,9 +109,6 @@
     (define* (pi-make-refresh-oauth-hook env dir (notify? #t))
       (lambda (cfg key) (request cfg env dir notify? key))
     ) ;define*
-    ;; 按 cfg 当前 provider 同步 request-oauth-key / refresh-oauth-key。
-    ;; 初始无 store 时从 auth.json 初始化；切模复制配置会保留同一 store，
-    ;; /login 后 reload 移除旧 store 并重新载入登录后的 auth.json。
     (define (pi-sync-oauth-refresh-hook cfg . opt-env)
       (let* ((env (if (pair? opt-env) (car opt-env) (get-environment-variables)))
              (dir (or (pi-cfg-ref cfg 'config-dir) (pi-cfg-ref cfg 'agent-dir)))
