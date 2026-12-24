@@ -167,13 +167,14 @@
       ) ;let
     ) ;define
 
-    ;; 命令头位置的波浪号展开节点（~/bin/tool、~）：仅含字面串与
-    ;; sh-tilde/sh-concat，不执行命令、不依赖会话变量，可安全经
-    ;; sh-expand-arg 展开为路径。执行层各分派点（简单命令/管道/后台）
-    ;; 共用此判定；$VAR/$(...) 等其余动态头不命中。
+    ;; 命令头位置的静态路径头：仅含字面串与 sh-tilde/sh-concat，或 sh-path
+    ;; 节点（明确路径形态的字面量），不执行命令、不依赖会话变量，可安全经
+    ;; sh-expand-arg 展开为路径。执行层各分派点（简单命令/管道/后台）共用
+    ;; 此判定；$VAR/$(...) 等其余动态头不命中。
     (define (sh-tilde-head? op)
       (and (pair? op)
         (cond ((eq? (car op) 'sh-tilde) #t)
+              ((eq? (car op) 'sh-path) #t)
               ((eq? (car op) 'sh-concat) (tilde-parts? (cdr op)))
               (else #f)
         ) ;cond
@@ -194,8 +195,24 @@
       ) ;cond
     ) ;define
 
+    ;; sh-path 节点局部识别：避免跨域导入 (liii gfsh path)（gfsh 运行时
+    ;; 不一定加载 bash 域库）。节点形态与 (liii gfsh path) 一致：
+    ;; (sh-path <string>)。
+    (define (sh-path-node? arg)
+      (and (pair? arg)
+        (eq? (car arg) 'sh-path)
+        (pair? (cdr arg))
+        (string? (cadr arg))
+      ) ;and
+    ) ;define
+
+    (define (sh-path-node-value arg)
+      (cadr arg)
+    ) ;define
+
     (define (sh-expand-arg arg eval-cmd-proc)
       (cond ((string? arg) arg)
+            ((sh-path-node? arg) (sh-path-node-value arg))
             ((pair? arg)
              (let ((op (car arg)) (args (cdr arg)))
                (case op

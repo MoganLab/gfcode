@@ -20,6 +20,7 @@
     (liii string)
     (liii gfsh lexer)
     (liii gfsh escape)
+    (liii gfsh path)
   ) ;import
   (export bash->sh-stem)
   (begin
@@ -223,10 +224,16 @@
     ) ;define
 
     ;; 元素列表→单参数节点：空→空串，单元素原样，多元素包 sh-concat。
+    ;; 单个字面字符串且具有明显路径形态时包成 sh-path，保留原始路径文本，
+    ;; 不做平台替换（仅描述路径形态，用途由命令语义层决定）。
     (define (elems->arg elems)
       (let ((merged (merge-lit-elems elems)))
         (cond ((null? merged) "")
-              ((null? (cdr merged)) (car merged))
+              ((null? (cdr merged))
+               (let ((s (car merged)))
+                 (if (and (string? s) (sh-path-like-string? s)) (sh-path s) s)
+               ) ;let
+              ) ;
               (else (cons 'sh-concat merged))
         ) ;cond
       ) ;let

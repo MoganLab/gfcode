@@ -190,6 +190,7 @@
                     ) ;let
                    ) ;
                    ((sh-tilde) (home-dir))
+                   ((sh-path) (cadr word))
                    ((sh-concat)
                     (let loop
                       ((parts (cdr word)) (acc ""))

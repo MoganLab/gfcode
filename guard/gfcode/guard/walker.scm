@@ -42,6 +42,7 @@
              (case (car word)
                    ((sh-ref sh-tilde sh-cmd sh-proc-in) #t)
                    ((sh-concat) (any dynamic-word? (cdr word)))
+                   ((sh-path) #f)
                    (else #t)
              ) ;case
             ) ;
@@ -55,7 +56,7 @@
       (cond ((or (string? word) (symbol? word)) '())
             ((pair? word)
              (case (car word)
-                   ((sh-ref sh-tilde) '())
+                   ((sh-ref sh-tilde sh-path) '())
                    ((sh-cmd)
                     (unless (= (length word) 2)
                       (analysis-error "invalid sh-cmd node")
@@ -89,23 +90,22 @@
     ) ;define
 
     (define (static-word word ctx)
-      (if (or (string? word) (symbol? word))
-        (if (symbol? word) (symbol->string word) word)
-        (begin
-          (walk-word word ctx)
-          #f
-        ) ;begin
-      ) ;if
+      (cond ((string? word) word)
+            ((symbol? word) (symbol->string word))
+            ((and (pair? word) (eq? (car word) 'sh-path)) (cadr word))
+            (else (walk-word word ctx) #f)
+      ) ;cond
     ) ;define
 
     ;; 单次遍历词节点，同时返回静态值与嵌套命令调用，避免二次递归
     ;; 带来的指数级开销（深嵌命令替换场景）。静态词返回 (string . '())；
     ;; 动态词返回 (#f . nested-calls)。
     (define (word-once word ctx)
-      (if (or (string? word) (symbol? word))
-        (cons (if (symbol? word) (symbol->string word) word) '())
-        (cons #f (walk-word word ctx))
-      ) ;if
+      (cond ((string? word) (cons word '()))
+            ((symbol? word) (cons (symbol->string word) '()))
+            ((and (pair? word) (eq? (car word) 'sh-path)) (cons (cadr word) '()))
+            (else (cons #f (walk-word word ctx)))
+      ) ;cond
     ) ;define
 
     (define (invocation-field inv key)
