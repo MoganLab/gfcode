@@ -23,7 +23,6 @@
       ) ;let
     ) ;define
 
-
     (define (%delete-edit? replacement)
       (or (not replacement) (json-null? replacement))
     ) ;define
@@ -151,15 +150,14 @@
                  ) ;edit
                  (replacement (and edit (cdr edit)))
                 ) ;
-            (cond
-              ((equal? type "context_edit") (loop (cdr rest) acc))
-              ((and edit (%editable-type? type) (%delete-edit? replacement))
-               (loop (cdr rest) acc)
-              ) ;
-              ((and edit (%editable-type? type) (%applicable-replacement? replacement))
-               (loop (cdr rest) (cons (%replace-entry-content entry replacement) acc))
-              ) ;
-              (else (loop (cdr rest) (cons entry acc)))
+            (cond ((equal? type "context_edit") (loop (cdr rest) acc))
+                  ((and edit (%editable-type? type) (%delete-edit? replacement))
+                   (loop (cdr rest) acc)
+                  ) ;
+                  ((and edit (%editable-type? type) (%applicable-replacement? replacement))
+                   (loop (cdr rest) (cons (%replace-entry-content entry replacement) acc))
+                  ) ;
+                  (else (loop (cdr rest) (cons entry acc)))
             ) ;cond
           ) ;let*
         ) ;if
