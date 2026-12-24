@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OAuth 运行时凭据存储：与请求配置分离，按 provider 保存最新凭据。
 ;; store 自身可随不可变配置副本共享；刷新只替换 store 中的凭据，不修改
 ;; 配置对象，也不写 auth.json。
@@ -15,7 +14,6 @@
   ) ;export
   (begin
 
-    ;; 单元素 vector 保存凭据 alist。替换条目而非修改凭据 record。
     (define (pi-make-oauth-store . opt-credentials)
       (vector (if (pair? opt-credentials) (car opt-credentials) '()))
     ) ;define

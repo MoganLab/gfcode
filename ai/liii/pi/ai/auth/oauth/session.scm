@@ -31,7 +31,6 @@
         remove?
       ) ;%refresh!
     ) ;define*
-    ;; expected binds a Kimi catalog job to the selected login. Re-read it under the lock.
     (define* (%session-key store
                provider
                env

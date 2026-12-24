@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Kimi Code（订阅）OAuth2 设备码流程，翻译自上游 pi 仓库（本地 ~/git/pi）
 ;; packages/ai/src/auth/oauth/kimi-coding.ts：RFC 8628 设备授权 +
 ;; refresh_token 刷新，端点 {host}/api/oauth/device_authorization 与
@@ -26,27 +25,15 @@
     (liii pi ai config credential)
     (liii pi ai auth oauth device-flow)
   ) ;import
-  (export KIMI_OAUTH_CLIENT_ID
-    KIMI_OAUTH_DEFAULT_HOST
-    kimi-oauth-host
-    kimi-device-authorize
-    kimi-poll-token
-    kimi-refresh-token
-    kimi-oauth-login
-    kimi-oauth->auth
-    kimi-device-authorization?
-    kimi-device-authorization-device-code
-    kimi-device-authorization-user-code
+  (export KIMI_OAUTH_CLIENT_ID KIMI_OAUTH_DEFAULT_HOST kimi-oauth-host
+    kimi-device-authorize kimi-poll-token kimi-refresh-token kimi-oauth-login
+    kimi-oauth->auth kimi-device-authorization?
+    kimi-device-authorization-device-code kimi-device-authorization-user-code
     kimi-device-authorization-verification-uri
     kimi-device-authorization-verification-uri-complete
     kimi-device-authorization-interval-seconds
-    kimi-device-authorization-expires-in-seconds
-    ;; go worker 会话只能看到导出绑定：worker 调用链上的助手须导出
-    ;; （对齐 tui interactive worker 的导出缘由）
-    %kimi-parse-token-response
-    %kimi-trusted-http-url
-    %kimi-post-form
-    %kimi-token-request-fields
+    kimi-device-authorization-expires-in-seconds %kimi-parse-token-response
+    %kimi-trusted-http-url %kimi-post-form %kimi-token-request-fields
   ) ;export
   (begin
 
@@ -57,7 +44,6 @@
     (define %request-timeout-seconds 30)
     (define %refresh-max-retries 3)
 
-    ;; 设备授权响应记录（对应 pi 的 DeviceAuthorization）
     (define-record-type <kimi-device-authorization>
       (%make-kimi-device-authorization device-code user-code verification-uri
         verification-uri-complete interval-seconds expires-in-seconds
@@ -71,8 +57,6 @@
       (expires-in-seconds kimi-device-authorization-expires-in-seconds)
     ) ;define-record-type
 
-    ;; OAuth host：KIMI_CODE_OAUTH_HOST > KIMI_OAUTH_HOST > 默认国内 host，
-    ;; 去掉尾部斜杠（对应 pi getOauthHost）。opt-env 为 '((name . value) ...)
     (define (kimi-oauth-host . opt-env)
       (let* ((override (or (%non-empty-env "KIMI_CODE_OAUTH_HOST" opt-env)
                          (%non-empty-env "KIMI_OAUTH_HOST" opt-env)
@@ -84,16 +68,12 @@
       ) ;let*
     ) ;define
 
-    ;; opt-env 为 variadic 参数列表；取出裸 alist 传给 lookup-env-var。
     (define (%non-empty-env name opt-env)
       (let ((v (lookup-env-var name (if (pair? opt-env) (car opt-env) #f))))
         (and (string? v) (not (string-null? (string-trim-both v))) (string-trim-both v))
       ) ;let
     ) ;define
 
-    ;; 仅信任 http/https 绝对 URL（对应 pi trustedHttpUrl）：登录流程会把
-    ;; 服务端返回的 URL 交给浏览器打开，必须挡掉 file: 等自定义协议与
-    ;; 控制字符；这里比 pi 更严格，含控制字符直接拒绝
     (define (%kimi-trusted-http-url value)
       (and (string? value)
         (or (string-starts? value "https://") (string-starts? value "http://"))
@@ -102,8 +82,6 @@
       ) ;and
     ) ;define
 
-    ;; 表单编码 POST（application/x-www-form-urlencoded），网络错误/超时
-    ;; 归一为 status-code 0 的响应对象，交由调用方按状态分类
     (define (%kimi-post-form url fields)
       (catch #t
         (lambda ()
@@ -154,7 +132,6 @@
       ) ;let
     ) ;define
 
-    ;; POST {host}/api/oauth/device_authorization，grant 为 RFC 8628 设备授权
     (define (kimi-device-authorize host)
       (let* ((resp (%kimi-post-form (string-append host "/api/oauth/device_authorization")
                      (list (cons "client_id" KIMI_OAUTH_CLIENT_ID))
@@ -203,8 +180,6 @@
       ) ;let*
     ) ;define
 
-    ;; token 响应解析（对应 pi parseTokenResponse）：返回 pi-credential
-    ;; oauth 记录，expires 为毫秒 epoch（Date.now() + expires_in * 1000）
     (define (%kimi-parse-token-response json operation provider region)
       (let ((access (and json (json-ref-string json "access_token" #f)))
             (refresh (and json (json-ref-string json "refresh_token" #f)))
@@ -244,7 +219,6 @@
       ) ;list
     ) ;define
 
-    ;; 单次轮询：把 HTTP 响应映射为 device-flow 四态协议
     (define (%kimi-poll-once host device-code provider region)
       (let* ((resp (%kimi-post-form (string-append host "/api/oauth/token")
                      (%kimi-token-request-fields device-code)
@@ -307,9 +281,6 @@
       ) ;let*
     ) ;define
 
-    ;; 轮询直至授权完成/失败/超时/取消。notify 收到 device_code 事件
-    ;; （user-code verification-uri-complete interval expires），cancelled?
-    ;; 谓词由 TUI 组件层置位
     (define* (kimi-poll-token host device provider region (cancelled? #f))
       (pi-device-flow-poll (lambda ()
                              (%kimi-poll-once host
@@ -325,9 +296,6 @@
       ) ;pi-device-flow-poll
     ) ;define*
 
-    ;; refresh_token 刷新，429/5xx/网络错误指数退避重试 3 次
-    ;; （1s/2s/4s）；401/403/invalid_grant 抛 kimi-oauth-unauthorized，
-    ;; 调用方据此清除凭据并提示重新 /login
     (define (kimi-refresh-token host refresh-token provider region)
       (let loop
         ((attempt 0) (last-error "Kimi Code token refresh failed"))
@@ -383,9 +351,6 @@
       ) ;let
     ) ;define
 
-    ;; 完整登录：设备授权 → notify device_code 事件 → 轮询换 token。
-    ;; 返回 pi-credential oauth 记录；region 仅在 env 覆盖 host 时记录
-    ;; （默认 host 不写 region，1402 §7）
     (define* (kimi-oauth-login
                (notify #f)
                (cancelled? #f)
@@ -410,8 +375,6 @@
       ) ;let*
     ) ;define*
 
-    ;; 凭据 → 请求头（对应 pi toAuth()）：Bearer access token，
-    ;; openai-completions 的 openai-build-headers 与此等价
     (define (kimi-oauth->auth credential)
       (unless (pi-credential-oauth? credential)
         (type-error "kimi-oauth->auth: expected oauth pi-credential" credential)

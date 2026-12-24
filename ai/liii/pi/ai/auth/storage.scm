@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; auth.json 的读取与原子写原语（tmp 文件 + rename + chmod 0600），
 ;; 供 (liii pi ai auth) 的 api_key 与 oauth 两条持久化路径共用。
 (define-library (liii pi ai auth storage)
@@ -34,7 +33,6 @@
       ) ;and
     ) ;define
 
-    ;; 配置目录：显式传入优先，缺省 ~/.gf/agent
     (define (pi-auth-dir-path opt-config-dir)
       (path (if (and (pair? opt-config-dir) (car opt-config-dir))
               (car opt-config-dir)
@@ -43,7 +41,6 @@
       ) ;path
     ) ;define
 
-    ;; 替换（或追加）某 provider 的 auth.json 条目，其余条目原样保留
     (define (pi-auth-replace-entry alist p-str entry-fields)
       (let ((filtered
               (filter
@@ -62,7 +59,6 @@
       ) ;let
     ) ;define
 
-    ;; 原子写 auth.json：tmp 文件 + rename + chmod 0600
     (define (pi-auth-write-json! dir-path updated)
       (let* ((auth-file (path-join dir-path "auth.json"))
              (auth-file-str (path->string auth-file))
@@ -89,7 +85,6 @@
       ) ;let*
     ) ;define
 
-    ;; Serialize read/modify/replace across login, refresh and revocation.
     (define (%auth-update! dir update)
       (path-mkdir dir :parents #t :exist-ok #t)
       (let ((lock (path->string (path-join dir ".auth-update-lock")))

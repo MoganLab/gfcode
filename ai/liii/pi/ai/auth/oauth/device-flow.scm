@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; RFC 8628 设备码通用轮询循环，翻译自上游 pi 仓库（本地 ~/git/pi）
 ;; packages/ai/src/auth/oauth/device-code.ts 的 pollOAuthDeviceCodeFlow。
 ;; gfcode 无 AbortSignal，取消靠 cancelled? 谓词（TUI 组件层置位）。
@@ -24,14 +23,10 @@
     ) ;define
 
     (define %minimum-interval-ms 1000)
-    ;; RFC 8628 §3.2：服务端未给 interval 时客户端必须用 5 秒
     (define %default-poll-interval-seconds 5)
-    ;; RFC 8628 §3.5：slow_down 时轮询间隔须增加 5 秒
     (define %slow-down-increment-ms 5000)
-    ;; 分片睡眠粒度：每片醒来检查 cancelled?，取消响应 ≤ 0.1s
     (define %sleep-slice-seconds 0.1)
 
-    ;; 计算 polling interval（毫秒），RFC 8628：无效 interval-seconds 回退 5s
     (define (%resolve-interval-ms interval-seconds)
       (max %minimum-interval-ms
         (inexact->exact
@@ -47,9 +42,6 @@
       ) ;max
     ) ;define
 
-    ;; 处理 slow_down 结果：返回 (new-interval-ms . new-count)。
-    ;; 服务端给了新 interval 就采信（对齐 pi：WSL/VM 时钟漂移下只靠客户端累加
-    ;; 会永远提前轮询）；否则按 RFC 8628 +5s。非 slow_down 原样返回。
     (define (%apply-slow-down result interval-ms slow-down-count)
       (if (eq? (and (pair? result) (car result)) 'slow_down)
         (let ((server-interval (and (pair? (cdr result)) (cadr result))))
@@ -65,7 +57,6 @@
       ) ;if
     ) ;define
 
-    ;; 可取消睡眠：分片 sleep，任一片间发现 cancelled? 即抛取消错误
     (define (%abortable-sleep seconds cancelled?)
       (let loop
         ((remaining seconds))
@@ -81,12 +72,6 @@
       ) ;let
     ) ;define
 
-    ;; poll 结果协议（对应 pi 的 OAuthDeviceCodePollResult）：
-    ;;   (pending) | (slow_down [interval-seconds]) | (failed message)
-    ;;   | (complete value)
-    ;; 返回 complete 的 value；failed/取消/超时抛错。
-    ;; cancelled? 为 #f 或零参谓词；wait-before-first-poll? 对齐 pi 的
-    ;; waitBeforeFirstPoll（Kimi 流程首轮先等一个 interval）。
     (define* (pi-device-flow-poll poll
                (interval-seconds %default-poll-interval-seconds)
                (expires-in-seconds #f)

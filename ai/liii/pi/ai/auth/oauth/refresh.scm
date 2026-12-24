@@ -42,9 +42,6 @@
                persist-access?
                (remove-invalid? #t)
              ) ;%refresh!
-      ;; resolve 的 opt-env 约定为 (env-alist)，不能直接把 env-alist 传入，
-      ;; 否则下游会把首个环境变量 pair 当作完整 alist 交给 assoc。
-      ;; save! 更新内存 store 并落盘 refresh/expires；remove! 清内存与盘上条目。
       (let ((next
               (exchange cred
                 (if (pair? captured-env) (list captured-env) '())
@@ -65,8 +62,6 @@
       ) ;let
     ) ;define*
 
-    ;; 每次新请求解析 key。配置副本可共享 store，但 store 不依赖配置身份；
-    ;; 未过期直接返回 access，过期时透明刷新并替换内存中的完整凭据。
     (define (with-refresh-lock dir thunk)
       (let ((p (path->string (path-join dir ".oauth-refresh-lock"))))
         (let loop
