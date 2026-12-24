@@ -25,3 +25,12 @@ gf test question/tests/gfcode/question/model/
 - `make-question-answer` / `question-answer?` / `question-answer-id` / `question-answer-value` / `question-answer-label` / `question-answer-was-custom?` / `question-answer-index`
 - `question-answer-from-choice` - 由选项索引或自定义文本构造答案
 - `question-answer->json` / `question-answer-text` - 序列化与文本摘要
+
+## 设计说明
+
+本模块把原始工具 JSON 参数的校验、默认值填充、选项/自定义答案构造与 JSON
+序列化集中在记录模型与边界转换函数中，对外工具参数、`custom-ui` 可序列化
+参数及结果 `details` 保持原有 alist/vector 结构。
+
+- `<question-answer>` 的 `was-custom?` 字段区分选项答案与自定义答案；
+  选项答案额外携带 `index`（从 1 计），自定义答案 `index` 为 `#f`。

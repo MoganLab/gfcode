@@ -14,8 +14,6 @@
   (import (scheme base) (liii string) (liii json) (liii list))
   (begin
 
-    ;; 兼容 #t/#f 与符号 'true/'false（questionnaire.scm 直接用符号，
-    ;; JSON 往返后变为 #t/#f）
     (define (%json-bool v)
       (cond ((eq? v #t) #t)
             ((eq? v 'true) #t)
@@ -23,9 +21,6 @@
       ) ;cond
     ) ;define
 
-    ;; question 工具标题（对齐 pi questionnaire.renderCall）：
-    ;; 粗体 "question" + muted 题数 + muted (标签列表)；
-    ;; 标签缺失回退到问题 id，缺省题数回退为 0
     (define (format-question-call-segments args)
       (let* ((qs (if (list? args) (get-tool-arg "questions" args #f) #f))
              (vec (if (vector? qs) qs #()))
@@ -54,8 +49,6 @@
       ) ;let*
     ) ;define
 
-    ;; 从工具结果中取 details 字段：兼容 alist / JSON 字符串键的 details，
-    ;; 缺失或损坏时返回 #f。
     (define (extract-result-details res)
       (catch #t
         (lambda ()
@@ -83,7 +76,6 @@
       ) ;catch
     ) ;define
 
-    ;; 单个答案摘要：选项答案 "✓ id: index. label"，自定义答案 "✓ id: label"
     (define (%format-question-answer a)
       (let* ((id (json-ref-string a "id" "?"))
              (label (json-ref-string a "label" ""))
@@ -99,9 +91,6 @@
       ) ;let*
     ) ;define
 
-    ;; question 工具结果摘要（对齐 pi questionnaire.renderResult）：
-    ;; 取 details.answers / details.cancelled；取消显示 "Cancelled"；
-    ;; 否则每行一项答案。缺 details 返回 #f 交文本降级。
     (define (format-question-result-lines result)
       (let ((details (extract-result-details result)))
         (if (not details)
@@ -126,8 +115,6 @@
       ) ;let
     ) ;define
 
-    ;; 从多种可能的工具返回结果结构中提取纯文本内容（与 app
-    ;; renderers-helpers 同义，插件内自备，避免反向依赖 app）
     (define (extract-result-text res)
       (cond ((string? res) res)
             ((not res) "")
@@ -148,7 +135,6 @@
       ) ;cond
     ) ;define
 
-    ;; 安全获取 alist 中的参数：兼容 string 与 symbol 键
     (define* (get-tool-arg key args (default #f))
       (if (not (list? args))
         default
