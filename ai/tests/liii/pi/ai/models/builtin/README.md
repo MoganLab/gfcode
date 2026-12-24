@@ -21,3 +21,9 @@ gf doc pi-builtin-augment-all
 ### 模型补齐与增强
 - `pi-builtin-augment-store` - 将指定服务商的内置模型补齐至模型存储
 - `pi-builtin-augment-all` - 将全部内置服务商的模型补齐至模型存储
+
+## 设计说明
+
+- 本模块是内置模型目录聚合层：模型数据源已迁移至 `(liii pi ai providers *)` 各 provider 模块，这里保留原有接口供 models 目录及外部使用方引用。
+- `pi-builtin-augment-store`：把指定 provider 的内置模型补进 `models-store`，已有条目保留原顺序，缺失的内置模型按原键序追加；未知 provider 原样返回。
+- `pi-builtin-augment-all`：对 `PI_PROVIDER_BUILTIN_MODELS` 中的全部内置 provider 依次执行上述缺失模型补齐。

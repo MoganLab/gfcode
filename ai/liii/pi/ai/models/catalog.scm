@@ -40,7 +40,6 @@
       (%dict-ref m "id" "")
     ) ;define
 
-    ;; 按模型 id 进行覆盖合并：overlay 优先级高于 base
     (define (pi-catalog-merge-provider-models base overlay)
       (let* ((base-list (%models-as-list base))
              (overlay-list (%models-as-list overlay))
@@ -61,7 +60,6 @@
       ) ;let*
     ) ;define
 
-    ;; 获取指定 provider 的模型列表 (list of alists)
     (define (pi-catalog-provider-models catalog provider)
       (let ((entry (%find-entry catalog provider)))
         (if (not entry)
@@ -85,7 +83,6 @@
       ) ;let
     ) ;define
 
-    ;; 收集 alist 中不重复的 provider 名称，字典序排序
     (define (%unique-sorted-names entries)
       (list-sort string<?
         (fold-right
@@ -100,7 +97,6 @@
       ) ;list-sort
     ) ;define
 
-    ;; 返回 catalog 中全部 provider 名称列表（字符串、字典序排序）
     (define pi-catalog-provider-names %unique-sorted-names)
 
   ) ;begin

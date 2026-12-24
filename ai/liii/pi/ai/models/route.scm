@@ -58,9 +58,6 @@
       ) ;let
     ) ;define
 
-    ;; 模型可用性判定：以传入的模型目录为准（内置目录已由上层合并进目录）。
-    ;; 不再回退到内置目录，否则 providers.json / models 白名单会形同虚设。
-    ;; 本地 ollama 服务由本地动态加载模型，允许任意模型 id。
     (define (pi-provider-has-model? provider model-id models-store)
       (let* ((p-str (%canonical-provider (if (symbol? provider) (symbol->string provider) provider))
              ) ;p-str
@@ -72,8 +69,6 @@
       ) ;let*
     ) ;define
 
-    ;; 按目录取模型条目（alist，含 "input" 等原始字段）；未命中返回 #f。
-    ;; 供视觉能力等需要目录原始字段的消费方使用（model-meta record 不含这些字段）
     (define (pi-provider-model-entry provider model-id models-store)
       (let* ((p-str (%canonical-provider (if (symbol? provider) (symbol->string provider) provider))
              ) ;p-str
@@ -91,8 +86,6 @@
       ) ;let*
     ) ;define
 
-    ;; catalog 中出现的 provider 名称（保持目录顺序），供自动路由使用；
-    ;; 目录为空时回退内置优先级列表
     (define (%catalog-provider-names models-store)
       (if (pair? models-store)
         (map
@@ -103,7 +96,6 @@
       ) ;if
     ) ;define
 
-    ;; 目录中显式包含该模型（不因 openModels 放宽）
     (define (%provider-contains-model? provider model-id models-store)
       (let ((p-str (if (symbol? provider) (symbol->string provider) provider)))
         (and (%find-model-in-list (%get-provider-models models-store p-str) model-id)
@@ -119,18 +111,14 @@
              (candidates (filter (lambda (p) (%provider-contains-model? p model-id models-store)) names)
              ) ;candidates
             ) ;
-        (cond
-          ;; 1. preferred-provider 命中优先
-          ((and pref-str (member pref-str candidates)) pref-str)
-          ;; 2. 唯一命中或未命中
-          ((null? candidates) #f)
-          ((null? (cdr candidates)) (car candidates))
-          ;; 3. 多个候选时按已知优先级列表 PI_SUPPORTED_PROVIDERS 决出首选
-          (else
-            (or (find (lambda (p) (member p candidates)) PI_SUPPORTED_PROVIDERS)
-              (car candidates)
-            ) ;or
-          ) ;else
+        (cond ((and pref-str (member pref-str candidates)) pref-str)
+              ((null? candidates) #f)
+              ((null? (cdr candidates)) (car candidates))
+              (else
+                (or (find (lambda (p) (member p candidates)) PI_SUPPORTED_PROVIDERS)
+                  (car candidates)
+                ) ;or
+              ) ;else
         ) ;cond
       ) ;let*
     ) ;define
@@ -318,7 +306,6 @@
                       ) ;if
                      ) ;
                     ) ;
-          ;; 校验模型：若非显式传入且默认模型不在目录内，按 buildFallbackModel 回退到 provider 第一个模型
           (let ((is-default-m? (and (not explicit-m) (not (%provider-env-model provider opt-env)))
                 ) ;is-default-m?
                ) ;
@@ -327,7 +314,6 @@
               (let ((first (%provider-first-model-id provider models-store)))
                 (cond (first (values provider first))
                       (has-effective-p? (%raise-model-provider-mismatch provider ""))
-                      ;; 未配置时仍需启动交互界面，允许用户通过 /login 同步。
                       (else (values provider ""))
                 ) ;cond
               ) ;let
@@ -335,7 +321,6 @@
              ((pi-provider-has-model? provider model-id models-store)
               (values provider model-id)
              ) ;
-             ;; 同步目录只有未设置模型时才能选首项，不能替换失效的用户选择。
              ((and is-default-m? (not (pi-provider-catalog? provider)))
               (let ((fallback (%provider-first-model-id provider models-store)))
                 (if (and fallback (pi-provider-has-model? provider fallback models-store))

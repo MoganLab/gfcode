@@ -126,7 +126,6 @@
                  ) ;project
             ) ;out
            ) ;
-        ;; 写入器用 json-set 替换已有键；预留本地 schema，绝不复制服务端的值。
         (set! out (cons '("$schema" . null) out))
         (when (json-contains-key? m "cost")
           (set! out (cons (cons "cost" (cost (v "cost"))) out))

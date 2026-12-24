@@ -14,7 +14,6 @@
     (define (nonempty? s)
       (and (string? s) (> (string-length s) 0))
     ) ;define
-    ;; curl reads the secret header from stdin, never argv. Disable curlrc and URL globbing.
     (define (%catalog-get url key)
       (require!
         (and (nonempty? key)

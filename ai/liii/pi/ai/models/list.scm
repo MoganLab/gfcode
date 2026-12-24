@@ -328,23 +328,12 @@
       (list (cons 'provider p-name)
         (cons 'id (%dict-ref m "id" ""))
         (cons 'name (%dict-ref m "name" ""))
-        ;; JSON 布尔为符号 true/false，必须归一化，否则 reasoning: false 被当真值
         (cons 'reasoning (pi-model-supports-reasoning? m))
-        ;; 上下文窗口（Token 数）：/model 切换后同步页脚左下角上下文占比的容量分母；
-        ;; 缺失时为 #f，由上游内置目录补齐或沿用页脚最近一次已知容量
         (cons 'contextWindow (%dict-ref m "contextWindow" #f))
-        ;; 可用思考级别（对齐上游 getSupportedThinkingLevels）：
-        ;; /model 切换后按新模型的可用级别收敛当前思考等级
         (cons 'thinking-levels (pi-model-thinking-levels m))
       ) ;list
     ) ;define
 
-    ;; 已激活模型列表：与 gf pi config、--list-models 的 ● 判定一致
-    ;; （gf pi 的可用 = 白名单激活）。provider 集直接取 user catalog 的全部
-    ;; provider，不再叠加凭证过滤；缺凭证报错留在请求期（config.scm 的
-    ;; api-key 解析）。与上游 getAvailableSnapshot 的凭证语义为有意分歧。
-    ;; 条目为 (provider id name reasoning thinking-levels) alist，
-    ;; 按 provider/id 排序，供 TUI /model 选择器使用
     (define (pi-usable-models models-store)
       (let* ((provider-names (pi-catalog-provider-names models-store))
              (rows
