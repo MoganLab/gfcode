@@ -58,33 +58,30 @@
              (sse-decoder (make-stream-decoder stream-state on-event))
             ) ;
         (lambda (chunk)
-          (cond
-            ;; 用户中止（ESC）：返回 #f 令 C 层中止 HTTP 下载
-            ((pi-aborted?) (on-abort) #f)
-            (else (vector-set! error-body-acc
-                    0
-                    (string-append (vector-ref error-body-acc 0) chunk)
-                  ) ;vector-set!
-              (let ((now (pi-current-monotonic-seconds)))
-                (if (and effective-idle (> (- now last-activity-sec) effective-idle))
-                  (begin
-                    (on-idle-timeout)
-                    #f
-                  ) ;begin
-                  (begin
-                    (set! last-activity-sec now)
-                    (sse-decoder chunk)
-                    #t
-                  ) ;begin
-                ) ;if
-              ) ;let
-            ) ;else
+          (cond ((pi-aborted?) (on-abort) #f)
+                (else (vector-set! error-body-acc
+                        0
+                        (string-append (vector-ref error-body-acc 0) chunk)
+                      ) ;vector-set!
+                  (let ((now (pi-current-monotonic-seconds)))
+                    (if (and effective-idle (> (- now last-activity-sec) effective-idle))
+                      (begin
+                        (on-idle-timeout)
+                        #f
+                      ) ;begin
+                      (begin
+                        (set! last-activity-sec now)
+                        (sse-decoder chunk)
+                        #t
+                      ) ;begin
+                    ) ;if
+                  ) ;let
+                ) ;else
           ) ;cond
         ) ;lambda
       ) ;let*
     ) ;define
 
-    ;; 用户中止（ESC）：保留已收到的部分内容，stop-reason 强制为 aborted
     (define (%finalize-aborted-stream stream-state provider model-id)
       (pi-assistant-message (gemini-stream-state-blocks stream-state)
         :stop-reason   "aborted"
@@ -189,7 +186,6 @@
       ) ;let
     ) ;define
 
-    ;; 重试用尽后的错误结果：额度耗尽时给出 provider 官方消息，否则用状态码描述
     (define (%retry-exhausted-result stream-state status resp provider err-body model-id)
       (let ((limit (pi-usage-limit-error? status err-body provider)))
         (pi-assistant-message (gemini-stream-state-blocks stream-state)
@@ -207,8 +203,6 @@
       ) ;let
     ) ;define
 
-    ;; 把异常流式请求连同原始响应落盘（嵌套过深会触发 max-tree-depth 检查，
-    ;; 因此单独抽过程：调用点只留一层 when）
     (define (%log-http-error status body provider config attempt max-attempts url)
       (pi-log-http-error! status
         body
@@ -222,8 +216,6 @@
       ) ;pi-log-http-error!
     ) ;define
 
-    ;; HTTP 200 但 finishReason 映射为 error（SAFETY/MALFORMED_RESPONSE 等）：
-    ;; 同样落盘，否则这类失败在日志里毫无痕迹，事后无法排障
     (define (%log-finish-reason-error stream-state body provider config attempt
               max-attempts url
             ) ;%log-finish-reason-error
@@ -297,9 +289,6 @@
                                   error-body-acc
                                 ) ;%make-stream-callback
                      ) ;stream-cb
-                     ;; 空闲期中止探测：libcurl 无数据时也按节拍（≤1s）调用 progress，
-                     ;; 探测到用户中止即返回 #f 令 libcurl 中止传输（CURLE_ABORTED_BY_CALLBACK）；
-                     ;; 同时置位本地 aborted?，结算时优先走 aborted 分支，不进重试/换 key
                      (progress
                        (lambda (dlt dln ult uln) (if (pi-aborted?) (begin (set! aborted? #t) #f) #t))
                      ) ;progress
@@ -317,8 +306,6 @@
                      (status (or (%resp-field resp 'status-code) 0))
                      (err-body (vector-ref error-body-acc 0))
                     ) ;
-                ;; 异常请求（非 200 / 空闲超时 / 200 但 finishReason 映射为 error）
-                ;; 连同原始响应落盘，便于事后排障
                 (when
                   (and (not aborted?)
                     (not (pi-aborted?))
@@ -340,66 +327,63 @@
                     ) ;%log-http-error
                   ) ;if
                 ) ;when
-                (cond
-                  ;; 用户中止优先：不进入 key 轮换 / 重试，直接结算 aborted；
-                  ;; 流尾补探测 pi-aborted? 覆盖单 chunk 交付时信号无后续检查点的场景
-                  ((or aborted? (pi-aborted?))
-                   (%finalize-aborted-stream stream-state provider model-id)
-                  ) ;
-                  ;; HTTP 200 但 finishReason=MALFORMED_RESPONSE：服务端生成中途
-                  ;; 偶发校验失败，重发通常即恢复；受 provider 重试上限约束
-                  ((and (= status 200)
-                     (not idle-timed-out?)
-                     (gemini-retriable-finish-reason? (gemini-stream-state-finish-reason stream-state)
-                     ) ;gemini-retriable-finish-reason?
-                   ) ;and
-                   (if (<= attempt provider-max-retries)
-                     (begin
-                       (%retry-stream-request resp
-                         (gemini-stream-state-finish-reason stream-state)
-                         attempt
-                         provider-max-retries
-                         base-delay-ms
-                         max-agent-delay-ms
-                       ) ;%retry-stream-request
-                       (loop (+ attempt 1) api-key)
-                     ) ;begin
-                     (gemini-finalize-stream-success stream-state
-                       wrapped-on-event provider model-id "google-generative-ai"
-                     ) ;gemini-finalize-stream-success
-                   ) ;if
-                  ) ;
-                  ((and key-rotation? (not emitted?) (or (= status 429) (= status 403)))
-                   (let ((next (pi-rotate-api-key! config api-key status)))
-                     (if (eq? next 'exhausted)
-                       (gemini-classify-stream-result stream-state
-                         idle-timed-out? resp status effective-idle
-                         wrapped-on-event error-body-acc provider model-id
-                         "google-generative-ai"
-                       ) ;gemini-classify-stream-result
-                       (loop 1 next)
-                     ) ;if
-                   ) ;let
-                  ) ;
-                  ((and (not idle-timed-out?)
-                     (gemini-is-retriable-error? status err-body provider)
-                   ) ;and
-                   (if (<= attempt provider-max-retries)
-                     (begin
-                       (%retry-stream-request resp status attempt
-                         provider-max-retries base-delay-ms max-agent-delay-ms
-                       ) ;%retry-stream-request
-                       (loop (+ attempt 1) api-key)
-                     ) ;begin
-                     (%retry-exhausted-result stream-state status resp provider err-body model-id)
-                   ) ;if
-                  ) ;
-                  (else (gemini-classify-stream-result stream-state
-                          idle-timed-out? resp status effective-idle
-                          wrapped-on-event error-body-acc provider model-id
-                          "google-generative-ai"
-                        ) ;gemini-classify-stream-result
-                  ) ;else
+                (cond ((or aborted? (pi-aborted?))
+                       (%finalize-aborted-stream stream-state provider model-id)
+                      ) ;
+                      ((and (= status 200)
+                         (not idle-timed-out?)
+                         (gemini-retriable-finish-reason? (gemini-stream-state-finish-reason stream-state)
+                         ) ;gemini-retriable-finish-reason?
+                       ) ;and
+                       (if (<= attempt provider-max-retries)
+                         (begin
+                           (%retry-stream-request resp
+                             (gemini-stream-state-finish-reason stream-state)
+                             attempt
+                             provider-max-retries
+                             base-delay-ms
+                             max-agent-delay-ms
+                           ) ;%retry-stream-request
+                           (loop (+ attempt 1) api-key)
+                         ) ;begin
+                         (gemini-finalize-stream-success stream-state
+                           wrapped-on-event provider model-id
+                           "google-generative-ai"
+                         ) ;gemini-finalize-stream-success
+                       ) ;if
+                      ) ;
+                      ((and key-rotation? (not emitted?) (or (= status 429) (= status 403)))
+                       (let ((next (pi-rotate-api-key! config api-key status)))
+                         (if (eq? next 'exhausted)
+                           (gemini-classify-stream-result stream-state
+                             idle-timed-out? resp status effective-idle
+                             wrapped-on-event error-body-acc provider model-id
+                             "google-generative-ai"
+                           ) ;gemini-classify-stream-result
+                           (loop 1 next)
+                         ) ;if
+                       ) ;let
+                      ) ;
+                      ((and (not idle-timed-out?)
+                         (gemini-is-retriable-error? status err-body provider)
+                       ) ;and
+                       (if (<= attempt provider-max-retries)
+                         (begin
+                           (%retry-stream-request resp status attempt
+                             provider-max-retries base-delay-ms
+                             max-agent-delay-ms
+                           ) ;%retry-stream-request
+                           (loop (+ attempt 1) api-key)
+                         ) ;begin
+                         (%retry-exhausted-result stream-state status resp provider err-body model-id)
+                       ) ;if
+                      ) ;
+                      (else (gemini-classify-stream-result stream-state
+                              idle-timed-out? resp status effective-idle
+                              wrapped-on-event error-body-acc provider model-id
+                              "google-generative-ai"
+                            ) ;gemini-classify-stream-result
+                      ) ;else
                 ) ;cond
               ) ;let*
             ) ;let

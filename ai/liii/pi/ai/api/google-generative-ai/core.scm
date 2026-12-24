@@ -50,9 +50,6 @@
       ) ;cond
     ) ;define
 
-    ;; 判定历史消息是否与当前请求目标属于同一模型（对齐上游 isSameProviderAndModel）。
-    ;; 要求双方的 provider 和 model 必须明确存在且完全一致；
-    ;; 无明确模型信息时默认按跨模型安全策略处理（不回放签名，丢弃思维链）。
     (define (%is-same-model? msg model-id provider)
       (let ((msg-m (%to-str (%msg-model msg)))
             (tgt-m (%to-str model-id))
