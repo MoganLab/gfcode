@@ -23,16 +23,12 @@
   ) ;import
   (begin
 
-    ;; 行级预筛：只有带 user 角色的行才值得解析，占绝大多数的
-    ;; assistant / toolResult / 元数据行直接跳过（照 %scan-all-messages-port）
     (define (%user-role-line? line)
       (or (string-contains? line "\"role\":\"user\"")
         (string-contains? line "\"role\": \"user\"")
       ) ;or
     ) ;define
 
-    ;; 条目 → user 提问文本；非 message 条目、非 user 角色、缺失内容与空文本
-    ;; 一律返回 #f（content 字符串与块数组统一走 pi-content->text）
     (define (%entry-prompt entry)
       (and (pair? entry)
         (equal? (json-ref-string entry "type" "") "message")
@@ -51,7 +47,6 @@
       ) ;and
     ) ;define
 
-    ;; 单行 → 提问文本；解析与投影的异常一律降级为跳过
     (define (%line-prompt line)
       (catch #t
         (lambda ()
@@ -63,8 +58,6 @@
       ) ;catch
     ) ;define
 
-    ;; 第一阶段：流式预筛候选行，按文件内出现位置逆序累积（尾部最新）。
-    ;; 只做子串判定，不解析 JSON，也不逐行 catch。
     (define (%candidate-lines port)
       (let loop
         ((line (read-line port)) (acc '()))
@@ -75,8 +68,6 @@
       ) ;let
     ) ;define
 
-    ;; 第二阶段：按新到旧解析候选行，够 limit 即停（更旧的行不再解析）；
-    ;; limit 为 #f 时不设上限。返回顺序与候选行一致（新到旧）
     (define (%prompts-from-lines lines limit)
       (let loop
         ((rest lines) (acc '()) (count 0))
@@ -89,7 +80,6 @@
       ) ;let
     ) ;define
 
-    ;; 单个会话文件里的 user 提问，按新到旧返回（最多 limit 条）
     (define (%file-prompts p-str limit)
       (if (not (file-exists? p-str))
         '()
@@ -102,7 +92,6 @@
       ) ;if
     ) ;define
 
-    ;; 正整数 limit 归一化；缺省或非正整数视为不设上限（#f）
     (define (%opt-limit opt)
       (and (pair? opt) (integer? (car opt)) (> (car opt) 0) (car opt))
     ) ;define
@@ -113,8 +102,6 @@
       ) ;let
     ) ;define
 
-    ;; 目录下的会话文件列表：按文件名降序（ISO 时间前缀，字典序即时间序，
-    ;; 与 find-latest-session-file 同口径）；目录不存在或不可读返回空列表
     (define (%session-files dir)
       (catch #t
         (lambda ()
@@ -126,8 +113,6 @@
       ) ;catch
     ) ;define
 
-    ;; 目录里多个会话文件的 user 提问，按新到旧合并；累积够 limit 即早停，
-    ;; 不再读取更旧的会话文件
     (define (pi-dir-prompt-history session-dir . opt-limit)
       (let* ((dir (if (string? session-dir) session-dir (path->string session-dir)))
              (limit (or (%opt-limit opt-limit) 100))

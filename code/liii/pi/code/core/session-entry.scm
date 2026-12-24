@@ -46,7 +46,6 @@
   ) ;export
   (begin
 
-    ;; 扩展条目复用 state 的通用外壳，解析时原样保留业务字段。
     (define (pi-session-custom-entry id parent-id ts custom-type data)
       (pi-session-state-entry "custom"
         id

@@ -16,12 +16,10 @@
   (export pi-command-failure-detail pi-command-error)
   (begin
 
-    ;; 诊断文本：stderr 优先，其次 stdout，最后退到退出码
     (define (pi-command-failure-detail err)
       (string-trim-right (process-error-message err))
     ) ;define
 
-    ;; 子进程失败 → 工具错误；错误标签与其它 pi-execute-* 保持一致
     (define (pi-command-error tool-name err)
       (error 'error
         (string-append tool-name " failed: " (pi-command-failure-detail err))

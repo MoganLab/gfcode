@@ -20,3 +20,8 @@ gf doc pi-command-error
 ### 失败诊断
 - `pi-command-failure-detail` - 提取子进程失败的诊断文本
 - `pi-command-error` - 将子进程失败转换为工具调用错误
+
+
+## 补充说明（源码注释迁移）
+
+- 诊断文本：stderr 优先，其次 stdout，最后退到退出码。子进程失败转工具错误；错误标签与其它 `pi-execute-*` 保持一致。

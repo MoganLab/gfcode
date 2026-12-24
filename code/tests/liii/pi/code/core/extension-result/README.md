@@ -17,3 +17,10 @@
 - `make-review-session-request` / `review-session-request?` 及字段访问器 — 会话请求
 - `make-review-auto-request` / `review-auto-request?` 及字段访问器 — 交互自动修复请求（字段含基础参数、修复配置、审查配置、只读隔离窗口和执行过程 `runner`）
 - `review-result?` / `review-result-status` — 统一谓词与 tag
+
+
+## 补充说明（源码注释迁移）
+
+- 会话结算错误：模型请求失败、截断或占位返回值。无可审查文件。审查成功报告。
+- 降级重试请求：结构化失败后用新 prompt/on-finish 再跑一次只读 session。会话执行请求：交给通用 worker 驱动一次只读 session。
+- 统一谓词：是否为任一 review 结果变体。取结果变体的 status tag（供仍需按 tag 分发的兼容处使用），返回符号：`error` / `no-files` / `ok` / `retry` / `session-request`。

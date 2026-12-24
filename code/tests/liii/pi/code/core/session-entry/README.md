@@ -28,3 +28,8 @@ gf doc json->pi-session-entry
 - `pi-session-entry-type` / `pi-session-entry-id` / `pi-session-entry-parent-id` / `pi-session-entry-timestamp` - 通用字段访问
 - `pi-session-entry->json` - 会话条目 record 转 Scheme-JSON 对象
 - `json->pi-session-entry` - Scheme-JSON 对象转会话条目 record
+
+
+## 补充说明（源码注释迁移）
+
+- 扩展条目复用 state 的通用外壳，解析时原样保留业务字段。

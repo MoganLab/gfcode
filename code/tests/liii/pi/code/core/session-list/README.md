@@ -37,3 +37,9 @@ gf doc make-pi-session-info
 
 ### 排序
 - `pi-session-info-newer?` - 判断一个会话信息记录是否比另一个更新
+
+
+## 补充说明（源码注释迁移）
+
+- user/assistant 消息的投影文本；非文本或空文本消息返回 `#f`。仅在需要全文搜索时按需扫描 user/assistant 消息文本，跳过占大多数的 toolResult 与元数据行以降低解析开销。
+- 会话摘要的最近活动序（modified 降序，path 升序打破平局），供列表枚举与选择器 recent 排序共用，保证两处口径一致。

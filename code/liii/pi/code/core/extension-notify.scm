@@ -21,7 +21,6 @@
   ) ;export
   (begin
 
-    ;; 当前 arm 的通知回调；#f 表示未 arm（安全默认：回退 stderr）
     (define *notify-fn* #f)
 
     (define (pi-extension-notify-set! fn)
@@ -36,7 +35,6 @@
       (procedure? *notify-fn*)
     ) ;define
 
-    ;; 触发通知；已 arm 时回调返回回调结果，否则返回 #f（调用方回退 stderr）
     (define (pi-extension-notify message)
       (if (procedure? *notify-fn*) (*notify-fn* message) #f)
     ) ;define

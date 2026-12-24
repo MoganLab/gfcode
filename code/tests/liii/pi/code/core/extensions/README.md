@@ -18,3 +18,9 @@
 - `discovery/` - 扩展目录扫描与发现
 - `loader/` - 扩展脚本加载
 - `install/` - 扩展安装
+
+
+## 补充说明（源码注释迁移）
+
+- record 分组：ExtensionRegistry、ExtensionAPI、ExtensionContext、ExtensionToolDef、Tool Render & Component Protocol、ExtensionFlagDef、ExtensionCommandDef、ExtensionFlowDef。
+- 操作分组：Registry Operations、Event Lifecycle、Extension Notify（会话级注入点，仿 `ai/abort.scm`）、Discovery & Loader。

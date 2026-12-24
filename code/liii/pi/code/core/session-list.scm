@@ -36,7 +36,6 @@
       (if (string? str) (utf8-replace-invalid str) "")
     ) ;define
 
-    ;; user/assistant 消息的投影文本；非文本或空文本消息返回 #f
     (define (%message-text entry)
       (let* ((message (json-ref entry "message"))
              (role (json-ref-string message "role" ""))
@@ -92,8 +91,6 @@
       ) ;let
     ) ;define
 
-    ;; 仅在需要全文搜索时按需扫描 user/assistant 消息文本，
-    ;; 跳过占大多数的 toolResult 与元数据行以降低解析开销
     (define (%read-all-messages-text path)
       (if (not (file-exists? path))
         ""
@@ -227,8 +224,6 @@
       ) ;let
     ) ;define
 
-    ;; 会话摘要的最近活动序（modified 降序，path 升序打破平局），
-    ;; 供列表枚举与选择器 recent 排序共用，保证两处口径一致
     (define (pi-session-info-newer? a b)
       (let ((am (pi-session-info-modified a)) (bm (pi-session-info-modified b)))
         (if (equal? am bm)
