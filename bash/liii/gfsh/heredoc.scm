@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; heredoc <<MARKER 的正文读取：从 marker 后的换行起逐行收集，
 ;; 直到独占一行的 marker（或文本末尾）。正文整体消费，不经分词。
 (define-library (liii gfsh heredoc)

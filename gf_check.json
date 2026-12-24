@@ -10,9 +10,28 @@
     "max-file-lines": {
       "enabled": true,
       "limit": 450
+    },
+    "no-comment": {
+      "enabled": true
     }
   },
   "excludes": {
+    "no-comment": [
+      "agent/*",
+      "ai/*",
+      "app/*",
+      "code/*",
+      ".gf/*",
+      "gfsh/*",
+      "guard/*",
+      "highlight/*",
+      "plan/*",
+      "question/*",
+      "review/*",
+      "tools/*",
+      "view/*",
+      "web-search/*"
+    ],
     "max-file-lines": [
       {
         "path": "bash/liii/gfsh/parser.scm",

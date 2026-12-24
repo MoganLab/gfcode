@@ -42,6 +42,26 @@ error behavior documented at the top of each test file.
 - 其他规则（如 `缺少导出函数 ... 的单元测试`）按提示补对应测试文件或修正归
   属，不要修改 `gf check` 本身。
 
+### no-comment 规则
+
+`no-comment` 禁止源码出现分号行注释、块注释 `#|...|#` 与 datum 注释 `#;`；
+文件开头的**连续**注释区（版权头 + 模块说明）豁免，但该连续区内部**不得夹带
+空行**——空行会报 `remove blank line between header comments`，直接删除以保持
+头部注释连续。`gf fmt` 生成的右括号行尾标记（如 `) ;define`）属豁免标记。
+单元测试文件与 `tests/` 下的夹具由规则自动跳过，无需配置豁免。
+
+当前 `gf_check.json` 中该规则只对 `bash/` 生效，其余顶层目录（`agent/`、
+`ai/`、`app/`、`code/`、`.gf/`、`gfsh/`、`guard/`、`highlight/`、`plan/`、
+`question/`、`review/`、`tools/`、`view/`、`web-search/`）以锚定通配 `dir/*`
+形式列入 `excludes.no-comment` 豁免。新增顶层目录时需同步追加豁免条目，否则
+其源码会立即受 `no-comment` 约束。注意豁免模式必须用 `dir/*`（含斜杠的通配
+走 `glob-match?`，仅命中仓库根下该目录）；写成 `dir/` 会误豁免任意层级的同名
+子目录（例如 `gfsh/` 会连 `bash/liii/gfsh/` 一并跳过）。
+
+与「源码不加注释」约定一致：实现代码中的说明性注释应迁移到对应单元测试文件
+顶部文档小节或 `README.md`，源码只保留文件头部的版权声明与模块说明连续
+注释区。
+
 ## Tests
 
 ```bash

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; sh-path：Bash domain 中描述明显路径形态的 AST 节点。
 ;;
 ;; sh-path 只表达“这个 Shell word 具有路径形态”，不决定参数用途、读写权限
