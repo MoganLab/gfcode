@@ -1,10 +1,7 @@
 ;; pi-app-render-cpu-test
-;; 量化 busy 轮询下整帧渲染的 CPU 开销：
-;; 模拟主循环在 busy 状态下 10ms 一拍、每拍收到流式 assistant_text 增量
-;; 触发 pi-app-render! 的真实负载，测量 N 拍的墙钟时间与线程 CPU 时间。
-;;
-;; 背景：gf pi TUI busy 时主循环以 10ms 间隔轮询，流式事件到达即整帧重绘。
-;; 本测试用虚拟终端隔离真实 IO，测量纯渲染管线的单帧成本。
+;; 量化整帧渲染和 busy 无事件轮询的主线程 CPU 开销。
+;; 第 5 节显式保持队列 busy，模拟 Agent 等待响应时的前台轮询；
+;; 使用虚拟终端和模拟处理器，不启动后台 worker，不计入真实终端 IO。
 ;;
 ;; 语法
 ;; ----
@@ -20,16 +17,19 @@
 ;; 测试用例无返回值；耗时数据打印到标准输出，断言只做性能回退护栏。
 
 (import (scheme base)
+  (only (scheme char) string-ci=?)
   (scheme process-context)
   (liii check)
   (liii tui)
   (liii time)
-  (liii go)
+  (only (liii pi agent queue) pi-queue-set-busy! pi-queue-busy?)
   (liii list)
   (liii date-time current-time)
   (liii string)
-  (gfcode app interactive)
   (gfcode app interactive app)
+  (only (gfcode app interactive app-completion) completion-poll!)
+  (only (gfcode app interactive render) %pi-app-handle-resize!)
+  (only (gfcode app interactive worker-spawn) pi-worker-spawn-poll-errors!)
   (gfcode app interactive state)
 ) ;import
 
@@ -64,11 +64,17 @@
   ) ;let
 ) ;define
 
+(define (make-bench-app)
+  (make-pi-app
+    :terminal     (make-virtual-terminal :width 120 :height 40)
+    :handler      (lambda _ #t)
+    :bash-handler (lambda _ (values "" 0))
+  ) ;make-pi-app
+) ;define
+
 ;; 1. 单帧渲染成本：空闲 app（无消息）连渲 200 帧
 (when %cpu-test-enabled?
-  (let* ((vt (make-virtual-terminal :width 120 :height 40))
-         (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
-        ) ;
+  (let ((app (make-bench-app)))
     (pi-app-render! app)
     (let* ((t0 (current-monotonic-millis))
            (n 200)
@@ -96,16 +102,13 @@
       ;; 单帧渲染应在毫秒量级以下（性能回归护栏：>5ms/帧即视为异常）
       (check-true (< per-frame-us 5000))
     ) ;let*
-  ) ;let*
+  ) ;let
 ) ;when
 
-;; 2. 流式场景：模拟 300 个 assistant 文本增量事件，每次事件后整帧渲染
-;;    （对齐真实 busy 路径：每个流式 chunk → handle-event → render）
+;; 2. 追加消息卡片后整帧渲染的成本，不模拟事件通道或流式卡片合并
 (when %cpu-test-enabled?
-  (let* ((vt (make-virtual-terminal :width 120 :height 40))
-         (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
-        ) ;
-    ;; 预填 6 条历史消息卡片（含长短文本），更接近真实会话
+  (let ((app (make-bench-app)))
+    ;; 预填 4 条历史消息卡片（含长短文本），更接近真实会话
     (pi-app-add-user-message! app "请帮我分析这个函数的性能问题")
     (pi-app-add-assistant-text! app
       (string-join
@@ -164,14 +167,12 @@
       ;; 耗时仅作诊断：文本随每轮测量增长，且 CI 并行负载会放大绝对耗时。
       ;; 本测试针对 Working 动画的 CPU 回归护栏见第 5 节。
     ) ;let*
-  ) ;let*
+  ) ;let
 ) ;when
 
 ;; 3. 空闲主循环成本：模拟 1000 拍 (poll-events + frame-lines + 无变化渲染)
 (when %cpu-test-enabled?
-  (let* ((vt (make-virtual-terminal :width 120 :height 40))
-         (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
-        ) ;
+  (let ((app (make-bench-app)))
     (pi-app-render! app)
     (let* ((t0 (current-monotonic-millis))
            (n 1000)
@@ -201,14 +202,12 @@
       ;; 空闲一拍应远小于 10ms 休眠本身
       (check-true (< per-tick-us 10000))
     ) ;let*
-  ) ;let*
+  ) ;let
 ) ;when
 
 ;; 4. 分段定位：帧计算 vs 屏幕差异提交 vs 终端尺寸查询
 (when %cpu-test-enabled?
-  (let* ((vt (make-virtual-terminal :width 120 :height 40))
-         (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
-        ) ;
+  (let ((app (make-bench-app)))
     (pi-app-render! app)
     (let* ((n 500)
            ;; 4a. terminal-size 单独成本（每帧被调 2~3 次）
@@ -276,44 +275,52 @@
         ) ;let*-values
       ) ;let
     ) ;let*
-  ) ;let*
+  ) ;let
 ) ;when
 
-;; 5. 真实 busy 主循环节拍：复刻 run.scm 的 ((not k) busy 分支），
-;;    连续跑 ~3 秒的 (poll-events + working-tick + sleep 10ms)，
-;;    测主循环在无按键、无事件（agent 网络等待）时的自身 CPU 占比
+;; 5. 自定义 handler 同步返回后队列已恢复 idle，不通过 submit 模拟等待。
+;; 对齐 run.scm 无按键、无补全任务的 busy 路径，记录实际触发的 Working 帧数。
 (when %cpu-test-enabled?
-  (let* ((vt (make-virtual-terminal :width 120 :height 40))
-         (app (make-pi-app :terminal vt :handler (lambda (a m) (sleep 30))))
-        ) ;
-    (pi-app-submit! app "busy 任务")
-    (let* ((c0 (thread-time-ns))
-           (t0 (current-monotonic-millis))
-           ;; 主循环体副本：poll-events + working-tick + busy 10ms 休眠
-           (loop! (lambda () (pi-app-poll-events! app) (pi-app-working-tick! app) (sleep 0.01))
-           ) ;loop!
-          ) ;
+  (let* ((app (make-bench-app)) (q (pi-app-queue app)) (frames 0))
+    (pi-queue-set-busy! q)
+    (pi-app-render! app)
+    (check-true (pi-queue-busy? q))
+    (let ((c0 (thread-time-ns)) (t0 (current-monotonic-millis)))
       (let spin
         ()
-        (if (< (- (current-monotonic-millis) t0) 3000) (begin (loop!) (spin)) #f)
+        (when (< (- (current-monotonic-millis) t0) 3000)
+          (pi-worker-spawn-poll-errors!)
+          (pi-app-poll-events! app)
+          (when (completion-poll! app)
+            (pi-app-render! app)
+          ) ;when
+          (%pi-app-handle-resize! app)
+          (unless (terminal-poll-key (pi-app-term app))
+            (when (pi-app-working-tick! app)
+              (set! frames (+ frames 1))
+            ) ;when
+            (when (pi-app-flash-tick! app)
+              (pi-app-render! app)
+            ) ;when
+            (pi-app-tool-timer-tick! app)
+            (sleep 0.01)
+          ) ;unless
+          (spin)
+        ) ;when
       ) ;let
-      (let* ((c1 (thread-time-ns))
-             (cpu-ms (quotient (- c1 c0) 1000000))
+      (let* ((cpu-ms (/ (- (thread-time-ns) c0) 1000000.0))
              (wall-ms (- (current-monotonic-millis) t0))
-             (pct
-               (inexact->exact
-                 (round (* 100 (/ cpu-ms (max 1 wall-ms))))
-               ) ;inexact->exact
-             ) ;pct
+             (pct (* 100 (/ cpu-ms (max 1 wall-ms))))
             ) ;
         (format #t
-          "busy 主循环节拍（无事件空转 3s）：墙钟 ~ams CPU ~ams ≈ ~a%~%"
-          wall-ms cpu-ms pct
+          "busy 无事件：墙钟 ~ams，主线程 CPU ~ams ≈ ~a%，Working ~a 帧~%"
+          wall-ms cpu-ms pct frames
         ) ;format
-        ;; 护栏：busy 无事件时主循环自身应 < 8%（spinner 12.5fps 的全帧重绘现状约 5~7%）
+        (check-true (pi-queue-busy? q))
+        (check-true (> frames 1))
         (check-true (< pct 8))
       ) ;let*
-    ) ;let*
+    ) ;let
   ) ;let*
 ) ;when
 
