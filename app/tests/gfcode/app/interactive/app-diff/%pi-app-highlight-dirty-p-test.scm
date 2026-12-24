@@ -41,19 +41,40 @@
 (pi-app-poll-events! app)
 (check-false (%pi-app-highlight-dirty? app))
 
-(chan-send! (pi-app-event-chan app) '(tool_execution_start "w1" "write" (("path" . "a.scm"))) 100)
-(chan-send! (pi-app-event-chan app) '(diff_result 1 "w1" "a.scm" "+line\n" 1 0 1) 100)
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_start "w1" "write" (("path" . "a.scm")))
+  100
+) ;chan-send!
+(chan-send! (pi-app-event-chan app)
+  '(diff_result 1 "w1" "a.scm" "+line\n" 1 0 1)
+  100
+) ;chan-send!
 (pi-app-poll-events! app)
 (check-false (%pi-app-highlight-dirty? app))
 
-(do ((i 0 (+ i 1))) ((= i 16)) (chan-try-send! jobs i))
-(chan-send! (pi-app-event-chan app) '(tool_execution_end "w1" "write" (("path" . "a.scm")) #f "Saved") 100)
+(do ((i 0 (+ i 1)))
+  ((= i 16))
+  (chan-try-send! jobs i)
+) ;do
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_end "w1" "write" (("path" . "a.scm")) #f "Saved")
+  100
+) ;chan-send!
 (pi-app-poll-events! app)
 (check-true (%pi-app-highlight-dirty? app))
 
-(chan-send! (pi-app-event-chan app) '(tool_execution_start "w2" "write" (("path" . "b.scm"))) 100)
-(chan-send! (pi-app-event-chan app) '(tool_execution_end "w2" "write" (("path" . "b.scm")) #f "Saved") 100)
-(chan-send! (pi-app-event-chan app) '(diff_result 1 "w2" "b.scm" "+line2\n" 1 0 1) 100)
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_start "w2" "write" (("path" . "b.scm")))
+  100
+) ;chan-send!
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_end "w2" "write" (("path" . "b.scm")) #f "Saved")
+  100
+) ;chan-send!
+(chan-send! (pi-app-event-chan app)
+  '(diff_result 1 "w2" "b.scm" "+line2\n" 1 0 1)
+  100
+) ;chan-send!
 (pi-app-poll-events! app)
 (check-true (%pi-app-highlight-dirty? app))
 
@@ -61,16 +82,23 @@
 (pi-app-poll-events! app)
 (check-true (%pi-app-highlight-dirty? app))
 
-(do ((i 0 (+ i 1))) ((= i 16)) (chan-try-recv! jobs #f))
+(do ((i 0 (+ i 1)))
+  ((= i 16))
+  (chan-try-recv! jobs #f)
+) ;do
 (pi-app-poll-events! app)
 (check-false (%pi-app-highlight-dirty? app))
-(check (length (let loop ((acc '()))
-                 (let ((j (chan-try-recv! jobs #f)))
-                   (if j (loop (cons j acc)) acc)
-                 ) ;let
-               ) ;let
-        ) ;length
-  => 2
+(check
+  (length
+    (let loop
+      ((acc '()))
+      (let ((j (chan-try-recv! jobs #f)))
+        (if j (loop (cons j acc)) acc)
+      ) ;let
+    ) ;let
+  ) ;length
+  =>
+  2
 ) ;check
 
 (check-report)

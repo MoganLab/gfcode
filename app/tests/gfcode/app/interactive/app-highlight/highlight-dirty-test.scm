@@ -42,7 +42,11 @@
 ) ;define
 
 (define (start id name)
-  (list 'tool_execution_start id name (list (cons "path" (string-append id ".scm"))))
+  (list 'tool_execution_start
+    id
+    name
+    (list (cons "path" (string-append id ".scm")))
+  ) ;list
 ) ;define
 
 (define (end id name ok?)
@@ -60,7 +64,8 @@
 ) ;define
 
 (define (drain-all app)
-  (let loop ((acc '()))
+  (let loop
+    ((acc '()))
     (let ((job (chan-try-recv! (%pi-app-display-jobs app) #f)))
       (if job (loop (cons job acc)) (reverse acc))
     ) ;let
@@ -72,7 +77,10 @@
 ) ;define
 
 (define (fill-jobs app n)
-  (do ((i 0 (+ i 1))) ((= i n)) (chan-try-send! (%pi-app-display-jobs app) (list 'placeholder i)))
+  (do ((i 0 (+ i 1)))
+    ((= i n))
+    (chan-try-send! (%pi-app-display-jobs app) (list 'placeholder i))
+  ) ;do
 ) ;define
 
 ;; 1. 非 dirty 快速返回：注册表中放入非卡片哨兵也不会被读取内容。
@@ -86,7 +94,8 @@
 
 ;; 2. 工具类型、状态、统计信息决定 dirty 与投递行为。
 (let ((app (make-app)))
-  (emit app '(run_started 1)
+  (emit app
+    '(run_started 1)
     (start "r" "read")
     (end "r" "read" #t)
     (diff 1 "r" "+read\n" 1 0)
@@ -103,7 +112,8 @@
 
 ;; 3. 早到与迟到 diff 投递一次后清除 dirty，worker 未返回结果也不影响快速返回。
 (let ((app (make-app)))
-  (emit app '(run_started 1)
+  (emit app
+    '(run_started 1)
     (start "early" "edit")
     (diff 1 "early" "+early\n" 1 0)
   ) ;emit
@@ -114,23 +124,37 @@
     (check (length jobs) => 1)
     (check (list-ref (car jobs) 2) => "early")
   ) ;let
-  (emit app (start "late" "write") (end "late" "write" #t) (diff 1 "late" "+late\n" 1 0))
+  (emit app
+    (start "late" "write")
+    (end "late" "write" #t)
+    (diff 1 "late" "+late\n" 1 0)
+  ) ;emit
   (check-false (%pi-app-highlight-dirty? app))
   (let ((jobs (highlight-jobs (drain-all app))))
     (check (length jobs) => 1)
     (check (list-ref (car jobs) 2) => "late")
   ) ;let
-  (do ((i 0 (+ i 1))) ((= i 10)) (%pi-app-pump-highlight! app))
+  (do ((i 0 (+ i 1)))
+    ((= i 10))
+    (%pi-app-pump-highlight! app)
+  ) ;do
   (check (highlight-jobs (drain-all app)) => '())
 ) ;let
 
 ;; 4. 部分投递成功：容量 16 的通道预填 15 个占位，A/B/C 只先提交一个，其余保留重试。
 (let ((app (make-app)))
   (fill-jobs app 15)
-  (emit app '(run_started 1)
-    (start "A" "edit") (start "B" "edit") (start "C" "edit")
-    (end "A" "edit" #t) (end "B" "edit" #t) (end "C" "edit" #t)
-    (diff 1 "A" "+a\n" 1 0) (diff 1 "B" "+b\n" 1 0) (diff 1 "C" "+c\n" 1 0)
+  (emit app
+    '(run_started 1)
+    (start "A" "edit")
+    (start "B" "edit")
+    (start "C" "edit")
+    (end "A" "edit" #t)
+    (end "B" "edit" #t)
+    (end "C" "edit" #t)
+    (diff 1 "A" "+a\n" 1 0)
+    (diff 1 "B" "+b\n" 1 0)
+    (diff 1 "C" "+c\n" 1 0)
   ) ;emit
   (check-true (%pi-app-highlight-dirty? app))
   (let ((first-jobs (highlight-jobs (drain-all app))))
@@ -145,7 +169,10 @@
       (check (length rest-jobs) => 2)
       (check (and (member "A" ids) (member "B" ids) (member "C" ids) #t) => #t)
     ) ;let*
-    (do ((i 0 (+ i 1))) ((= i 5)) (%pi-app-pump-highlight! app))
+    (do ((i 0 (+ i 1)))
+      ((= i 5))
+      (%pi-app-pump-highlight! app)
+    ) ;do
     (check (highlight-jobs (drain-all app)) => '())
   ) ;let
 ) ;let
@@ -153,7 +180,12 @@
 ;; 5. 等待重试期间结算不清除 dirty；结算后迟到的 diff 也可投递。
 (let ((app (make-app)))
   (fill-jobs app 16)
-  (emit app '(run_started 1) (start "s" "edit") (end "s" "edit" #t) (diff 1 "s" "+s\n" 1 0))
+  (emit app
+    '(run_started 1)
+    (start "s" "edit")
+    (end "s" "edit" #t)
+    (diff 1 "s" "+s\n" 1 0)
+  ) ;emit
   (check-true (%pi-app-highlight-dirty? app))
   (emit app '(agent_settled #f))
   (check-true (%pi-app-highlight-dirty? app))
@@ -172,7 +204,12 @@
 ;;    再次重复完成恢复成功状态时重新标记 dirty，且只提交一次。
 (let ((app (make-app)))
   (fill-jobs app 16)
-  (emit app '(run_started 1) (start "dup" "edit") (end "dup" "edit" #t) (diff 1 "dup" "+d\n" 1 0))
+  (emit app
+    '(run_started 1)
+    (start "dup" "edit")
+    (end "dup" "edit" #t)
+    (diff 1 "dup" "+d\n" 1 0)
+  ) ;emit
   (check-true (%pi-app-highlight-dirty? app))
   (emit app (end "dup" "edit" #f))
   (check-false (%pi-app-highlight-dirty? app))
@@ -189,7 +226,12 @@
 
 ;; 7. 跨轮次复用 call ID 与展示通道关闭均隔离或安全退出。
 (let* ((app (make-app)) (jobs (%pi-app-display-jobs app)))
-  (emit app '(run_started 1) (start "same" "edit") (end "same" "edit" #t) (diff 1 "same" "+old\n" 1 0))
+  (emit app
+    '(run_started 1)
+    (start "same" "edit")
+    (end "same" "edit" #t)
+    (diff 1 "same" "+old\n" 1 0)
+  ) ;emit
   (drain-all app)
   (emit app '(run_started 2) (start "same" "edit") (end "same" "edit" #t))
   (fill-jobs app 16)
@@ -206,6 +248,6 @@
   (chan-close! jobs)
   (emit app (diff 2 "other" "+closed\n" 1 0))
   (%pi-app-pump-highlight! app)
-) ;let
+) ;let*
 
 (check-report)

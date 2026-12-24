@@ -28,7 +28,10 @@
   (only (liii pi agent queue) pi-queue-set-busy! pi-queue-busy?)
   (gfcode app interactive app)
   (only (gfcode app interactive app-completion) completion-poll!)
-  (only (gfcode app interactive app-diff) %pi-app-current-diff-id %pi-app-highlight-dirty?)
+  (only (gfcode app interactive app-diff)
+    %pi-app-current-diff-id
+    %pi-app-highlight-dirty?
+  ) ;only
   (only (gfcode app interactive app-highlight) %pi-app-pump-highlight!)
   (only (gfcode app interactive render) %pi-app-handle-resize!)
   (only (gfcode app interactive worker-spawn) pi-worker-spawn-poll-errors!)
@@ -60,7 +63,8 @@
 ) ;define
 
 (define (drain-display-jobs! app)
-  (let loop ((jobs (%pi-app-display-jobs app)))
+  (let loop
+    ((jobs (%pi-app-display-jobs app)))
     (when (chan-try-recv! jobs #f)
       (loop jobs)
     ) ;when
@@ -75,7 +79,10 @@
       ((= i n-cards))
       (let ((id (string-append "call-" (number->string i))))
         (chan-send! ch (list 'tool_execution_start id "edit" '(("path" . "p"))) 100)
-        (chan-send! ch (list 'tool_execution_end id "edit" '(("path" . "p")) #f "Saved" 1) 100)
+        (chan-send! ch
+          (list 'tool_execution_end id "edit" '(("path" . "p")) #f "Saved" 1)
+          100
+        ) ;chan-send!
         (chan-send! ch (list 'diff_result 1 id "p" "+added line\n" 1 0 1) 100)
       ) ;let
       (set! pending (+ pending 3))
@@ -87,7 +94,8 @@
     (when (> pending 0)
       (pi-app-poll-events! app)
     ) ;when
-    (do ((i 0 (+ i 1))) ((= i 20))
+    (do ((i 0 (+ i 1)))
+      ((= i 20))
       (drain-display-jobs! app)
       (%pi-app-pump-highlight! app)
     ) ;do
@@ -101,16 +109,25 @@
     (pi-queue-set-busy! q)
     (pi-app-render! app)
     (let ((c0 (thread-time-ns)) (t0 (current-monotonic-millis)))
-      (let spin ()
+      (let spin
+        ()
         (when (< (- (current-monotonic-millis) t0) 3000)
           (pi-worker-spawn-poll-errors!)
           (pi-app-poll-events! app)
-          (when (completion-poll! app) (pi-app-render! app))
+          (when (completion-poll! app)
+            (pi-app-render! app)
+          ) ;when
           (%pi-app-handle-resize! app)
           (unless (terminal-poll-key (pi-app-term app))
-            (when (pi-app-working-tick! app) (set! frames (+ frames 1)))
-            (when (pi-app-flash-tick! app) (pi-app-render! app))
-            (when (pi-app-tool-timer-tick! app) (set! timer-ticks (+ timer-ticks 1)))
+            (when (pi-app-working-tick! app)
+              (set! frames (+ frames 1))
+            ) ;when
+            (when (pi-app-flash-tick! app)
+              (pi-app-render! app)
+            ) ;when
+            (when (pi-app-tool-timer-tick! app)
+              (set! timer-ticks (+ timer-ticks 1))
+            ) ;when
             (sleep 0.01)
           ) ;unless
           (spin)
@@ -126,7 +143,9 @@
         ) ;format
         (check-true (pi-queue-busy? q))
         (check-true (> frames 1))
-        (when bash-running? (check-true (> timer-ticks 0)))
+        (when bash-running?
+          (check-true (> timer-ticks 0))
+        ) ;when
       ) ;let*
     ) ;let
   ) ;let*
@@ -139,8 +158,11 @@
         (let ((app (make-bench-app-with-tools n-cards)))
           (check (%pi-app-current-diff-id app) => 1)
           (check (length (%pi-app-tool-cards app)) => n-cards)
-          (do ((i 0 (+ i 1))) ((= i 2000))
-            (when (= (modulo i 10) 0) (drain-display-jobs! app))
+          (do ((i 0 (+ i 1)))
+            ((= i 2000))
+            (when (= (modulo i 10) 0)
+              (drain-display-jobs! app)
+            ) ;when
             (%pi-app-pump-highlight! app)
           ) ;do
           (drain-display-jobs! app)
@@ -148,7 +170,8 @@
           (drain-display-jobs! app)
           (check (%pi-app-highlight-dirty? app) => #f)
           (let ((c0 (thread-time-ns)))
-            (do ((i 0 (+ i 1))) ((= i 20000))
+            (do ((i 0 (+ i 1)))
+              ((= i 20000))
               (%pi-app-pump-highlight! app)
             ) ;do
             (set! costs (cons (cons n-cards (- (thread-time-ns) c0)) costs))
@@ -163,7 +186,9 @@
         (let ((ns-per (inexact->exact (round (/ (cdr pair) 20000)))))
           (format #t
             "highlight pump 当前轮 ~a 卡片：总 CPU ~ams，平均 ~a ns/次~%"
-            (car pair) (/ (cdr pair) 1000000.0) ns-per
+            (car pair)
+            (/ (cdr pair) 1000000.0)
+            ns-per
           ) ;format
         ) ;let
       ) ;lambda
@@ -185,16 +210,20 @@
         (check (length (%pi-app-tool-cards app)) => n-cards)
         (when bash?
           (chan-send! (pi-app-event-chan app)
-            '(tool_execution_start "bench-bash" "bash" (("command" . "sleep 100")))
+            '(tool_execution_start "bench-bash"
+               "bash"
+               (("command" . "sleep 100")))
             100
           ) ;chan-send!
           (pi-app-poll-events! app)
         ) ;when
-        (run-busy-bench
-          (if bash?
-            (string-append "busy 综合（" (number->string n-cards) " 卡片 + 运行中 Bash）")
-            (string-append "busy 综合（" (number->string n-cards) " 卡片）")
-          ) ;if
+        (run-busy-bench (if bash?
+                          (string-append "busy 综合（"
+                            (number->string n-cards)
+                            " 卡片 + 运行中 Bash）"
+                          ) ;string-append
+                          (string-append "busy 综合（" (number->string n-cards) " 卡片）")
+                        ) ;if
           app
           bash?
         ) ;run-busy-bench
@@ -205,7 +234,9 @@
 ) ;when
 
 (unless %cpu-test-enabled?
-  (format #t "[skipped] pi-app-highlight-cpu-test：设置 GF_PI_RENDER_CPU_TEST=1 启用~%")
+  (format #t
+    "[skipped] pi-app-highlight-cpu-test：设置 GF_PI_RENDER_CPU_TEST=1 启用~%"
+  ) ;format
 ) ;unless
 
 (check-report)

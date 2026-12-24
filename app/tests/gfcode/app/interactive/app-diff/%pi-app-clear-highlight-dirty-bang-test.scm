@@ -36,11 +36,23 @@
 (%pi-app-clear-highlight-dirty! app)
 (check-false (%pi-app-highlight-dirty? app))
 
-(do ((i 0 (+ i 1))) ((= i 16)) (chan-try-send! (%pi-app-display-jobs app) i))
+(do ((i 0 (+ i 1)))
+  ((= i 16))
+  (chan-try-send! (%pi-app-display-jobs app) i)
+) ;do
 (chan-send! (pi-app-event-chan app) '(run_started 1) 100)
-(chan-send! (pi-app-event-chan app) '(tool_execution_start "w1" "write" (("path" . "a.scm"))) 100)
-(chan-send! (pi-app-event-chan app) '(tool_execution_end "w1" "write" (("path" . "a.scm")) #f "Saved") 100)
-(chan-send! (pi-app-event-chan app) '(diff_result 1 "w1" "a.scm" "+line\n" 1 0 1) 100)
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_start "w1" "write" (("path" . "a.scm")))
+  100
+) ;chan-send!
+(chan-send! (pi-app-event-chan app)
+  '(tool_execution_end "w1" "write" (("path" . "a.scm")) #f "Saved")
+  100
+) ;chan-send!
+(chan-send! (pi-app-event-chan app)
+  '(diff_result 1 "w1" "a.scm" "+line\n" 1 0 1)
+  100
+) ;chan-send!
 (pi-app-poll-events! app)
 (check-true (%pi-app-highlight-dirty? app))
 
@@ -48,7 +60,8 @@
 (check-false (%pi-app-highlight-dirty? app))
 (%pi-app-clear-highlight-dirty! app)
 (check-false (%pi-app-highlight-dirty? app))
-(do ((i 0 (+ i 1))) ((= i 16))
+(do ((i 0 (+ i 1)))
+  ((= i 16))
   (check (chan-try-recv! (%pi-app-display-jobs app) #f) => i)
 ) ;do
 (check (chan-try-recv! (%pi-app-display-jobs app) #f) => #f)
