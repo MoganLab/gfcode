@@ -27,8 +27,12 @@
 (check-set-mode! 'report-failed)
 
 (define policy (sh-guard-load-policy "."))
+
 (define ws (getcwd))
-(define (eff cmd) (sh-guard-decision-effect (sh-guard-check-bash cmd ws policy)))
+
+(define (eff cmd)
+  (sh-guard-decision-effect (sh-guard-check-bash cmd ws policy))
+) ;define
 
 ;; /tmp 重定向：Windows 下规范化为真实临时目录，命中 allow.bash.tmpdir 放行；
 ;; 非 Windows 下 /tmp 即系统临时目录，同样放行。

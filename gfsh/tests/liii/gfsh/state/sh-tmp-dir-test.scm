@@ -16,21 +16,20 @@
 ;; TMPDIR > TEMP > TMP；全部缺失或为空时回退系统临时目录
 ;; （path-temp-dir，Unix 即 /tmp）。
 
-(import (scheme base)
-  (liii check)
-  (liii os)
-  (liii path)
-  (liii gfsh state)
-) ;import
+(import (scheme base) (liii check) (liii os) (liii path) (liii gfsh state))
 (check-set-mode! 'report-failed)
 
 (define env-names '("TMP" "TEMP" "TMPDIR"))
+
 (define saved (map (lambda (n) (cons n (getenv n))) env-names))
 
 (define (restore-env!)
   (for-each
     (lambda (entry)
-      (if (string? (cdr entry)) (putenv (car entry) (cdr entry)) (unsetenv (car entry)))
+      (if (string? (cdr entry))
+        (putenv (car entry) (cdr entry))
+        (unsetenv (car entry))
+      ) ;if
     ) ;lambda
     saved
   ) ;for-each
@@ -46,8 +45,7 @@
 (check-true (path-absolute? (path (sh-tmp-dir))))
 
 ;; 平台优先级：最高优先级的变量非空时直接采用其值。
-(dynamic-wind
-  clear-env!
+(dynamic-wind clear-env!
   (lambda ()
     (if (os-windows?)
       (begin
@@ -68,8 +66,7 @@
 ) ;dynamic-wind
 
 ;; 高优先级缺失时回退到次优先级。
-(dynamic-wind
-  clear-env!
+(dynamic-wind clear-env!
   (lambda ()
     (if (os-windows?)
       (begin
@@ -88,8 +85,7 @@
 ) ;dynamic-wind
 
 ;; 空字符串视为未设置，继续向后回退。
-(dynamic-wind
-  clear-env!
+(dynamic-wind clear-env!
   (lambda ()
     (if (os-windows?)
       (begin
@@ -108,11 +104,8 @@
 ) ;dynamic-wind
 
 ;; 全部缺失时回退系统临时目录（path-temp-dir）。
-(dynamic-wind
-  clear-env!
-  (lambda ()
-    (check (sh-tmp-dir) => (path->string (path-temp-dir)))
-  ) ;lambda
+(dynamic-wind clear-env!
+  (lambda () (check (sh-tmp-dir) => (path->string (path-temp-dir))))
   restore-env!
 ) ;dynamic-wind
 

@@ -15,10 +15,7 @@
 ;; 覆盖 POSIX 绝对路径、MSYS 单字母盘符、Windows 原生绝对路径、./ ../；
 ;; 普通文件名、URL、命令选项、多段相对路径返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh path)
-) ;import
+(import (scheme base) (liii check) (liii gfsh path))
 (check-set-mode! 'report-failed)
 
 ;; 明显路径形态。

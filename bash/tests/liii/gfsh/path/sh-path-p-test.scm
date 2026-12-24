@@ -14,10 +14,7 @@
 ;; ------
 ;; 仅当 node 为 (sh-path <string>) 形式时返回 #t。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh path)
-) ;import
+(import (scheme base) (liii check) (liii gfsh path))
 (check-set-mode! 'report-failed)
 
 (check-true (sh-path? '(sh-path "/tmp/a.txt")))

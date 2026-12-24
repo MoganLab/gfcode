@@ -16,10 +16,7 @@
 ;; boolean?
 ;; s 为 /tmp、/tmp/... 或 /<字母>、/<字母>/... 时返回 #t；其余返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh state)
-) ;import
+(import (scheme base) (liii check) (liii gfsh state))
 (check-set-mode! 'report-failed)
 
 (check-true (sh-map-windows-path-reducible? "/tmp"))

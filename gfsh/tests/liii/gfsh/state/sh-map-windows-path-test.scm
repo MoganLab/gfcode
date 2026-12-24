@@ -28,12 +28,16 @@
 (check-set-mode! 'report-failed)
 
 (define env-names '("TMP" "TEMP" "TMPDIR"))
+
 (define saved (map (lambda (n) (cons n (getenv n))) env-names))
 
 (define (restore-env!)
   (for-each
     (lambda (entry)
-      (if (string? (cdr entry)) (putenv (car entry) (cdr entry)) (unsetenv (car entry)))
+      (if (string? (cdr entry))
+        (putenv (car entry) (cdr entry))
+        (unsetenv (car entry))
+      ) ;if
     ) ;lambda
     saved
   ) ;for-each
@@ -57,8 +61,7 @@
 
 (when (os-windows?)
   ;; /tmp 映射为 TMP 真实值拼接余下路径，缺失时按需补全。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (putenv "TMP" "D:/Temp")
       (check (sh-map-windows-path "/tmp") => "D:/Temp")
@@ -68,8 +71,7 @@
   ) ;dynamic-wind
 
   ;; 单字母盘符：全部 A-Z，大小写不敏感，/x 与 /x/ 均映射为 X:/。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (check (sh-map-windows-path "/c") => "C:/")
       (check (sh-map-windows-path "/c/") => "C:/")
@@ -81,8 +83,7 @@
   ) ;dynamic-wind
 
   ;; /tmpfoo、/abc、/1 不误判。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (check (sh-map-windows-path "/tmpfoo") => "/tmpfoo")
       (check (sh-map-windows-path "/abc/foo") => "/abc/foo")
@@ -94,18 +95,19 @@
   ) ;dynamic-wind
 
   ;; TMP 缺失时按需补全为系统临时目录。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
-      (check (sh-map-windows-path "/tmp/x") => (string-append (path->string (path-temp-dir)) "/x"))
+      (check (sh-map-windows-path "/tmp/x")
+        =>
+        (string-append (path->string (path-temp-dir)) "/x")
+      ) ;check
       (check-true (if (env-non-empty "TMP") #t #f))
     ) ;lambda
     restore-env!
   ) ;dynamic-wind
 
   ;; 盘符映射不设置 TMP。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (sh-map-windows-path "/c/foo")
       (check-false (if (env-non-empty "TMP") #t #f))

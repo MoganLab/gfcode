@@ -38,10 +38,7 @@
 (check (expand-tmpdir "@tmpdir") => (sh-tmp-dir))
 
 ;; 记号 + 余下路径：tmpdir-root 拼接余下部分。
-(check (expand-tmpdir "@tmpdir/x/y")
-  =>
-  (string-append (sh-tmp-dir) "/x/y")
-) ;check
+(check (expand-tmpdir "@tmpdir/x/y") => (string-append (sh-tmp-dir) "/x/y"))
 
 ;; 记号未独占段（@tmpdirfoo）：不命中，原样返回。
 (check (expand-tmpdir "@tmpdirfoo") => "@tmpdirfoo")

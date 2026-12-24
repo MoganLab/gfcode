@@ -13,10 +13,7 @@
 ;; ------
 ;; 节点内的路径字符串。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh path)
-) ;import
+(import (scheme base) (liii check) (liii gfsh path))
 (check-set-mode! 'report-failed)
 
 (check (sh-path-value (sh-path "/tmp/a.txt")) => "/tmp/a.txt")

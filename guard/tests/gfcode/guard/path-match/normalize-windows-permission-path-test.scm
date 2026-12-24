@@ -30,6 +30,7 @@
 (check-set-mode! 'report-failed)
 
 (define env-names '("TMP" "TEMP" "TMPDIR"))
+
 (define saved (map (lambda (n) (cons n (getenv n))) env-names))
 
 (define (env-non-empty name)
@@ -41,7 +42,10 @@
 (define (restore-env!)
   (for-each
     (lambda (entry)
-      (if (string? (cdr entry)) (putenv (car entry) (cdr entry)) (unsetenv (car entry)))
+      (if (string? (cdr entry))
+        (putenv (car entry) (cdr entry))
+        (unsetenv (car entry))
+      ) ;if
     ) ;lambda
     saved
   ) ;for-each
@@ -61,8 +65,7 @@
 
 (when (os-windows?)
   ;; /tmp 与 /tmp/...：展开为 TMP 真实值拼接余下路径；TMP 缺失时按需补全。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (putenv "TMP" "D:/Temp")
       (check (normalize-windows-permission-path "/tmp") => "D:/Temp")
@@ -73,8 +76,7 @@
   ) ;dynamic-wind
 
   ;; /tmpfoo、/abc、/1 不误判为 tmp 或盘符。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (check (normalize-windows-permission-path "/tmpfoo") => "/tmpfoo")
       (check (normalize-windows-permission-path "/abc/foo") => "/abc/foo")
@@ -84,8 +86,7 @@
   ) ;dynamic-wind
 
   ;; 单字母盘符：全部 A-Z，输入大小写不敏感，/x 与 /x/ 均映射为 X:/。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (check (normalize-windows-permission-path "/c") => "C:/")
       (check (normalize-windows-permission-path "/c/") => "C:/")
@@ -99,8 +100,7 @@
   ) ;dynamic-wind
 
   ;; Windows 原生路径、相对路径原样返回。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (check (normalize-windows-permission-path "C:/Users/x") => "C:/Users/x")
       (check (normalize-windows-permission-path "C:\\Users\\x") => "C:\\Users\\x")
@@ -111,18 +111,19 @@
   ) ;dynamic-wind
 
   ;; TMP 缺失时展开 /tmp 会按需补全，结果为真实临时目录。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
-      (check (normalize-windows-permission-path "/tmp/x") => (string-append (path->string (path-temp-dir)) "/x"))
+      (check (normalize-windows-permission-path "/tmp/x")
+        =>
+        (string-append (path->string (path-temp-dir)) "/x")
+      ) ;check
       (check-true (if (env-non-empty "TMP") #t #f))
     ) ;lambda
     restore-env!
   ) ;dynamic-wind
 
   ;; /tmp 缺失尾部斜杠：余下部分为空，结果即 TMP 真实值。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (putenv "TMP" "C:/Temp")
       (check (normalize-windows-permission-path "/tmp/") => "C:/Temp/")
@@ -131,8 +132,7 @@
   ) ;dynamic-wind
 
   ;; 盘符映射不设置 TMP。
-  (dynamic-wind
-    clear-env!
+  (dynamic-wind clear-env!
     (lambda ()
       (normalize-windows-permission-path "/c/foo")
       (check-false (if (env-non-empty "TMP") #t #f))
