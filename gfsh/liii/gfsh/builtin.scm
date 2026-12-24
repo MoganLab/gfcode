@@ -60,9 +60,8 @@
                (sh-error-display (sh-msys-error-message "cd" target))
                (let ((mapped (sh-msys-mapped-path target)))
                  (when mapped
-                   (display "please use the rewritten command:\n" *stderr*)
-                   (display "cd " *stderr*)
-                   (display (string-replace mapped "\\" "/") *stderr*)
+                   (display "Try: cd " *stderr*)
+                   (display (sh-msys-suggest target) *stderr*)
                    (newline *stderr*)
                  ) ;when
                ) ;let

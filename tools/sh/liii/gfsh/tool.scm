@@ -230,7 +230,7 @@
                (display msg *stderr*)
                (let ((rewrite (gfsh-msys-rewrite e cmd-text)))
                  (when rewrite
-                   (display "\nplease use the rewritten command:\n" *stderr*)
+                   (display "\nTry: " *stderr*)
                    (display rewrite *stderr*)
                  ) ;when
                ) ;let

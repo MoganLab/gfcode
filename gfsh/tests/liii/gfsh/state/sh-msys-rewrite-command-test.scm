@@ -1,7 +1,7 @@
 ;; sh-msys-rewrite-command
-;; 在原始命令文本中把首个被拦截的 MSYS 目标路径替换为真实 Windows 路径，
-;; 生成可直接执行的改写命令。仅对可映射路径（/tmp、盘符）生效；映射结果
-;; 的反斜杠统一转为正斜杠以保持 bash 风格。
+;; 在原始命令文本中把首个被拦截的 MSYS 目标路径替换为等价的 Windows
+;; 路径或环境变量，生成可直接执行的改写命令。仅对可映射路径（/tmp、盘符）
+;; 生效；/tmp 使用简短的 $TMP，盘符映射结果使用正斜杠。
 ;;
 ;; 语法
 ;; ----
@@ -41,23 +41,21 @@
     =>
     "echo hi > C:/Users/darcy/x.txt"
   ) ;check
-  ;; /tmp 路径：替换为真实临时目录（正斜杠）
-  (check-true
-    (string=? (sh-msys-rewrite-command "echo tst > /tmp/test.txt" "/tmp/test.txt")
-      (string-append "echo tst > "
-        (string-replace (or (getenv "TMP") (getenv "TEMP")) "\\" "/")
-        "/test.txt"
-      ) ;string-append
-    ) ;string=?
-  ) ;check-true
+  ;; /tmp 路径：替换为简短的 $TMP 环境变量
+  (check (sh-msys-rewrite-command "echo tst > /tmp/test.txt" "/tmp/test.txt")
+    =>
+    "echo tst > $TMP/test.txt"
+  ) ;check
   ;; 仅替换首个匹配（多次出现只动第一处，避免误改命令其余部分）
   (check (sh-msys-rewrite-command "echo /c/x > /c/x" "/c/x")
     =>
     "echo C:/x > /c/x"
   ) ;check
-  ;; 含反斜杠的真实临时目录映射结果统一转为正斜杠
-  (check-false (string-contains? (sh-msys-rewrite-command "echo x > /tmp/y" "/tmp/y") "\\")
-  ) ;check-false
+  ;; $TMP 保持简短，不展开为本机临时目录的完整路径
+  (check (sh-msys-rewrite-command "echo x > /tmp/y" "/tmp/y")
+    =>
+    "echo x > $TMP/y"
+  ) ;check
 ) ;when
 
 (unless (os-windows?)

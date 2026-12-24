@@ -348,15 +348,9 @@
     ;; MSYS 风格路径拦截的统一报错文案：内建 cd 与重定向目标共用，
     ;; 仅 ctx（如 "cd"、"redirect target"）随调用点变化。调用方各自
     ;; 决定错误机制：内建用 sh-error-display + 返回码，重定向用 error 抛异常。
+    ;; 可执行的路径改写建议单独输出，避免在错误行重复路径。
     (define (sh-msys-error-message ctx target)
-      (string-append "gfsh: "
-        ctx
-        ": MSYS-style path not supported: \""
-        target
-        "\"; please use Windows style, e.g. \""
-        (sh-msys-suggest target)
-        "\""
-      ) ;string-append
+      (string-append "gfsh: " ctx ": MSYS-style path not supported: \"" target "\"")
     ) ;define
 
     ;; MSYS 目标路径映射为真实 Windows 路径：/tmp/... → 真实临时目录，
@@ -372,29 +366,29 @@
     ) ;define
 
     ;; 生成改写后的完整命令：在原始命令文本中把首个被拦截的 MSYS 目标路径
-    ;; 替换为真实 Windows 路径。仅对可映射路径（/tmp、盘符）生效，其余返回 #f。
-    ;; 映射结果中的反斜杠统一转为正斜杠，使改写命令保持 bash/Unix 风格可执行。
+    ;; 替换为等价的 Windows 路径或环境变量。仅对可映射路径（/tmp、盘符）生效，
+    ;; 其余返回 #f。/tmp 使用简短的 $TMP，盘符映射结果使用正斜杠。
     ;; cmd-text : string? 原始命令文本（如 gf sh -c 传入的整条 bash 命令）。
     (define (sh-msys-rewrite-command cmd-text target)
-      (let* ((mapped (sh-msys-mapped-path target))
-             (norm (and mapped (string-replace mapped "\\" "/")))
+      (let* ((suggested (and (sh-msys-drive-path? target) (sh-msys-suggest target)))
+             (usable (and suggested (not (string-contains? suggested ";")) suggested))
             ) ;
-        (and norm
+        (and usable
           (string? cmd-text)
           (string-contains? cmd-text target)
-          (string-replace cmd-text target norm 1)
+          (string-replace cmd-text target usable 1)
         ) ;and
       ) ;let*
     ) ;define
 
     ;; 从 MSYS 报错文案中提取被拦截的目标路径。文案格式固定为
-    ;; "...MSYS-style path not supported: \"<target>\"; ..."，提取引号内的
+    ;; "...MSYS-style path not supported: \"<target>\""，提取末尾引号内的
     ;; target。无法解析时返回 #f。供顶层 guard 在无法直接拿到 target 时使用
     ;; （s7 symbol-first error 不携带可达 irritants）。
     (define (sh-msys-error-target msg)
       (and (string? msg)
         (let* ((prefix "MSYS-style path not supported: \"")
-               (suffix "\";")
+               (suffix "\"")
                (start (string-position prefix msg))
               ) ;
           (and start

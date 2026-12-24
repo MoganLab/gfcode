@@ -27,6 +27,25 @@
   1
 ) ;check
 
+(define (run-stderr args)
+  (let ((saved *stderr*) (code #f))
+    (dynamic-wind (lambda () (set! *stderr* (open-output-string)))
+      (lambda ()
+        (set! code (run-gfsh-cli-safely args))
+        (cons code (get-output-string *stderr*))
+      ) ;lambda
+      (lambda () (set! *stderr* saved))
+    ) ;dynamic-wind
+  ) ;let
+) ;define
+
+(when (os-windows?)
+  (check (run-stderr '("-c" "echo tst > /tmp/test.txt"))
+    =>
+    '(1 . "gfsh: redirect target: MSYS-style path not supported: \"/tmp/test.txt\"\nTry: echo tst > $TMP/test.txt\n")
+  ) ;check
+) ;when
+
 ;; Windows：直调本入口（gf pi bash 工具路径）同样补齐 HOME
 (when (os-windows?)
   (let ((old-home (getenv "HOME")) (old-profile (getenv "USERPROFILE")))
