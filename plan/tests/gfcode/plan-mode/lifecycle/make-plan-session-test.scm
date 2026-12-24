@@ -20,12 +20,14 @@
 ;; ----
 ;; procedure
 ;; 接收 (event payload) 的事件处理过程，驱动规划、执行与恢复流程。
-;; toggle 事件携带命令参数（/plan 后的正文）：/plan [--auto] [--quit] [任务] [--do]
-;; 识别正文开头独立的 --quit、--auto 与 --do 标记，剩余文本作为任务正文发送；--quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词
+;; toggle 事件携带命令参数（/plan 后的正文）：/plan [--auto] [--quit] [--do]
+;; 只接受上述独立选项，附加正文或未知参数报错且无副作用；--quit 退出规划阶段；
+;; --auto 切换到自动规划态（排除 question、提示词
 ;; 不主动提问、生成有效计划后直接执行）；无 --auto 切换到普通规划态。
 ;; --do 手动预览已保存计划并进入决策菜单；无计划时只提示“计划没有生成”，
-;; 不调用模型、不执行；执行态请用无参数 /plan 回看。带任务正文时先进入或切换到
-;; 目标模式再发送正文，不预览旧计划、不退出。
+;; 不调用模型、不执行；执行态请用无参数 /plan 回看。/plan 严格只接受选项，
+;; 附加正文报错，不进入或切换模式、不发送消息。内部重新规划哨兵经独立控制
+;; 协议处理，不纳入面向用户的参数语法。
 ;; 仅空白时：从普通态进入规划态，已在规划态则保持——autoplan 同模式保持、
 ;; plan 同模式有计划走预览决策、plan 无计划保持规划态。
 ;; 非自动模式下，生成有效计划或手动 /plan 时先预览 plan.md，再进入决策问卷：
@@ -231,10 +233,10 @@
   (check-true (equal? active '("edit" "read")))
 ) ;let*
 
-;; /plan 带正文：从 normal 态进入规划态并发送正文作为第一条用户消息
+;; /plan 严格参数：附加正文报错，不进入规划态、不发消息
 (let* ((active '("edit" "read" "extra"))
-       (sends '())
        (user-sends '())
+       (notice #f)
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -244,47 +246,44 @@
            (cons 'send-user-message!
              (lambda args (set! user-sends (append user-sends (list (car args)))))
            ) ;cons
-           (cons 'ui (lambda (key . args) #f))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((notify) (set! notice (car args)) #f)
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
          ) ;list
        ) ;extra
        (handler (make-plan-session (make-extension-context :extra extra) #f))
       ) ;
-  ;; normal 态带正文：进入规划态并发送一次正文
   (handler 'toggle "分析登录流程")
+  (check-true (equal? active '("edit" "read" "extra")))
+  (check notice
+    =>
+    "Unknown /plan argument: 分析登录流程. Usage: /plan [--auto | --quit | --do]"
+  ) ;check
+  (check user-sends => '())
+  ;; 无参数 /plan 从 normal 态进入规划态
+  (handler 'toggle "")
   (check-true (equal? active '("edit" "read")))
-  (check user-sends => '("分析登录流程"))
-  ;; 再次带正文（已在规划态）：保持规划态，直接发送，不预览旧计划
+  (check user-sends => '())
+  ;; 已在规划态时附加正文报错，保持规划态不切换
   (handler 'toggle "补充异常处理")
   (check-true (equal? active '("edit" "read")))
-  (check user-sends => '("分析登录流程" "补充异常处理"))
-  ;; 仅空白参数等同无参数：规划态无计划时保持规划态（新行为）
+  (check user-sends => '())
+  ;; 仅空白参数等同无参数：保持规划态
   (handler 'toggle "   ")
   (check-true (equal? active '("edit" "read")))
-) ;let*
-
-;; /plan 带多词正文：保留内部空格
-(let* ((active '("edit" "read" "extra"))
-       (user-sends '())
-       (extra
-         (list (cons 'branch-entries (lambda () '()))
-           (cons 'get-active-tools (lambda () active))
-           (cons 'set-active-tools! (lambda (names) (set! active names)))
-           (cons 'append-state! (lambda args #t))
-           (cons 'send-message! (lambda args #t))
-           (cons 'send-user-message!
-             (lambda args (set! user-sends (append user-sends (list (car args)))))
-           ) ;cons
-           (cons 'ui (lambda (key . args) #f))
-         ) ;list
-       ) ;extra
-       (handler (make-plan-session (make-extension-context :extra extra) #f))
-      ) ;
+  ;; 多词正文同样报错
   (handler 'toggle "review the login flow")
-  (check user-sends => '("review the login flow"))
+  (check user-sends => '())
+  (check-true (string-contains? notice "Unknown /plan argument"))
   (check-true (equal? active '("edit" "read")))
 ) ;let*
 
-;; /plan 带正文且已有计划：保持规划态并发送正文，不触发预览问卷
+;; /plan 带正文且已有计划：报错，不触发预览问卷
 (let* ((active '("edit" "read" "extra"))
        (user-sends '())
        (previews 0)
@@ -327,11 +326,11 @@
   (check previews => 1)
   (check questionnaires => 1)
   (check-true (equal? active '("edit" "read")))
-  ;; 已有计划时带正文输入 /plan：不预览、不弹问卷，直接发送正文
+  ;; 已有计划时带正文输入 /plan：报错，不预览、不弹问卷、不发消息
   (handler 'toggle "细化第一步")
   (check previews => 1)
   (check questionnaires => 1)
-  (check user-sends => '("细化第一步"))
+  (check user-sends => '())
   (check-true (equal? active '("edit" "read")))
 ) ;let*
 

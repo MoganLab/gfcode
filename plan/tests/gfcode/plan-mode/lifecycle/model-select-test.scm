@@ -57,7 +57,7 @@
       ) ;
   ;; 进入规划态：正常 → planning，阶段切换重新选链（本测试无 config-dir，链为 #f，
   ;; 规划态下 set-model 仅清覆盖）
-  (handler 'toggle "task")
+  (handler 'toggle "")
   ;; 规划生成计划并决策执行：planning → executing，阶段切换恢复规划前模型 stub/A
   (handler 'agent_end
     (list

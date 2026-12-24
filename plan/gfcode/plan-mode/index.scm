@@ -28,7 +28,7 @@
         ) ;define
         (register-flag! api
           (make-extension-flag-def "--plan"
-            "Start in read-only plan mode; any positional text becomes the first message"
+            "Start in read-only plan mode; positional text is not consumed by --plan"
             :key 'plan
           ) ;make-extension-flag-def
         ) ;register-flag!
@@ -76,7 +76,7 @@
              agent_end)
         ) ;for-each
         (command "plan"
-          "Toggle planning mode, switch between plan and autoplan, or quit it; --auto enters autoplan, --quit exits, --do previews the saved plan; any positional text becomes the first message"
+          "Toggle planning mode, switch between plan and autoplan, or quit it; --auto enters autoplan, --quit exits, --do previews the saved plan; extra arguments are rejected"
           'toggle
         ) ;command
         (command "todos" "Show plan steps" 'todos)

@@ -90,7 +90,7 @@
   (define app
     (make-pi-app
       :terminal (make-virtual-terminal :width 120 :height 32)
-      :handler  (lambda args #t)
+      :handler  #f
       :provider "stub"
       :model    "A"
       :models
@@ -225,9 +225,10 @@
   (job! (%pi-app-job-payload app "hello"))
   (job! (%pi-app-job-payload app "more context"))
   (check (footer-contains? "(stub) A") => #t)
-  ;; 多轮普通对话后进入 /plan：/plan task 一次走完规划预览与决策（choose 0 执行），
-  ;; 故 submit 后会话已进入执行阶段，seen 含 planner 与首轮执行请求
-  (submit! "/plan task")
+  ;; 多轮普通对话后进入 /plan，再提交 task 走规划预览与决策（choose 0 执行）：
+  ;; submit 后会话已进入执行阶段，seen 含 planner 与首轮执行请求
+  (submit! "/plan")
+  (submit! "task")
   (check (footer-contains? "all-in-one/best") => #f)
   (let ((execution (if fast? "executor" "A")))
     ;; list-tail seen 3 = (planner <execution> B B)：planner 请求生成计划，

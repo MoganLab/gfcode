@@ -38,6 +38,7 @@
     (gfcode app interactive review-control)
     (gfcode app interactive plan-control)
     (gfcode app interactive render)
+    (gfcode app interactive plan-args)
     (gfcode app interactive working)
     (liii pi code core skills format)
     (liii pi code core extensions)
@@ -106,25 +107,9 @@
     ) ;define
 
     ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
-    ;; 无 --auto -> (switch . #f)；带任务正文时控制指令后随正文写入。
-    ;; 返回 #t 表示已写入控制通道（已接管），#f 表示非规划态或未知，回退常规路径。
-    (define (%plan-task-deliver! app text)
-      (let ((sent?
-              (catch #t
-                (lambda () (chan-send! (pi-app-follow-up-chan app) text 1000))
-                (lambda (tag . err) #f)
-              ) ;catch
-            ) ;sent?
-           ) ;
-        (when sent?
-          (%pi-app-follow-up-pending-set! app
-            (append (%pi-app-follow-up-pending app) (list text))
-          ) ;%pi-app-follow-up-pending-set!
-        ) ;when
-        sent?
-      ) ;let
-    ) ;define
-
+    ;; 无 --auto -> (switch . #f)。/plan 严格只接受上述独立选项，附加正文
+    ;; 或未知参数直接报错，不写控制通道、不投递 follow-up、不切换状态栏。
+    ;; 返回 #t 表示已接管（含报错接管），#f 表示非规划态，回退常规路径。
     (define (%plan-quit-control! app chan)
       (if (%plan-control-send! chan '(quit) "quit")
         (pi-app-flash! app "Quitting plan mode after the current generation.")
@@ -135,45 +120,24 @@
       (editor-set-text! (pi-app-editor app) "")
     ) ;define
 
-    (define (%plan-switch-control! app chan trim auto? fail-ed-text)
-      (let* ((task
-               (if auto? (string-trim (substring trim 6 (string-length trim))) trim)
-             ) ;task
-             (ok (%plan-control-send! chan (cons 'switch auto?) "switch"))
-            ) ;
-        (cond ((not ok)
-               (pi-app-flash! app
-                 "Plan control (switch) could not be delivered; the channel may be closed."
-               ) ;pi-app-flash!
-               (editor-set-text! (pi-app-editor app) fail-ed-text)
-              ) ;
-              ((string-null? task)
-               (pi-app-plan-control-switch! app auto?)
-               (pi-app-flash! app
-                 (if auto?
-                   "Switching to autoplan after the current generation."
-                   "Switching to plan after the current generation."
-                 ) ;if
-               ) ;pi-app-flash!
-               (editor-set-text! (pi-app-editor app) "")
-              ) ;
-              ((%plan-task-deliver! app task)
-               (pi-app-plan-control-switch! app auto?)
-               (pi-app-flash! app
-                 (if auto?
-                   "Switching to autoplan; task queued as follow-up."
-                   "Switching to plan; task queued as follow-up."
-                 ) ;if
-               ) ;pi-app-flash!
-               (editor-set-text! (pi-app-editor app) "")
-              ) ;
-              (else (pi-app-flash! app
-                      "Plan task could not be delivered; the follow-up channel may be closed."
-                    ) ;pi-app-flash!
-                (editor-set-text! (pi-app-editor app) fail-ed-text)
-              ) ;else
-        ) ;cond
-      ) ;let*
+    (define (%plan-switch-control! app chan auto?)
+      (let ((ok (%plan-control-send! chan (cons 'switch auto?) "switch")))
+        (if (not ok)
+          (pi-app-flash! app
+            "Plan control (switch) could not be delivered; the channel may be closed."
+          ) ;pi-app-flash!
+          (begin
+            (pi-app-plan-control-switch! app auto?)
+            (pi-app-flash! app
+              (if auto?
+                "Switching to autoplan after the current generation."
+                "Switching to plan after the current generation."
+              ) ;if
+            ) ;pi-app-flash!
+          ) ;begin
+        ) ;if
+      ) ;let
+      (editor-set-text! (pi-app-editor app) "")
     ) ;define
 
     (define (%plan-do-busy! app)
@@ -188,23 +152,29 @@
         (and (or (equal? name "plan") (equal? name "/plan"))
           (%pi-app-planning? app)
           (pi-queue-busy? (pi-app-queue app))
-          (let* ((trim (string-trim (if (string? args) args "")))
-                 (do? (or (equal? trim "--do") (string-starts? trim "--do ")))
-                 (quit? (or (equal? trim "--quit") (string-starts? trim "--quit ")))
-                 (auto? (or (equal? trim "--auto") (string-starts? trim "--auto ")))
-                 (orig-ed-text (editor-text (pi-app-editor app)))
-                 (fail-ed-text (if (string-null? orig-ed-text) trim orig-ed-text))
-                 (chan (pi-app-plan-control-chan app))
+          (let-values (((quit? auto? do? error) (parse-plan-command-args (if (string? args) args "")))
+                      ) ;
+            (let ((chan (pi-app-plan-control-chan app)))
+              (cond
+                ;; 非法参数：只提示用法，不写控制通道、不投递 follow-up、
+                ;; 不切换状态栏，保留编辑器原文
+                ((plan-command-arg-error? error)
+                 (pi-app-flash! app error)
+                 (pi-app-render! app)
+                 #t
                 ) ;
-            (and (or do? chan)
-              (cond (do? (%plan-do-busy! app))
-                    (quit? (%plan-quit-control! app chan))
-                    (else (%plan-switch-control! app chan trim auto? fail-ed-text))
+                (do? (%plan-do-busy! app) (pi-app-render! app) #t)
+                ((or quit? chan)
+                 (cond (quit? (%plan-quit-control! app chan))
+                       (else (%plan-switch-control! app chan auto?))
+                 ) ;cond
+                 (pi-app-render! app)
+                 #t
+                ) ;
+                (else #f)
               ) ;cond
-              (pi-app-render! app)
-              #t
-            ) ;and
-          ) ;let*
+            ) ;let
+          ) ;let-values
         ) ;and
       ) ;let
     ) ;define

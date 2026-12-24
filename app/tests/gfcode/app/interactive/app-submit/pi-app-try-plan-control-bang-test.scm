@@ -124,17 +124,22 @@
   ) ;check-true
 ) ;let*
 
-;; /plan --path 已移除：--path 不再被识别为控制指令，--path xxx.md 作为任务正文
-;; 走 switch 路径（不带 --auto），不再写入 path 消息。
+;; /plan --path docs/plan.md：--path 非法选项，报错且无副作用
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
+  (editor-set-text! (pi-app-editor app) "/plan --path docs/plan.md")
   (check (pi-app-try-plan-control! app (plan-command) "--path docs/plan.md")
     =>
     #t
   ) ;check
-  ;; --path 不再优先：走 switch 分支（不带 --auto），写入 (switch . #f)
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
+  ;; 不写控制通道、不投递 follow-up、不派发 worker，保留编辑器原文
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check (editor-text (pi-app-editor app)) => "/plan --path docs/plan.md")
+  (check-true (string-contains? (pi-app-flash-message app) "Unknown /plan argument")
+  ) ;check-true
 ) ;let*
 
 ;; 规划态 + 忙碌 + /plan --do：不派发 worker、不写控制通道或 follow-up，flash 提示等待生成结束
@@ -205,7 +210,7 @@
   ) ;check
 ) ;let*
 
-;; 规划态 + 忙碌 + /plan --auto <task>：switch 后把 task 投递到 follow-up 并清空编辑器，状态栏即时切到 auto
+;; 规划态 + 忙碌 + /plan --auto <task>：附加正文非法，报错且无副作用
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
@@ -214,56 +219,54 @@
     =>
     #t
   ) ;check
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-jobs-chan app) #f) => #f)
+  (check (%pi-app-follow-up-pending app) => '())
+  (check (editor-text (pi-app-editor app)) => "/plan --auto build the login flow")
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-contains? (pi-app-flash-message app) "Unknown /plan argument")
+  ) ;check-true
+) ;let*
+
+;; 规划态 + 忙碌 + /plan <task>：附加正文非法，报错且无副作用
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (editor-set-text! (pi-app-editor app) "/plan fix the parser")
+  (check (pi-app-try-plan-control! app (plan-command) "fix the parser") => #t)
+  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => #f)
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (%pi-app-follow-up-pending app) => '())
+  (check (editor-text (pi-app-editor app)) => "/plan fix the parser")
+  (check-true (string-contains? (pi-app-flash-message app) "Unknown /plan argument")
+  ) ;check-true
+) ;let*
+
+;; 规划态 + 忙碌 + 合法 /plan --auto：写 switch 切到 auto，不投递 follow-up
+(let* ((app (make-app)) (q (pi-app-queue app)))
+  (pi-queue-set-busy! q)
+  (mark-planning! app)
+  (editor-set-text! (pi-app-editor app) "/plan --auto")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
   (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #t))
-  (check (chan-try-recv! (pi-app-follow-up-chan app) #f)
-    =>
-    "build the login flow"
-  ) ;check
-  (check (%pi-app-follow-up-pending app) => '("build the login flow"))
+  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
   (check (editor-text (pi-app-editor app)) => "")
   (check (eq? (%pi-app-plan-user-mode app) 'auto) => #t)
   (check-true (string-contains? (plan-status app) "📝 plan --auto"))
 ) ;let*
 
-;; 规划态 + 忙碌 + /plan <task>：switch 后把正文投递到 follow-up 并清空编辑器
-(let* ((app (make-app)) (q (pi-app-queue app)))
-  (pi-queue-set-busy! q)
-  (mark-planning! app)
-  (check (pi-app-try-plan-control! app (plan-command) "fix the parser") => #t)
-  (check (chan-try-recv! (pi-app-plan-control-chan app) #f) => '(switch . #f))
-  (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => "fix the parser")
-  (check (%pi-app-follow-up-pending app) => '("fix the parser"))
-) ;let*
-
-;; follow-up 投递失败（通道满返回 #f 或关闭抛异常）：保留编辑器内容且不写 pending
-(let* ((app (make-app)) (q (pi-app-queue app)))
-  (pi-queue-set-busy! q)
-  (mark-planning! app)
-  (let ((fu (pi-app-follow-up-chan app)))
-    (do ((i 0 (+ i 1)))
-      ((= i 16))
-      (chan-send! fu i 10)
-    ) ;do
-    (editor-set-text! (pi-app-editor app) "/plan --auto task-a")
-    (check (pi-app-try-plan-control! app (plan-command) "--auto task-a") => #t)
-    (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
-    (check (%pi-app-follow-up-pending app) => '())
-    (chan-close! fu)
-    (check (pi-app-try-plan-control! app (plan-command) "task-b") => #t)
-    (check (editor-text (pi-app-editor app)) => "/plan --auto task-a")
-    (check (%pi-app-follow-up-pending app) => '())
-  ) ;let
-) ;let*
-
-;; 控制通道投递失败：不投递 follow-up，保留编辑器内容
+;; 控制通道投递失败：合法 /plan --auto 投递失败时提示失败、不改状态栏
 (let* ((app (make-app)) (q (pi-app-queue app)))
   (pi-queue-set-busy! q)
   (mark-planning! app)
   (chan-close! (pi-app-plan-control-chan app))
-  (editor-set-text! (pi-app-editor app) "/plan --auto task-c")
-  (check (pi-app-try-plan-control! app (plan-command) "--auto task-c") => #t)
-  (check (editor-text (pi-app-editor app)) => "/plan --auto task-c")
+  (editor-set-text! (pi-app-editor app) "/plan --auto")
+  (check (pi-app-try-plan-control! app (plan-command) "--auto") => #t)
   (check (chan-try-recv! (pi-app-follow-up-chan app) #f) => #f)
+  (check (eq? (%pi-app-plan-user-mode app) #f) => #t)
+  (check-true (string-contains? (pi-app-flash-message app) "could not be delivered")
+  ) ;check-true
 ) ;let*
 
 (check-report)

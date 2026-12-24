@@ -197,7 +197,7 @@
   (define app
     (make-pi-app
       :terminal (make-virtual-terminal :width 120 :height 32)
-      :handler  (lambda args #t)
+      :handler  #f
       :provider "stub"
       :model    "A"
       :models
@@ -304,8 +304,10 @@
     ) ;check
     (set-default-extension-registry! reg)
   ) ;let
-  ;; /plan task：规划用 best（planner），菜单 Execute 后执行用 fast（executor）。
-  (submit! "/plan task")
+  ;; /plan 进入规划态，随后提交 task 触发规划请求；规划用 best（planner），
+  ;; 菜单 Execute 后执行用 fast（executor）。
+  (submit! "/plan")
+  (submit! "task")
   (check seen => '(("stub" . "planner") ("stub" . "executor")))
   (set-default-extension-registry! #f)
 ) ;define
