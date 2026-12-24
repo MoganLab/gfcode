@@ -17,8 +17,9 @@
 ;; ----
 ;; string
 ;; 加载标记 "plan-mode-loaded"。
-;; /plan 命令支持 --auto（切换到自动规划态）、--quit（退出规划阶段）与
-;; 任务正文；带正文时先进入或切换到目标模式再发送正文。默认（不传 --plan）
+;; /plan 命令只支持 --auto（切换到自动规划态）、--quit（退出规划阶段）与
+;; --do（预览已保存计划）三个独立选项，附加正文或未知参数报错且无副作用。
+;; 默认（不传 --plan）
 ;; 保持普通对话；--plan 进入手动规划态（预览与决策菜单）；--plan --auto 进入
 ;; 自动规划态（跳过预览与决策菜单直接执行）。单独使用 --auto 抛 pi-arg-error。
 
@@ -41,14 +42,15 @@
   (check (eq? (cdr (assq 'status res)) 'ok) => #t)
 ) ;let*
 
-;; /plan 带正文经扩展入口贯通到会话 toggle 事件：
+;; /plan 严格参数经扩展入口贯通到会话 toggle 事件：
 ;; 加载真实 index.scm 后触发 session_start 创建会话，
-;; 再以 /plan 命令 handler 携带正文调用，验证进入规划态并发送一次用户消息。
+;; 再以 /plan 命令 handler 携带正文调用，验证报错且不进入规划态、不发送消息。
 (let* ((api (make-extension-api))
        (reg (extension-api-registry api))
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
        (active '("edit" "read" "extra"))
        (user-sends '())
+       (notice #f)
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -58,7 +60,14 @@
            (cons 'send-user-message!
              (lambda args (set! user-sends (append user-sends (list (car args)))))
            ) ;cons
-           (cons 'ui (lambda (key . args) #f))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((notify) (set! notice (car args)) #f)
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
          ) ;list
        ) ;extra
        (ctx (make-extension-context
@@ -78,13 +87,21 @@
   ;; session_start 创建绑定到 ctx 的规划会话（flag 为 #f，保持 normal 态）
   (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
   (check-true (equal? active '("edit" "read" "extra")))
-  ;; 以正文调用 /plan：进入规划态并发送一次用户消息
+  ;; 以正文调用 /plan：报错，不进入规划态、不发送消息
   ((extension-command-def-handler command)
    "分析登录流程"
    (list (cons 'extension-context ctx))
   ) ;
+  (check-true (equal? active '("edit" "read" "extra")))
+  (check user-sends => '())
+  (check-true (string-contains? notice "Unknown /plan argument"))
+  ;; 无参数 /plan 进入规划态
+  ((extension-command-def-handler command)
+   ""
+   (list (cons 'extension-context ctx))
+  ) ;
   (check-true (equal? active '("edit" "read")))
-  (check user-sends => '("分析登录流程"))
+  (check user-sends => '())
 ) ;let*
 
 ;; --auto 标志与 validator：单独使用 --auto 报错，配合 --plan 通过。
@@ -134,7 +151,7 @@
   (check (probe '() '()) => #t)
 ) ;let*
 
-;; /plan --auto 任务：跳过预览与问卷，直接进入执行态。
+;; /plan --auto 在自动规划态下校验：附加正文报错，生成计划后仍跳过预览与问卷直接执行。
 (let* ((api (make-extension-api))
        (reg (extension-api-registry api))
        (res (pi-load-extension "gfcode/plan-mode/index.scm" api))
@@ -189,12 +206,13 @@
     (extension-registry-augmenters-list reg)
   ) ;for-each
   (pi-emit! ctx 'session_start (list (cons 'session-id #f)))
-  ;; /plan --auto 任务：--auto 不作为正文，仅发送任务本身
+  ;; /plan --auto 实现登录：附加正文报错，--auto 不生效、不发送消息
+  ;; （会话已由 --plan --auto 启动为自动规划态，此处 toggle 仅校验参数）
   ((extension-command-def-handler command)
    "--auto 实现登录"
    (list (cons 'extension-context ctx))
   ) ;
-  (check user-sends => '("实现登录"))
+  (check user-sends => '())
   ;; 自动模式进入规划态时排除 question
   (check (member "question" active) => #f)
   ;; 生成计划后不预览、不问卷，直接执行

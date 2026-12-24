@@ -28,6 +28,8 @@
     (liii pi ai message)
     (liii pi code core extensions)
     (only (liii pi code core tools read) gf-get-config-dir)
+    (gfcode app interactive plan-constants)
+    (gfcode app interactive plan-args)
     (gfcode plan-mode model)
     (gfcode plan-mode rules)
     (gfcode plan-mode state)
@@ -288,26 +290,6 @@
           #t
         ) ;let
       ) ;define
-      ;; /plan [--auto] [--quit] [任务] [--do]：识别正文开头独立的标记。
-      ;; --quit 退出规划阶段；--auto 切换到自动规划态；无 --auto 切换到普通规划态。
-      ;; --quit 与 --auto 互斥，--quit 优先。
-      (define (parse-plan-arg text)
-        (let* ((s (if (string? text) text "")) (trim (string-trim-both s)))
-          (cond ((or (equal? trim "--do") (string-prefix? "--do " trim)) (values #f #f #f #t))
-                ((or (equal? trim "--quit") (string-prefix? "--quit " trim))
-                 (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-                   (values #t #f (if (string-null? rest) #f rest) #f)
-                 ) ;let
-                ) ;
-                ((or (equal? trim "--auto") (string-prefix? "--auto " trim))
-                 (let ((rest (string-trim-both (substring trim 6 (string-length trim)))))
-                   (values #f #t (if (string-null? rest) #f rest) #f)
-                 ) ;let
-                ) ;
-                (else (values #f #f (if (string-null? trim) #f trim) #f))
-          ) ;cond
-        ) ;let*
-      ) ;define
       ;; 切换规划模式（plan ↔ autoplan）：仅更新 auto?、活动工具集与状态栏，
       ;; 保留已有计划、待办进度、临时计划文件与手动选择的模型；不重新进入
       ;; 规划态、不重复 push 只读 guard、不覆盖进入规划前保存的工具快照。
@@ -335,40 +317,38 @@
       ) ;define
       (define (toggle! args)
         (set! completed-at-start #f)
-        (let-values (((quit? arg-auto? text do?) (parse-plan-arg (if (string? args) args ""))))
-          (let ((text (and (string? text) (string-trim-both text))))
-            (cond
-              (do?
-                (cond
-                 ((and (planning? state) (pair? (todos state))) (decide!))
-                 ((executing? state)
-                  (ui 'notify "Use /plan to review the plan during execution.")
-                 ) ;
-                 (else (ui 'notify "No plan has been generated yet."))
-                ) ;cond
-                #t
-              ) ;do?
-              ;; --quit：退出规划阶段（无计划时也无副作用）
-              (quit? (exit-plan!) #t)
-              ;; 哨兵参数触发执行态暂停重新规划
-              ((and text (equal? text plan-replan-arg)) (replan!))
-              ;; 带任务正文：按 --auto 决定目标模式，进入或切换后发送正文
-              ((and text (not (string-null? text)))
-               (unless (planning? state)
-                 (set! auto? arg-auto?)
-                 (toggle!-enter)
-               ) ;unless
-               (switch-mode! arg-auto?)
-               (call 'send-user-message! text 'follow-up #t)
-               #t
-              ) ;
-              ;; 无正文：从普通态进入规划态
-              ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
-              ;; 已在规划态：先同步到目标模式
-              (else (switch-mode! arg-auto?) (stay-or-decide!))
-            ) ;cond
-          ) ;let
-        ) ;let-values
+        (let ((raw (if (string? args) args "")))
+          ;; 内部重新规划哨兵经 /plan 正文提交，是独立的控制协议，
+          ;; 不走面向用户的参数语法，优先于严格校验处理。
+          (if (equal? (string-trim-both raw) plan-replan-arg)
+            (begin
+              (replan!)
+              #t
+            ) ;begin
+            (let-values (((quit? arg-auto? do? error) (parse-plan-command-args raw)))
+              (cond
+                ;; 非法参数：报错前不产生任何副作用，不切换模式、不发消息
+                ((plan-command-arg-error? error) (ui 'notify error) #f)
+                (do?
+                  (cond
+                   ((and (planning? state) (pair? (todos state))) (decide!))
+                   ((executing? state)
+                    (ui 'notify "Use /plan to review the plan during execution.")
+                   ) ;
+                   (else (ui 'notify "No plan has been generated yet."))
+                  ) ;cond
+                  #t
+                ) ;do?
+                ;; --quit：退出规划阶段（无计划时也无副作用）
+                (quit? (exit-plan!) #t)
+                ;; --auto / 无参：从普通态进入规划态
+                ((not (planning? state)) (set! auto? arg-auto?) (toggle!-enter))
+                ;; 已在规划态：先同步到目标模式
+                (else (switch-mode! arg-auto?) (stay-or-decide!))
+              ) ;cond
+            ) ;let-values
+          ) ;if
+        ) ;let
       ) ;define
       (define (prompt base)
         (cond

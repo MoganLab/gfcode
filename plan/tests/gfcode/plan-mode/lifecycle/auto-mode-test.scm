@@ -13,16 +13,16 @@
 ;;
 ;; 返回值
 ;; ----
-;; /plan [--auto] [--quit] [任务] 识别开头独立的 --quit 与 --auto 标记：
-;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词
-;; 不主动提问、生成有效计划后直接执行）。plan ↔ autoplan 双向切换保留已有
-;; 计划、待办进度与手动模型；同模式重复输入保持状态不预览不退出。
+;; /plan [--auto] [--quit] [--do] 只接受独立选项，附加正文或未知参数报错且无副作用：
+;; --quit 退出规划阶段；--auto 切换到自动规划态（排除 question、提示词不主动提问、直接执行）。
+;; plan ↔ autoplan 双向切换保留已有计划、待办进度与手动模型；同模式重复输入保持状态不预览不退出。
 ;; 自动模式仅在本次规划生效，阶段转换后失效。规划态状态栏文案区分普通
 ;; 规划（📝 plan）与自动规划（📝 plan --auto），两者末尾均提示切换与退出命令，阶段转换时同步刷新。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
   (liii check)
+  (liii string)
   (liii go)
   (liii pi ai message)
   (liii pi code core extensions)
@@ -78,9 +78,9 @@
       ) ;
   ;; 自动模式进入规划态时排除 question
   (check (member "question" active) => #f)
-  ;; /plan --auto 实现登录：--auto 不作为正文，仅发送任务本身
+  ;; /plan --auto 实现登录：附加正文报错，--auto 不生效、不发送消息
   (handler 'toggle "--auto 实现登录")
-  (check user-sends => '("实现登录"))
+  (check user-sends => '())
   ;; 生成有效计划后不预览、不问卷，直接执行
   (handler 'agent_end
     (list
@@ -231,8 +231,8 @@
        ;; 非自动启动的会话：初始为普通态
        (handler (make-plan-session (make-extension-context :extra extra) #f))
       ) ;
-  ;; 运行时通过 /plan --auto 任务 切换自动模式：状态栏刷新为 autoplan
-  (handler 'toggle "--auto 实现登录")
+  ;; 运行时通过 /plan --auto 切换自动模式：状态栏刷新为 autoplan
+  (handler 'toggle "--auto")
   (check (assoc "plan-mode" (reverse statuses))
     =>
     (cons "plan-mode" autoplan-status)
@@ -407,10 +407,11 @@
   (check sends => '())
 ) ;let*
 
-;; 带正文切换模式：/plan --auto 任务 在 plan 态切到 autoplan 并发送正文，
-;; /plan 任务 在 autoplan 态切回 plan 并发送正文。
+;; 带正文切换模式报错：/plan --auto 补充异常 不切换、不发消息；
+;; 合法 /plan --auto 仍能切到 autoplan。
 (let* ((active '("edit" "read" "question"))
        (user-sends '())
+       (notice #f)
        (extra
          (list (cons 'branch-entries (lambda () '()))
            (cons 'get-active-tools (lambda () active))
@@ -420,19 +421,30 @@
            (cons 'send-user-message!
              (lambda (text mode trigger) (set! user-sends (append user-sends (list text))))
            ) ;cons
-           (cons 'ui (lambda (key . args) #f))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((notify) (set! notice (car args)) #f)
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
          ) ;list
        ) ;extra
        (handler (make-plan-session (make-extension-context :extra extra) #t))
       ) ;
-  ;; plan 态下 /plan --auto 补充异常：切到 autoplan 并发送正文
+  ;; plan 态下 /plan --auto 补充异常：报错，不切到 autoplan、不发消息
   (handler 'toggle "--auto 补充异常")
-  (check (member "question" active) => #f)
-  (check user-sends => '("补充异常"))
-  ;; autoplan 态下 /plan 继续细化：切回 plan 并发送正文
-  (handler 'toggle "继续细化")
   (check (member "question" active) => '("question"))
-  (check user-sends => '("补充异常" "继续细化"))
+  (check user-sends => '())
+  (check-true (string-contains? notice "Unknown /plan argument"))
+  ;; 合法 /plan --auto 仍能切到 autoplan
+  (handler 'toggle "--auto")
+  (check (member "question" active) => #f)
+  ;; autoplan 态下 /plan 继续细化：报错，不切回 plan、不发消息
+  (handler 'toggle "继续细化")
+  (check (member "question" active) => #f)
+  (check user-sends => '())
 ) ;let*
 
 (check-report)

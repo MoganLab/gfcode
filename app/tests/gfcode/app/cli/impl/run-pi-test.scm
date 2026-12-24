@@ -393,8 +393,8 @@
 
 (check-report)
 
-;; --plan 回归：--plan 仍是布尔标志，其后的位置参数作为首条消息。
-;; 规划态由 session_start 先于首条消息生效，消息只发送一次。
+;; --plan 回归：--plan 仍是布尔标志，其后的位置参数由通用 CLI 初始消息机制处理，
+;; 不由 --plan 消费。规划态由 session_start 先于首条消息生效，消息只发送一次。
 (let* ((repo-root
          (let loop
            ((p (path-parent (path (library-file)))) (n 0))
@@ -418,7 +418,7 @@
             ) ;
         ;; --plan 为布尔标志，不接受取值参数
         (check (pi-args-ref parsed 'plan) => #t)
-        ;; 正文作为位置参数落入 messages，随后组装为初始提示
+        ;; 正文作为位置参数落入 messages，随后组装为初始提示（通用 CLI 行为，不由 --plan 消费）
         (check messages => '("分析登录流程"))
         (let-values (((initial rest) (build-initial-prompt #f "" messages)))
           (check initial => "分析登录流程")
