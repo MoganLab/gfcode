@@ -10,7 +10,6 @@
     (scheme eval)
     (gfcode app cli help)
     (gfcode app version)
-    (liii gfsh state)
     (liii pi code core extensions discovery)
   ) ;import
   (export main display-pi-help read-all-stdin run-goldpi run-pi)
@@ -50,9 +49,6 @@
     ) ;define
 
     (define (run-pi raw-args)
-      ;; Windows 启动补全：TMP 缺失或为空时用真实临时目录路径设置，
-      ;; 使后续 $TMP 展开、Guard @tmpdir 与子进程继承一致。
-      (sh-ensure-tmp!)
       ;; --version：在扩展加载之前短路，直接打印版本并退出。
       (when (member "--version" raw-args)
         (display (string-append "v" (pi-version) "\n"))

@@ -54,9 +54,11 @@
       ) ;let
     ) ;define
 
-    ;; Windows 启动补全：若 TMP 未设置或为空，用 sh-tmp-dir 解析出的真实
-    ;; 绝对路径设置 TMP（putenv 影响当前进程，子进程继承）。Linux/macOS
-    ;; 与 TMP 已设置的情况均不修改环境。返回值：是否执行了补全。
+    ;; Windows 按需补全 TMP：仅在实际需要 TMP 语义时调用（如显式展开
+    ;; $TMP、Guard 在 Windows 上把 /tmp 解析为真实临时目录）。若 TMP 未设置
+    ;; 或为空，用 sh-tmp-dir 解析出的真实绝对路径 putenv 设置（仅影响当前
+    ;; 进程，子进程继承）。Linux/macOS 与 TMP 已设置的情况均不修改环境。
+    ;; 返回值：是否执行了补全。
     (define (sh-ensure-tmp!)
       (and (os-windows?) (not (non-empty-env "TMP")) (putenv "TMP" (sh-tmp-dir)))
     ) ;define
