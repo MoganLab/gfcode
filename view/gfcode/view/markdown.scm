@@ -17,8 +17,6 @@
   ) ;import
   (begin
     (define %markdown-max-bytes 16384)
-    ;; Normalize engine attributes to a small UI vocabulary. Never transmit
-    ;; the engine's fourth span field (a mutable definition in this session).
     (define (role attr)
       (cond ((member attr '("Normal" "Normal Text")) "Plain")
             ((equal? attr "Header H1") "Heading1")
@@ -78,8 +76,6 @@
       ) ;let
     ) ;define
     (define (highlight-lines lines definition deadline cache)
-      ;; Reuse only an identical layout prefix. A growing table may resize
-      ;; earlier cells; resume at its first changed row with the saved state.
       (let loop
         ((ls lines)
          (state (initial-highlight-state definition))
@@ -320,8 +316,6 @@
                  ) ;text
                  (patch (cursor text final?))
                 ) ;
-            ;; A formerly incomplete display escape / UTF-8 sequence can
-            ;; change the sanitized prefix. Restart only that card in that case.
             (unless patch
               (set! cursor (make-cursor (force definition)))
               (set! patch (cursor text final?))

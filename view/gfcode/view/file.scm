@@ -15,9 +15,6 @@
     (only (liii highlight theme) default-breeze-dark-theme)
   ) ;import
   (begin
-    ;; 统计前 sample 字节内是否出现 NUL 字节。NUL 是最可靠的二进制标志；
-    ;; 其余 C0 控制字符（含 ESC、DEL）由 sanitize-display-text 清理，
-    ;; 不据此拒绝阅读。超过 sample 上限后停止扫描，避免大文件全量读入。
     (define (binary-bytes? bv len sample)
       (let loop
         ((i 0) (n 0))
@@ -28,20 +25,16 @@
       ) ;let
     ) ;define
 
-    ;; 判断文件是否为二进制文件：扫描前若干字节，命中 NUL 即视为二进制。
     (define (view-file-binary? path)
       (let ((bv (path-read-bytes path)))
         (binary-bytes? bv (bytevector-length bv) 8192)
       ) ;let
     ) ;define
 
-    ;; 判断路径是否可读的普通文件。
     (define (view-file-readable? path)
       (and (path-file? path) (not (view-file-binary? path)))
     ) ;define
 
-    ;; 统一文件读取：目录、不存在、二进制均失败，返回 (values text #f)。
-    ;; 成功时 text 已清理终端控制序列；失败时 text 为 #f，err 为描述字符串。
     (define (read-view-file path)
       (cond
        ((not (path-file? path))
@@ -68,8 +61,6 @@
       ) ;cond
     ) ;define
 
-    ;; Markdown 文件名识别：与 highlight markdown 语法定义的扩展名一致
-    ;; （*.md、*.markdown、*.mmd），大小写不敏感。
     (define (markdown-filename? filename)
       (or (string-ends? filename ".md")
         (string-ends? filename ".markdown")
@@ -80,21 +71,16 @@
       ) ;or
     ) ;define
 
-    ;; 根据 filename 自动匹配 highlight 语法定义。Markdown 由专用渲染器处理，
-    ;; 不走 highlight；无匹配定义时返回 #f，调用方回退纯文本。
     (define (definition-for-file filename)
       (and (not (markdown-filename? filename))
         (catch #t (lambda () (load-definition-for-file filename)) (lambda args #f))
       ) ;and
     ) ;define
 
-    ;; 按 width 折行的高亮渲染辅助。
     (define (wrapped-layout lines)
       (lambda (width) (append-map (lambda (line) (wrap-text line width)) lines))
     ) ;define
 
-    ;; 用 highlight 将整段行高亮为 ANSI 字符串列表（逐行传递状态），
-    ;; 再交给 wrapped-layout 按终端宽度折行。失败时回退纯文本。
     (define (highlight-file-layout lines def theme)
       (if (not def)
         (wrapped-layout (map sanitize-display-text lines))
