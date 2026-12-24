@@ -32,6 +32,8 @@
   (liii tui)
   (liii tui component)
   (liii pi ai message)
+  (liii pi agent queue)
+  (liii pi code core extensions)
   (liii pi ai config runtime)
   (liii pi code config user-catalog)
   (liii pi code core compaction session)
@@ -197,7 +199,7 @@
   (define app
     (make-pi-app
       :terminal (make-virtual-terminal :width 120 :height 32)
-      :handler  #f
+      :handler  (lambda args #t)
       :provider "stub"
       :model    "A"
       :models
@@ -285,8 +287,7 @@
     (pi-app-poll-events! app)
   ) ;define
   (define (submit! command)
-    (pi-app-submit! app command)
-    (job! (chan-try-recv! (pi-app-jobs-chan app) #f))
+    (job! (list 'extension_command command ""))
   ) ;define
   (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
   (write! "all-in-one.json"
@@ -304,10 +305,10 @@
     ) ;check
     (set-default-extension-registry! reg)
   ) ;let
-  ;; /plan 进入规划态，随后提交 task 触发规划请求；规划用 best（planner），
+  ;; /plan 进入规划态（不触发请求），随后提交 task 作为规划任务；规划用 best（planner），
   ;; 菜单 Execute 后执行用 fast（executor）。
   (submit! "/plan")
-  (submit! "task")
+  (job! (%pi-app-job-payload app "task"))
   (check seen => '(("stub" . "planner") ("stub" . "executor")))
   (set-default-extension-registry! #f)
 ) ;define
