@@ -25,3 +25,9 @@ bin/gf test tools/pi/tests/liii/pi/code/core/skills/types/
 - `pi-skill-disable-model-invocation-p-test.scm` — `pi-skill-disable-model-invocation?`：禁用标志读取
 - `pi-validate-skill-name-test.scm` — `pi-validate-skill-name`：名称规范校验（字符集、长度、首尾与连续短横线）
 - `pi-validate-skill-description-test.scm` — `pi-validate-skill-description`：描述必填与长度校验
+
+
+## 补充说明（源码注释迁移）
+
+- 验证技能名称是否符合 Agent Skills 规范：仅允许小写 a-z、数字 0-9、短横线 `-`；长度 1 到 64 字符；禁止以 `-` 起始或结尾；禁止含连续双短横线 `--`。校验字符集 `^[a-z0-9-]+$`。
+- 验证技能描述是否符合 Agent Skills 规范：必填非空字符串，长度不超过 1024 字符。

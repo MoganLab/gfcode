@@ -20,3 +20,8 @@ bin/gf test tools/pi/tests/liii/pi/code/cli/args/
 - `pi-normalize-session-name-test.scm` — `pi-normalize-session-name`：换行折叠与无效输入
 - `pi-validate-review-flags-test.scm` — `pi-validate-review-flags`：合法通过与非法组合抛错
 - `skills-args-test.scm` — 技能参数 `--skill`/`--skills`/`--no-skills` 解析
+
+
+## 补充说明（源码注释迁移）
+
+- 统一扩展加载入口：经 `pi-discover-extensions` 做层级仲裁（内置 → `~/.gf/gfcode` → 项目级 `.gf/gfcode`），同名只加载胜出副本。若先加载内置再补加载用户级同名副本，listeners/prompt-injectors/validators/augmenters 等 append 型注册会重复挂载（事件双发、注入双份），故内置与用户级必须一次性按仲裁结果加载，不能分两批。

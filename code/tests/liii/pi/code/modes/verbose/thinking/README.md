@@ -18,3 +18,8 @@ gf doc verbose-thinking-ping-due?
 
 ### 思考状态展示
 - `verbose-thinking-ping-due?` - 判断是否到达思考进度提示阈值
+
+
+## 补充说明（源码注释迁移）
+
+- 思考进度行间隔（毫秒）：正在思考中每 60s 提示一次。不显示具体思考内容仅按间隔提示仍在思考。

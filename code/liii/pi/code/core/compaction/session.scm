@@ -91,8 +91,6 @@
       ) ;let
     ) ;define
 
-    ;; 条目到上下文消息的映射统一收敛到 session-manager 的单一实现（1201），
-    ;; 压缩层不再维护第二份映射副本
     (define (%messages-from entries start)
       (apply append (map pi-entry-to-context-messages (list-tail entries start)))
     ) ;define
@@ -153,7 +151,6 @@
       ) ;count
     ) ;define
 
-    ;; 只总结当前分支、上次裁剪和上下文编辑之后仍然有效的消息。
     (define (%active-entries config file-path)
       (let* ((leaf ((pi-cfg-ref config 'extension-leaf (lambda () #f))))
              (pending ((pi-cfg-ref config 'extension-pending-ids (lambda () '()))))
@@ -193,7 +190,6 @@
              (all-msgs (%messages-from entries 0))
              (tokens-before (pi-context-token-estimate-tokens (pi-context-token-estimate all-msgs))
              ) ;tokens-before
-             ;; 保留目标大于整个短会话时仍允许手动压缩和服务端超限恢复。
              (size
                (fold (lambda (m n) (+ n (pi-estimate-message-tokens m))) 0 all-msgs)
              ) ;size

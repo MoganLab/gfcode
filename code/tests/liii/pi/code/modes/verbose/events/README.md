@@ -26,3 +26,8 @@ gf doc handle-verbose-result
 ### 流程集成
 - `make-verbose-emitter` - 构造 verbose 事件发射器过程
 - `handle-verbose-result` - 处理 verbose 模式最终结果并返回退出状态码
+
+
+## 补充说明（源码注释迁移）
+
+- 第 2 轮起在 💡 上方补一行空行，与第 1 轮前的空行视觉一致。

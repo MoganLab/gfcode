@@ -27,9 +27,6 @@
       (disable-model-invocation? pi-skill-disable-model-invocation?)
     ) ;define*-record-type
 
-    ;; 验证技能名称是否符合 Agent Skills 规范
-    ;; 仅允许小写 a-z、数字 0-9、短横线 -；长度在 1 到 64 字符；
-    ;; 禁止以 - 起始或结尾；禁止含连续双短横线 --
     (define (pi-validate-skill-name name)
       (if (not (string? name))
         (list "name must be a string")
@@ -44,7 +41,6 @@
                     ) ;string-append
                   ) ;and
               (and (= len 0) "name is required")
-              ;; 校验字符集：^[a-z0-9-]+$
               (and (> len 0)
                 (not
                   (string-every (lambda (c) (or (char<=? #\a c #\z) (char<=? #\0 c #\9) (char=? c #\-)))
@@ -64,8 +60,6 @@
       ) ;if
     ) ;define
 
-    ;; 验证技能描述是否符合 Agent Skills 规范
-    ;; 必填非空字符串，长度不超过 1024 字符
     (define (pi-validate-skill-description description)
       (cond
        ((or (not (string? description)) (string-null? (string-trim-both description)))

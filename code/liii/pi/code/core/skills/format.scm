@@ -28,9 +28,6 @@
       ) ;let*
     ) ;define
 
-    ;; 格式化技能列表注入系统提示词
-    ;; 排除 disable-model-invocation 技能；若可见技能为空返回空字符串；
-    ;; 否则生成包含 read 工具指引与 <available_skills> XML 结构的 <skills> 根区块
     (define (format-skills-for-prompt skills)
       (let ((visible
               (filter (lambda (s) (not (pi-skill-disable-model-invocation? s))) skills)
@@ -72,7 +69,6 @@
       ) ;let
     ) ;define
 
-    ;; 展开 /skill:name 命令为完整正文消息
     (define (expand-skill-command text skills)
       (if (not (string-starts? text "/skill:"))
         text
@@ -119,7 +115,6 @@
       ) ;if
     ) ;define
 
-    ;; 解析用户消息中的技能展开块，逆向切分出 name、content 与 user-message
     (define (parse-skill-block text)
       (let ((open-prefix "<skill name=\""))
         (if (not (string-starts? text open-prefix))

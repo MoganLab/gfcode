@@ -90,7 +90,6 @@
                       ) ;lambda
                       #f
                       rest-msgs
-                      ;; verbose 面向人类：不回放投影/历史消息，只展示本次会话的实时事件
                       #f
                     ) ;run-session-flow
                    ) ;
@@ -116,9 +115,6 @@
       (cond ((or (equal? mode-option "json") (eq? mode-option 'json)) 'json)
             ((or (equal? mode-option "verbose") (eq? mode-option 'verbose)) 'verbose)
             ((or (equal? mode-option "text") (eq? mode-option 'text)) 'print)
-            ;; 独立扩展 flow（如 --code-review）即使默认模式为 interactive，
-            ;; 也必须交给 dispatch-pi，不能在启动 TUI 后绕过 flow；
-            ;; 默认用 verbose 实时展示事件，避免脚本/管道场景长时间无输出。
             (custom-flow? 'verbose)
             ((or print-flag (not stdin-tty) (not stdout-tty)) 'verbose)
             (else 'interactive)

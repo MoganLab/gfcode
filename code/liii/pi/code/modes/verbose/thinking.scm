@@ -15,7 +15,6 @@
   ) ;export
   (begin
 
-    ;; 思考进度行间隔（毫秒）：正在思考中每 60s 提示一次
     (define %thinking-ping-interval-ms 60000)
 
     (define (verbose-thinking-ping-due? elapsed-ms)
@@ -39,7 +38,6 @@
 
     (define (%handle-thinking-delta! turn-box port)
       (let ((tb (%thinking-box turn-box)))
-        ;; 不显示具体思考内容；仅按间隔提示仍在思考
         (when (and (vector? tb) (vector-ref tb 0))
           (let* ((now (pi-current-monotonic-millis)) (since-last (- now (vector-ref tb 2))))
             (when (verbose-thinking-ping-due? since-last)

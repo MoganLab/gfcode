@@ -105,7 +105,6 @@
                     (if (string? t) (string-length t) 0)
                   ) ;let
                  ) ;
-                 ;; 图片无法按文本字数换算，按每张约 1024 tokens 预留。
                  ((equal? type "image") 4096)
                  ((equal? type "toolCall")
                   (let ((name (%ref blk "name")) (args (%ref blk "arguments")))

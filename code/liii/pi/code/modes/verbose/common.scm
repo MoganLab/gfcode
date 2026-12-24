@@ -32,9 +32,6 @@
       ) ;if
     ) ;define
 
-    ;; 把事件里的 message 字段归一化为 alist：emit 传入的可能是
-    ;; <pi-assistant-message>/<pi-user-message> record（JSON 序列化路径
-    ;; 由 %normalize-json-value 处理，本模块需自行转换）。
     (define (%normalize-message msg)
       (cond ((pi-message? msg) (pi-message->json msg))
             ((pair? msg) msg)

@@ -11,8 +11,6 @@
   ) ;export
   (begin
 
-    ;; 上下文占用 record：百分比 + 窗口容量 + 是否已知
-    ;; known? 为 #f 表示压缩后尚无新响应，占比未知（对齐上游显示 "?"）
     (define*-record-type <pi-context-usage>
       (make-pi-context-usage (percent #f) (window 0) (known? #f))
       pi-context-usage?
