@@ -42,3 +42,7 @@ bin/gf test tools/pi/tests/liii/pi/ai/api/google-generative-ai/core/
 - `gemini-build-request-body-test.scm` — `gemini-build-request-body`：请求体组装
 - `gemini-parse-response-test.scm` — `gemini-parse-response`：Gemini 响应解析
 - `gemini-is-retriable-error-p-test.scm` — `gemini-is-retriable-error?`：可重试错误判定
+
+## 内部模型一致性判定
+
+- `%is-same-model?` 判定历史 assistant 消息是否与当前请求目标属于同一模型（对齐上游 `isSameProviderAndModel`）：要求消息与目标双方的 `provider` 和 `model` 都是非 `#f` 字符串且完全一致；任一方缺失明确模型/provider 信息时返回 `#f`，默认按跨模型安全策略处理（不回放签名、丢弃思维链）。

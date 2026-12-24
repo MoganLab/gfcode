@@ -62,3 +62,9 @@ bin/gf test tools/pi/tests/liii/pi/ai/api/google-generative-ai/stream-parse/
 - `make-stream-decoder-test.scm` — `make-stream-decoder`：SSE 解码器
 - `extract-stream-error-message-test.scm` — `extract-stream-error-message`：错误信息提取
 - `format-failed-stream-msg-test.scm` — `format-failed-stream-msg`：失败提示格式化
+
+## 设计说明
+
+- 错误码保留：`extract-stream-error-message` 在状态码非 0 时把 HTTP 状态码附在错误信息中（如 `"... (status 429)"` 形式），便于上层（例如 all-in-one 探活）区分 429 限流、5xx 故障与网络故障（status 0）；文本中的描述保持原样。
+- 文本块 thought signature 传递：`process-stream-part` 已把文本块的签名写入 `stream-state` 的 `text-signature` 字段，后续 `append-text-block` 构造 `pi-text-block` 时携带该签名，避免文本块签名丢失。
+- text 签名累积（对齐上游 `retainThoughtSignature`）：同一文本块内收到非空新签名则覆盖旧签名，收到空/非字符串签名则保留已有值；进入新的文本块前已先重置该字段。

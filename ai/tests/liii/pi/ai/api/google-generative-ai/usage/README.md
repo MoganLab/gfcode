@@ -41,3 +41,7 @@ bin/gf test tools/pi/tests/liii/pi/ai/api/google-generative-ai/usage/
 - `gemini-map-finish-reason-test.scm` — `gemini-map-finish-reason`：finishReason 映射
 - `gemini-retriable-finish-reason-p-test.scm` — `gemini-retriable-finish-reason?`：可重试 finishReason 判定
 - `gemini-map-usage-test.scm` — `gemini-map-usage`：usageMetadata 映射
+
+## 设计说明
+
+- `gemini-retriable-finish-reason?` 只把 `MALFORMED_RESPONSE` 判定为值得重发的 finishReason：它是服务端生成中途偶发的内部校验失败，重发通常即可成功（实测同一会话手动继续即恢复）。而 `SAFETY`、`RECITATION` 等属于内容判定类终态，原样重发只会得到同样的拒绝结果，因此不重试。

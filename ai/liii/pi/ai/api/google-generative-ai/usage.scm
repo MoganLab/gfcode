@@ -23,10 +23,6 @@
       ) ;cond
     ) ;define
 
-    ;; HTTP 200 但 finishReason 表示生成失败时，是否值得原样重发请求。
-    ;; MALFORMED_RESPONSE 是服务端生成中途的偶发内部校验失败，重发通常即可
-    ;; 成功（实测同一会话手动继续即恢复），因此仅将这一项纳入重试；
-    ;; SAFETY/RECITATION 等属于内容判定类终态，重发同样结果，不重试。
     (define (gemini-retriable-finish-reason? finish-reason)
       (and (string? finish-reason)
         (string=? (string-upcase finish-reason) "MALFORMED_RESPONSE")

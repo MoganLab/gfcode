@@ -37,8 +37,6 @@
             ) ;
         (cond ((string-starts? err-text "Request timed out") err-text)
               ((not (string-null? err-text))
-               ;; 非 0 状态码带上 HTTP 码，便于上层（如 all-in-one 探活）
-               ;; 区分 429 限流、5xx 与网络故障
                (if (zero? status)
                  (string-append "Request failed: " err-text)
                  (string-append "HTTP " (number->string status) ": " err-text)
@@ -85,8 +83,6 @@
     ) ;define
 
     (define (append-text-block blocks last-text t cur-idx usage stream-state on-event)
-      ;; 文本块签名已在 process-stream-part 中写入 stream-state
-      ;; （gemini-stream-state-text-signature），此处构造块时携带
       (if (string-null? t)
         #t
         (if (not (string? last-text))
@@ -195,8 +191,6 @@
                   (gemini-stream-stop-active-block! stream-state on-event)
                 ) ;when
                 (gemini-stream-state-current-active-type-set! stream-state "text")
-                ;; 累积 text 签名（对齐上游 retainThoughtSignature）：
-                ;; 同一文本块内新签名非空则覆盖，否则保留；进入新块前已重置
                 (when (and (string? part-ts) (not (string-null? part-ts)))
                   (gemini-stream-state-text-signature-set! stream-state part-ts)
                 ) ;when
