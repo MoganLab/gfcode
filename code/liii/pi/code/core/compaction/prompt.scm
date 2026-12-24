@@ -13,7 +13,6 @@
   ) ;export
   (begin
 
-    ;; 逐字对齐 pi packages/coding-agent/src/core/messages.ts
     (define PI_COMPACTION_SUMMARY_PREFIX
       "The conversation history before this point was compacted into the following summary:\n\n<summary>\n"
     ) ;define

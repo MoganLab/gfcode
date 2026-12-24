@@ -40,7 +40,6 @@
         (newline p)
       ) ;let
     ) ;define
-    ;; 投影诊断非空时写 stderr，与压缩摘要输出通道一致，不吞掉降级原因
     (define (%warn-projection-diagnostics diag)
       (for-each
         (lambda (p)
@@ -123,7 +122,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析链中单节点的上下文窗口（模型库优先，回退内置目录与兜底）
     (define (%node-compaction-window node store)
       (let* ((p (chain-node-provider node))
              (m (chain-node-model node))
@@ -156,8 +154,6 @@
       ) ;let*
     ) ;define
 
-    ;; 当前模型的上下文窗口：model-meta 为 pi-model-metadata record，
-    ;; 兼容 alist 形态（旧会话状态），record 须走访问器读取
     (define (%context-window cfg)
       (let ((meta (pi-cfg-ref cfg 'model-meta)))
         (cond ((pi-model-metadata? meta) (pi-model-metadata-context-window meta))
@@ -171,12 +167,6 @@
       ) ;let
     ) ;define
 
-    ;; 动态计算本次请求前用于自动压缩判定（%auto-compact）的上下文容量：
-    ;; 对于 all-in-one 伪模型：
-    ;;   1. 若当前链路有已就绪的有效粘性节点（且未处于冷却期），使用该实际节点的上下文窗口；
-    ;;   2. 若尚未建立粘性、或粘性节点已进入冷却期（故障被跳过），使用整条链路候选节点的保守窗口（最小值）；
-    ;;   3. 杜绝简单硬编码 1M 或沿用过期/故障节点的窗口大小。
-    ;; 对于常规供应商模型：直接使用当前模型的 metadata contextWindow。
     (define (pi-resolve-compaction-window cfg)
       (let ((p (pi-cfg-ref cfg 'provider)))
         (if (not (equal? p "all-in-one"))
@@ -245,7 +235,6 @@
                       ) ;if
                     ) ;emit
                   ) ;when
-                  ;; 压缩失败不丢弃当前上下文，也不阻止本轮请求继续。
                   msgs
                 ) ;else
               ) ;condition
@@ -263,7 +252,6 @@
                   (vector-set! state 0 projection)
                   (vector-set! state 1 (length projection))
                   (when (procedure? emit)
-                    ;; 已压缩，上下文占比改为未知，然后更新状态卡片。
                     (emit 'compaction)
                     (emit 'compaction_done summary)
                   ) ;when
@@ -303,7 +291,6 @@
               (raise condition)
             ) ;else
           ) ;condition
-          ;; 捕获服务端溢出时，先持久化完整上下文再压缩，避免重试遗漏消息。
           (%persist-compaction-context! cfg sfile state msgs)
           (let* ((result (pi-compact-session! eff-cfg sfile settings timeout "context-overflow"))
                  (summary (pi-format-compaction-summary result))
@@ -340,7 +327,6 @@
           (list (cons 'overflow-compactor
                   (lambda (msgs) (%overflow-compact cfg sfile state timeout settings emit msgs))
                 ) ;cons
-            ;; 自动阈值压缩同样在每轮请求前执行。
             (cons 'compactor
               (lambda (msgs)
                 (let* ((prepare (pi-cfg-ref cfg 'prepare-request #f))

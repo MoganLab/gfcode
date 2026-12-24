@@ -28,3 +28,8 @@ gf doc pi-compaction-summary-message
 ### 提示词构建
 - `pi-compaction-summary-message` - 将压缩摘要包装为会话消息
 - `pi-build-summarization-prompt` - 构建会话压缩的摘要生成提示词
+
+
+## 补充说明（源码注释迁移）
+
+- 逐字对齐 pi `packages/coding-agent/src/core/messages.ts`。

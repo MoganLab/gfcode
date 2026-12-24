@@ -33,11 +33,9 @@
       ) ;for-each
     ) ;define
 
-    ;; 从解析后的 frontmatter 构建 <pi-skill> 记录
     (define (%build-skill-from-fm fm norm-file norm-base raw-desc)
       (let* ((name-entry (assoc "name" fm))
              (raw-name (if name-entry (cdr name-entry) #f))
-             ;; 未指定 name 且文件为 SKILL.md 时回退到父目录名
              (name
                (if
                  (and (string? raw-name) (not (string-null? (string-trim-both raw-name))))
@@ -54,7 +52,6 @@
       ) ;let*
     ) ;define
 
-    ;; 单个文件加载为 <pi-skill>
     (define (load-skill-from-file file-path base-dir)
       (catch #t
         (lambda ()
@@ -104,13 +101,11 @@
       ) ;cond
     ) ;define
 
-    ;; 递归扫描目录发现技能
     (define (load-skills-from-dir-internal dir)
       (let ((p (if (path? dir) dir (path dir))))
         (cond
          ((not (and (path-exists? p) (path-dir? p))) '())
          ((path-exists? (path-join p "SKILL.md"))
-          ;; 边界保护：包含 SKILL.md 即为技能根目录，停止向下递归
           (let ((sk (load-skill-from-file (path-join p "SKILL.md") p)))
             (if sk (list sk) '())
           ) ;let
@@ -123,9 +118,6 @@
       ) ;let
     ) ;define
 
-    ;; 默认技能目录：gf 配置目录（GF_CONFIG_DIR → ~/.gf/agent）优先，
-    ;; pi agent 目录（PI_CODING_AGENT_DIR → ~/.gf/agent）作为可覆盖层，
-    ;; 项目级 .gf/skills 优先，同时兼容上游 .pi/skills
     (define (%collect-default-dirs cwd)
       (filter string?
         (map (lambda (p) (and (path-exists? p) (path-dir? p) (path->string p)))
@@ -148,11 +140,9 @@
              ((find (lambda (s) (equal? (pi-skill-file-path s) (pi-skill-file-path sk)))
                 loaded
               ) ;find
-              ;; 符号链接指向同一文件：静默跳过
               (loop (cdr rem) loaded)
              ) ;
              ((find (lambda (s) (string=? (pi-skill-name s) (pi-skill-name sk))) loaded)
-              ;; 同名冲突：首见胜出（Winner），次者记录 collision 警告
               (%display-warning (string-append "warning: name \"" (pi-skill-name sk) "\" collision\n")
               ) ;%display-warning
               (loop (cdr rem) loaded)
@@ -164,8 +154,6 @@
       ) ;let
     ) ;define
 
-    ;; 高层技能加载器：显式路径与默认目录多源合并，
-    ;; 冲突去重策略：Winner / Loser 首见胜出，次者输出 collision 警告
     (define* (pi-load-skills (skill-paths '()) (cwd (path-cwd)) (include-defaults #t))
       (let* ((defaults (if include-defaults (%collect-default-dirs cwd) '()))
              (paths (append skill-paths defaults))

@@ -36,3 +36,8 @@ gf doc make-pi-compaction-settings
 - `pi-compaction-settings-enabled` - 读取压缩配置中的启用状态
 - `pi-compaction-settings-reserve-tokens` - 读取压缩配置中的预留 token 数
 - `pi-compaction-settings-keep-recent-tokens` - 读取压缩配置中的保留 token 数
+
+
+## 补充说明（源码注释迁移）
+
+- 图片无法按文本字数换算，按每张约 1024 tokens 预留。

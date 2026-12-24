@@ -36,64 +36,30 @@
     (liii pi code core extensions event)
     (liii pi code core extensions types)
   ) ;import
-  (export pi-resolve-config-value
-    json-dict-ref
-    pi-get-agent-dir
-    pi-config?
-    make-pi-config
-    pi-cfg-ref
-    pi-cfg-set
-    pi-cfg-merge
-    gf-get-config-dir
-    pi-cfg-config-dir
-    pi-read-json-file
-    pi-load-settings
-    pi-save-default-thinking-level!
-    pi-save-hide-thinking-block!
-    pi-save-default-model!
-    pi-model-supports-thinking?
-    pi-cfg-provider-proxy
-    pi-model-available-thinking-levels
-    pi-cfg-provider-api
-    pi-load-compaction-settings
-    pi-resolve-proxy-url
-    pi-load-auth
-    pi-resolve-provider-key
-    pi-resolve-model-metadata
-    pi-resolve-request-headers
-    resolve-pi-config
-    resolve-goldpi-config
-    resolve-active-tools
-    pi-missing-credential-msg
-    %assert-request-model!
-    augment-pi-config
-    ;; 1404：切模/reload 后按 provider 重同步 oauth 401 刷新钩子
+  (export pi-resolve-config-value json-dict-ref pi-get-agent-dir pi-config?
+    make-pi-config pi-cfg-ref pi-cfg-set pi-cfg-merge gf-get-config-dir
+    pi-cfg-config-dir pi-read-json-file pi-load-settings
+    pi-save-default-thinking-level! pi-save-hide-thinking-block!
+    pi-save-default-model! pi-model-supports-thinking? pi-cfg-provider-proxy
+    pi-model-available-thinking-levels pi-cfg-provider-api
+    pi-load-compaction-settings pi-resolve-proxy-url pi-load-auth
+    pi-resolve-provider-key pi-resolve-model-metadata pi-resolve-request-headers
+    resolve-pi-config resolve-goldpi-config resolve-active-tools
+    pi-missing-credential-msg %assert-request-model! augment-pi-config
     pi-sync-oauth-refresh-hook
   ) ;export
   (begin
-    ;; pi-get-agent-dir 已下沉至 (liii pi code core tools read)，此处经 import 再导出
-    ;; gf-get-config-dir 同样下沉至 (liii pi code core tools read)，以打破
-    ;; discovery → config → cli args → discovery 的循环导入（此处经 import 再导出）。
-    ;; JSON 配置文件目录：settings.json / auth.json / models/providers.json /
-    ;; models/（provider 与模型配置）/ models-store.json / web-search.json 等所在目录。
-    ;; 优先级：显式目录参数 > GF_CONFIG_DIR > PI_CODING_AGENT_DIR
-    ;;         > ~/.gf/agent
-    ;; 返回绝对路径（path 对象）；不影响默认会话目录 ~/.pi/agent/sessions。
 
-    ;; 从 cfg 中取 JSON 配置文件目录（path 对象）：
-    ;; 优先 config-dir，缺失时回退 agent-dir
     (define (pi-cfg-config-dir cfg)
       (or (pi-cfg-ref cfg 'config-dir) (pi-cfg-ref cfg 'agent-dir))
     ) ;define
 
-    ;; 从用户配置目录取 provider 层声明的 httpProxy（models/<provider>.json）
     (define (pi-provider-proxy models-store provider)
       (let ((entry (and (pair? models-store) (assoc provider models-store))))
         (and entry (let ((pair (assoc "httpProxy" (cdr entry)))) (and pair (cdr pair))))
       ) ;let
     ) ;define
 
-    ;; 生效代理：--proxy > provider 文件 httpProxy > HTTPS_PROXY/ALL_PROXY > settings.json
     (define (pi-resolve-effective-proxy cli-proxy models-store provider settings . opt-env)
       (let ((cli
               (and (string? cli-proxy)
@@ -112,7 +78,6 @@
       ) ;let
     ) ;define
 
-    ;; 全局代理链：--proxy > HTTPS_PROXY > ALL_PROXY > settings.json httpProxy
     (define (pi-resolve-proxy-url cli-proxy settings . opt-env)
       (let* ((env (if (pair? opt-env) (car opt-env) #f))
              (env-https (lookup-env-var "HTTPS_PROXY" env))
@@ -135,8 +100,6 @@
       ) ;let*
     ) ;define
 
-    ;; 有效默认基础集 = 内置默认 + 注册表中声明 :default-active? 的扩展工具
-    ;; （去重、保持顺序；reg 缺省动态取当前/默认注册表，传 #f 同样动态取）
     (define (%effective-base-tools reg tui?)
       (let* ((r (or reg (current-extension-registry) (default-extension-registry)))
              (ext-names (if r (extension-registry-default-tool-names r) '()))
@@ -186,7 +149,6 @@
     ) ;define*
 
     (define (%make-extension-emitter)
-      ;; 动态取当前注册表：与 with-extension-registry 切换语义保持一致
       (lambda (ev-type payload)
         (let ((reg (or (current-extension-registry) (default-extension-registry))))
           (pi-emit! reg ev-type payload)
@@ -194,8 +156,6 @@
       ) ;lambda
     ) ;define
 
-    ;; 按指定 provider/model 取协议标识（会话内 /model 切换后调用）。
-    ;; 模型级 api 优先于 provider 级；未传 model-id 时保持原 provider 级查询语义。
     (define (pi-cfg-provider-api cfg provider . opt-model-id)
       (let* ((catalog (pi-cfg-ref cfg 'models-store '()))
              (entry (and (pair? catalog) (assoc provider catalog)))
@@ -221,7 +181,6 @@
       ) ;let*
     ) ;define
 
-    ;; 按指定 provider 重算生效代理（会话内 /model 切换后调用）
     (define (pi-cfg-provider-proxy cfg provider)
       (let ((catalog (pi-cfg-ref cfg 'models-store '()))
             (settings (pi-cfg-ref cfg 'settings '()))
@@ -231,7 +190,6 @@
       ) ;let
     ) ;define
 
-    ;; 模型级 api 优先于 provider 级；无模型条目时回退 provider 文件。
     (define (%resolve-provider-api models-store provider model-id)
       (let* ((p-entry (pi-user-provider-config models-store provider))
              (provider-api (and p-entry (json-dict-ref p-entry "api" #f)))
@@ -248,7 +206,6 @@
       ) ;let*
     ) ;define
 
-    ;; 返回待恢复的默认选择。仅交互启动允许同步目录缺失默认模型，不能替用户改选。
     (define (%prepare-default! dir settings tui?)
       (let-values (((p id) (pi-resolve-default-target settings)))
         (cond ((not id) #f)
@@ -266,7 +223,6 @@
       (let* ((opt-env (if env (list env) '()))
              (env-agent-dir (lookup-env-var "PI_CODING_AGENT_DIR" env))
              (agent-dir (pi-get-session-agent-dir env-agent-dir))
-             ;; JSON 配置文件目录：固定 ~/.gf/agent（不再回退 ~/.pi/agent）
              (config-dir (gf-get-config-dir env-agent-dir))
              (config-dir-str (path->string config-dir))
              (_ (when (not env-agent-dir) (ensure-all-in-one-config! config-dir-str)))
@@ -281,8 +237,6 @@
                ) ;any
              ) ;explicit?
              (missing (and (not explicit?) (%prepare-default! config-dir-str settings tui?)))
-             ;; 模型目录来自用户配置：models/providers.json 白名单 + models/ 下的
-             ;; provider 与模型文件，白名单外的 provider/模型不可用
              (models-store (pi-build-user-catalog config-dir-str))
              (cli-proxy (pi-args-ref parsed-args 'proxy))
              (tools (resolve-active-tools parsed-args settings #f tui?))
@@ -294,8 +248,6 @@
                       ) ;if
                      ) ;
                     ) ;
-          ;; provider 级代理：--proxy > models/<provider>.json httpProxy
-          ;; > HTTPS_PROXY/ALL_PROXY > settings.json httpProxy
           (let* ((proxy-url (if (pair? opt-env)
                               (pi-resolve-effective-proxy cli-proxy
                                 models-store
@@ -311,7 +263,6 @@
                          (pi-load-auth config-dir)
                        ) ;if
                  ) ;auth
-                 ;; 尾参 config-dir：oauth 凭据过期时透明刷新的落盘目录
                  (api-key (pi-resolve-provider-key provider auth (or env '()) config-dir-str))
                  (raw-meta (if (pair? opt-env)
                              (pi-resolve-model-metadata provider model-id models-store (car opt-env))
@@ -325,12 +276,9 @@
                      (not (string-null? (string-trim-both cli-thinking)))
                    ) ;and
                  ) ;cli-thinking-explicit?
-                 ;; per-model 覆盖：settings.modelThinkingLevels["provider/modelId"]
                  (per-model-thinking (and settings (pi-settings-model-thinking-level settings provider model-id))
                  ) ;per-model-thinking
                  (settings-thinking (and settings (pi-settings-default-thinking-level settings)))
-                 ;; 生效级别：CLI > per-model > 全局默认 > 默认级别（medium），
-                 ;; 最后按模型可用级别收敛（对齐上游 resolve 顺序与 clamp）
                  (available-levels (pi-model-available-thinking-levels models-store provider model-id)
                  ) ;available-levels
                  (thinking-level (pi-resolve-thinking-level cli-thinking
@@ -350,35 +298,27 @@
                           ) ;if
                  ) ;headers
                 ) ;
-            (let ((base-cfg
-                    ;; 模型文件里可声明 api（如 deepseek 走 openai-completions）；
-                    ;; 未声明时回退 provider 级配置。provider 文件的 baseUrl 与
-                    ;; models/<provider>/<model>.json 的 baseUrl 由 user-models.scm 的
-                    ;; %compose-model 按字段合并，模型文件优先。
-                    (pi-make-base-config agent-dir
-                      config-dir
-                      provider
-                      (%resolve-provider-api models-store provider model-id)
-                      api-key
-                      model-id
-                      meta
-                      models-store
-                      thinking-level
-                      cli-thinking-explicit?
-                      supports-thinking
-                      cli-proxy
-                      proxy-url
-                      tools
-                      settings
-                      headers
-                      (if (pi-args-ref parsed-args 'gfsh #t) #t #f)
-                      (%make-extension-emitter)
-                    ) ;pi-make-base-config
+            (let ((base-cfg (pi-make-base-config agent-dir
+                              config-dir
+                              provider
+                              (%resolve-provider-api models-store provider model-id)
+                              api-key
+                              model-id
+                              meta
+                              models-store
+                              thinking-level
+                              cli-thinking-explicit?
+                              supports-thinking
+                              cli-proxy
+                              proxy-url
+                              tools
+                              settings
+                              headers
+                              (if (pi-args-ref parsed-args 'gfsh #t) #t #f)
+                              (%make-extension-emitter)
+                            ) ;pi-make-base-config
                   ) ;base-cfg
                  ) ;
-              ;; 1404：若 provider 在 auth.json 有 oauth 凭据，注入 refresh-oauth-key
-              ;; 钩子，供请求层收到 401 后强制刷新重试一次。无 oauth 凭据不注入
-              ;; （非 oauth provider 的 401 按现状失败）。钩子返回新 access / 'unauthorized / #f。
               (pi-sync-oauth-refresh-hook (if missing (pi-cfg-set base-cfg 'missing-default-model (cdr missing)) base-cfg)
                 (or env '())
               ) ;pi-sync-oauth-refresh-hook
@@ -390,15 +330,12 @@
 
     (define resolve-goldpi-config resolve-pi-config)
 
-    ;; 应用扩展注册的 config augmenter：内置/用户扩展经此
-    ;; 注入 request-key / rotate-key 等钩子（CLI dispatch 与 TUI worker 共用）
     (define (augment-pi-config cfg parsed)
       (let* ((reg (or (current-extension-registry) (default-extension-registry))))
         (fold (lambda (aug c) (aug c parsed)) cfg (extension-registry-augmenters reg))
       ) ;let*
     ) ;define
 
-    ;; 空选择只用于启动界面和本地操作；请求使用最新已激活的目录快照。
     (define (%assert-request-model! cfg)
       (let ((provider (pi-cfg-ref cfg 'provider))
             (id (or (pi-cfg-ref cfg 'model-id) ""))
@@ -413,7 +350,6 @@
       ) ;let
     ) ;define
 
-    ;; 凭证缺失时返回用户可读提示消息，否则返回 #f（CLI 报错与 TUI 卡片共用）
     (define (pi-missing-credential-msg cfg)
       (let ((provider (pi-cfg-ref cfg 'provider "google"))
             (api-key (pi-cfg-ref cfg 'api-key))

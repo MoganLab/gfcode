@@ -33,7 +33,6 @@
           (vector-set! tb 2 0)
         ) ;when
       ) ;let
-      ;; 第 2 轮起在 💡 上方补一行空行，与第 1 轮前的空行视觉一致
       (when (> (car turn-box) 1)
         (display "\n" port)
       ) ;when
