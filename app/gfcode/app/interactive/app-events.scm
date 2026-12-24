@@ -48,11 +48,9 @@
     (gfcode app interactive review-control)
   ) ;import
   (begin
-    ;; add-*! 仅修改容器，由 pi-app-drain-queue! / pi-app-render! 上屏
     (define (pi-app-chat app)
       (container-children (%pi-app-chat app))
     ) ;define
-    ;; 对话变化会使滚动行数缓存失效，下一次统计时重新渲染。
     (define (%pi-app-invalidate-scroll! app)
       (scroll-view-invalidate! (pi-app-scroll-view app))
     ) ;define
@@ -77,7 +75,6 @@
       (%pi-app-invalidate-scroll! app)
       (container-add! (%pi-app-chat app) (make-retry-card msg))
     ) ;define
-    ;; 扩展状态行（对齐上游 ctx.ui.notify -> showStatus）：聊天区 dim 提示，不进输入区
     (define (pi-app-add-status-message! app msg)
       (%pi-app-invalidate-scroll! app)
       (container-add! (%pi-app-chat app) (make-status-card msg))
@@ -118,7 +115,6 @@
       (let ((card (pi-app-thinking-card app)))
         (if card
           (thinking-card-append-line! card line)
-          ;; 新建卡片继承 Ctrl+T 当前隐藏状态（对齐上游 hideThinkingBlock 传入构造器）
           (let ((new-card (make-thinking-card line (pi-app-hide-thinking? app))))
             (%pi-app-thinking-card-set! app new-card)
             (container-add! (%pi-app-chat app) new-card)
@@ -126,7 +122,6 @@
         ) ;if
       ) ;let
     ) ;define
-    ;; Job 携带初始模型选择；运行中切换由 prepare-request 读取。
     (define (%pi-app-job-payload app msg)
       (list msg
         (pi-app-thinking-level app)
@@ -153,7 +148,6 @@
         ) ;let
       ) ;if
     ) ;define
-    ;; 队列调度：消费前先上屏深蓝卡片并即时渲染；返回 #t 表示本次消费并渲染
     (define (pi-app-drain-queue! app)
       (let ((q (pi-app-queue app)) (handler (%pi-app-handler app)))
         (if (not (pi-queue-idle? q))
@@ -186,7 +180,6 @@
       ) ;let
     ) ;define
     (define (%pi-app-handle-bash-complete! app ev)
-      ;; bash 完成后按 id 回填卡片；未排除结果经 record-sink 注入会话。
       (let* ((id (cadr ev))
              (command (caddr ev))
              (text (cadddr ev))
@@ -203,7 +196,6 @@
       ) ;let*
     ) ;define
     (define (%pi-app-handle-branch-changed! app ev)
-      ;; 分支变化优先读取 git-dir 下的 HEAD，否则按 cwd 探测。
       (let* ((git-dir (if (> (length ev) 1) (cadr ev) #f))
              (branch (if (string? git-dir) (git-branch-from-head-file git-dir) (detect-git-branch))
              ) ;branch
@@ -245,7 +237,6 @@
 
     (define (%pi-app-handle-tool-end! app ev)
       (if (>= (length ev) 6)
-        ;; 新事件：(end id name args is-error? result [duration-ms])
         (let* ((id (cadr ev))
                (name (caddr ev))
                (args (cadddr ev))
@@ -260,7 +251,6 @@
           (tool-card-set-complete! card raw-res is-err? duration)
           (%pi-app-apply-diff! app id card)
         ) ;let*
-        ;; 旧自定义 handler：(end name args is-error? result)
         (let ((name (cadr ev))
               (args (caddr ev))
               (is-err? (cadddr ev))
@@ -298,7 +288,6 @@
             ((session_name_changed session_name_error) (pi-app-handle-name-event! app ev))
             ((session_stats session_stats_error) (pi-app-handle-session-event! app ev))
             ((session_resumed session_resume_error) (pi-app-handle-resume-event! app ev))
-            ;; 记录当前会话路径，供退出统计使用。
             ((session_file) (%pi-app-session-file-set! app (cadr ev)))
             ((session_history_rebuild)
              (unless (pi-app-rebuild-history! app (cadr ev))
@@ -310,7 +299,6 @@
                ) ;pi-app-add-tool-result!
              ) ;unless
             ) ;
-            ;; 状态条目落盘失败：仅以警告卡片上屏，不影响已生效的界面状态
             ((session_state_error)
              (pi-app-add-tool-result! app "session" '() 'error (cadr ev))
             ) ;
@@ -341,9 +329,7 @@
             ((message_usage)
              (let* ((usage (cadr ev))
                     (footer (%pi-app-footer app))
-                    ;; 事件第三项为当前模型上下文窗口，缺省为 #f。
                     (ev-window (if (> (length ev) 2) (caddr ev) #f))
-                    ;; 缺少窗口时回退至页脚记录值。
                     (window (if (and (number? ev-window) (> ev-window 0))
                               ev-window
                               (pi-footer-context-window footer)
@@ -352,7 +338,6 @@
                     (tokens (pi-app-tokens app))
                     (latest-rate (pi-calculate-cache-hit-rate usage))
                     (context-tokens (pi-calculate-context-tokens usage))
-                    ;; 全零 usage 沿用当前占比，避免异常闪回 "0.0%"。
                     (context (if (> context-tokens 0)
                                (make-pi-context-usage (pi-context-percent context-tokens window) window #t)
                                #f
@@ -363,15 +348,12 @@
                (pi-footer-set-token-stats! footer tokens latest-rate context)
              ) ;let*
             ) ;
-            ;; 自动压缩后上下文已重建，占比未知（显示 "?"，对齐上游）
             ((compaction) (pi-footer-set-context-unknown! (%pi-app-footer app)))
-            ;; all-in-one 交接后刷新页脚当前节点；普通供应商清空为 #f
             ((active_node) (pi-footer-set-active-node! (%pi-app-footer app) (cadr ev)))
             ((recovery_wait recovery_tick recovery_retry recovery_end thinking_clamp)
              (pi-app-handle-status-event! app ev)
             ) ;
             ((retry) (pi-app-add-retry-message! app (cadr ev)))
-            ;; 扩展通知（经 event-chan 投递的状态行）：渲染为聊天区 dim 提示
             ((tps_report) (pi-app-add-status-message! app (cadr ev)))
             ((extension_command_notice) (pi-app-add-status-message! app (cadr ev)))
             ((extension_command_error)
@@ -380,13 +362,10 @@
             ((extension_command_report) (pi-app-add-assistant-text! app (cadr ev)))
             ((review_active) (%pi-app-review-active?-set! app (cadr ev)))
             ((model_restored) (pi-app-restore-model! app (cadr ev) (caddr ev)))
-            ;; worker 消费了 steering / follow-up 注入消息：
-            ;; 移除待处理显示并上屏正式用户卡片（对齐上游 message_start 双动作）
             ((user_message)
              (pi-app-remove-pending-message! app (cadr ev))
              (pi-app-add-user-message! app (cadr ev))
             ) ;
-            ;; 重载目录后更新可选模型，登录时同步当前会话的选择。
             ((models_updated) (%pi-app-handle-models-updated! app ev))
             (else #t)
       ) ;case
@@ -405,7 +384,6 @@
             (when ev
               (set! has-event #t)
               (case (car ev)
-                    ;; aborted 时先显示提示，再解除 busy 锁定。
                     ((agent_settled)
                      (%pi-app-close-thinking-card! app)
                      (%pi-app-close-assistant-card! app)
@@ -415,7 +393,6 @@
                      ) ;when
                      (pi-queue-finish-task! q)
                      (%pi-app-tool-finish-pending-bash! app)
-                     ;; Review 任务结束（正常或中止）：清除活动标志与残留切换指令
                      (pi-app-reset-review-control! app)
                      (%pi-app-settle-diff! app)
                      (settle!)

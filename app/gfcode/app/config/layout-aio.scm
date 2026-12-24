@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的 all-in-one 子标签页三列纯文本渲染。
 (define-library (gfcode app config layout-aio)
   (import (scheme base)

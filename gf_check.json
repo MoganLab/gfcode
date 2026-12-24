@@ -16,9 +16,7 @@
     }
   },
   "excludes": {
-    "no-comment": [
-      "app/*"
-    ],
+    "no-comment": [],
     "max-file-lines": [
       {
         "path": "bash/liii/gfsh/parser.scm",

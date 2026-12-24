@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; /config：在 `gf pi` 交互界面里就地打开 `gf pi config`（三列配置 TUI）。
 ;; 复用同一个终端与备用屏：config 以 nested 模式运行，退出后清屏并把控制权交回，
 ;; 由外层重新整屏渲染（避免两套 screen 缓冲的 diff 残影）。
@@ -79,7 +78,6 @@
             ) ;lambda
           ) ;catch
         ) ;when
-        ;; 返回外层：整屏失效后重画，清掉 config 留下的内容
         (catch #t
           (lambda () (alt-screen-invalidate! (pi-app-screen app)))
           (lambda args #f)

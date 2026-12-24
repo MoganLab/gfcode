@@ -32,7 +32,6 @@
       (%make-selection-range anchor focus (and active? #t))
     ) ;define
 
-    ;; 选区坐标归一化：保证 start-coord 在 end-coord 之前（按行优先，同行按列优先）
     (define (selection-normalize arg1 . rest)
       (let* ((a (if (null? rest) (selection-anchor arg1) arg1))
              (f (if (null? rest) (selection-focus arg1) (car rest)))
@@ -118,7 +117,6 @@
       ) ;let
     ) ;define
 
-    ;; 选区反显高亮单行渲染：在 [c1, c2] 范围内包裹 SGR 7 (反显) 与 SGR 27 (关闭反显)
     (define (highlight-selection-line line c1 c2)
       (let ((max-c2 (if (and c2 (number? c2)) c2 99999999)))
         (if (> c1 max-c2)
@@ -139,7 +137,6 @@
       ) ;cond
     ) ;define
 
-    ;; 选区反显高亮多行包裹：首行、中间行、末行切片高亮
     (define (highlight-selection-lines lines sel)
       (if (or (not sel) (not (selection-active? sel)))
         lines
@@ -181,7 +178,6 @@
       ) ;let
     ) ;define
 
-    ;; 从单行切片提取纯文本（基于视觉列，向前对齐宽字符，并去除行尾空格）
     (define (%extract-slice-from-line line c1 c2)
       (let* ((clean (strip-ansi line))
              (max-c2 (if (and c2 (number? c2)) c2 99999999))
@@ -226,7 +222,6 @@
       ) ;let
     ) ;define
 
-    ;; 选区纯文本提取：按行列切片、剔除 ANSI、剔除行尾空格、多行 \n 连接
     (define (selection-extract-text lines arg1 . rest)
       (let-values (((start end active?) (%resolve-selection-bounds arg1 rest)))
         (if (not active?)

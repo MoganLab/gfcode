@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; /session 交互：向 worker 请求统计快照，并将结果作为信息卡片上屏
 (define-library (gfcode app interactive app-session)
   (export pi-app-session-command?

@@ -29,3 +29,12 @@
 ```bash
 gf test app/tests/gfcode/app/interactive/app-diff
 ```
+
+## 补充说明（源码注释迁移）
+
+- Dispatch retires the old live index even if the optional run marker
+- is dropped by a saturated event channel.
+- Only internal events reach this boundary; ignore malformed payloads
+- rather than letting optional display work interrupt the event loop.
+- Agent events are ordered on their channel. A reused call ID
+- in a live run must not resolve to an earlier/history card.

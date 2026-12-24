@@ -20,7 +20,6 @@
   ) ;import
   (begin
 
-    ;; 技能折叠卡片状态（对标上游 SkillInvocationMessageComponent）
     (define-record-type <skill-card>
       (%make-skill-card name content expanded? render-cache)
       skill-card?
@@ -49,7 +48,6 @@
           (if (<= width 0)
             '()
             (if (%skill-card-expanded? st)
-              ;; 展开状态：顶底 padding、标题段与正文 Markdown
               (let* ((title-line (string-append " [skill] **" (%skill-card-name st) "**"))
                      (body-rows
                        (%card-body-lines (%skill-card-content st)
@@ -69,7 +67,6 @@
                   (list (apply-card-bg "" width %bg-user %fg-user) "")
                 ) ;append
               ) ;let*
-              ;; 折叠状态：紧凑单行卡片 [skill] <name> (Ctrl+O 展开)
               (let ((line (string-append " [skill] " (%skill-card-name st) " (Ctrl+O 展开)")))
                 (list (apply-card-bg line width %bg-user %fg-user) "")
               ) ;let
@@ -85,7 +82,6 @@
              (card
                (make-component
                  :render (lambda (self width) (%render-skill-card st width))
-                 ;; 鼠标点击切换折叠/展开（对齐上游 MouseRegion click 左键）
                  :handle-mouse
                  (lambda (self ev)
                    (if (and (mouse-event-click? ev) (eq? (mouse-event-button ev) 'left))

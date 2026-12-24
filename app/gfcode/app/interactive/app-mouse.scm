@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License.
 ;;
-
 ;; 鼠标事件接入：
 ;; 1. 选区状态机：对 press, drag, release 进行分流，管理全屏视口选区，
 ;;    并在 release 时自动复制选区（copy-on-select，对齐上游 copyOnSelect）
@@ -26,15 +25,11 @@
   ) ;import
   (begin
 
-    ;; 把当前选区的屏幕文本复制到剪贴板（OSC 52 + 原生剪贴板）并闪烁 Copied!。
-    ;; 返回 #t 表示发生了复制，需要重绘。
     (define (copy-frame-text app frame)
       (let* ((sel (pi-app-selection app))
              (end (selection-end sel))
              (width (car (terminal-size (pi-app-term app))))
             ) ;
-        ;; Selecting through the last visible column includes the off-screen
-        ;; suffix of a logical table row, not a truncated Markdown cell.
         (selection-extract-text frame
           (selection-start sel)
           (if
@@ -67,12 +62,6 @@
       ) ;and
     ) ;define
 
-    ;; 处理选区相关的鼠标事件流：
-    ;; - press: 记录起始锚点
-    ;; - drag: 产生位移时激活选区并更新焦点坐标
-    ;; - release: 结束拖拽并固化选区
-    ;; - click: 若存在旧选区则清除
-    ;; 返回 #t 表示选区状态改变，需重绘
     (define (pi-app-handle-selection-mouse! app ev)
       (case (mouse-event-type ev)
             ((press)
@@ -115,10 +104,6 @@
             ((release)
              (let ((sel (pi-app-selection app)))
                (if (and sel (selection-active? sel))
-                 ;; copy-on-select：松开鼠标即自动复制选区（对齐上游
-                 ;; tui-alt-screen.ts 的 copyOnSelect，默认开启）。
-                 ;; macOS 终端拦截 Command 键，Command+C 不会作为任何字节
-                 ;; 序列上报给程序，因此释放即复制才是主复制路径。
                  (begin
                    (pi-app-copy-selection! app)
                    #t
@@ -134,7 +119,6 @@
       ) ;case
     ) ;define
 
-    ;; 派发鼠标事件到 doc 组件树：命中返回 #t，未命中返回 #f
     (define (pi-app-dispatch-mouse! app ev)
       (let* ((sv (pi-app-scroll-view app))
              (h (scroll-view-height sv))
@@ -157,9 +141,6 @@
       ) ;let*
     ) ;define
 
-    ;; 检测鼠标事件是否命中“跳到最新消息”提示行热区。
-    ;; 若左键按下（press + left）且坐标落在热区内，则触发跳转到底部、
-    ;; 清空已有选区并返回 #t；未命中或非左键按下返回 #f。
     (define (pi-app-handle-scroll-hint-mouse! app ev)
       (let ((rect (pi-app-scroll-hint-rect app)))
         (if (and rect

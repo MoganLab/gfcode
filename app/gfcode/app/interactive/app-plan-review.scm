@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 执行态 /plan 非阻塞回看：复用 plan.md 预览组件阅读计划全文，
 ;; 阅读期间后台任务继续运行。退出阅读提供两个选项：返回对话继续执行、
 ;; 暂停执行重新进入规划模式。返回与 Esc 均不中止后台任务；仅“暂停”
@@ -104,8 +103,6 @@
 
     (define (pi-app-open-plan-review! app lines on-choice)
       (define (install! comp)
-        ;; 保留预览组件携带的 (preview-mode . proc) 全屏查询槽位，使整帧渲染
-        ;; 在全屏回看时仍能隐藏应用页脚。
         (let* ((data (component-data comp))
                (mode-slot
                  (and (pair? data)
@@ -178,9 +175,6 @@
       ) ;when
     ) ;define
 
-    ;; 执行态无参数 /plan：队列忙碌且有缓存的计划快照时打开非阻塞回看，
-    ;; 由前台直接渲染，不派发到 worker（避免与运行中的执行任务争用 goroutine）。
-    ;; 返回 #t 表示已接管，#f 表示交由常规扩展命令路径处理。
     (define (pi-app-try-plan-review! app command args)
       (let ((name (extension-command-def-name command)))
         (and (or (equal? name "plan") (equal? name "/plan"))
@@ -203,8 +197,6 @@
       ) ;let
     ) ;define
 
-    ;; 回看菜单选择：返回对话不干预；保存打开另存组件后返回对话；
-    ;; 暂停中止当前执行，待任务停止后由主循环提交哨兵参数触发重新规划
     (define (pi-app-handle-plan-review-choice! app choice)
       (let ((value (and (pair? choice) (cdr (assoc "value" choice)))))
         (cond ((equal? value "pause") (pi-app-plan-review-pause! app))

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 登录凭证输入对话框：为选定 provider 输入 API Key、Enter 提交与 Escape 取消。
 (define-library (gfcode app interactive login-dialog)
   (export make-login-dialog login-dialog? login-dialog-provider

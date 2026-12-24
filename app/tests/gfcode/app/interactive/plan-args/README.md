@@ -10,3 +10,9 @@
 
 - `parse-plan-command-args` - 解析 `/plan` 参数，返回 `(values quit? auto? do? error)`；合法时 `error` 为 `#f`，非法时 `error` 为用法说明字符串且各标志为 `#f`
 - `plan-command-arg-error?` - 判断返回值中的 `error` 是否为非空参数错误说明
+
+## 补充说明（源码注释迁移）
+
+- 返回 (values quit? auto? do? error)。
+- 合法输入 error 为 #f；非法时 error 为用法说明字符串，其余值为 #f。
+- 调用方必须在产生任何副作用前依据 error 拒绝并提示用法。

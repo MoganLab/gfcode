@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的 ranger 风格三列纯文本渲染（无副作用，便于单测）。
 ;;   左列：provider 白名单        中列：该 provider 的模型
 ;;   右列：选中模型的详情预览      底两行：状态栏 + 键位提示
@@ -62,8 +61,6 @@
     (define %selected-style (string-append %brand-blue-bg %dark-fg))
     (define %selected-style-idle (string-append %idle-bg %muted-fg))
 
-    ;; ---------- 光标 ----------
-
     (define* (pi-config-cursor provider-index model-index (tab #f) (chain #f) (node #f))
       (append (list (cons 'provider provider-index) (cons 'model model-index))
         (if tab (list (cons 'tab tab)) '())
@@ -78,10 +75,6 @@
       ) ;let
     ) ;define
 
-    ;; ---------- 列宽 ----------
-
-    ;; 返回 (左 中 右)；右列不足 12 列时置 0（隐藏），左列按剩余宽度收缩
-    ;; 三列阈值由 width-56 提高到 width-80，常规 providers/models 列宽各拉宽到 32/48
     (define (pi-config-column-widths width)
       (let* ((w (max width 1)) (raw-right (- w 80)))
         (if (>= raw-right 12)
@@ -93,9 +86,6 @@
       ) ;let*
     ) ;define
 
-    ;; ---------- 文本工具 ----------
-
-    ;; 把行列表补齐/裁剪到恰好 rows 行
     (define (%pad lines rows)
       (let ((n (length lines)))
         (cond ((= n rows) lines)
@@ -117,10 +107,6 @@
       ) ;let*
     ) ;define
 
-    ;; ---------- 单列表格 ----------
-
-    ;; 返回 (顶边 内容行... 底边)，内容行恰好 rows 行（不足补空、超出截断），
-    ;; 每行已按 width 补齐
     (define (%box title lines width active? rows)
       (let* ((color (if active? %brand-blue-fg %dim-border-fg))
              (title-style (if active? (string-append %bold %brand-blue-fg) %muted-fg))
@@ -159,7 +145,6 @@
       ) ;let*
     ) ;define
 
-    ;; 以选中索引为中心的滚动窗口
     (define (%window items count selected)
       (if (<= (length items) count)
         items
@@ -173,7 +158,6 @@
       ) ;if
     ) ;define
 
-    ;; 需要知道 window 起点才能判断哪一行是选中行
     (define (%window-start total count selected)
       (if (<= total count)
         0
@@ -181,9 +165,6 @@
       ) ;if
     ) ;define
 
-    ;; 列表行：可用 ● 绿色，不可用 × 暗显；选中行交给 %box 整行反显（ranger 风格）。
-    ;; 选中行本身不带任何内嵌 SGR —— 否则中间的 %reset 会提前关掉反显，
-    ;; 高亮就只剩左边一小截。
     (define %selected-marker "\x00;")
 
     (define (%entry-line text enabled? default? selected?)
@@ -191,8 +172,6 @@
              (plain (string-append (if enabled? "●" "×") " " text tail))
             ) ;
         (if selected?
-          ;; 选中行交给 %box 整行蓝底：标记与文字统一用深色前景，
-          ;; 靠 ●/× 形状区分状态，避免红绿文字与蓝色背景对比不足。
           (string-append %selected-marker plain)
           (let* ((mark (if enabled?
                          (string-append %brand-green-fg "●" %reset)
@@ -234,7 +213,6 @@
       ) ;let*
     ) ;define
 
-    ;; 第三列详情：标签左对齐到固定宽度（暗色），值统一从同一列开始
     (define %detail-label-width 10)
 
     (define (%detail-lines rows)
@@ -260,8 +238,6 @@
       ) ;let
     ) ;define
 
-    ;; ---------- 顶部子标签页栏 ----------
-
     (define (%aio-tab? tab)
       (or (eq? tab 'all-in-one) (equal? tab 1))
     ) ;define
@@ -282,8 +258,6 @@
         (%fit (string-append " " p-tab " " a-tab) width)
       ) ;let*
     ) ;define
-
-    ;; ---------- 主渲染 ----------
 
     (define (%join-cols col1 col2 col3)
       (if (null? col3)
@@ -367,7 +341,6 @@
       ) ;pi-config-aio-render-body
     ) ;define
 
-    ;; message 非空时覆盖提示行（用于显示启停/设默认的结果）
     (define* (pi-config-render st cursor active width height (message ""))
       (let* ((widths (pi-config-column-widths width))
              (w1 (car widths))
@@ -376,7 +349,6 @@
              (tab (%cursor-ref cursor 'tab))
              (aio? (%aio-tab? tab))
              (aio (and aio? (pi-config-aio-state st)))
-             ;; 顶部标签栏 + 上下各留一行边框 + 状态栏 + 提示行
              (content-rows (max 1 (- height 5)))
              (tab-line (%tab-bar tab width))
              (body (if aio?

@@ -10,3 +10,14 @@
 ```bash
 gf test app/tests/liii/pi/app/interactive/diff-worker
 ```
+
+## 补充说明（源码注释迁移）
+
+- All procedures reached by go must be visible in its separate session.
+- Sixteen slots cap retained baseline/after strings at 8 MiB.
+- A slot with #f after is permanently invalid; do not start a new
+- baseline after a successful write with no usable snapshot.
+- Only derived display data is affected by a computation fault.
+- Optional results cannot wait for room in the UI event channel.
+- FIFO jobs and a serial producer: the previous
+- control is available by the first job of a new run.

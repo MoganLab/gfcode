@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话级 thinking level 纯函数设施：
 ;; 级别全集与循环切换对齐上游 pi 的 app.thinking.cycle（shift+tab），
 ;; 边框颜色对齐上游 pi dark 主题的 thinking 边框色实测值，
@@ -13,9 +12,6 @@
   (import (scheme base) (liii string) (liii list) (liii pi ai thinking))
   (begin
 
-    ;; 级别全集与 (liii pi ai thinking) 共用同一来源（对齐上游 EXTENDED_THINKING_LEVELS）
-
-    ;; 循环切换到下一个级别；非法输入容错回 "off"
     (define* (pi-next-thinking-level level (levels pi-thinking-levels))
       (if (null? levels)
         "off"
@@ -25,8 +21,6 @@
       ) ;if
     ) ;define*
 
-    ;; 各级别的边框/ spinner 颜色（24-bit RGB 前缀，dark 主题实测）：
-    ;; off 灰 → minimal 灰蓝 → low 蓝 → medium 长春花蓝 → high 紫 → xhigh 品红 → max 红
     (define %thinking-colors
       '(("off" . "\x1b;[38;2;108;118;123m")
         ("minimal" . "\x1b;[38;2;104;128;141m")

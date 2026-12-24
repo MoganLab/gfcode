@@ -63,8 +63,6 @@
     ) ;define
 
     (define (%pi-app-reset-diff! app)
-      ;; Dispatch retires the old live index even if the optional run marker
-      ;; is dropped by a saturated event channel.
       (%pi-app-tool-cards-set! app '())
       (%pi-app-tool-pending-bash-sync! app)
       (%pi-app-diff-run-set! app #f)
@@ -189,8 +187,6 @@
     ) ;define
 
     (define (%pi-app-handle-diff-event! app event)
-      ;; Only internal events reach this boundary; ignore malformed payloads
-      ;; rather than letting optional display work interrupt the event loop.
       (when (and (list? event) (pair? event) (pair? (cdr event)))
         (%pi-app-dispatch-diff! app event)
       ) ;when
@@ -200,8 +196,6 @@
       (let ((id (cadr event)) (run (%pi-app-diff-run app)))
         (cond
          ((and (eq? (car event) 'run_started) (%diff-startable? event))
-          ;; Agent events are ordered on their channel. A reused call ID
-          ;; in a live run must not resolve to an earlier/history card.
           (%pi-app-tool-cards-set! app '())
           (%pi-app-tool-pending-bash-sync! app)
           (%pi-app-diff-run-set! app (%make-app-diff-run id (make-hash-table) #f #f #f))

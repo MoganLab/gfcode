@@ -9,3 +9,11 @@
 ```bash
 gf test app/tests/liii/pi/app/interactive/tool-diff
 ```
+
+## 补充说明（源码注释迁移）
+
+- Export the private helpers for the independent go session.
+- Keep the newline in the comparison key so a missing final newline is
+- visible as a line change. Fold CRLF and bare CR like path-read-text.
+- LCS of suffixes in the unmatched middle; index 0 is its LCS length.
+- Each op's two zero-based positions are counts *before* consuming a line.

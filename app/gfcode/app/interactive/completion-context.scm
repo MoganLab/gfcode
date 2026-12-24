@@ -2,7 +2,6 @@
   (export completion-context completion-needs-quotes?)
   (import (scheme base) (scheme char) (liii unicode) (liii string))
   (begin
-    ;; Scan code points once; byte indices and terminal cell widths are not columns.
     (define (characters s)
       (let* ((b (string->utf8 s)) (n (bytevector-length b)))
         (let loop

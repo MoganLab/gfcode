@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Widget 行渲染辅助：按宽度拆分、限高与截断。
 ;; 对齐上游每个字符串 Widget 最多 10 行正文，超出追加截断提示；
 ;; 渲染层再按终端剩余高度进一步收缩。
@@ -22,8 +21,6 @@
     (define %pi-widget-max-lines 10)
     (define %pi-widget-trunc-hint "... (widget truncated)")
 
-    ;; 把一个 Widget 的原始行列表按宽度拆分内嵌换行并截断到显示宽度，
-    ;; 再按 %pi-widget-max-lines 限高，超出追加截断提示。返回最终行列表。
     (define (widget-visible-lines lines w)
       (let* ((split
                (append-map (lambda (item)
@@ -44,12 +41,10 @@
       ) ;let*
     ) ;define
 
-    ;; 多个 Widget 的全部可见行列表，按顺序拼接，每个 Widget 独立限高。
     (define (widgets-visible-lines widget-line-lists w)
       (append-map (lambda (lines) (widget-visible-lines lines w)) widget-line-lists)
     ) ;define
 
-    ;; 把“单个字符串或字符串列表”展平为一维行列表：字符串算一行，列表原样保留。
     (define (flat-line-list items)
       (append-map (lambda (p) (if (list? p) p (list p))) items)
     ) ;define
@@ -58,8 +53,6 @@
     (define %review-hint-auto " · /review: switch to manual")
     (define %review-hint-manual " · /review --auto: switch to auto")
 
-    ;; 规划态状态栏窄屏裁剪：完整文案放不下时隐藏末尾退出提示，保留模式
-    ;; 名称与切换提示，末尾复位符补回，避免串染后续行；其他状态行原样返回。
     (define (fit-plan-mode-status line w)
       (cond
        ((or (<= w 0) (<= (display-width line) w)) line)
@@ -74,8 +67,6 @@
       ) ;cond
     ) ;define
 
-    ;; Review 状态栏窄屏裁剪：完整文案放不下时优先隐藏末尾反向切换提示，
-    ;; 保留模式名称与轮次；末尾复位符补回。仅识别带 %ansi-reset 尾的行。
     (define (fit-review-mode-status line w)
       (cond
        ((or (<= w 0) (<= (display-width line) w)) line)
@@ -104,8 +95,6 @@
       ) ;map
     ) ;define
 
-    ;; 未跟随末尾时，在视口底部叠加“跳到最新消息”提示行
-    ;; （对齐上游 tui-alt-screen.ts 的 scrollToEndIndicator）
     (define (%pi-scroll-hint-line width)
       (let* ((label " ↓ Jump to latest message · Ctrl+End ")
              (label-w (display-width label))

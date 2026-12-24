@@ -9,3 +9,9 @@ gf test app/tests/liii/pi/app/interactive/at-file-search/
 ```
 
 假执行器测试始终运行；只有真实 fd 集成测试可因缺少工具跳过。
+
+## 补充说明（源码注释迁移）
+
+- 子进程直接写私有临时文件，避免等待子进程时 stdout 管道写满，且保留 NUL 字节。
+- Decode individual NUL records: a non-UTF-8 filename must not discard its neighbours.
+- 排名键只计算一次；显示前缀只用于展示和写回，不参与命中判定。

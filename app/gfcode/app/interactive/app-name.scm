@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; /name 交互：提交命名任务、查询名称并处理 worker 命名事件
 (define-library (gfcode app interactive app-name)
   (export pi-app-name-command? pi-app-submit-name! pi-app-handle-name-event!)

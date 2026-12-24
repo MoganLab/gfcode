@@ -30,3 +30,8 @@ gf doc make-login-device-code
 ### 行为
 
 - `login-device-code-open-browser!` - 打开验证 URL 的浏览器
+
+## 补充说明（源码注释迁移）
+
+- 轮询循环的 cancelled? 谓词读取此标志
+- 无输入行：光标停在标题行下方（与 render 布局一致）

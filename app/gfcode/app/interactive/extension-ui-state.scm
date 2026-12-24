@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 扩展 UI 状态：回答通道 + Status 集合 + Widget 集合。
 ;;
 ;; Status 与 Widget 共用一张按 (kind . title) 键的有序表，保持插入顺序：
@@ -43,8 +42,6 @@
       (%make-extension-ui-state answers '())
     ) ;define
 
-    ;; 规范化 placement：aboveEditor -> above，belowEditor -> below，
-    ;; 其余（缺失、未知）-> legacy，保持旧式 Widget 渲染在底部区域。
     (define (normalize-placement options)
       (let ((p (and (pair? options) (assq 'placement options))))
         (cond
@@ -101,7 +98,6 @@
       ) ;if
     ) ;define*
 
-    ;; 兼容视图：按插入顺序返回解包后的值（Status 字符串、Widget 行列表）。
     (define (extension-ui-state-values state)
       (map %entry-value (%extension-ui-state-items state))
     ) ;define

@@ -12,8 +12,6 @@
     (gfcode app interactive views assistant)
   ) ;import
   (begin
-    ;; One in-flight snapshot per app. The private reply slot cannot be lost
-    ;; to a full agent event channel. Replacing this record detaches old jobs.
     (define-record-type <markdown-work>
       (make-work history live active reply)
       work?
@@ -34,8 +32,6 @@
       ) ;unless
       (let* ((w (%pi-app-markdown app)) (pending (live w)))
         (unless (memq card pending)
-          ;; A final block is no longer optional decoration: dropping its
-          ;; card here would leave part of the response permanently hidden.
           (live-set! w (cons card pending))
         ) ;unless
       ) ;let*
@@ -110,8 +106,6 @@
                 (active-set! w #f)
               ) ;if
             ) ;when
-            ;; At most one result applied and one snapshot issued per UI poll.
-            ;; Skip at most 16 non-assistant history cards in a poll.
             (let loop
               ((budget 16))
               (when (and (> budget 0) (not (active w)))

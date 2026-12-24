@@ -2,7 +2,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
 ;; Licensed under the MIT License
-
 ;; Plan 模式状态栏的前台同步辅助：生成期间前台把 /plan、/plan --auto 的
 ;; 控制指令成功投递到 plan-control-chan 后，立即把目标模式写入状态栏；
 ;; 后台下发的 plan-mode 状态到达时回显同模式或表示阶段转换，据此保护用户
@@ -61,9 +60,6 @@
       ) ;let
     ) ;define
 
-    ;; 控制指令投递成功后立即记录目标模式并写入状态栏。
-    ;; 与 lifecycle 的状态栏文案保持一致；后台最终在检查点应用工具集与提示词，
-    ;; 此处只更新前台显示，不中断生成、不执行已有计划。
     (define (pi-app-plan-control-switch! app auto?)
       (let ((mode (if auto? 'auto 'manual)))
         (%pi-app-plan-user-mode-set! app mode)
@@ -71,9 +67,6 @@
       ) ;let
     ) ;define
 
-    ;; 后台下发的 plan-mode 状态：规划态文案回显同模式时保持显示；
-    ;; 与前台最新选择相反时不回退（旧事件防回跳）；#f 或执行进度文案表示
-    ;; 阶段转换，清除前台模式并交还后台文案。
     (define (pi-app-plan-sync-from-backend! app value)
       (cond
        ((not (and (string? value) (string-starts? (string-trim-both value) "📝")))

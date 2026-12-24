@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` all-in-one 子标签页的交互覆盖层：
 ;;   1. new-chain：输入新伪模型（chain）id 并创建空链；
 ;;   2. slot-picker：从已启用供应商及其已启用模型与思考等级中选择并追加新槽位；
@@ -62,8 +61,6 @@
       ) ;%step-result
     ) ;define
 
-    ;; ---------- 构造 ----------
-
     (define (%make-new-chain input err)
       (list (cons 'mode 'new-chain) (cons 'input input) (cons 'error err))
     ) ;define
@@ -119,8 +116,6 @@
         (%make-slot-thinking chain-id node-index provider-id model-id idx)
       ) ;let
     ) ;define
-
-    ;; ---------- 键盘步进 ----------
 
     (define (%id-char? s)
       (and (string? s)

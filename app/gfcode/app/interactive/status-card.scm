@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 状态提示卡片组件：对齐上游 pi interactive-mode 的 showStatus ——
 ;; dim 文本行加前置空行，消息可原地更新（连续 Ctrl+O 不堆积卡片）
 (define-library (gfcode app interactive status-card)
@@ -17,7 +16,6 @@
       (message %status-card-message %status-card-message-set!)
     ) ;define-record-type
 
-    ;; 组件级谓词：chat 容器中的子项是 component，其 data 才是 <status-card>
     (define (status-card? obj)
       (and (component? obj) (%status-card? (component-data obj)))
     ) ;define

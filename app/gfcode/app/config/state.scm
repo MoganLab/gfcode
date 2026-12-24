@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 只读视图模型：把用户配置目录装配成 ranger 三列所需的数据。
 ;;
 ;;   provider 集与顺序 = models/providers.json 白名单顺序（缺失或空数组时全部内置 provider，字典序）
@@ -53,13 +52,10 @@
       (default-model pi-config-state-default-model)
     ) ;define-record-type
 
-    ;; ---------- 小工具 ----------
-
     (define (%ref entry key)
       (if (pair? entry) (cdr (or (assoc key entry) (cons #f #f))) #f)
     ) ;define
 
-    ;; env 为 #f 时读进程环境；为 alist 时只认 alist（空表即空环境，便于测试）
     (define (%env-get name env)
       (if (eq? env #f)
         (get-environment-variable name)
@@ -73,9 +69,6 @@
       (and (string? str) (not (string-null? (string-trim-both str))) str)
     ) ;define
 
-    ;; ---------- key 来源 ----------
-
-    ;; 返回 "$ENV_NAME" / "auth.json" / #f；只报来源，不回显密钥
     (define (%key-source p-id auth-raw env)
       (let ((hit
               (find (lambda (name) (%non-empty (%env-get name env)))
@@ -90,8 +83,6 @@
       ) ;let
     ) ;define
 
-    ;; ---------- 代理链 ----------
-
     (define (%effective-proxy p-file settings env)
       (or (%non-empty (pi-user-dict-ref p-file "httpProxy" #f))
         (%non-empty (%env-get "HTTPS_PROXY" env))
@@ -99,8 +90,6 @@
         (%non-empty (pi-settings-http-proxy settings))
       ) ;or
     ) ;define
-
-    ;; ---------- 文件存在性 ----------
 
     (define (%provider-file-rel dir p-id)
       (let ((rel (string-append "models/" p-id ".json")))
@@ -114,14 +103,11 @@
       ) ;let
     ) ;define
 
-    ;; 把满足谓词的第一项提到最前（默认 provider / 默认模型都在首行）
     (define (%pin-front items pred?)
       (let ((hit (find pred? items)) (rest (filter (lambda (x) (not (pred? x))) items)))
         (if hit (cons hit rest) items)
       ) ;let
     ) ;define
-
-    ;; ---------- 模型条目 ----------
 
     (define (%model-entry dir p-id m default-provider default-model)
       (let* ((m-id (%ref m "id"))
@@ -143,8 +129,6 @@
         ) ;list
       ) ;let*
     ) ;define
-
-    ;; ---------- provider 条目 ----------
 
     (define (%provider-entry config-dir catalog p-id settings auth-raw env
               default-provider default-model
@@ -174,9 +158,6 @@
       ) ;let*
     ) ;define
 
-    ;; ---------- 装配 ----------
-
-    ;; env 缺省 #f：读进程环境变量；显式传 alist 时只用该 alist
     (define* (pi-config-state config-dir (env #f))
       (let* ((dir (path->string (path config-dir)))
              (settings (pi-load-settings (path config-dir)))
@@ -242,8 +223,6 @@
       ) ;apply
     ) ;define
 
-    ;; ---------- 访问器 ----------
-
     (define (pi-config-provider st p-id)
       (find (lambda (p) (equal? (pi-config-provider-id p) p-id))
         (pi-config-state-providers st)
@@ -302,12 +281,9 @@
     (define (pi-config-model-default? m)
       (%ref m "default")
     ) ;define
-    ;; provider 被白名单禁用时，其模型整体不可用
     (define (pi-config-model-enabled? m)
       (%ref m "enabled")
     ) ;define
-
-    ;; ---------- 第三列详情 ----------
 
     (define (%num->str n)
       (cond ((not n) "—")
@@ -318,7 +294,6 @@
       ) ;cond
     ) ;define
 
-    ;; 返回 ((标签 值) ...)：详情列内容，值已格式化，不含密钥
     (define (pi-config-model-detail-rows m p)
       (list (list "usable" (if (pi-config-model-enabled? m) "yes" "no (filtered)"))
         (list "id" (or (pi-config-model-id m) ""))

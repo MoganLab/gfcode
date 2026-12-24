@@ -35,8 +35,6 @@
         (and a (equal? (cadr a) (car (reverse ev))) (cdr a))
       ) ;let
     ) ;define
-    ;; 后台 worker：设备授权 → device_code 事件 → 轮询 → done 事件。
-    ;; 取消探测：主线程 Esc 时向 cancel-chan 发信号（非阻塞探测）
     (define (%kimi-oauth-login-worker provider cfg-dir oauth-host event-chan
               cancel-chan ticket
             ) ;%kimi-oauth-login-worker

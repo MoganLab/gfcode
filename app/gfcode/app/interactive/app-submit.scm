@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 编辑器输入变化：识别 bash 模式并联动边框颜色
 (define-library (gfcode app interactive app-submit)
   (export %starts-with-char? %pi-app-editor-on-change pi-app-submit!
@@ -70,10 +69,6 @@
       ) ;or
     ) ;define
 
-    ;; 规划态状态栏文案以 📝 开头时表示处于规划中（📝 plan / 📝 plan --auto）。
-    ;; 执行态文案以 📋 开头（📋 plan --do i/n），此时后端 switch-mode! 不会切换
-    ;; 模式，前台不应改写状态栏，故不识别为规划态、不接管 /plan 控制指令。
-    ;; 生成期间前台据此识别 /plan、/plan --auto、/plan --quit 并写入规划控制通道。
     (define (%pi-app-planning? app)
       (let ((entry (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode"))
            ) ;
@@ -81,10 +76,6 @@
       ) ;let
     ) ;define
 
-    ;; 向规划控制通道写入一条控制消息。
-    ;; chan-try-send! 返回 #t 成功、#f 表示超时（通道满），在通道已关闭或
-    ;; 类型错误时抛 value-error/type-error。任一失败都落盘日志并返回 #f，
-    ;; 成功返回 #t。失败绝不静默吞掉。
     (define (%plan-control-send! chan message kind-label)
       (catch #t
         (lambda ()
@@ -106,10 +97,6 @@
       ) ;catch
     ) ;define
 
-    ;; 解析 /plan 参数为控制指令：--quit -> (quit)，--auto -> (switch . #t)，
-    ;; 无 --auto -> (switch . #f)。/plan 严格只接受上述独立选项，附加正文
-    ;; 或未知参数直接报错，不写控制通道、不投递 follow-up、不切换状态栏。
-    ;; 返回 #t 表示已接管（含报错接管），#f 表示非规划态，回退常规路径。
     (define (%plan-quit-control! app chan)
       (if (%plan-control-send! chan '(quit) "quit")
         (pi-app-flash! app "Quitting plan mode after the current generation.")
@@ -155,23 +142,20 @@
           (let-values (((quit? auto? do? error) (parse-plan-command-args (if (string? args) args "")))
                       ) ;
             (let ((chan (pi-app-plan-control-chan app)))
-              (cond
-                ;; 非法参数：只提示用法，不写控制通道、不投递 follow-up、
-                ;; 不切换状态栏，保留编辑器原文
-                ((plan-command-arg-error? error)
-                 (pi-app-flash! app error)
-                 (pi-app-render! app)
-                 #t
-                ) ;
-                (do? (%plan-do-busy! app) (pi-app-render! app) #t)
-                ((or quit? chan)
-                 (cond (quit? (%plan-quit-control! app chan))
-                       (else (%plan-switch-control! app chan auto?))
-                 ) ;cond
-                 (pi-app-render! app)
-                 #t
-                ) ;
-                (else #f)
+              (cond ((plan-command-arg-error? error)
+                     (pi-app-flash! app error)
+                     (pi-app-render! app)
+                     #t
+                    ) ;
+                    (do? (%plan-do-busy! app) (pi-app-render! app) #t)
+                    ((or quit? chan)
+                     (cond (quit? (%plan-quit-control! app chan))
+                           (else (%plan-switch-control! app chan auto?))
+                     ) ;cond
+                     (pi-app-render! app)
+                     #t
+                    ) ;
+                    (else #f)
               ) ;cond
             ) ;let
           ) ;let-values
@@ -179,12 +163,6 @@
       ) ;let
     ) ;define
 
-    ;; Review 运行期间把 /review 与 /review --auto 解析为模式切换指令写入
-    ;; Review 控制通道，不派发 worker、不作为普通消息注入、不发送中止信号。
-    ;; interactive 在当前轮次审查决策点前排空应用，使切换在下一轮生效。
-    ;; 仅在 Review 任务活动且队列忙碌时接管；带文件/标志参数或非 review
-    ;; 命令不接管，交常规路径。无参 /review -> (switch . #f)，
-    ;; /review --auto -> (switch . #t)；连续切换以最后一次为准。
     (define (pi-app-try-review-control! app command args)
       (let ((name (extension-command-def-name command)))
         (and (or (equal? name "review") (equal? name "/review"))
@@ -223,7 +201,6 @@
     (define (%send-extension-job! app job)
       (catch #t
         (lambda ()
-          ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
           (chan-try-recv! (pi-app-abort-chan app) #f)
           (when (eq? (car job) 'extension_command)
             (pi-app-publish-request-selection! app)
@@ -299,9 +276,6 @@
       (for-each (lambda (msg) (pi-app-submit! app msg)) rest-msgs)
     ) ;define
 
-    ;; bash 模式边框联动（对齐 pi onChange + updateEditorBorderColor）：
-    ;; 文本（去前导空白后）以 ! 开头 → 绿色；否则恢复当前 thinking 级别颜色
-    ;; 补全由编辑器行与逻辑光标决定；bash 边框仍按整段输入更新。
     (define (%pi-app-editor-on-change app ed text)
       (let ((bash? (%starts-with-char? (string-trim-left text) #\!)))
         (completion-update! app ed 'natural)
@@ -315,13 +289,8 @@
       ) ;let
     ) ;define
 
-    ;; 用户提交：/model 切换模型；/session 展示统计；/name 管理名称；
-    ;; /resume 恢复历史会话；! 前缀执行 bash；其余消息按运行状态路由：
-    ;; 空闲 → 等待队列（现有调度）；busy → steering（默认，回车）
-    ;; 或 follow-up（:mode 'follow-up，alt+enter）注入运行中/下一轮任务
     (define* (pi-app-submit! app text (mode 'auto))
       (let* ((clean-text (string-trim text))
-             ;; /skill: 展开与菜单展示共用 enable-skill-commands 门控
              (clean (if (and (pi-app-enable-skill-commands? app) (string-starts? clean-text "/skill:"))
                       (expand-skill-command clean-text (pi-app-skills app))
                       clean-text
@@ -358,8 +327,6 @@
                  #t
                 ) ;
                 (else
-                  ;; bash 模式：!cmd 直接经 bash 执行（对齐 pi 的 !/!! 前缀行为）；
-                  ;; 命令为空（仅 "!" 或 "!!"）时回退为普通消息提交（对齐 pi 的 fall-through）
                   (let* ((bang? (%starts-with-char? clean #\!))
                          (excluded? (and bang? (> (string-length clean) 1) (char=? (string-ref clean 1) #\!))
                          ) ;excluded?
@@ -374,25 +341,20 @@
                     (if command
                       (pi-app-run-bash! app command :excluded? excluded?)
                       (let ((q (pi-app-queue app)) (ed (pi-app-editor app)))
-                        (cond
-                          ;; busy：按模式注入运行中任务（steering / follow-up）
-                          ((pi-queue-busy? q)
-                           (if (eq? mode 'follow-up)
-                             (pi-app-queue-follow-up! app clean)
-                             (pi-app-queue-steering! app clean)
-                           ) ;if
-                           (editor-set-text! ed "")
-                           ;; 发送新消息时把对话记录拉回末尾（恢复 follow），
-                           ;; 否则用户停留在历史位置会看不到自己的新消息
-                           (pi-app-scroll-bottom! app)
-                           (pi-app-render! app)
-                          ) ;
-                          ;; 空闲：进入等待队列，沿用现有调度路径
-                          (else (pi-queue-enqueue! q clean)
-                            (editor-set-text! ed "")
-                            (pi-app-scroll-bottom! app)
-                            (pi-app-drain-queue! app)
-                          ) ;else
+                        (cond ((pi-queue-busy? q)
+                               (if (eq? mode 'follow-up)
+                                 (pi-app-queue-follow-up! app clean)
+                                 (pi-app-queue-steering! app clean)
+                               ) ;if
+                               (editor-set-text! ed "")
+                               (pi-app-scroll-bottom! app)
+                               (pi-app-render! app)
+                              ) ;
+                              (else (pi-queue-enqueue! q clean)
+                                (editor-set-text! ed "")
+                                (pi-app-scroll-bottom! app)
+                                (pi-app-drain-queue! app)
+                              ) ;else
                         ) ;cond
                       ) ;let
                     ) ;if

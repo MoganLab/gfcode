@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 登录供应商选择器：展示各 provider 列表、配置状态（✓ configured / • not configured）、
 ;; 模糊搜索与选择流转；登记了订阅 OAuth 的 provider（如 kimi-coding）
 ;; 选中后进入二级选择「API Key / Kimi Code 订阅（OAuth）」。
@@ -61,7 +60,6 @@
       (on-select-method login-selector-state-on-select-method)
       (search login-selector-state-search login-selector-state-search-set!)
       (list login-selector-state-list login-selector-state-list-set!)
-      ;; 非 #f 时处于二级登录方式选择态，值为目标 provider
       (method-provider login-selector-state-method-provider
         login-selector-state-method-provider-set!
       ) ;method-provider
@@ -171,8 +169,6 @@
       ) ;let
     ) ;define
 
-    ;; 二级登录方式选择：登记了订阅 OAuth 的 provider 展示
-    ;; 「API Key / Kimi Code 订阅（OAuth）」两项（1402 §5.4）
     (define (%method-items state)
       (list (list (cons 'value "api_key")
               (cons 'label "API Key")
@@ -252,7 +248,6 @@
     (define (%build-list state items preselect)
       (let ((lst
               (make-select-list items
-                ;; 预选末项时也完整显示默认供应商列表。
                 (max 1 (min (length PI_SUPPORTED_PROVIDERS) (length items)))
                 :min-primary-column-width 16
                 :max-primary-column-width 32
@@ -381,12 +376,10 @@
         (initial-method #f)
       ) ;make-login-selector
       (let* ((actual-cfg-dir (or config-dir (gf-get-config-dir)))
-             ;; 仅调整 /login 的默认展示顺序，保留调用方传入的列表。
              (actual-providers (or providers
                                  (cons "gfcode-go-cn" (delete "gfcode-go-cn" PI_SUPPORTED_PROVIDERS))
                                ) ;or
              ) ;actual-providers
-             ;; 未注入二级回调时退化：两种方式都走 on-select（旧行为可用）
              (actual-on-method (or on-select-method (lambda (p m) (on-select p))))
              (state (%make-login-selector-state current actual-providers
                       actual-cfg-dir on-select on-cancel actual-on-method #f #f

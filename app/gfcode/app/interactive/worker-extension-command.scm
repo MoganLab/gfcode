@@ -2,7 +2,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
 ;; Licensed under the MIT License
-
 ;; worker 的扩展命令执行：解析注册表中的命令、执行只读会话、
 ;; 处理 fallback 降级重试，并把 notice/error/report 事件回投给 app。
 ;; 独立成模块以避免 worker.scm 超出 max-file-lines / max-tree-depth 限制。
@@ -135,22 +134,13 @@
                      (cons 'model-restorer restorer)
                      (cons 'entry-model (and (pair? entry-model) entry-model))
                      (cons 'cwd (path->string (path-cwd)))
-                     ;; worker --no-session 设置透传给命令 handler，
-                     ;; 使 auto-review 的修复轮次同样禁用持久化
                      (cons 'no-session (pi-args-ref parsed 'no-session #f))
-                     ;; worker 执行限额透传：auto-review 的只读审查与可写修复
-                     ;; 轮次都要遵守 worker CLI 配置的 timeout / session-timeout /
-                     ;; max-turns，而不是退回 600s 默认
                      (cons 'timeout (pi-args-ref parsed 'timeout #f))
                      (cons 'session-timeout (pi-args-ref parsed 'session-timeout #f))
                      (cons 'max-turns (pi-args-ref parsed 'max-turns #f))
-                     ;; 命令若提供独立执行窗口，则 session 在该窗口内运行
-                     ;; （如 code-review 用它抑制自动注入）；缺省直接执行
                      (cons 'run-isolated (lambda (thunk) (thunk)))
                    ) ;list
                  ) ;ctx
-                 ;; fallback-runner 在 handler 调用前就位：命令结算回调可请求
-                 ;; 一次降级重试（返回 review-retry + 新 prompt/on-finish）
                  (ctx
                    (append ctx
                      (list (cons 'fallback-runner
@@ -183,7 +173,6 @@
                    (%run-extension-session result ctx sfile event-chan)
                   ) ;
                   ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
-                  ;; handler 返回非 review-result（旧占位字符串/#f/异常值）：报错
                   (else
                     (pi-tui-send-event! event-chan
                       (list 'extension_command_error
@@ -212,9 +201,6 @@
       ) ;when
     ) ;define*
 
-    ;; 执行命令返回的会话请求；结算回调可请求一次降级重试（review-retry）：
-    ;; 用命令提供的新 prompt/on-finish 再跑一次只读 session；
-    ;; 重试结算不再接受 retry，避免循环
     (define (%run-extension-session result ctx sfile event-chan)
       (let ((notice (review-session-request-notice result)))
         (when notice
@@ -261,8 +247,6 @@
     ) ;define
 
     (define (%persist-review-report! cfg sfile messages)
-      ;; 优先经扩展运行时的 active-leaf 写入闸门，保证报告成为活跃会话
-      ;; 树的叶子；无运行时写者（如单测构造的裸 cfg）时回退到直接写 sfile
       (let ((write (pi-cfg-ref cfg 'extension-write #f)))
         (if (procedure? write)
           (%persist-runtime! cfg messages)
@@ -367,8 +351,6 @@
     ) ;define
 
     (define (%run-one-session result prompt on-finish event-chan)
-      ;; 扩展审查在独立上下文中运行。若复用主会话文件，下一轮会重新
-      ;; 加载只读审查提示词，使用户要求的修复仍受“禁止修改”约束。
       (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
         (pi-cfg-set (review-session-request-config result) 'extension-context #f)
         prompt
@@ -380,8 +362,6 @@
       ) ;run-session-flow
     ) ;define
 
-    ;; worker 的 extension_command job 分发：从注册表解析命令并执行；
-    ;; 未知命令回投 error 事件并结算。
     (define (pi-worker-run-extension-command-job! job parsed cfg sfile-box
              event-chan ensure-session-file . opt-eff-req
             ) ;

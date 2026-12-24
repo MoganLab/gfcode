@@ -4,7 +4,6 @@
 ;; Licensed under the MIT License
 ;;
 ;;
-
 ;; 模型选择与请求前刷新逻辑：独立于 jobs-chan 的“最新请求选择”通道，
 ;; 在每次新 Provider 请求前解析最新选择并派生完整 effective-cfg。
 ;; 把该逻辑独立出来避免继续膨胀已接近 450 行上限的 worker.scm。
@@ -18,15 +17,9 @@
     (liii pi code config)
     (liii pi code config request-model)
   ) ;import
-  (export %cfg-context-window
-    %worker-assert-cred!
-    pi-make-effective-cfg-box
-    pi-effective-cfg-ref
-    pi-effective-cfg-set!
-    pi-worker-make-prepare-request
-    pi-worker-apply-selection
-    ;; worker 线程重新求值调用链上的助手须导出
-    pi-worker-merge-model
+  (export %cfg-context-window %worker-assert-cred! pi-make-effective-cfg-box
+    pi-effective-cfg-ref pi-effective-cfg-set! pi-worker-make-prepare-request
+    pi-worker-apply-selection pi-worker-merge-model
   ) ;export
   (begin
 
@@ -48,9 +41,6 @@
       ) ;let
     ) ;define
 
-    ;; runtime/effective-cfg 容器：贯穿同一 Worker 的多个 job，
-    ;; 每次请求前由 prepare-request 更新，避免回到 run 启动时的旧配置。
-    ;; 用 vector(1) 表示可变 box，兼容线程间共享语义。
     (define (pi-make-effective-cfg-box initial-cfg)
       (vector initial-cfg)
     ) ;define
@@ -63,15 +53,11 @@
       (vector-set! box 0 cfg)
     ) ;define
 
-    ;; 把一条选择快照 (provider model-id thinking-level thinking-level-explicit?)
-    ;; 应用到 base-cfg，派生完整配置。跨 provider 时执行 augment-pi-config，
-    ;; 确保 provider-api、认证、请求头、代理及上下文窗口同步更新。
     (define (pi-worker-apply-selection base-cfg selection parsed)
       (let* ((provider (car selection))
              (model-id (cadr selection))
              (tl (caddr selection))
              (explicit? (if (>= (length selection) 4) (cadddr selection) #f))
-             ;; 先应用 thinking（同 provider 内切换不触发 augment）
              (cfg-tl
                (pi-cfg-merge base-cfg
                  (list (cons 'thinking-level tl)
@@ -88,7 +74,6 @@
       (pi-derive-request-model cfg provider model-id)
     ) ;define
 
-    ;; 排空 request-selection-chan，返回最后一项选择快照；通道为空返回 #f。
     (define (%drain-last-selection chan)
       (let loop
         ((last #f))
@@ -98,12 +83,6 @@
       ) ;let
     ) ;define
 
-    ;; 构造 prepare-request 过程，安装到 cfg 供 Agent 层在每次新请求前调用。
-    ;; 行为：
-    ;;   1. 排空 request-selection-chan（latest-wins），取最后一项选择。
-    ;;   2. 有新选择时派生完整 effective-cfg 并保存到 box；无则沿用 box 中的当前值。
-    ;;   3. 返回本次有效的 cfg。
-    ;; 不回退到 run 启动时的旧配置；派生或认证失败由调用方异常路径处理。
     (define (pi-worker-make-prepare-request eff-box request-selection-chan parsed)
       (lambda (cfg)
         (let* ((selection (%drain-last-selection request-selection-chan))

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的文件层：
 ;;   pi-config-file-view    只读：光标所在条目对应的配置文件（路径/是否存在/原文）
 ;;   pi-config-plan-toggle  空格启停：算出要写的文件与新内容（纯函数，不落盘）
@@ -32,8 +31,6 @@
   (begin
 
     (define %provider-schema "https://case-lambda.org/agent/provider.schema.json")
-
-    ;; ---------- 光标定位 ----------
 
     (define (%clamp* i n)
       (cond ((<= n 0) 0)
@@ -74,9 +71,6 @@
       ) ;let*
     ) ;define
 
-    ;; ---------- 只读文件视图 ----------
-
-    ;; column: 0 = provider 列（看 models/<p>.json），其它 = 模型列（看模型文件）
     (define* (pi-config-file-view st cursor (column 0))
       (let* ((provider (%provider-at st cursor))
              (model (%model-at st cursor))
@@ -109,8 +103,6 @@
       ) ;let*
     ) ;define*
 
-    ;; ---------- 启停计划 ----------
-
     (define (%result ok? message writes)
       (list (cons "ok" (and ok? #t)) (cons "message" message) (cons "writes" writes))
     ) ;define
@@ -119,22 +111,18 @@
       (%result #f message '())
     ) ;define
 
-    ;; 当前可用 provider id（按 state 顺序）
     (define (%enabled-provider-ids st)
       (map pi-config-provider-id
         (filter pi-config-provider-enabled? (pi-config-state-providers st))
       ) ;map
     ) ;define
 
-    ;; 该 provider 下可用模型 id（可指定排除项）
     (define (%enabled-model-ids provider)
       (map pi-config-model-id
         (filter pi-config-model-enabled? (pi-config-provider-models provider))
       ) ;map
     ) ;define
 
-    ;; 默认模型的替代者：按 state 顺序找第一个仍可用的 provider/model
-    ;; drop-provider? 为真时整条 provider 都被排除（禁用 provider 的场景）
     (define (%fallback-default st skip-p-id skip-m-id drop-provider?)
       (let loop
         ((providers (pi-config-state-providers st)))
@@ -161,14 +149,12 @@
       ) ;let
     ) ;define
 
-    ;; settings.json 的改动：把默认模型设为 provider/model
     (define (%settings-write st provider-id model-id)
       (pi-settings-write-entry (pi-config-state-dir st)
         (list (cons "defaultProvider" provider-id) (cons "defaultModel" model-id))
       ) ;pi-settings-write-entry
     ) ;define
 
-    ;; 纯函数：把选中模型设为默认模型（写 settings.json）
     (define* (pi-config-plan-set-default st cursor (column 1))
       (let* ((provider (%provider-at st cursor)) (model (%model-at st cursor)))
         (cond ((or (not provider) (not model)) (%refused "nothing selected"))
@@ -195,7 +181,6 @@
       ) ;let*
     ) ;define*
 
-    ;; 白名单文本（每行一个 id 的 json array + 换行）
     (define (%providers-json ids)
       (pi-providers-json ids)
     ) ;define
@@ -204,7 +189,6 @@
       (pi-providers-write-writes ids)
     ) ;define
 
-    ;; provider 禁用：从白名单移除，必要时级联默认模型
     (define (%disable-provider st p-id ids)
       (let* ((rest (filter (lambda (id) (not (string=? id p-id))) ids)))
         (if (null? rest)
@@ -238,7 +222,6 @@
       ) ;let*
     ) ;define
 
-    ;; provider 启用：加入白名单；缺 <provider>.json 时创建骨架
     (define (%enable-provider st provider ids)
       (let* ((p-id (pi-config-provider-id provider))
              (new-ids (append ids (list p-id)))
@@ -260,7 +243,6 @@
       ) ;let*
     ) ;define
 
-    ;; provider 启停
     (define (%toggle-provider st provider)
       (let* ((p-id (pi-config-provider-id provider)) (ids (%enabled-provider-ids st)))
         (if (pi-config-provider-enabled? provider)
@@ -270,7 +252,6 @@
       ) ;let*
     ) ;define
 
-    ;; 白名单数组重写：保留其它键的顺序，models 就地替换（原本没有则追加）
     (define (%provider-file-with-models st provider ids)
       (pi-provider-file-with-models (pi-config-state-dir st)
         (pi-config-provider-id provider)
@@ -278,7 +259,6 @@
       ) ;pi-provider-file-with-models
     ) ;define
 
-    ;; 模型启停（禁用分支）：从白名单移除，必要时级联默认模型
     (define (%disable-model st provider model wl)
       (let* ((p-id (pi-config-provider-id provider))
              (m-id (pi-config-model-id model))
@@ -315,7 +295,6 @@
       ) ;let*
     ) ;define
 
-    ;; 模型启停：无白名单 = 新建白名单只含该模型（不存在"删除"语义）
     (define (%toggle-model st provider model)
       (let* ((p-id (pi-config-provider-id provider))
              (m-id (pi-config-model-id model))
@@ -344,8 +323,6 @@
       ) ;let*
     ) ;define
 
-    ;; 纯函数：返回 ((ok . #t/#f) (message . ...) (writes . ((rel . text) ...)))
-    ;; column: 0 = provider 列，其它 = 模型列
     (define* (pi-config-plan-toggle st cursor (column 0))
       (let ((provider (%provider-at st cursor)))
         (cond ((not provider) (%refused "nothing selected"))

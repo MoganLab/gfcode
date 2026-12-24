@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 计划另存组件：让用户在预览后把当前计划 Markdown 全文写入指定 .md 文件。
 ;; 规划态经扩展 custom UI（工厂名 "plan-save"）调用，执行态回看直接挂载，
 ;; 两者共用本组件。
@@ -76,8 +75,6 @@
       (string-append color text %ansi-reset)
     ) ;define
 
-    ;; 状态：editing 输入路径；confirming 文件已存在需确认覆盖；done 回调。
-    ;; message 显示行（错误/提示），非空时渲染在提示下方。
     (define (make-plan-save-component markdown cwd done)
       (define state 'editing)
       (define message #f)
@@ -176,7 +173,6 @@
       ) ;make-component
     ) ;define
 
-    ;; 扩展组件包装：规划态经 custom UI 工厂调用，done 回传目标路径或 #f。
     (define (make-plan-save-extension-component markdown cwd done)
       (let ((comp (make-plan-save-component markdown cwd done)))
         (make-extension-component
@@ -186,7 +182,6 @@
       ) ;let
     ) ;define
 
-    ;; 工厂：args 形如 (list markdown cwd)，done 为前台回调。
     (define (plan-save-extension-factory)
       (make-extension-component-factory "plan-save"
         :source "plan-save"

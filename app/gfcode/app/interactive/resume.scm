@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; --resume 的轻量启动 TUI：返回所选文件路径，取消时返回 #f。
 (define-library (gfcode app interactive resume)
   (import (scheme base)
@@ -18,9 +17,6 @@
   (export pi-run-session-selector pi-load-resume-sessions pi-resolve-history-file)
   (begin
 
-    ;; 启动恢复用的会话文件：显式 --session 优先，其次 --continue 取目录最新会话；
-    ;; 与 worker 的 setup-session-file 共用同一解析入口，保证前台可见历史与
-    ;; 后台落盘目标同源；--no-session 时恒为 #f（不读取也不伪造历史）
     (define (pi-resolve-history-file parsed cfg cwd)
       (if (pi-args-ref parsed 'no-session)
         #f
@@ -56,7 +52,6 @@
 
     (define* (pi-run-session-selector current-sessions all-sessions (terminal #f))
       (let* ((term (or terminal (make-standard-terminal :inline #t)))
-             ;; 软件方块光标由搜索框反显绘制，硬件光标保持隐藏
              (screen (make-main-screen term :auto-hide-cursor #t))
              (selected #f)
              (done? #f)
@@ -69,8 +64,6 @@
              ) ;selector
              (render!
                (lambda ()
-                 ;; 不传硬件光标位置：auto-hide 保持隐藏，
-                 ;; 软件方块光标由搜索框反显绘制
                  (screen-render! screen (component-render selector (car (terminal-size term))))
                ) ;lambda
              ) ;render!

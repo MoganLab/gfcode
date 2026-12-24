@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` all-in-one 子标签页的增删改写盘计划（纯函数，不直接写盘）。
 (define-library (gfcode app config aio-writes)
   (import (scheme base)

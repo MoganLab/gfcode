@@ -147,14 +147,12 @@
       ) ;or
     ) ;define
 
-    ;; 启动恢复用的会话文件：--continue 取目录内最新会话（与 worker 同源）
     (define (%tui-history-file parsed)
       (let ((cwd (path->string (path-cwd))))
         (pi-resolve-history-file parsed (%resolved-cfg parsed) cwd)
       ) ;let
     ) ;define
 
-    ;; --resume 的会话枚举：与 --continue 共用逻辑，配置首次使用时解析并缓存
     (define (%make-resume-loader parsed)
       (let ((cfg #f) (cwd (path->string (path-cwd))))
         (lambda ()
@@ -194,18 +192,16 @@
                      :model-thinking-levels     (list-ref info 9)
                      :on-save-thinking-level
                      (lambda (level) (pi-save-default-thinking-level! (list-ref info 5) level))
-                     :session-name  session-name
-                     :models        (list-ref info 6)
-                     :default-model (list-ref info 7)
-                     :session-file  (pi-args-ref parsed 'session-file)
-                     ;; 跨会话 Arrow Up 历史来源；--no-session/--no-prompt-history 时为 #f
+                     :session-name    session-name
+                     :models          (list-ref info 6)
+                     :default-model   (list-ref info 7)
+                     :session-file    (pi-args-ref parsed 'session-file)
                      :session-dir     (pi-prompt-history-session-dir parsed)
                      :resume-sessions (%make-resume-loader parsed)
                      :no-session?     (pi-args-ref parsed 'no-session)
                      :hide-thinking   (list-ref info 8)
                      :on-save-hide-thinking
                      (lambda (hide) (pi-save-hide-thinking-block! (list-ref info 5) hide))
-                     ;; 上下文窗口：页脚左下角上下文占比的容量分母
                      :context-window (list-ref info 10)
                      :on-save-model
                      (lambda (provider model-id)
@@ -220,16 +216,11 @@
                ) ;pi-startup-phase
              ) ;app
             ) ;
-        ;; --continue 复用目录内最新会话：app 未持有 session-file，
-        ;; 在此按同一解析入口补齐可见历史（只读，不改写会话文件）；
-        ;; 显式 session-file（--resume 的选择结果）已在 make-pi-app 内重建过，不重复重建
         (when (and (pi-args-ref parsed 'continue) (not (pi-args-ref parsed 'session-file)))
           (pi-startup-phase "rebuild-history"
             (lambda () (pi-app-rebuild-history! app (%tui-history-file parsed)))
           ) ;pi-startup-phase
         ) ;when
-        ;; 扩展通知的 arm 在 worker 会话内进行（pi-tui-agent-worker 体内）：
-        ;; go 起的 worker 是独立 s7 会话，主线程 arm 的全局槽位对 worker 不可见
         (pi-app-run app
           initial-msg
           rest-msgs
@@ -326,10 +317,6 @@
     ) ;define
 
     (define (%ensure-extensions-loaded!)
-      ;; 全部扩展层（内置 + gf 配置 + agent + 项目）由 default-extension-registry
-      ;; 的 initializer（ensure-extensions-loaded!）按 discovery 仲裁一次性加载，
-      ;; 同名只加载胜出副本；此处不可再补加载用户层，否则 append 型注册
-      ;; （listeners / prompt-injectors / validators / augmenters）会重复挂载。
       (default-extension-registry)
     ) ;define
 
@@ -399,8 +386,6 @@
       ) ;%exec-subcmd
     ) ;define
 
-    ;; gf pi link [--local|-l] <本地扩展目录>：把本地扩展源码目录链接到
-    ;; 用户级 ~/.gf/gfcode/<name> 或项目级 .gf/gfcode/<name>，供开发联调。
     (define (%handle-link-command args)
       (%exec-subcmd (%parse-extension-subcmd-args args "link"
                       "a local extension directory"
@@ -424,8 +409,6 @@
       ) ;with-pi-startup-report
     ) ;define
 
-    ;; gf pi config：ranger 风格三列配置 TUI。
-    ;; 按 q 退出 = 配置完成，直接进入 pi 交互界面；Esc/Ctrl+C = 直接退出。
     (define (%handle-config-command)
       (let ((result (pi-config-run (gf-get-config-dir))))
         (if (and (eq? result 'chat) (stdin-tty?) (stdout-tty?)) (%start-pi '()) 0)

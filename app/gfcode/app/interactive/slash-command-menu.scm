@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 斜杠命令菜单：识别输入行首的命令上下文，过滤命令并构建选择列表
 (define-library (gfcode app interactive slash-command-menu)
   (export pi-slash-command-matches make-pi-slash-command-menu)
@@ -49,9 +48,6 @@
       ) ;list
     ) ;define
 
-    ;; 扩展命令可能以带或不带前导斜杠的别名注册（如 "/review" 与 "review"），
-    ;; 菜单按去斜杠后的规范名去重，内置命令优先；取首个见到的别名条目，
-    ;; 避免同一命令在菜单中重复出现。注册表未加载或为空时返回空列表。
     (define (%strip-leading-slash name)
       (if (string-starts? name "/") (substring name 1 (string-length name)) name)
     ) ;define
@@ -91,10 +87,6 @@
       ) ;let
     ) ;define
 
-    ;; 仅在输入行（允许前导空白）以 / 开头且尚未输入命令参数时补全；
-    ;; 当 enable-skill-commands? 为 #t 时，混入已发现的 /skill:<name> 命令；
-    ;; 扩展命令（来自默认注册表）始终参与匹配，按去斜杠规范名去重，内置优先；
-    ;; 无匹配时返回 #f，因此 /tmp 等路径不会留下空菜单。
     (define* (pi-slash-command-matches text (skills '()) (enable-skill-commands? #t))
       (let ((command-text (string-trim-left text)))
         (if (and (string-starts? command-text "/")

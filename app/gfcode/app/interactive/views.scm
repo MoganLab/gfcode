@@ -35,8 +35,6 @@
   ) ;import
   (begin
 
-    ;; 用户提问卡片：对齐 pi UserMessageComponent，正文 1 空格缩进；
-    ;; 超宽行按内容宽度折行（左右各留 1 空格），避免 alt-screen 截断吞掉内容
     (define (%render-user-card text width)
       (if (<= width 0)
         '()
@@ -63,7 +61,6 @@
       (%make-cached-component text (lambda (w) (%render-user-card text w)))
     ) ;define
 
-    ;; 用户卡片：若文本为技能展开块，则以技能折叠卡片呈现（附参独立成卡）
     (define (make-user-card text)
       (let ((blk (parse-skill-block text)))
         (if (not blk)
@@ -87,7 +84,6 @@
       ) ;let
     ) ;define
 
-    ;; 排队消息撤回提示行文案（对齐上游 pi interactive-mode dequeueHint）
     (define (pi-pending-hint-line . rest)
       (let* ((macos? (if (pair? rest) (car rest) (os-macos?)))
              (key (if macos? "Option+Up" "Alt+Up"))
@@ -96,7 +92,6 @@
       ) ;let*
     ) ;define
 
-    ;; 等待队列提示卡片组件 (make-queued-card text)
     (define %queued-card-max-lines 8)
 
     (define (%utf8-safe-prefix str max-bytes)
@@ -152,8 +147,6 @@
       (%make-cached-component text (lambda (width) (%render-queued-card text width)))
     ) ;define
 
-    ;; 裁剪过长的待发送队列行，保证至少留出 1 行对话区与 3 行输入区，
-    ;; 且队列区高度不超过终端高度的 1/3（最多 8 行）
     (define (pi-clip-pending-lines lines rows footer-count menu-count width)
       (let* ((available (max 0 (- rows footer-count menu-count 4)))
              (max-lines
@@ -182,7 +175,6 @@
       ) ;let*
     ) ;define
 
-    ;; 重试提示卡片组件 (make-retry-card msg)
     (define (make-retry-card msg)
       (let ((line (string-append " ↻ " (string-trim-both msg))))
         (%make-cached-component msg
@@ -196,8 +188,6 @@
       ) ;let
     ) ;define
 
-    ;; 扩展状态行：对齐上游 ctx.ui.notify -> showStatus（Spacer(1) + dim 文本）。
-    ;; 上方一个空行作间隔，下方为本行 dim 提示，不进输入区。
     (define (make-status-card msg)
       (let ((text (string-trim-both msg)))
         (%make-cached-component msg

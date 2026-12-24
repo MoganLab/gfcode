@@ -29,25 +29,19 @@
   ) ;import
   (begin
 
-    ;; 用户主目录：复用 (liii path) 的 path-home（含 Windows HOMEDRIVE+HOMEPATH 回退），
-    ;; 未设置时返回 #f
     (define (%default-home)
       (catch #t (lambda () (path->string (path-home))) (lambda args #f))
     ) ;define
 
-    ;; 页脚配色（24-bit RGB）
     (define %c-dim '(126 136 142))
 
-    ;; 上色
     (define (c-dim s)
       (show #f (as-true-color %c-dim s))
     ) ;define
 
-    ;; 上下文占用占比阈值（对齐上游 pi 页脚：>90% 报错色、>70% 警告色）
     (define %ctx-warn-threshold 70)
     (define %ctx-error-threshold 90)
 
-    ;; 上下文描述上色：超阈值标红/标黄，其余按常规暗色显示
     (define (c-context percent info)
       (cond
        ((or (not (string? info)) (string-null? info)) "")
@@ -91,7 +85,6 @@
       ) ;supports-thinking?
       (session-name pi-footer-state-session-name pi-footer-state-session-name-set!)
       (message pi-footer-state-message pi-footer-state-message-set!)
-      ;; 上下文占用：描述串（如 "12.3%/1.0M (auto)"）、占比（着色用）与窗口容量
       (context-info pi-footer-state-context-info pi-footer-state-context-info-set!)
       (context-percent pi-footer-state-context-percent
         pi-footer-state-context-percent-set!
@@ -99,7 +92,6 @@
       (context-window pi-footer-state-context-window
         pi-footer-state-context-window-set!
       ) ;context-window
-      ;; all-in-one 伪模型当前实际执行节点（provider . model . thinking-level）
       (model-override pi-footer-state-model-override
         pi-footer-state-model-override-set!
       ) ;model-override
@@ -110,8 +102,6 @@
       (and (component? obj) (pi-footer-state? (component-data obj)))
     ) ;define
 
-    ;; 页脚左下角统计行：token 统计 + 上下文占用描述
-    ;; 上下文段按占比阈值着色，其余部分保持暗色（对齐上游 pi 页脚）
     (define (%render-footer st home width)
       (let* ((formatted-cwd (format-cwd-for-footer (pi-footer-state-cwd st) home))
              (branch (pi-footer-state-branch st))
@@ -187,7 +177,6 @@
              (stats-opt (%keyword-value :stats args #f))
              (context-opt (%keyword-value :context-info args #f))
              (context-window (or (%keyword-value :context-window args #f) 1000000))
-             ;; 显式给定整串统计时不再追加上下文描述
              (stats (if (string? stats-opt) stats-opt ""))
              (context-info
                (cond ((string? context-opt) context-opt)
@@ -215,12 +204,10 @@
       ) ;let*
     ) ;define
 
-    ;; 读取 footer 当前显示的分支名（#f 表示无分支）
     (define (pi-footer-branch comp)
       (pi-footer-state-branch (%footer-state comp))
     ) ;define
 
-    ;; 分支切换检测联动：更新左下角分支显示（与 set-thinking-level! 同风格）
     (define (pi-footer-set-branch! comp branch)
       (pi-footer-state-branch-set! (%footer-state comp) branch)
     ) ;define
@@ -238,7 +225,6 @@
       ) ;when
     ) ;define
 
-    ;; /model 会话内切换模型后同步 footer 右下角：provider/model 与 supports 联动，并重置 active-node；可选同步 context-window
     (define (pi-footer-set-model! comp provider model supports? . opt-cw)
       (let ((st (%footer-state comp)))
         (pi-footer-state-provider-set! st provider)
@@ -260,9 +246,6 @@
       ) ;let
     ) ;define
 
-    ;; 会话内切换 thinking level 后同步 footer 右下角标签。
-    ;; 切换瞬间直接显示用户所选等级；下一次请求回报 active_node 时
-    ;; 替换为该节点按真实能力收敛后的实际生效值。
     (define (pi-footer-set-thinking-level! comp tl)
       (let* ((st (%footer-state comp)) (node (pi-footer-state-active-node st)))
         (pi-footer-state-thinking-level-set! st tl)
@@ -279,7 +262,6 @@
       ) ;let*
     ) ;define
 
-    ;; all-in-one 交接后同步当前实际节点；同时更新上下文窗口容量
     (define (pi-footer-set-active-node! comp node)
       (let ((st (%footer-state comp)))
         (pi-footer-state-active-node-set! st node)
@@ -305,7 +287,6 @@
       (pi-footer-state-message (%footer-state comp))
     ) ;define
 
-    ;; 左下角统计串：token 统计与上下文描述的合并结果
     (define (pi-footer-stats comp)
       (let* ((st (%footer-state comp))
              (stats (pi-footer-state-stats st))
@@ -320,7 +301,6 @@
       ) ;let*
     ) ;define
 
-    ;; 整串统计覆盖：同时清空上下文描述（由调用方自行拼接）
     (define (pi-footer-set-stats! comp stats)
       (let ((st (%footer-state comp)))
         (pi-footer-state-stats-set! st (if (string? stats) stats ""))
@@ -329,9 +309,6 @@
       ) ;let
     ) ;define
 
-    ;; 更新 token 统计与上下文占用：
-    ;; context 可为 pi-context-usage record（页脚负责格式化与着色）、
-    ;; 字符串（直接作为描述，不着色）或 #f（沿用当前描述）
     (define (pi-footer-set-token-stats! comp tokens . rest)
       (let* ((st (%footer-state comp))
              (latest-hit-rate (if (pair? rest) (car rest) #f))
@@ -367,7 +344,6 @@
       ) ;let*
     ) ;define
 
-    ;; 上下文重建（压缩）后占比未知：显示 "?"，窗口沿用最近一次已知值
     (define (pi-footer-set-context-unknown! comp)
       (let ((st (%footer-state comp)))
         (pi-footer-state-context-info-set! st
@@ -378,7 +354,6 @@
       ) ;let
     ) ;define
 
-    ;; 当前上下文窗口容量（Token 数）
     (define (pi-footer-context-window comp)
       (pi-footer-state-context-window (%footer-state comp))
     ) ;define

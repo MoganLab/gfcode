@@ -3,20 +3,13 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; /login 交互：解析登录命令、唤起供应商选择器或 Key 输入对话框、持久化凭证至 auth.json；
 ;; kimi-coding 的 OAuth 路径：二级选择后后台 go worker 跑设备码流程，
 ;; device_code/done 事件经 event-chan 回到主线程上屏与落盘（1402 §5.4）
 (define-library (gfcode app interactive app-login)
-  (export pi-app-login-command?
-    pi-app-submit-login!
-    pi-app-show-login-oauth!
-    pi-app-show-headless-login!
-    pi-app-handle-oauth-device-code!
-    pi-app-handle-oauth-done!
-    ;; go worker 会话只能看到导出绑定：worker 调用链上的助手须导出
-    %kimi-oauth-login-worker
-    %begin-kimi-attempt!
+  (export pi-app-login-command? pi-app-submit-login! pi-app-show-login-oauth!
+    pi-app-show-headless-login! pi-app-handle-oauth-device-code!
+    pi-app-handle-oauth-done! %kimi-oauth-login-worker %begin-kimi-attempt!
     %login-event!
   ) ;export
   (import (scheme base)
@@ -203,11 +196,6 @@
       ) ;let
     ) ;define*
 
-    ;; ---------- OAuth 设备码登录（kimi-coding 订阅） ----------
-
-    ;; 启动占位组件：设备授权请求在后台 worker 中发出，device_code 事件
-    ;; 到达后替换为真正的 login-device-code 组件。go 只能传可序列化数据
-    ;; （app record 含闭包不可传），取消信号经独立 cancel-chan 传递
     (define* (pi-app-show-login-oauth! app provider (opt-config-dir #f))
       (if (memq 'browser-oauth (pi-provider-auth-methods provider))
         (%show-browser-login! app
@@ -275,8 +263,6 @@
       ) ;let*
     ) ;define
 
-    ;; device_code 事件：(kimi_oauth_device_code provider user-code uri interval expires)
-    ;; 用真实 user_code/URL 替换占位组件
     (define (pi-app-handle-oauth-device-code! app ev)
       (when (%attempt-for app ev)
         (%pi-app-active-selector-set! app
@@ -290,8 +276,6 @@
       ) ;when
     ) ;define
 
-    ;; done 事件：成功落盘 + reload_models + 上屏；失败上屏错误卡片；
-    ;; 用户取消（kimi-oauth-cancelled）静默收尾
     (define (pi-app-handle-oauth-done! app ev)
       (let ((provider (cadr ev))
             (access (list-ref ev 2))

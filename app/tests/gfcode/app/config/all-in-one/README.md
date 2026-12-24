@@ -18,3 +18,10 @@
 - `pi-config-aio-file-view` - 生成 all-in-one.json 的只读覆盖层视图
 - `pi-config-aio-status-text` - 组装 all-in-one 子标签页状态栏文本
 - `pi-config-aio-enabled-targets` - 获取所有已启用的非 all-in-one 供应商及其已启用模型
+
+## 补充说明（源码注释迁移）
+
+- 链条右列详情：显示链条名称、默认状态、有序节点链路与全局调度参数
+- 节点右列详情：显示当前节点的顺序、provider 状态、模型、思考等级、密钥来源与代理
+- all-in-one.json 的只读覆盖层视图
+- \---------- 已启用的供应商与模型 ----------

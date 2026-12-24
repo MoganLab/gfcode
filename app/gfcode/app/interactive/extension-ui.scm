@@ -66,9 +66,6 @@
           ) ;if
         ) ;lambda
       ) ;define
-      ;; widget 适配器透传可选 options：旧调用继续发送 (title value)，
-      ;; 新调用追加 ((placement . aboveEditor)) 形成 (title value options)，
-      ;; 事件仍为 (extension_ui widget title value options)。
       (define (widget-dispatch title value . options)
         (and
           (chan-send! events
@@ -78,9 +75,6 @@
           #t
         ) ;and
       ) ;define
-      ;; 通用 custom UI 请求：只跨通道携带请求 ID、工厂名与可序列化参数，
-      ;; 事件为 (extension_custom id factory-name args)，回传原始答案值或 #f。
-      ;; 记录实例不跨 go 会话传递（不同会话的类型标记不保证相等）。
       (define (custom-dispatch factory-name args)
         (let ((id (uuid4)) (reply (make-chan 1)))
           (and (chan-send! events (list 'extension_custom id factory-name args reply) 2000)
@@ -231,7 +225,6 @@
                  (extension-ui-state-answers state)
                ) ;if
              ) ;answers
-             ;; widget 请求可携带可选 options alist，其余请求忽略它
              (options
                (if
                  (and (pair? rest) (not (chan? (car rest))) (pair? (car rest)))
@@ -303,8 +296,6 @@
       ) ;let*
     ) ;define
 
-    ;; 组件工厂注册表：前台会话启动时注册，按工厂名解析构造过程。
-    ;; make 过程接收 (args reply)，reply 回传答案值或 #f，返回 <extension-component>。
     (define %extension-component-factories '())
 
     (define (register-extension-component-factory! factory)
@@ -325,8 +316,6 @@
       ) ;let
     ) ;define
 
-    ;; 将 <extension-component> 适配为 (liii tui component) 组件：render/handle-input
-    ;; 委托给记录字段；component-data 携带 (extension-custom cursor-position)。
     (define (extension-component->component extcomp done)
       (let* ((render-proc (extension-component-render extcomp))
              (handle-input-proc (extension-component-handle-input extcomp))
@@ -355,8 +344,6 @@
       ) ;let*
     ) ;define
 
-    ;; 处理通用 custom UI 请求：解析工厂，构造组件并挂载为活动选择器，
-    ;; 用户完成后经 answers 回传原始答案向量或 #f。
     (define (handle-extension-custom! app id factory-name args . rest)
       (let* ((answers
                (if (and (pair? rest) (chan? (car rest)))
@@ -384,7 +371,6 @@
         (pi-app-selection-clear! app)
         (%pi-app-active-selector-set! app #f)
         (chan-send! answers value 1000)
-        ;; 后台对话框完成后，若 /view 阅读器被挂起则恢复
         (pi-app-restore-view! app)
         (extension-ui-queue-drain! app)
         #t
@@ -432,8 +418,6 @@
       ) ;let
     ) ;define
 
-    ;; 退出清理：若活动选择器是扩展自定义组件，触发其 done 回调结算 #f，
-    ;; 避免遗留挂起的后台请求。返回是否触发了结算。
     (define (dismiss-extension-custom! app)
       (let* ((sel (pi-app-active-selector app)) (d (and sel (component-data sel))))
         (if (and (pair? d) (eq? (car d) 'extension-custom))

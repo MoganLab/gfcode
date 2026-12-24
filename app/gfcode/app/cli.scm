@@ -49,18 +49,13 @@
     ) ;define
 
     (define (run-pi raw-args)
-      ;; --version：在扩展加载之前短路，直接打印版本并退出。
       (when (member "--version" raw-args)
         (display (string-append "v" (pi-version) "\n"))
         (exit 0)
       ) ;when
-      ;; --no-guard：在扩展加载/解析之前置位，discovery 过滤掉 guard 扩展，
-      ;; 不注册 tool_call 监听器，所有 guard 规则随之失效。
       (when (member "--no-guard" raw-args)
         (pi-disable-guard!)
       ) ;when
-      ;; 统一走 impl 入口：--help 也先加载扩展 registry，
-      ;; 使外部插件注册的 flags / commands 出现在帮助中。
       ((main-binding 'run-pi) raw-args)
     ) ;define
 
