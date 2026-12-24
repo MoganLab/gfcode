@@ -31,10 +31,7 @@
         (tool-results 0)
         (tokens (make-pi-session-token-stats))
         (cost 0)
-        ;; 退出/统计用：本轮 assistant 消息中出现过的模型 id 去重列表（出现序）
         (models '())
-        ;; 会话时长（秒）：头部 timestamp 到最后一条消息 timestamp 的间隔
-        ;; 无消息或时间戳解析失败时为 #f
         (duration-seconds #f)
       ) ;make-pi-session-stats
       pi-session-stats?

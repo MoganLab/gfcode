@@ -53,8 +53,6 @@
       ) ;let
     ) ;define
 
-    ;; 追加写入：Windows 下新建文件可能被杀毒/索引短暂锁定导致打开失败，
-    ;; 带退避重试（对齐上游 pi 会话写入的容错语义）
     (define (%append-entry-safe! p-str entry-json-str)
       (let loop
         ((attempt 0))
@@ -87,7 +85,6 @@
       ) ;let
     ) ;define
 
-    ;; The header identifies the file, not a node in the Pi entry tree.
     (define (%leaf-entry-line? line leaf)
       (let ((obj (catch #t (lambda () (string->json line)) (lambda _ #f))))
         (and (json-object? obj)
@@ -129,14 +126,6 @@
       ) ;and
     ) ;define
 
-    ;; 将状态条目（model_change / thinking_level_change 等）追加到会话文件：
-    ;; - id / parentId / timestamp 的生成与消息条目一致，parentId 指向文件中的上一条，
-    ;;   保证会话文件始终是一条线性链
-    ;; - type 不做白名单校验，未知类型由调用方负责，新增状态无需改会话层
-    ;; - 业务字段平铺在顶层，整条记录用 json->string 构造，避免人工拼接
-    ;;   导致字段值里的引号、反斜杠产生非法 JSON
-    ;; - sfile 为 #f（--no-session）时静默返回 #f，不创建文件
-    ;; 返回新条目 id
     (define (%append-state-entry-once! sfile type fields)
       (let* ((sid (uuid4))
              (parent-id (find-last-session-message-id sfile))
