@@ -38,12 +38,6 @@
       ) ;string-append
     ) ;define
 
-    ;; 参数解析结果：统一用向量表示，避免 plist 关键字冲突。
-    ;;   #(help? ref file error)
-    ;;   help?：-h/--help
-    ;;   ref：--ref 的 Git 引用字符串，或 #f
-    ;;   file：单个文件路径字符串，或 #f
-    ;;   error：参数错误描述字符串，或 #f（仅在错误分支非 #f）
     (define (view-args? obj)
       (and (vector? obj) (= (vector-length obj) 4))
     ) ;define
@@ -65,9 +59,6 @@
       (vector-ref a 3)
     ) ;define
 
-    ;; args：不含 gf view / /view 前缀的字符串列表。
-    ;; 与 run-view-cli 完全一致：-h/--help、--ref <ref>、单个文件，
-    ;; 其余情况在 error 字段返回参数错误描述。
     (define (parse-view-args args)
       (cond
        ((or (equal? args '("-h")) (equal? args '("--help")))
@@ -88,13 +79,6 @@
       ) ;cond
     ) ;define
 
-    ;; 读取结果：统一用向量表示。
-    ;;   #(status title make-preview text extra-args)
-    ;;   status：'ok | 'no-diff | 'error
-    ;;   title：阅读器标题字符串（成功时），或 #f
-    ;;   make-preview：make-file-preview / make-diff-preview（成功时），或 #f
-    ;;   text：原文文本（成功或 no-diff 时），或 #f
-    ;;   extra-args：差异阅读器需要的 :toplevel 列表（成功时），或 '()
     (define (make-content status title make-preview text extra-args)
       (vector status title make-preview text extra-args)
     ) ;define
@@ -127,9 +111,6 @@
       ) ;cond
     ) ;define
 
-    ;; 构造只读阅读器组件，供交互模式挂到 active-selector。
-    ;; on-finish 在阅读器退出时被回调，参数为退出结果（#t 表示 Enter，
-    ;; #f 表示 Esc/q/Ctrl+C），调用方据此清理 active-selector。
     (define (make-view-reader term content on-finish)
       (let* ((title (vector-ref content 1))
              (make-preview (vector-ref content 2))
@@ -148,7 +129,6 @@
       ) ;let*
     ) ;define
 
-    ;; CLI 非交互输出：清理终端控制序列后的原文，与旧实现一致。
     (define (view-plain-text content)
       (display (sanitize-display-text (vector-ref content 3)))
     ) ;define

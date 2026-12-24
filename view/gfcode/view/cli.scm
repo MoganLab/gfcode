@@ -11,8 +11,6 @@
     (gfcode view reader)
   ) ;import
   (begin
-    ;; 交互式全屏阅读：CLI 自行管理终端事件循环（备用屏 + raw 模式），
-    ;; 直到阅读器组件回调 on-finish。退出后恢复光标与终端。
     (define (show-document term content)
       (let* ((screen (make-alt-screen term))
              (done? #f)

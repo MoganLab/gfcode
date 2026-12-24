@@ -17,7 +17,6 @@
         (cons "Normal" %fg-output)
       ) ;list
     ) ;define
-    ;; Resolved truecolor tokens from pi-coding-agent 1.4.0, dark.json.
     (define markdown-palette
       (append (list (cons "Plain" "")
                 (cons "Strong" (string-append %fg-warning "\x1b;[1m"))
@@ -43,7 +42,6 @@
         palette
       ) ;append
     ) ;define
-    ;; Require full, consecutive coverage; a continuation byte cannot begin a span.
     (define (safe-row? row styles markdown?)
       (let* ((text (car row)) (n (string-length text)))
         (and (string=? text (sanitize-display-text text))

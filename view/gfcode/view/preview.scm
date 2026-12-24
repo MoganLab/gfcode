@@ -45,7 +45,6 @@
       ) ;let
     ) ;define
 
-    ;; 根据 filename 选择渲染器：Markdown 专用、highlight 自动高亮或纯文本回退。
     (define (file-render-lines-from-name filename lines standalone?)
       (if (markdown-filename? filename)
         (markdown-render-lines lines standalone?)
@@ -154,9 +153,6 @@
             (last-width #f)
             (offset 0)
            ) ;
-        ;; 嵌入式预览自身的非正文 chrome 行数（边框、标题、进度行、操作提示等）。
-        ;; plan.md 全屏时应用页脚由整帧渲染隐藏，正文容量按实际 chrome 精确计算，
-        ;; 回收应用页脚预留的空间；其余全屏预览仍预留 3 行应用页脚。
         (define (chrome-lines w)
           (let* ((heading (string-append " " label))
                  (hint (if cancellable?
@@ -167,7 +163,6 @@
                  (hw (length (wrap-text heading w)))
                  (fw (length (wrap-text hint w)))
                 ) ;
-            ;; border + "" + heading + "" + position(1) + "" + hint + "" + border
             (+ 7 hw fw)
           ) ;let*
         ) ;define
@@ -258,17 +253,12 @@
       ) ;let
     ) ;define*
 
-    ;; 主循环据此区分只读预览与其它选择器：预览激活时 Esc 只交给预览处理，
-    ;; 不触发全局任务中止。plan.md 回看在 install! 时把 'read-only-preview
-    ;; 一并写入 component-data，故此处统一用 memq 判定。
     (define (read-only-preview? comp)
       (let ((data (and (component? comp) (component-data comp))))
         (and (pair? data) (memq 'read-only-preview data) #t)
       ) ;let
     ) ;define
 
-    ;; 查询只读预览当前是否处于全屏：仅 plan.md 等回收页脚的预览在 component-data
-    ;; 中携带 (preview-mode . proc) 槽位；其余预览返回 #f。整帧渲染据此隐藏应用页脚。
     (define (preview-fullscreen? comp width)
       (let ((data (and (component? comp) (component-data comp))))
         (and (pair? data)
@@ -299,8 +289,6 @@
       ) ;make-read-only-preview
     ) ;define*
 
-    ;; 通用只读阅读器：根据 filename 自动选择 Markdown 专用渲染、
-    ;; highlight 语法高亮或纯文本回退，复用 make-read-only-preview 的滚动与翻页。
     (define* (make-file-preview term
                filename
                lines
