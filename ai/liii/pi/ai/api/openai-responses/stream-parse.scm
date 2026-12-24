@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses SSE 事件映射为内部 blocks 和增量事件。
 (define-library (liii pi ai api openai-responses stream-parse)
   (import (scheme base)
@@ -57,8 +56,6 @@
       (%description (%field (%parse-json body) "error"))
     ) ;define
 
-    ;; 失败详情写入现有 errorMessage；重试和日志单独使用结构化字段，
-    ;; 不能从自由文本猜测错误码。收尾前记下是否有尚未提交的工具。
     (define (%fail! obj state on-failure)
       (let* ((event (%text obj "type"))
              (response (%field obj "response"))
@@ -176,7 +173,6 @@
       ) ;when
     ) ;define
 
-    ;; 工具调用按 output_index 累积，只有流正常结束后才提交。
     (define (%save-tool! state idx tool)
       (let* ((tools (responses-stream-state-tools state)) (entry (cons idx tool)))
         (responses-stream-state-tools-set! state
@@ -355,7 +351,6 @@
       ) ;when
     ) ;define*
 
-    ;; 终态后不再消费附加帧，包括 payload_truncated 和 [DONE]。
     (define* (make-responses-stream-decoder state on-event (on-failure #f))
       (let ((terminated? #f))
         (define (finish!)

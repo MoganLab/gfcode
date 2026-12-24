@@ -23,7 +23,6 @@
              ) ;target
              (compat (%val model "compat" '()))
             ) ;
-        ;; 没有显式关闭编码时使用服务端默认值，不发送非法 effort="off"。
         (if
           (and target
             (not (and (equal? target "off") (null? (%val model "thinkingLevelMap" '()))))

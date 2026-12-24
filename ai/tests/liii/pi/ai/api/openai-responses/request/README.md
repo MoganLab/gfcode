@@ -11,3 +11,9 @@
 ```bash
 gf test ai/tests/liii/pi/ai/api/openai-responses/request
 ```
+
+## 设计说明
+
+- 端点规则（`responses-build-endpoint`）：`base-url` 路径已以 `/responses` 结尾时直接使用；以 `/v1` 结尾时追加 `responses`；其余情况追加 `v1/responses`（与 `openai-completions` 的 endpoint 构造策略一致），自动忽略尾部多余 `/`。
+- 鉴权与请求头：`Authorization: Bearer <key>`；自定义 headers 中的 `${API_KEY}` 延迟展开，每次尝试（含密钥轮换）都使用本次生效的 `api-key` 替换。
+- 重试 / key 轮换 / 额度耗尽判定与 `openai-completions` 一致。

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API（POST /v1/responses）协议聚合层。
 ;; 与 openai-completions 平行：子模块按职责拆分，本库仅做导出汇总。
 (define-library (liii pi ai api openai-responses)
