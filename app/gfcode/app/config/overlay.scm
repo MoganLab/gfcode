@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的只读覆盖层：`v` 键查看某个条目对应的配置文件。
 ;; 纯渲染，无副作用；文件缺失（虚拟条目）时说明数值来源。
 (define-library (gfcode app config overlay)
@@ -33,8 +32,6 @@
     ) ;define
     (define %accent %brand-blue-fg)
 
-    ;; ---------- 文本工具 ----------
-
     (define (%fit text width)
       (let* ((plain (strip-ansi text)) (len (display-width plain)))
         (cond ((= width 0) "")
@@ -45,7 +42,6 @@
       ) ;let*
     ) ;define
 
-    ;; 安全窗口：从 offset 起取至多 rows 行（take 在长度不足时会报错）
     (define (%slice lines offset rows)
       (let ((rest (if (>= offset (length lines)) '() (list-tail lines offset))))
         (if (> (length rest) rows) (take rest rows) rest)
@@ -63,8 +59,6 @@
       ) ;let
     ) ;define
 
-    ;; ---------- 尺寸 ----------
-
     (define (%overlay-width width)
       (max 20 (min (- width 6) 96))
     ) ;define
@@ -73,8 +67,6 @@
       (max 4 (min (+ content-lines 3) (- height 4)))
     ) ;define
 
-    ;; ---------- 内容 ----------
-
     (define (%overlay-title view)
       (string-append (pi-user-dict-ref view "path" "")
         " · "
@@ -82,7 +74,6 @@
       ) ;string-append
     ) ;define
 
-    ;; 虚拟条目（无文件）：说明有效值来自内置目录/注册表
     (define (%missing-lines view)
       (let* ((kind (pi-user-dict-ref view "kind" "provider"))
              (id (pi-user-dict-ref view "id" ""))
@@ -111,14 +102,9 @@
       ) ;if
     ) ;define
 
-    ;; ---------- 主渲染 ----------
-
-    ;; 居中覆盖层：恰好 height 行，每行不超过 width
-    ;; offset 为垂直滚动行数，message 显示在底部提示行
     (define* (pi-config-render-overlay view width height (offset 0) (message ""))
       (let* ((content (%content-lines view))
              (ow (%overlay-width width))
-             ;; 框体 = 顶边 + 内容行 + 底边 + 提示行
              (oh (%overlay-height (length content) height))
              (inner (- ow 4))
              (rows (max 1 (- oh 3)))
@@ -174,9 +160,6 @@
       ) ;let*
     ) ;define*
 
-    ;; ---------- 键盘交互 ----------
-
-    ;; 返回 (list 新view 新offset)；按 q/escape/ctrl-c 返回 (list #f 0)
     (define (pi-config-overlay-step view offset height key)
       (let* ((c (cond ((char? key) (string key))
                       ((symbol? key) (symbol->string key))

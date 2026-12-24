@@ -19,3 +19,11 @@ gf doc <函数名>
 ## 函数分类索引
 
 详见当前目录下的单元测试用例。
+
+## 补充说明（源码注释迁移）
+
+- 助手正文透明无背景、无前缀符号；
+- 超宽行按内容宽度折行（右侧留 1 列边界），避免 alt-screen 截断吞掉内容；
+- 末尾保留一行空行作为卡片间隔
+- Preserve the worker's styled prefix until the replacement arrives. Only
+- the last logical row can join the delta; wrap the joined row once.

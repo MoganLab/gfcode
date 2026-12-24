@@ -13,3 +13,7 @@ bin/gf test tools/pi/tests/liii/pi/code/cli/auth/
 - `parse-pi-auth-args-test.scm` — `parse-pi-auth-args`：解析 auth 子命令参数（识别 print-api-key、--provider 参数取值与错误校验）
 - `pi-auth-print-api-key-test.scm` — `pi-auth-print-api-key`：解析并输出指定 provider 的生效 API 密钥
 - `run-pi-auth-test.scm` — `run-pi-auth`：auth 子命令入口调度与错误处理
+
+## 补充说明（源码注释迁移）
+
+- 非交互设备授权：打印 verification URL，授权后保存并同步。

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; --resume 启动选择器：当前/全部会话、模糊搜索、命名过滤与路径显示。
 (define-library (gfcode app interactive session-selector)
   (import (scheme base)
@@ -54,8 +53,6 @@
       (search state-search state-search-set!)
       (visible state-visible state-visible-set!)
       (selected state-selected state-selected-set!)
-      ;; 会话在选择器生命周期内不变，消毒并小写化的搜索文本按会话缓存，
-      ;; 避免每次按键对大文本重复小写化
       (text-cache state-text-cache state-text-cache-set!)
       (error-msg state-error-msg state-error-msg-set!)
       (incremental? state-incremental?)
@@ -91,9 +88,6 @@
       (state-selected (%state comp))
     ) ;define
 
-    ;; 搜索输入框光标位置：渲染时搜索行位于第 6 行（0 基），
-    ;; 行首为 "> " 前缀，故列偏移为 2 + 搜索文本显示宽度
-    ;; （与 model/thinking 选择器同构，供 TUI 内嵌渲染定位硬件光标）
     (define (session-selector-cursor-position comp)
       (let ((search (state-search (%state comp))))
         (list 6 (+ 2 (editor-display-col search)))
@@ -209,7 +203,6 @@
              (selected (state-selected state))
              (start (max 0 (min (- selected 5) (- count 10))))
              (end (min count (+ start 10)))
-             ;; 一次渲染内所有行共用同一 now，避免逐行重复读取系统时间
              (now-posix (timestamp->utc-posix-time (current-utc-timestamp)))
             ) ;
         (if (zero? count)
@@ -360,7 +353,6 @@
       ) ;let
     ) ;define
 
-    ;; 默认 recent（最后活动时间降序）；当前无 parent 概念，故不采用上游 threaded 默认
     (define* (make-session-selector current-sessions
                all-sessions
                on-select

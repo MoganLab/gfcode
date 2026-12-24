@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的 all-in-one 子标签页交互逻辑：
 ;;   链条/节点导航、将选中链条设为默认模型。
 (define-library (gfcode app config app-aio)

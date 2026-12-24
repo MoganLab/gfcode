@@ -2,7 +2,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;;
 ;; Licensed under the MIT License
-
 ;; Review 模式切换控制通道的前台辅助：保存前台用户选择的模式与当前轮次，
 ;; 组合并弱化 review-mode 状态栏文案，并在任务结算时清除活动标志与残留切换指令。
 (define-library (gfcode app interactive review-control)

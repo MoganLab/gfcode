@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` 的 all-in-one 子标签页数据与详情装配：
 ;;   读取 all-in-one.json（缺失或无效时回退内置默认链），
 ;;   结合 pi-config-state 中的 provider 启用状态、key 来源与代理配置，
@@ -113,7 +112,6 @@
       (or (%ref c "nodes") '())
     ) ;define
 
-    ;; 链条右列详情：显示链条名称、默认状态、有序节点链路与全局调度参数
     (define (pi-config-aio-chain-detail-rows aio chain)
       (let* ((c-id (%ref chain "id"))
              (c-name (%ref chain "name"))
@@ -156,7 +154,6 @@
       ) ;let*
     ) ;define
 
-    ;; 节点右列详情：显示当前节点的顺序、provider 状态、模型、思考等级、密钥来源与代理
     (define (pi-config-aio-node-detail-rows aio chain node)
       (list (list "chain" (%ref chain "id"))
         (list "order" (string-append "#" (number->string (%ref node "index"))))
@@ -173,7 +170,6 @@
       ) ;list
     ) ;define
 
-    ;; all-in-one.json 的只读覆盖层视图
     (define (pi-config-aio-file-view st)
       (let ((content (pi-config-read-text st "all-in-one.json")))
         (list (cons "kind" "all-in-one")
@@ -200,8 +196,6 @@
         (or (pi-config-state-default-model st) "—")
       ) ;string-append
     ) ;define
-
-    ;; ---------- 已启用的供应商与模型 ----------
 
     (define (pi-config-aio-enabled-targets st)
       (let ((enabled-providers

@@ -11,7 +11,6 @@
   (import (scheme base) (liii tui component))
   (begin
 
-    ;; 相同键直接返回上次行列表，避免历史卡片逐帧重算。
     (define-record-type <render-cache>
       (%make-render-cache key lines)
       render-cache?

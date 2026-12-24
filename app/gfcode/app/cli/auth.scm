@@ -287,7 +287,6 @@
       ) ;let*
     ) ;define
 
-    ;; 非交互设备授权：打印 verification URL，授权后保存并同步。
     (define (pi-auth-login-oauth provider . opt-args)
       (cond
        ((memq 'browser-oauth (pi-provider-auth-methods provider))

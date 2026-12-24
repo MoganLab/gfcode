@@ -22,3 +22,10 @@ bin/gf test tools/pi/tests/liii/pi/code/modes/interactive/views/skill-card/
 - `skill-card-component-p-test.scm` — `skill-card-component?`：组件谓词
 - `skill-card-expanded-p-test.scm` — `skill-card-expanded?`：展开状态读取
 - `skill-card-set-expanded-bang-test.scm` — `skill-card-set-expanded!`：展开状态切换
+
+## 补充说明（源码注释迁移）
+
+- 技能折叠卡片状态（对标上游 SkillInvocationMessageComponent）
+- 展开状态：顶底 padding、标题段与正文 Markdown
+- 折叠状态：紧凑单行卡片 \[skill\] <name> (Ctrl+O 展开)
+- 鼠标点击切换折叠/展开（对齐上游 MouseRegion click 左键）

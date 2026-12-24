@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 助手纯文本回复卡片组件 (make-assistant-card text)
 (define-library (gfcode app interactive views assistant)
   (export make-assistant-card assistant-card-append-text! assistant-card-text
@@ -35,9 +34,6 @@
       (render-cache %assistant-card-render-cache)
     ) ;define-record-type
 
-    ;; 助手正文透明无背景、无前缀符号；
-    ;; 超宽行按内容宽度折行（右侧留 1 列边界），避免 alt-screen 截断吞掉内容；
-    ;; 末尾保留一行空行作为卡片间隔
     (define (%render-assistant-card st width)
       (%cached-render (%assistant-card-render-cache st)
         (list (%assistant-revision st)
@@ -126,8 +122,6 @@
       (%assistant-card-text (component-data card))
     ) ;define
 
-    ;; Preserve the worker's styled prefix until the replacement arrives. Only
-    ;; the last logical row can join the delta; wrap the joined row once.
     (define (display-rows st)
       (and (%assistant-rows st)
         (let ((text (sanitize-display-text (%assistant-card-text st)))

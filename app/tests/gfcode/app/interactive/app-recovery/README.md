@@ -12,3 +12,8 @@
 
 - `pi-app-handle-status-event!` - 把 recovery / thinking\_clamp 事件翻译为状态卡片
 - `pi-app-reset-recovery-card!` - 清除当前等待卡片引用
+
+## 补充说明（源码注释迁移）
+
+- 无等待卡片时新建一张，否则原地改文案（连续 tick 不堆积卡片）
+- 显式等级被节点能力收敛：一次性提示卡片，说明请求值与实际生效值

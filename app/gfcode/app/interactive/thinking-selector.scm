@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Thinking Level 选择器：搜索、级别列表、Enter 选择与 Ctrl+S 保存默认值
 (define-library (gfcode app interactive thinking-selector)
   (export make-thinking-selector thinking-selector? thinking-selector-list

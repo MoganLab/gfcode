@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config` all-in-one 子标签页交互覆盖层渲染。
 (define-library (gfcode app config aio-modal-render)
   (import (scheme base)

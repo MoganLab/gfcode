@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; `gf pi config`：ranger 风格三列配置浏览 TUI（含 providers 与 all-in-one 子标签页）。
 (define-library (gfcode app config app)
   (import (scheme base)
@@ -85,7 +84,6 @@
       ) ;let
     ) ;define
 
-    ;; 当前光标指向的模型（按 cursor 的 model 下标）
     (define (%model-at-index st cursor)
       (let* ((p (%provider-at st (%ref cursor 'provider)))
              (models (if p (pi-config-provider-models p) '()))
@@ -101,7 +99,6 @@
       ) ;let
     ) ;define
 
-    ;; 返回 (新光标 新激活列 是否退出)；键可为 symbol（特殊键）或字符串（普通字符）
     (define (pi-config-key-handler st cursor active key)
       (let* ((p-index (%ref cursor 'provider))
              (m-index (%ref cursor 'model))
@@ -113,65 +110,60 @@
                 ) ;cond
              ) ;c
             ) ;
-        (cond
-          ;; 退出：仅 q 与 escape
-          ((or (eq? key 'escape) (equal? c "q")) (list cursor active #t))
-          ((equal? c "1") (list (%set-tab-cursor cursor 0) 0 #f))
-          ((equal? c "2") (list (%set-tab-cursor cursor 1) 0 #f))
-          ((or (eq? key 'tab) (eq? key 'shift-tab) (equal? c "[") (equal? c "]"))
-           (list (%set-tab-cursor cursor (if (%aio-tab? cursor) 0 1)) 0 #f)
-          ) ;
-          ((%aio-tab? cursor) (pi-config-aio-key-handler st cursor active key))
-          ;; 纵向移动
-          ((or (eq? key 'up) (equal? c "k"))
-           (list
-             (if (= active 0)
-               (%set-cursor cursor (%clamp (- p-index 1) p-count) m-index)
-               (%set-cursor cursor p-index (%clamp (- m-index 1) m-count))
-             ) ;if
-             active
-             #f
-           ) ;list
-          ) ;
-          ((or (eq? key 'down) (equal? c "j"))
-           (list
-             (if (= active 0)
-               (%set-cursor cursor (%clamp (+ p-index 1) p-count) m-index)
-               (%set-cursor cursor p-index (%clamp (+ m-index 1) m-count))
-             ) ;if
-             active
-             #f
-           ) ;list
-          ) ;
-          ;; 右侧进入：最多到第三列
-          ((or (eq? key 'right) (equal? c "l"))
-           (list (%set-cursor cursor p-index (%clamp m-index m-count))
-             (min (+ active 1) (- %columns 1))
-             #f
-           ) ;list
-          ) ;
-          ((or (eq? key 'left) (equal? c "h")) (list cursor (max (- active 1) 0) #f))
-          ((equal? c "g")
-           (list (if (= active 0) (%set-cursor cursor 0 m-index) (%set-cursor cursor p-index 0))
-             active
-             #f
-           ) ;list
-          ) ;
-          ((equal? c "G")
-           (list (if (= active 0)
-                   (%set-cursor cursor (- p-count 1) m-index)
-                   (%set-cursor cursor p-index (- m-count 1))
+        (cond ((or (eq? key 'escape) (equal? c "q")) (list cursor active #t))
+              ((equal? c "1") (list (%set-tab-cursor cursor 0) 0 #f))
+              ((equal? c "2") (list (%set-tab-cursor cursor 1) 0 #f))
+              ((or (eq? key 'tab) (eq? key 'shift-tab) (equal? c "[") (equal? c "]"))
+               (list (%set-tab-cursor cursor (if (%aio-tab? cursor) 0 1)) 0 #f)
+              ) ;
+              ((%aio-tab? cursor) (pi-config-aio-key-handler st cursor active key))
+              ((or (eq? key 'up) (equal? c "k"))
+               (list
+                 (if (= active 0)
+                   (%set-cursor cursor (%clamp (- p-index 1) p-count) m-index)
+                   (%set-cursor cursor p-index (%clamp (- m-index 1) m-count))
                  ) ;if
-             active
-             #f
-           ) ;list
-          ) ;
-          (else (list cursor active #f))
+                 active
+                 #f
+               ) ;list
+              ) ;
+              ((or (eq? key 'down) (equal? c "j"))
+               (list
+                 (if (= active 0)
+                   (%set-cursor cursor (%clamp (+ p-index 1) p-count) m-index)
+                   (%set-cursor cursor p-index (%clamp (+ m-index 1) m-count))
+                 ) ;if
+                 active
+                 #f
+               ) ;list
+              ) ;
+              ((or (eq? key 'right) (equal? c "l"))
+               (list (%set-cursor cursor p-index (%clamp m-index m-count))
+                 (min (+ active 1) (- %columns 1))
+                 #f
+               ) ;list
+              ) ;
+              ((or (eq? key 'left) (equal? c "h")) (list cursor (max (- active 1) 0) #f))
+              ((equal? c "g")
+               (list (if (= active 0) (%set-cursor cursor 0 m-index) (%set-cursor cursor p-index 0))
+                 active
+                 #f
+               ) ;list
+              ) ;
+              ((equal? c "G")
+               (list (if (= active 0)
+                       (%set-cursor cursor (- p-count 1) m-index)
+                       (%set-cursor cursor p-index (- m-count 1))
+                     ) ;if
+                 active
+                 #f
+               ) ;list
+              ) ;
+              (else (list cursor active #f))
         ) ;cond
       ) ;let*
     ) ;define
 
-    ;; provider 变化时把模型光标夹回有效范围
     (define (%normalize-cursor st cursor)
       (let* ((p
                (%clamp (%ref cursor 'provider) (max 1 (length (pi-config-state-providers st))))
@@ -182,7 +174,6 @@
       ) ;let*
     ) ;define
 
-    ;; 改配置后按 provider id / 模型 id 重新定位光标（默认项会置顶，位置会变）
     (define* (pi-config-relocate-cursor st cursor (p-id #f) (m-id #f))
       (let* ((providers (pi-config-state-providers st))
              (p
@@ -228,8 +219,6 @@
       ) ;let
     ) ;define
 
-    ;; nested = #t：由外层 TUI（如 `gf pi` 的 /config）调用，此时不进/退备用屏与
-    ;; raw 模式（外层已开启），退出时只清屏并把控制权交回外层。
     (define* (pi-config-run config-dir (terminal #f) (env #f) (nested #f))
       (let* ((term (or terminal (make-standard-terminal)))
              (screen (make-main-screen term :auto-hide-cursor #t))

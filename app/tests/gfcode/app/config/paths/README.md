@@ -25,3 +25,7 @@ gf doc pi-config-read-text
 - `pi-config-rel-model` - 生成模型配置文件相对配置目录的路径
 - `pi-config-abs` - 将相对配置目录的路径拼接为绝对路径
 - `pi-config-read-text` - 读取配置目录中指定相对路径文件的原文
+
+## 补充说明（源码注释迁移）
+
+- 读原文；文件缺失或读取失败返回 #f

@@ -111,7 +111,6 @@
                           ) ;completion-edit-plan
                     ) ;plan
                    ) ;
-                ;; 原子替换会同步调用 on-change；这一次变更只更新边框，不重开菜单。
                 (dynamic-wind (lambda () (%pi-app-completion-set! app 'editing))
                   (lambda () (apply-completion-edit! ed plan))
                   (lambda () (%pi-app-completion-set! app #f))
@@ -169,7 +168,6 @@
       (let ((menu (pi-app-completion-menu app)))
         (cond ((and (not menu) (eq? key 'tab)) (completion-update! app ed 'tab) #t)
               ((and menu (memq key '(tab enter)))
-               ;; 刷新中的菜单仅用于显示，不能用旧候选替换新查询。
                (unless (assoc 'id (%pi-app-completion app))
                  (accept! app ed (and (eq? key 'enter) submit!))
                ) ;unless

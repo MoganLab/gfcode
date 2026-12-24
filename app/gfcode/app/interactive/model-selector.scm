@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Model 选择器：搜索、模型列表（当前模型置顶 ✓）、Enter 选择与 Ctrl+S 保存默认
 ;; （对齐上游 ModelSelectorComponent，简化 all/scoped scope 与网络目录刷新）
 (define-library (gfcode app interactive model-selector)
@@ -41,12 +40,10 @@
       ) ;and
     ) ;define
 
-    ;; 排序键：provider 与 id 用 \x0; 分隔，避免 id 内含 / 造成复合键歧义
     (define (%sort-key model)
       (string-append (%model-ref model 'provider) "\x00;" (%model-ref model 'id))
     ) ;define
 
-    ;; 排序（对齐上游 sortModels）：当前模型最前，默认模型次之，其余按 provider/id
     (define (%sort-models models current default)
       (let* ((sorted
                (list-sort (lambda (a b) (string<? (%sort-key a) (%sort-key b))) models)
@@ -149,7 +146,6 @@
       ) ;let
     ) ;define
 
-    ;; 搜索文本（对齐上游 getModelSelectorSearchText）：provider 前缀复合引用优先
     (define (%search-text model)
       (string-append (%model-ref model 'provider)
         " "
@@ -209,7 +205,6 @@
              (old-value (and selected (cdr (assoc 'value selected))))
              (query (editor-text (model-selector-state-search state)))
              (filtered (%filtered-items state query))
-             ;; 对齐上游：有查询时选中置顶（最佳命中），清空查询时保持原选中位置
              (preselect (if (string-null? (string-trim-both query)) old-value #f))
             ) ;
         (model-selector-state-list-set! state (%build-list state filtered preselect))

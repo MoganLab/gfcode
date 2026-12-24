@@ -2,7 +2,6 @@
   (export make-completion-jobs)
   (import (scheme base) (liii go) (liii date-time))
   (begin
-    ;; The worker receives data, never an editor, menu or application record.
     (define (worker req stop)
       (eval '(import (liii path)
                (liii go)

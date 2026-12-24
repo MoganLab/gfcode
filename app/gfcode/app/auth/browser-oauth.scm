@@ -21,8 +21,6 @@
     (liii pi ai auth oauth site)
   ) ;import
   (begin
-    ;; Only render known diagnostics, never exception text: it can contain
-    ;; the authorization URL, a code, or the token endpoint's response body.
     (define (pi-browser-oauth-error-message tag details)
       (string-append "Browser login: "
         (case tag
@@ -93,8 +91,6 @@
       ) ;path->string
     ) ;define
     (define (listener-env)
-      ;; :env replaces the child environment. Windows needs SystemRoot to
-      ;; initialize networking; don't pass unrelated credentials to the helper.
       (let ((workers '(("GOLDFISH_GO_WORKERS" . "2")))
             (root (get-environment-variable "SystemRoot"))
            ) ;
@@ -102,7 +98,6 @@
       ) ;let
     ) ;define
     (define (start-listener)
-      ;; One network worker and one independent watchdog, even on a single CPU.
       (process-spawn (list (executable) listener-script)
         :env    (listener-env)
         :stdin  'pipe

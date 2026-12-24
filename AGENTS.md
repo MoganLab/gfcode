@@ -50,10 +50,8 @@ error behavior documented at the top of each test file.
 头部注释连续。`gf fmt` 生成的右括号行尾标记（如 `) ;define`）属豁免标记。
 单元测试文件与 `tests/` 下的夹具由规则自动跳过，无需配置豁免。
 
-当前 `gf_check.json` 中该规则对 `bash/`、`gfsh/`、`agent/`、`ai/`、
-`code/`、`.gf/`、`guard/`、`highlight/`、`plan/`、`question/`、`tools/`、
-`view/`、`web-search/`、`review/` 生效；仅 `app/` 暂以锚定通配 `dir/*` 形式
-列入 `excludes.no-comment` 豁免（待对应域注释清理完成后移除）。新增顶层目录时需
+当前 `gf_check.json` 中该规则对仓库全部顶层目录生效，
+`excludes.no-comment` 为空。新增顶层目录时需
 同步追加豁免条目，否则其源码会立即受 `no-comment` 约束。注意豁免模式必须用
 `dir/*`（含斜杠的通配走 `glob-match?`，仅命中仓库根下该目录）；写成 `dir/` 会
 误豁免任意层级的同名子目录（例如 `gfsh/` 会连 `bash/liii/gfsh/` 一并跳过）。

@@ -20,7 +20,6 @@
       ) ;if
     ) ;define
 
-    ;; 子进程直接写私有临时文件，避免等待子进程时 stdout 管道写满，且保留 NUL 字节。
     (define (spawn-fd argv cwd output)
       (let ((proc (process-spawn argv :cwd cwd :stdin 'null :stderr 'discard :stdout output)
             ) ;proc
@@ -60,7 +59,6 @@
     ) ;define
 
     (define (read-paths file)
-      ;; Decode individual NUL records: a non-UTF-8 filename must not discard its neighbours.
       (let* ((data (path-read-bytes file)) (size (bytevector-length data)))
         (let loop
           ((start 0) (i 0) (count 0) (paths '()))
@@ -137,7 +135,6 @@
       ) ;let
     ) ;define
 
-    ;; 排名键只计算一次；显示前缀只用于展示和写回，不参与命中判定。
     (define (entry raw prefix query)
       (let* ((dir? (string-ends? raw "/"))
              (path (string-remove-suffix (string-remove-prefix raw "./") "/"))

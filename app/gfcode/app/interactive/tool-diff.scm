@@ -2,7 +2,6 @@
 ;; Licensed under the MIT License
 
 (define-library (gfcode app interactive tool-diff)
-  ;; Export the private helpers for the independent go session.
   (export %tool-diff %diff-snapshot-bytes %diff-lines %diff-common-edge
     %diff-lines-count-limit %diff-matrix %diff-operations %diff-hunks
     %diff-hunk-header %diff-preview %diff-write-hunk %diff-write-op
@@ -26,8 +25,6 @@
       ) ;let
     ) ;define
 
-    ;; Keep the newline in the comparison key so a missing final newline is
-    ;; visible as a line change. Fold CRLF and bare CR like path-read-text.
     (define (%diff-lines text)
       (let ((size (string-length text)))
         (let loop
@@ -73,7 +70,6 @@
       ) ;let
     ) ;define
 
-    ;; LCS of suffixes in the unmatched middle; index 0 is its LCS length.
     (define (%diff-matrix old new start n m stride cancelled?)
       (let ((cells (make-vector (* (+ n 1) stride) 0)))
         (do ((i (- n 1) (- i 1)))
@@ -96,7 +92,6 @@
       ) ;let
     ) ;define
 
-    ;; Each op's two zero-based positions are counts *before* consuming a line.
     (define (%diff-operations old new start n m stride cells)
       (let loop
         ((i (- start)) (j (- start)) (ops '()))

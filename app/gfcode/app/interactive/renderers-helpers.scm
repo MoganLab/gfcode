@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License.
 ;;
-
 ;; 工具渲染器共享的低层助手：参数取值与结果文本提取。
 ;; 供 (gfcode app interactive renderers) 与 (gfcode app interactive
 ;; question-renderer) 复用，避免两者互相依赖。
@@ -12,7 +11,6 @@
   (import (scheme base) (liii string) (liii list))
   (begin
 
-    ;; 判断键是否匹配 (兼容 string 与 symbol)
     (define (key-matches? entry-key target-key)
       (or (equal? entry-key target-key)
         (and (symbol? target-key)
@@ -26,7 +24,6 @@
       ) ;or
     ) ;define
 
-    ;; 安全获取 alist 中的参数
     (define* (get-tool-arg key args (default #f))
       (if (not (list? args))
         default
@@ -36,7 +33,6 @@
       ) ;if
     ) ;define*
 
-    ;; 从多种可能的工具返回结果结构中提取纯文本内容
     (define (extract-result-text res)
       (cond ((string? res) res)
             ((not res) "")

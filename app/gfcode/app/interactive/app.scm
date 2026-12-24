@@ -102,7 +102,6 @@
           ) ;begin
           (let ((now (current-monotonic-millis)))
             (cond ((not (working-last-tick ind))
-                   ;; busy 首拍：整帧渲染（布局可能变化，需完整重算），从 ⠋ 起始
                    (working-reset! ind)
                    (working-last-tick-set! ind now)
                    (pi-app-render! app)
@@ -111,11 +110,6 @@
                   ((>= (- now (working-last-tick ind)) %working-frame-interval-ms)
                    (working-advance! ind)
                    (working-last-tick-set! ind now)
-                   ;; 轻量路径：busy 期间布局不变（每拍仅 spinner 帧变化），
-                   ;; 基于上帧仅替换 Working 边框行，避免每拍重算整帧
-                   ;; （长会话整帧重算成本可达 ~16ms，导致空闲 CPU ~20%）。
-                   ;; 回退条件：选择器激活（编辑器行被替换，行定位不适用）
-                   ;; 或尚无缓存帧（首次 busy 前未渲染过）
                    (if (%pi-app-render-working-border! app) #t (begin (pi-app-render! app) #t))
                   ) ;
                   (else #f)
@@ -124,10 +118,6 @@
         ) ;if
       ) ;let
     ) ;define
-    ;; 输入分发：命令菜单激活时处理选择键，其余输入仍交给编辑器；
-    ;; thinking 选择器优先，与既有主循环行为一致；
-    ;; Windows 使用 alt+q，其他平台使用 alt+enter 排队 follow-up；
-    ;; busy 时等运行结束，空闲时等同回车。
     (define* (pi-app-handle-input! app key (is-windows (os-windows?)))
       (let ((selector (pi-app-active-selector app))
             (menu (pi-app-completion-menu app))
@@ -137,7 +127,6 @@
               ((and (eq? key (if is-windows 'alt-q 'alt-enter)) (not menu))
                (let ((text (string-trim (editor-expanded-text ed))))
                  (unless (string-null? text)
-                   ;; 与编辑器原生提交同步：入历史 + 清空输入框
                    (history-push! (editor-history ed) text)
                    (editor-set-text! ed "")
                    (pi-app-submit! app text 'follow-up)
@@ -146,8 +135,6 @@
                ) ;let
               ) ;
               (else
-                ;; 首次按 Up / ctrl-p（补全菜单未占用 up）时懒加载磁盘提问：
-                ;; 菜单打开时 up 仍归菜单，历史既不灌入也不被翻动
                 (when (and (not menu) (memq key '(up ctrl-p)))
                   (pi-app-seed-prompt-history! app)
                 ) ;when
@@ -156,8 +143,6 @@
         ) ;cond
       ) ;let
     ) ;define*
-    ;; 鼠标事件处理：滚轮上下滚动对话记录；点击派发给 doc 组件树
-    ;; （由卡片自身回调完成点击切换展开）；批量入口把连续滚轮合并为一次滚动
     (define (pi-app-handle-mouse! app event)
       (pi-app-handle-mouse-events! app (list event))
     ) ;define
@@ -169,9 +154,6 @@
            ) ;
         (for-each
           (lambda (ev)
-            ;; 用事件自带的到达时刻而非处理时刻：合并批次内各事件的间隔
-            ;; 是滚轮加速的唯一依据，统一取处理时刻会把间隔记为 0 而抹平加速
-            ;; （Issue #1382）。无时间戳的旧事件回退到处理时刻，行为不变。
             (let ((now (or (mouse-event-time ev) batch-now)))
               (if (pi-app-handle-scroll-hint-mouse! app ev)
                 (set! handled? #t)
@@ -236,7 +218,6 @@
         :on-change (lambda (ed txt) (%pi-app-editor-on-change app ed txt))
       ) ;make-editor
     ) ;define
-    ;; 参数名与调用侧关键字一一对应（:terminal/:handler/:bash-handler/:record-sink 等）
     (define* (make-pi-app (terminal #f)
                (handler #f)
                (bash-handler #f)
@@ -270,7 +251,6 @@
                (completion-jobs (make-completion-jobs))
              ) ;make-pi-app
       (let* ((actual-term (or terminal (make-standard-terminal)))
-             ;; 全屏模式：备用屏整帧渲染，内容不随终端滚动
              (screen (make-alt-screen actual-term))
              (header (make-pi-header))
              (chat (make-container))
@@ -299,8 +279,7 @@
                        :thinking-level    tl
                        :supports-thinking supports-thinking
                        :session-name      session-name
-                       ;; 上下文窗口：页脚左下角上下文占比的容量分母
-                       :context-window context-window
+                       :context-window    context-window
                      ) ;make-pi-footer
              ) ;footer
              (queue (make-pi-message-queue))
@@ -313,8 +292,6 @@
              (bash-abort-chan (make-chan 1))
              (steering-chan (make-chan 16))
              (follow-up-chan (make-chan 16))
-             ;; 独立于 jobs-chan 的“最新请求选择”通道（latest-wins）：
-             ;; /model 与 /thinking 发布完整选择快照，Worker 请求前排空应用最后一项
              (request-selection-chan (make-chan 16))
              (plan-control-chan (make-chan 16))
              (review-control-chan (make-chan 16))
@@ -414,13 +391,10 @@
             (pi-session-context-usage session-file (pi-footer-context-window footer))
           ) ;pi-footer-set-token-stats!
         ) ;when
-        ;; 对话记录（页眉 + 消息卡片）作为可滚动视口内容；
         (container-add! doc header)
         (container-add! doc chat)
         (%pi-app-editor-set! app ed)
-        ;; 启动恢复：带 session-file 创建 app 时重建可见历史（只读）
         (pi-app-rebuild-history! app session-file)
-        ;; 无自定义 handler 时启动后台 agent worker
         (unless handler
           (%pi-worker-spawn! "display" %pi-display-worker display-jobs event-chan)
           (%pi-worker-spawn! "agent"

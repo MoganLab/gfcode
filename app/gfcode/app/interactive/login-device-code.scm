@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; device-code 展示组件（对应 pi 的 AuthEvent.type==device_code）：
 ;; 展示 user_code 与 verification_uri_complete，提供「打开浏览器」入口，
 ;; 下方显示等待授权的轮询态；Esc 取消（置 cancelled 标志，轮询循环据此中止）。
@@ -60,7 +59,6 @@
       (and (component? obj) (login-device-code-state? (%state obj)))
     ) ;define
 
-    ;; 轮询循环的 cancelled? 谓词读取此标志
     (define (login-device-code-cancelled? comp)
       (login-device-code-state-cancelled? (%state comp))
     ) ;define
@@ -73,7 +71,6 @@
       (login-device-code-state-verification-uri (%state comp))
     ) ;define
 
-    ;; 无输入行：光标停在标题行下方（与 render 布局一致）
     (define (login-device-code-cursor-position comp)
       '(4 2)
     ) ;define

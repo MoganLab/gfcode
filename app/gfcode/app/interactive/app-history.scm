@@ -30,7 +30,6 @@
   ) ;import
   (begin
 
-    ;; 字段访问：兼容字符串键与符号键（会话条目由 JSON 解析而来，键为字符串）
     (define (%ref obj key)
       (let* ((str-key (if (symbol? key) (symbol->string key) key))
              (sym-key (if (string? key) (string->symbol key) key))
@@ -40,17 +39,14 @@
       ) ;let*
     ) ;define
 
-    ;; JSON true 解析为符号 true，布尔字段需同时兼容符号与 #t
     (define (%json-true? v)
       (or (eq? #t v) (eq? v 'true))
     ) ;define
 
-    ;; 安全取字段：非 alist 时返回 #f（损坏条目不应让整个重建崩溃）
     (define (%safe-ref obj key)
       (if (and (pair? obj) (list? obj)) (%ref obj key) #f)
     ) ;define
 
-    ;; 内容块列表：JSON 数组解析为 vector，统一转为 list
     (define (%blocks content)
       (cond ((vector? content) (vector->list content))
             ((list? content) content)
@@ -58,14 +54,12 @@
       ) ;cond
     ) ;define
 
-    ;; 内容块类型：缺失或非字符串时降级为空串
     (define (%block-type block)
       (let ((t (%safe-ref block "type")))
         (if (string? t) t "")
       ) ;let
     ) ;define
 
-    ;; 单个内容块的文本：text 块取 text，thinking 块取 thinking
     (define (%block-text block)
       (let ((t (%safe-ref block "text")))
         (if (string? t)
@@ -77,8 +71,6 @@
       ) ;let
     ) ;define
 
-    ;; 文本内容：字符串直接返回；块数组取各块的文本并以换行连接
-    ;; （user 消息的 content 是字符串，assistant / toolResult 的 content 是块数组）
     (define (%content-text content)
       (cond ((string? content) content)
             (else
@@ -95,17 +87,12 @@
       ) ;cond
     ) ;define
 
-    ;; 压缩摘要卡片的标记：与真实用户输入区分，明确这是历史摘要而非新消息
     (define %history-compacted-label
       "[compacted] Earlier messages were replaced by this summary:\n\n"
     ) ;define
 
-    ;; 工具结果缺失时的终态文案：不留在 pending，也不伪造执行过程
     (define %history-missing-result "Tool result not found in session history")
 
-    ;; 工具结果索引：toolCallId → (结果文本 是否错误 details)
-    ;; 预扫描一次：结果条目总是晚于调用条目，先建索引才能在创建卡片时定终态。
-    ;; 保留 details，供 question 等带结构化详情的专用渲染器复用。
     (define (%collect-tool-results entries)
       (let loop
         ((rest entries) (acc '()))
@@ -137,7 +124,6 @@
       ) ;let
     ) ;define
 
-    ;; 思考卡片：内容按行拆开，首行进构造，其余行追加
     (define (%make-thinking-card text hidden)
       (let ((lines (string-split text "\n")))
         (let ((card (make-thinking-card (car lines) hidden)))
@@ -147,8 +133,6 @@
       ) ;let
     ) ;define
 
-    ;; 把历史工具结果文本与 details 重建为带结构化详情的结果对象，
-    ;; 供 question 等专用渲染器复用；无 details 时直接返回文本。
     (define (%history-tool-result text err? details)
       (if details
         `((content . #(((type . "text") (text . ,text))))
@@ -158,8 +142,6 @@
       ) ;if
     ) ;define
 
-    ;; 历史工具卡片：由 assistant 的 toolCall 块创建，按 toolCallId 回填结果
-    ;; 同一调用只形成一张卡片，结果不另起无上下文的独立卡片
     (define (%make-history-tool-card block results tools-expanded?)
       (let* ((id (%safe-ref block "id"))
              (name (%safe-ref block "name"))
@@ -186,8 +168,6 @@
       ) ;let*
     ) ;define
 
-    ;; assistant 内容块 → 卡片：text / thinking / toolCall 按原顺序展示，
-    ;; 其余块（如图片）安全跳过
     (define (%assistant-block-pairs block results hide-thinking? tools-expanded?)
       (let ((type (%block-type block)))
         (cond
@@ -214,12 +194,6 @@
       ) ;let
     ) ;define
 
-    ;; 历史 bash 执行卡片：命令、输出与退出码取自会话条目本身，
-    ;; 不从投影后的用户文本反解；excludeFromContext 只影响模型上下文，
-    ;; 此类历史仍要在 TUI 中可见（且不重新执行命令）
-    ;;
-    ;; 折叠状态与实时 ! 命令卡片保持一致：同样服从 Ctrl+O 的全局展开偏好，
-    ;; 否则同一屏内历史卡片与新卡片会出现两种折叠状态
     (define (%bash-pairs msg tools-expanded?)
       (let ((command (%safe-ref msg "command"))
             (output (%safe-ref msg "output"))
@@ -238,8 +212,6 @@
       ) ;let
     ) ;define
 
-    ;; 消息条目 → 卡片：user 复用用户卡片，assistant 逐块展开，
-    ;; toolResult 只回填工具卡片而不单独成卡
     (define (%message-pairs msg results hide-thinking? tools-expanded?)
       (let ((role (%safe-ref msg "role")))
         (cond
@@ -263,8 +235,6 @@
       ) ;let
     ) ;define
 
-    ;; 条目 → 卡片：compaction 形成摘要卡片，message 按角色分派，
-    ;; 其它类型（session 头、状态条目、context_edit）不产生可见卡片
     (define (%entry-pairs entry results hide-thinking? tools-expanded?)
       (let ((type (%safe-ref entry "type")))
         (cond
@@ -287,10 +257,6 @@
       ) ;let
     ) ;define
 
-    ;; pi-history-build-cards：会话条目 → (卡片列表 工具卡片索引)
-    ;; 纯函数：不读文件、不改写会话、不触发任何事件
-    ;; - cards：按条目顺序排列的展示卡片
-    ;; - index：toolCallId → 工具卡片，用于后续事件回填与状态复位
     (define (pi-history-build-cards entries hide-thinking? tools-expanded?)
       (let* ((results (%collect-tool-results entries))
              (pairs
@@ -315,13 +281,6 @@
       ) ;let*
     ) ;define
 
-    ;; pi-app-rebuild-history!：用目标会话的历史替换当前聊天区
-    ;; 返回 #t 表示重建成功（含空历史），#f 表示失败（当前界面保持不变）
-    ;; 先完整读取并转换目标历史，再修改聊天区，避免异常留下半屏新旧混合内容
-    ;;
-    ;; 降级规则与模型上下文恢复一致：条目集合来自同一投影入口，未知类型与
-    ;; 断链条目按投影诊断降级（跳过而非崩溃），会话文件保持只读不改写；
-    ;; 投影诊断由上下文恢复路径写入 stderr，备用屏渲染期间不再向终端写文本。
     (define (pi-app-rebuild-history! app session-file)
       (and (string? session-file)
         (file-exists? session-file)
@@ -336,23 +295,17 @@
                               ) ;pi-history-build-cards
                              ) ;
                             ) ;
-                  ;; 全部转换成功后再替换界面
                   (%markdown-reset! app (reverse cards))
                   (%pi-app-diff-run-set! app #f)
                   (container-clear! (%pi-app-chat app))
                   (for-each (lambda (card) (container-add! (%pi-app-chat app) card)) cards)
-                  ;; 退出时只回显本次新增的卡片，不重复输出刚恢复的历史。
                   (%pi-app-history-count-set! app (length cards))
-                  ;; 复位旧会话的引用：工具卡片索引、thinking 引用与文本选区
                   (%pi-app-tool-cards-set! app index)
                   (%pi-app-tool-pending-bash-sync! app)
                   (%pi-app-thinking-card-set! app #f)
                   (%pi-app-assistant-card-set! app #f)
-                  ;; 旧会话的 ! 命令卡片索引一并复位：历史 bash 卡片由条目重建，
-                  ;; 不复用旧索引，避免后续 bash_complete 事件回填到已移除的卡片
                   (%pi-app-bash-cards-set! app '())
                   (pi-app-selection-clear! app)
-                  ;; 滚动行数缓存失效并定位到末尾
                   (scroll-view-invalidate! (pi-app-scroll-view app))
                   (pi-app-scroll-bottom! app)
                   #t

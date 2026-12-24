@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 配置文件路径与读取（相对配置目录；展示与写入都用相对路径）
 (define-library (gfcode app config paths)
   (import (scheme base)
@@ -30,7 +29,6 @@
       (string-append (pi-config-state-dir st) "/" rel)
     ) ;define
 
-    ;; 读原文；文件缺失或读取失败返回 #f
     (define (pi-config-read-text st rel)
       (let ((abs (pi-config-abs st rel)))
         (and (file-exists? abs)

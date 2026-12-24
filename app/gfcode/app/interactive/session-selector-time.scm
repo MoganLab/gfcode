@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话选择器的相对时间格式化。
 (define-library (gfcode app interactive session-selector-time)
   (import (scheme base) (liii string) (liii date-time))

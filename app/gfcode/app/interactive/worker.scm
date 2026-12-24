@@ -1,7 +1,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;; Licensed under the MIT License
 (define-library (gfcode app interactive worker)
-  ;; worker 线程通过重新 import 库并求值 procedure-source 执行，调用链内部函数须全部导出
   (export make-tui-emit pi-tui-agent-worker pi-tui-run-worker pi-tui-send-event!
     pi-cfg-with-thinking pi-cfg-with-model %worker-job-cfg %cfg-override
     pi-worker-ensure-session-file! pi-worker-handle-job %assistant-error-text
@@ -55,7 +54,6 @@
       (pi-cfg-merge cfg pairs)
     ) ;define
 
-    ;; 轮询一条注入消息：非阻塞拉取并同步回发事件
     (define (%poll-one-injected chan event-chan)
       (let ((msg
               (and chan (catch #t (lambda () (chan-try-recv! chan #f)) (lambda args #f)))
@@ -71,7 +69,6 @@
       ) ;let
     ) ;define
 
-    ;; worker 运行期 cfg：注入 steering / follow-up 轮询回调，同名键一律替换
     (define (%pi-worker-poll-cfg cfg steering-chan follow-up-chan event-chan)
       (%cfg-override cfg
         (list (cons 'get-steering-messages
@@ -111,8 +108,6 @@
       ) ;pi-cfg-merge
     ) ;define
 
-    ;; 覆盖 cfg 的模型相关项（会话内 /model 切换后下一条消息生效，对齐上游 setModel）。
-    ;; 1404：委派 worker-model 的共享实现，含 oauth 401 刷新钩子重同步。
     (define (pi-cfg-with-model cfg provider model-id)
       (pi-worker-merge-model cfg provider model-id)
     ) ;define
@@ -147,8 +142,6 @@
       (if (string? id) (%cfg-override cfg (list (cons 'session-id id))) cfg)
     ) ;define
 
-    ;; /compact 仅作用于 worker 当前绑定的会话。压缩成功后通知主线程重建
-    ;; 可见历史，失败时保留磁盘历史并将原因显示为状态卡片。
     (define (%worker-compact-job parsed cfg sfile-box event-chan abort-chan
               eff-box req-sel-chan
             ) ;%worker-compact-job
@@ -195,7 +188,6 @@
       ) ;let
     ) ;define
 
-    ;; 原始堆栈含局部变量和请求内容，只保留 Scheme 文件名和行号。
     (define (%frame-location line)
       (let* ((pos (and (string-starts? line "  ")
                     (not (string-starts? line "   "))
@@ -312,16 +304,13 @@
              (cur-p (pi-cfg-ref cfg 'provider))
              (new-key (and cur-p (pi-resolve-provider-key cur-p (pi-load-auth dir-str) '() dir-str))
              ) ;new-key
-             ;; 重建成功后投递 models_updated，触发 app-events 重建 models/default-model
              (models-store (pi-build-user-catalog dir-str))
             ) ;
         (pi-tui-send-event! event-chan
           (append (list 'models_updated dir-str) (if (pair? (cdr job)) (cddr job) '()))
         ) ;pi-tui-send-event!
         (pi-sync-oauth-refresh-hook
-          (%cfg-override
-            ;; /login 已更新 auth.json；丢弃旧内存快照后重新初始化。
-            (pi-cfg-set cfg 'oauth-store #f)
+          (%cfg-override (pi-cfg-set cfg 'oauth-store #f)
             (list (cons 'models-store models-store)
               (cons 'settings (pi-load-settings dir))
               (cons 'api-key new-key)
@@ -380,8 +369,6 @@
                     cfg
                   ) ;if
              ) ;cfg
-             ;; 预绑定必须带上 add-dirs：guard 等扩展从 ctx extra 读取额外工作区，
-             ;; 漏传会让 TUI 会话整体退化为"只有主工作区"。
              (cfg
                (if runtime-job?
                  (begin
@@ -540,7 +527,6 @@
                         ) ;apply
                        ) ;
                       ) ;
-            ;; 只有本次登录成功同步的目录可以切换已有模型。
             (pi-tui-send-event! event-chan
               (if (and synced? (eq? (car job) 'login_catalog_sync))
                 (list 'catalog_done (cadr job) msg (caddr job) 'login)
@@ -561,11 +547,8 @@
           ) ;when
          ) ;
          ((and (pair? job) (eq? (car job) 'extension_command))
-          ;; 同样 arm：否则 ESC 无法中止，残留 aborted 标志还会误结算
           (pi-abort-arm-chan! abort-chan #f)
           ((pi-cfg-ref cfg 'extension-trigger-set!) (lambda () (set! trigger? #t) #t))
-          ;; Review 任务活动通知：前台据此仅接管 Review 运行中的模式切换指令；
-          ;; 与结算/异常出口的 review_active #f 配对
           (when (member (cadr job) '("review" "/review"))
             (pi-tui-send-event! event-chan (list 'review_active #t))
           ) ;when
@@ -639,7 +622,6 @@
              (sfile-box (vector initial-session-file))
              (eff-box (pi-make-effective-cfg-box cfg))
             ) ;
-        ;; 用可换行的消息卡片提示恢复方式，不结算任务，继续接收同步和切换操作。
         (let ((missing (pi-cfg-ref cfg 'missing-default-model)))
           (when missing
             (pi-tui-send-event! event-chan
@@ -651,18 +633,12 @@
         ) ;let
         (set-pi-retry-logger! (lambda (msg) (pi-tui-send-event! event-chan (list 'retry msg)))
         ) ;set-pi-retry-logger!
-        ;; arm 扩展通知：worker 会话内生效（go 起独立 s7 会话），扩展经 ctx.ui.notify
-        ;; 输出提示行由此投递回主线程渲染为聊天区状态行（同属会话级注入模式）
         (pi-extension-notify-set! (lambda (msg) (pi-tui-send-event! event-chan (list 'tps_report msg)) #t)
         ) ;pi-extension-notify-set!
         (let loop
           ((current-cfg (%worker-cfg-with-session-id cfg (uuid7))) (run-id 1))
           (let ((job (chan-recv! jobs-chan)))
             (when (and job (not (eof-object? job)))
-              ;; job 级异常边界：cfg 派生、会话文件创建、扩展运行时绑定都在
-              ;; pi-tui-run-worker 的 catch 之外执行，抛错会直接终止 worker
-              ;; goroutine，TUI 收不到 error / agent_settled 而永久卡在运行态。
-              ;; 这里兜底回投错误并沿用上一份 cfg 继续接收后续 job。
               (loop
                 (catch #t
                   (lambda ()

@@ -2,7 +2,6 @@
 ;; Licensed under the MIT License
 
 (define-library (gfcode app interactive diff-worker)
-  ;; All procedures reached by go must be visible in its separate session.
   (export %pi-display-worker %display-loop %diff-record-file! %diff-job!
     %diff-compute %diff-summary %make-diff-turn %diff-turn-id %diff-turn-done
     %diff-turn-files %diff-turn-control %diff-turn-control-set! %diff-turn-count
@@ -39,9 +38,6 @@
 
     (define (%diff-record-file! files key path before after)
       (when key
-        ;; Sixteen slots cap retained baseline/after strings at 8 MiB.
-        ;; A slot with #f after is permanently invalid; do not start a new
-        ;; baseline after a successful write with no usable snapshot.
         (let loop
           ((i 0))
           (when (< i (vector-length files))
@@ -65,7 +61,6 @@
       (and (not (chan-closed? jobs))
         (string? before)
         (string? after)
-        ;; Only derived display data is affected by a computation fault.
         (catch #t
           (lambda ()
             (and (eq? before (utf8-replace-invalid before))
@@ -78,7 +73,6 @@
       ) ;and
     ) ;define
 
-    ;; Optional results cannot wait for room in the UI event channel.
     (define (%diff-publish! events event)
       (catch #t (lambda () (chan-try-send! events event)) (lambda args #f))
     ) ;define
@@ -188,8 +182,6 @@
                            (if (and current (equal? (%diff-turn-id current) (cadr job)))
                              current
                              (begin
-                               ;; FIFO jobs and a serial producer: the previous
-                               ;; control is available by the first job of a new run.
                                (when current
                                  (%diff-finish-turn current events jobs)
                                ) ;when

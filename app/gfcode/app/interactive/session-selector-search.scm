@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话选择器的搜索过滤与分层打分：
 ;; 1. 对会话元数据与消息正文分开缓存：元数据（name/id/cwd/first-message）零 I/O 立即可搜，
 ;;    正文（all-messages-text）使用字节级 ASCII 快速小写化，并支持增量分片预热；
@@ -39,8 +38,6 @@
       (if (string? str) (%fast-downcase (utf8-replace-invalid str)) "")
     ) ;define
 
-    ;; 字节级 ASCII 快速小写化：UTF-8 多字节序列不会包含 0x41..0x5A，
-    ;; 因此对合法 UTF-8 文本安全，避免 utf8-string-map 构造百万级字符链表。
     (define (%fast-downcase str)
       (let* ((bv (string->byte-vector str)) (len (bytevector-length bv)))
         (let loop
@@ -212,7 +209,6 @@
       ) ;let*
     ) ;define*
 
-    ;; 按时间片预算预热未索引会话的 all-messages-text，返回 (warmed . pending?)
     (define* (session-selector-warm-batch! cache sessions (budget-sec 0.025))
       (let ((deadline (+ (current-second) budget-sec)))
         (let loop

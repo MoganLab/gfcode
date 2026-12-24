@@ -13,7 +13,6 @@
   (import (scheme base) (liii tui text-width) (gfcode view theme))
   (begin
 
-    ;; pi dark 主题 dark.json 的 okhsl 精确换算值。
     (define %bg-user "\x1b;[48;2;33;59;73m")
     (define %fg-user "\x1b;[38;2;222;224;225m")
     (define %bg-pending "\x1b;[48;2;52;56;58m")
@@ -23,7 +22,6 @@
     (define %fg-thinking "\x1b;[38;2;150;160;164m")
     (define %bold-reset "\x1b;[22m\x1b;[39m")
 
-    ;; 补足可见宽度，padding 也包含在卡片背景色内。
     (define (%tool-diff-counts added removed)
       (string-append %fg-added
         "+"

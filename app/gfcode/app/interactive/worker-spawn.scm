@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; worker 启动兼容层：
 ;; - 新 Goldfish（go-result / go-apply/source 把前导 import 失败回传
 ;;   (error tag args)，goldfish 分支 da/1415/go-prelude-error-result）：
@@ -30,7 +29,6 @@
 
     (define *worker-spawn-results* '())
 
-    ;; #f 未探测；#t 结果协议可用；'legacy 旧实现回退普通 go
     (define *spawn-result-protocol* #f)
 
     (define (%spawn-probe-worker)
@@ -110,8 +108,6 @@
       ) ;let
     ) ;define
 
-    ;; 在 TUI 主线程轮询。只消费已经完成的 worker 结果；长期运行的
-    ;; worker 不会被等待或阻塞。前导 import 失败也会得到一个 error 结果。
     (define (pi-worker-spawn-poll-errors!)
       (let loop
         ((pending *worker-spawn-results*) (running '()))

@@ -20,7 +20,6 @@
   ) ;import
   (begin
 
-    ;; 格式化单个键值对
     (define (format-kv-pair pair)
       (if (pair? pair)
         (let ((k-str
@@ -42,7 +41,6 @@
       ) ;if
     ) ;define
 
-    ;; 格式化未知工具参数为简短 key=value
     (define (format-generic-args args)
       (cond ((string? args) args)
             ((list? args) (string-join (map format-kv-pair args) " "))
@@ -50,11 +48,6 @@
       ) ;cond
     ) ;define
 
-    ;; 着色分段：角色与文本的 alist，角色为 symbol：
-    ;;   bold=toolTitle 粗体 / accent=路径或模式 / muted=次要信息 / warning=范围
-    ;; 对齐上游各 renderCall 渲染器（bash.ts/read.ts/grep.ts 等）的着色结构。
-
-    ;; bash 格式化：整段 "$ cmd" 粗体，超时后缀 muted
     (define (format-bash-call-segments args)
       (let* ((cmd (cond ((string? args) args)
                         ((list? args) (get-tool-arg "command" args))
@@ -82,7 +75,6 @@
       ) ;let*
     ) ;define
 
-    ;; read 范围后缀计算（对齐上游 formatReadLineRange：":起-止" / ":起"）
     (define (read-range-suffix offset limit)
       (cond
        ((and (number? offset) (number? limit))
@@ -97,7 +89,6 @@
       ) ;cond
     ) ;define
 
-    ;; read 格式化：粗体名 + accent 路径 + warning 范围
     (define (format-read-call-segments args)
       (let* ((path
                (cond ((string? args) args)
@@ -121,7 +112,6 @@
       ) ;let*
     ) ;define
 
-    ;; 单文件操作工具（write/edit）格式化：粗体名 + accent 路径
     (define (format-file-call-segments tool-name args)
       (let ((path
               (cond ((string? args) args)
@@ -136,8 +126,6 @@
       ) ;let
     ) ;define
 
-    ;; 模式查找工具（grep/find）格式化：粗体名 + accent 模式 + muted " in 路径"
-    ;; 对齐上游：grep 模式包裹为 /pattern/，find 模式原样；路径缺省为 "."
     (define (format-pattern-call-segments tool-name args)
       (let* ((pattern (if (list? args) (get-tool-arg "pattern" args "") ""))
              (path (if (list? args) (get-tool-arg "path" args #f) #f))
@@ -153,7 +141,6 @@
       ) ;let*
     ) ;define
 
-    ;; ls 格式化：粗体名 + accent 路径
     (define (format-ls-call-segments args)
       (let ((path
               (cond ((string? args) args)
@@ -166,14 +153,12 @@
       ) ;let
     ) ;define
 
-    ;; web_search 格式化：粗体名 + accent 查询串
     (define (format-web-search-call-segments args)
       (let ((query (if (list? args) (get-tool-arg "query" args "") "")))
         (list (cons 'bold "web_search") (cons 'accent (string-append " \"" query "\"")))
       ) ;let
     ) ;define
 
-    ;; 未知工具兜底：粗体名 + muted 参数预览（对齐上游 formatToolCallWithArgs）
     (define (format-generic-call-segments name args)
       (let ((summary (format-generic-args args)))
         (if (string-null? (string-trim-both summary))
@@ -183,15 +168,12 @@
       ) ;let
     ) ;define
 
-    ;; 查找已注册工具定义：供 question 等插件工具经 render-call/render-result
-    ;; 渲染调用标题与结果摘要。
     (define (%lookup-extension-tool-def name)
       (let ((reg (or (current-extension-registry) (default-extension-registry))))
         (and reg (find-extension-tool reg name))
       ) ;let
     ) ;define
 
-    ;; 各内置工具的着色分段 (format-tool-call-segments name args)
     (define (format-tool-call-segments name args)
       (cond ((string=? name "bash") (format-bash-call-segments args))
             ((string=? name "read") (format-read-call-segments args))
@@ -216,15 +198,12 @@
       ) ;cond
     ) ;define
 
-    ;; 格式化工具调用命令行第一行的纯文本 (format-tool-call name args)
-    ;; 即着色分段的文本拼接，供无色场景与降级换行使用
     (define (format-tool-call name args)
       (apply string-append
         (map (lambda (seg) (cdr seg)) (format-tool-call-segments name args))
       ) ;apply
     ) ;define
 
-    ;; 时长格式与上游 formatToolDuration 一致。
     (define (format-tool-duration ms)
       (let ((seconds (/ ms 1000.0)))
         (if (< seconds 60)
@@ -257,15 +236,8 @@
       ) ;let
     ) ;define
 
-    ;; Bash 输出折叠预览行数（对齐上游 BASH_PREVIEW_LINES = 5）
     (define %bash-preview-lines 5)
 
-    ;; 折叠态尾部处理：只 wrap 最后 %bash-preview-lines 个逻辑行，
-    ;; 取最后 %bash-preview-lines 个视觉行（每个逻辑行至少占 1 视觉行，
-    ;; 因此最后 N 个视觉行必然来自最后 N 个逻辑行）。
-    ;; 大输出每帧全文 wrap 会使 CPU 飙升，故折叠态绝不处理全文。
-    ;; 注：hidden 计数为逻辑行数（上游为视觉行数，因其 wrap 为 C 实现；
-    ;; 两者仅在超宽行 wrap 场景有差异，展示效果等价）
     (define (%collapsed-preview-lines clean width)
       (let* ((logical (string-split clean "\n"))
              (total (length logical))
@@ -281,7 +253,6 @@
                       tail-visual
                     ) ;if
              ) ;shown
-             ;; 显示的逻辑行数：尾部全部显示，或被截到前 %bash-preview-lines 个逻辑行
              (shown-logical (if (> visual-total %bash-preview-lines) %bash-preview-lines (length tail))
              ) ;shown-logical
              (hidden (- total shown-logical))
@@ -305,7 +276,6 @@
       ) ;string-replace
     ) ;define
 
-    ;; Bash：展开态全文 wrap，折叠态仅尾部处理
     (define (format-bash-tool-result-lines result width expanded?)
       (let* ((raw (string-trim-both (extract-result-text result)))
              (clean (%clean-tool-display-text raw))
@@ -318,7 +288,6 @@
       ) ;let*
     ) ;define
 
-    ;; 截断折叠辅助
     (define (truncate-lines name raw-lines max-lines)
       (let* ((total (length raw-lines)) (skipped (- total max-lines)))
         (if (string=? name "bash")
@@ -339,10 +308,6 @@
       ) ;let*
     ) ;define
 
-    ;; 格式化工具结果行并折叠
-    ;; (format-tool-result-lines name result :max-lines 5 :expanded? #f)
-    ;; 对齐上游各工具 renderResult：expanded? 为 #t 时全文输出（无截断提示）；
-    ;; 否则按 max-lines 折叠，max-lines 为 0 时折叠态不显示任何输出行
     (define* (format-tool-result-lines name result (max-lines 5) (expanded? #f))
       (let* ((def (%lookup-extension-tool-def name))
              (custom-lines
