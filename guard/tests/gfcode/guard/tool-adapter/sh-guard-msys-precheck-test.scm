@@ -56,9 +56,7 @@
   ;; 无通用映射的挂载点仍 block，MSYS 错误行不附加冗长的路径建议。
   (check (default-listener (file-payload "write" "/usr/bin/x"))
     =>
-    (list 'block
-      "write: MSYS-style path not supported: \"/usr/bin/x\""
-    ) ;list
+    (list 'block "write: MSYS-style path not supported: \"/usr/bin/x\"")
   ) ;check
 
   ;; 非 MSYS 路径不受影响：工作区内的 read / write 仍放行。
