@@ -105,3 +105,10 @@ git 接入 walker 后，工作树写入与 Git 元数据写入作为写目标参
 - 自定义策略（如规划/审查模式叠加工作区内禁止 Bash 写）可拦截工作区内分支切换，与 `edit` / `write` 一致。
 
 git 命令自身的重定向写目标（如 `git log > ../out.txt`）仍由 walker 统一提取，与 git 写目标各成独立 invocation，任一越界即整体 block。
+
+
+## 补充说明（源码注释迁移）
+
+- `parse-git`：全局选项剥离与子命令定位。处理子命令前的全局选项/子命令首词，返回更新后的累加态。消费取值型全局选项（`-C` / `-c` / `--git-dir` / `--work-tree` 等）。
+- 仓库与工作树定位：把 `find-git-upward` 的 `'dir` 结果解析为 `(work-tree . git-dir)`；`'file` 结果解析为 `(work-tree . git-dir)`，work-tree 相对 cwd。从 base 向上查找 `.git` 并解析为 `(work-tree . git-dir)`，失败为 `(#f . #f)`。仅显式 `--work-tree`：git-dir 取其下 `.git`（或向上查找）。返回 `(work-tree . git-dir)`，定位失败为 `(#f . #f)`。
+- `git-permissions`：显式 `--git-dir` 与 `--work-tree` 直接采用指定路径；仅显式 `--git-dir`：work-tree 取 `.git` 的父目录；仅显式 `--work-tree`：git-dir 取其下 `.git`（或向上查找）；未显式指定：从 `-C` 后的目录向上查找 `.git`。

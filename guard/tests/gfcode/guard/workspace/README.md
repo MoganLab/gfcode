@@ -21,3 +21,8 @@
 
 - extra workspace 只放宽“工作区内”的判定范围，不改变 fail-closed 语义：写目标无法物理解析时 block 规则仍命中。
 - 绑定是进程级动态参数，作用域结束后恢复；宿主用 `sh-guard-with-extra-workspaces` 保证恢复。
+
+
+## 补充说明（源码注释迁移）
+
+- 把当前 extra workspace 目录用 `resolve-fn` 解析为前缀列表（过滤非字符串）。`resolve-fn` 由 policy 传入（物理解析在 filter 谓词之外完成）。

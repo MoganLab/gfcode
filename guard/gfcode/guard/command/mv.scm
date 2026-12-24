@@ -260,10 +260,6 @@
       ) ;let
     ) ;define
 
-    ;; mv 会移除原路径，源与目的地都属于写操作：各自产生一条写权限。
-    ;; -t/--target-directory 指定目录时（含目录动态）：写目标为该目录，源仍按原路径计。
-    ;; 无 -t 时：多源末参数为目的地，其余为源；单源无目的地则目的地不可定，源仍计入。
-    ;; 任意动态路径标记 unknown-write-target，交由 policy fail-closed。
     (define (mv-permissions parsed)
       (let ((target-dir (mv-target-directory parsed))
             (target-given? (mv-target-given? parsed))

@@ -14,7 +14,6 @@
   ) ;export
   (begin
 
-    ;; 栈：最近一次 push 在表头，作用域嵌套时内层优先。
     (define %overlay-stack '())
 
     (define (error-message key args)
@@ -24,7 +23,6 @@
       ) ;if
     ) ;define
 
-    ;; 当前生效的 rule-id 列表：内层优先，重复 id 只保留最内层的一次。
     (define (sh-guard-overlay-rule-ids)
       (let loop
         ((rest (apply append %overlay-stack)) (seen '()) (acc '()))
@@ -43,7 +41,6 @@
       (set! %overlay-stack (if (pair? %overlay-stack) (cdr %overlay-stack) '()))
     ) ;define
 
-    ;; 作用域式开启：thunk 正常返回或抛异常都保证弹出。
     (define (sh-guard-with-rule-ids rule-ids thunk)
       (dynamic-wind (lambda () (sh-guard-push-rule-ids! rule-ids))
         thunk
@@ -51,8 +48,6 @@
       ) ;dynamic-wind
     ) ;define
 
-    ;; 把当前叠加层合并进 base policy：同 id 规则覆盖 base。
-    ;; base 已有配置错误时原样返回；叠加规则加载失败按 fail-closed 处理。
     (define (sh-guard-overlay-policy base)
       (let ((ids (sh-guard-overlay-rule-ids)))
         (cond ((null? ids) base)

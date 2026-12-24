@@ -51,3 +51,14 @@
 - `edit` / `write` 的路径越界判断以监听器持有的 cwd 为工作区；bash 重定向（`>` / `>>` / `2>`）写目标同样按 cwd 解析并受路径规则约束；已接入命令自身的文件写入语义（`sed -i` 就地修改、`cp` 复制目的地、`mv` 源路径与目的地、`rm` 删除目标、`git` 分支切换写目标、`find` 删除/文件输出/内嵌执行命令写目标、`touch` 时间戳修改/创建写目标）也提取写目标参与同一套路径裁决；`find -exec` 中的 `sh -c` 等不可安全静态解释的形式抛分析异常并转为 `analysis.error` block（见 walker README）。
 - cwd 只作为分析上下文传递，不用于执行命令或读取 shell 环境。
 - 插件入口仍须保证监听器自身异常不会经 `pi-emit!` 的异常隔离而变成静默放行。
+
+
+## 补充说明（源码注释迁移）
+
+- edit / write 工具：把 path 合成 invocation 交给同一套策略匹配，写目标恒为入参 path。
+- 路径形态预检：Windows 上 MSYS/POSIX 风格路径（`/c/...` `/tmp/...`）会被底层 `path-resolve` 当相对路径误解析，落点既不命中真实文件也不在工作区内，笼统报"禁止向工作区之外的文件写入"反而掩盖了真正成因。复用 gfsh 的检测与文案，在策略匹配之前拦截，向 agent 返回可读的 Windows 风格建议。非 Windows / 非 MSYS 路径放行。read / edit / write 三个带 path 的文件工具统一在此守卫，避免各工具各自重复实现。guard 返回给 agent 的文案不带 gfsh 前缀（与 gfsh 内建/重定向的文案区分），故本地裁掉统一文案的 `"gfsh: "` 前缀，仅保留 `"<tool>: MSYS-style ..."` 形态。
+- `sh-msys-error-message` 固定以 `"gfsh: "` 开头，guard 调用点裁掉它。
+- 命中需拦截的 MSYS 路径则返回 block 决策，否则 `#f`。`/tmp` 与单字母盘符路径已由权限层规范化为真实绝对路径，不再拦截；其余 MSYS 虚拟挂载点（`/usr` 等）无通用 Windows 映射，仍按原语义提示。path 缺失或非字符串一律不命中，把"无 path"的 fail-closed 留给 `sh-guard-check-file-tool`。
+- 拿不到 path 就无法判断是否越出工作区，按 fail-closed 处理。
+- MSYS 路径形态预检先于策略匹配，统一覆盖 read/edit/write，避免笼统的 outside-workspace 报错掩盖真正成因。非 MSYS 路径按 tool 分流：edit/write 交策略匹配，read 未受管放行。
+- 显式 policy 版本：供临时叠加层在每次工具调用时换用策略快照。可选 `extra-workspaces`：额外工作区目录（add-dir）绝对路径列表，在判定期间绑定到 guard 动态参数，使 outside-workspace 规则把这些目录也视为"工作区内"。

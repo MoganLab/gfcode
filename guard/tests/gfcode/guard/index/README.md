@@ -15,3 +15,9 @@ PR 2 曾把内部子库放进 `guard/gfcode/guard/` 却保留单文件入口 `gu
 ## 测试
 
 - `index/extension-test.scm` - 验证包扫描只暴露 index 一个入口、加载成功、精确 block、普通 echo 和非 bash 工具 continue，以及真实工具管线中 block 后执行器不运行。
+
+
+## 补充说明（源码注释迁移）
+
+- `add-dirs` 解析为相对 cwd 的绝对路径列表（非法项忽略）。
+- 基础监听器按 `(cwd . add-dirs)` 缓存三层 policy 快照；叠加监听器按 `(cwd add-dirs . rule-ids)` 缓存，临时叠加层开启期间使用。
