@@ -58,3 +58,18 @@
 5. decision 的 violations 保留所有命中项，包括低优先级项。
 
 普通 allow 只能影响普通规则命中的汇总，不能覆盖配置、解析、输入或分析错误。
+
+
+## 补充说明（源码注释迁移）
+
+- invocation 未标注 tool 时按 bash 处理，兼容 walker 之外的旧调用方。
+- 集群短选项：actual 为 `-abc` 形、option 为 `-x` 形（单字符短选项）时，把 option 去掉首 `-` 的字母当作集群成员查找。长度 >= 2 覆盖 `-r`/`-R` 这类单字符短选项，使其在 `-rn`/`-nr`/`-rni` 等集群中也能命中；长选项（`--hard`）被 `not (string-prefix? "--" option)` 挡在集群外，不受影响。
+- `command` 缺省或取 `'*'` 表示"任意命令"。
+- 物理解析要调 `path-stat`，缺失路径会抛 `file-not-found-error`。Goldfish Scheme 在 `filter`/`any`/`every` 的谓词里捕获异常会静默终止进程（无报错、退出码 0），而规则匹配恰恰跑在 filter 谓词里：写目标还不存在（write 新建文件的常态）就会让整个进程消失。因此前缀与写目标必须在进入 filter 之前解析好：每条规则、每条 invocation 各解析一次，谓词内只做纯路径比较。
+- `prepare-rule` 返回 `(rule prefix . extra-prefixes)`：negate 规则携带额外工作区前缀列表，这些目录同样算"工作区内"。解析在 filter 之外完成。
+- `write-target` 语义：`#f` 表示无写操作（普通命令、`/dev/null`、`2>&1`），路径字符串表示已确定的写目标，`'unknown-write-target` 表示无法静态确定。无写操作 -> `%no-target`（路径规则不命中）；无法确定 -> `#f`（fail-closed：block 命中、allow 不命中，与符号链接落点不可解析一致）。Windows 下 POSIX/MSYS 写目标（`/tmp`、`/c/...`）先规范化为真实绝对路径，仅供权限匹配，不改写原始 invocation。
+- 目录项变更（如 mv 源、`touch -h` 链接本身）：按词法路径裁决，不跟随最终符号链接，不做 link-free 物理校验。父目录仍物理解析，最终分量只词法保留。
+- 预处理本身同样用显式循环，不走高阶函数。
+- prefix / target 已在 filter 之外解析好。无写目标不命中；无法物理解析时 fail-closed（block 命中、allow 不命中）。negate 规则：目标在主前缀或任一 extra 前缀内都算"工作区内"，都不在才命中。
+- 按 invocation 分组返回命中记录。`decide` 必须拿到分组结果：优先级只在单条 invocation 内部比较，跨 invocation 混算会让命令链里无害命令的高优先级 allow 掩盖另一条命令的 block（如 `grep -r x . | grep y`）。
+- 扁平化视图，保持既有导出语义：返回全部规则命中记录。单条 invocation 内部最高优先级生效，同优先级 block 覆盖 allow；跨 invocation 任一条被 block 即整体 block，显式循环而非 `any`，避免谓词内异常导致进程静默退出。

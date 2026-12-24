@@ -26,8 +26,6 @@
       ) ;parameterize
     ) ;define
 
-    ;; 把当前 extra workspace 目录用 resolve-fn 解析为前缀列表（过滤非字符串）。
-    ;; resolve-fn 由 policy 传入（物理解析在 filter 谓词之外完成）。
     (define (sh-guard-extra-workspace-prefixes resolve-fn)
       (let loop
         ((rest (%extra-workspaces)) (acc '()))

@@ -24,8 +24,6 @@
       ) ;let
     ) ;define
 
-    ;; ---- parse-git：全局选项剥离与子命令定位 ----
-
     (define (short-C? arg)
       (and (string-starts? arg "-")
         (not (string-starts? arg "--"))
@@ -103,7 +101,6 @@
       ) ;list
     ) ;define
 
-    ;; 处理子命令前的全局选项/子命令首词，返回更新后的累加态。
     (define (handle-pre-subcommand arg rest c-dirs git-dir-arg work-tree-arg sub-args)
       (if (not (string? arg))
         (finish c-dirs git-dir-arg work-tree-arg #f rest)
@@ -117,7 +114,6 @@
       ) ;if
     ) ;define
 
-    ;; 消费取值型全局选项（-C / -c / --git-dir / --work-tree 等）。
     (define (consume-value-option arg rest c-dirs git-dir-arg work-tree-arg sub-args)
       (let* ((pair (take-value arg rest)) (v (car pair)))
         (parse-loop (cdr pair)
@@ -161,8 +157,6 @@
     (define (parse-git argv)
       (parse-loop argv '() #f #f #f '())
     ) ;define
-
-    ;; ---- 仓库与工作树定位 ----
 
     (define (git-c-dirs parsed)
       (or (assoc-ref 'c-dirs parsed) '())
@@ -257,21 +251,18 @@
       ) ;let
     ) ;define
 
-    ;; 把 find-git-upward 的 'dir 结果解析为 (work-tree . git-dir)。
     (define (dir-info->located info)
       (let* ((gd (path-resolve (to-path (cdr info)))) (wt (path-parent gd)))
         (cons (path->string wt) (path->string gd))
       ) ;let*
     ) ;define
 
-    ;; 把 find-git-upward 的 'file 结果解析为 (work-tree . git-dir)，work-tree 相对 cwd。
     (define (file-info->located info cwd)
       (let ((wt (cadr info)) (gd (caddr info)))
         (cons (resolve-relative wt cwd) (path->string (path-resolve (to-path gd))))
       ) ;let
     ) ;define
 
-    ;; 从 base 向上查找 .git 并解析为 (work-tree . git-dir)，失败为 (#f . #f)。
     (define (upward-locate base cwd)
       (let ((info (find-git-upward base)))
         (cond ((not info) (cons #f #f))
@@ -282,7 +273,6 @@
       ) ;let
     ) ;define
 
-    ;; 仅显式 --work-tree：git-dir 取其下 .git（或向上查找）。
     (define (locate-by-work-tree wt-arg cwd)
       (let ((wt (resolve-relative wt-arg cwd)))
         (let ((info (find-git-upward wt)))
@@ -302,7 +292,6 @@
       ) ;let
     ) ;define
 
-    ;; 返回 (work-tree . git-dir)，定位失败为 (#f . #f)。
     (define (locate-repo parsed cwd)
       (let ((c-dirs (git-c-dirs parsed))
             (gd-arg (git-dir-arg parsed))
@@ -315,30 +304,24 @@
             (if (not base)
               (cons #f #f)
               (cond
-                ;; 显式 --git-dir 与 --work-tree：直接采用指定路径。
-                ((and (string? gd-arg) (string? wt-arg))
-                 (cons (resolve-relative wt-arg cwd)
-                   (path->string (path-resolve (to-path gd-arg)))
-                 ) ;cons
-                ) ;
-                ;; 仅显式 --git-dir：work-tree 取 .git 的父目录。
-                ((string? gd-arg)
-                 (let* ((gd (path-resolve (to-path gd-arg))) (wt (path-parent gd)))
-                   (cons (path->string wt) (path->string gd))
-                 ) ;let*
-                ) ;
-                ;; 仅显式 --work-tree：git-dir 取其下 .git（或向上查找）。
-                ((string? wt-arg) (locate-by-work-tree wt-arg cwd))
-                ;; 未显式指定：从 -C 后的目录向上查找 .git。
-                (else (upward-locate base cwd))
+               ((and (string? gd-arg) (string? wt-arg))
+                (cons (resolve-relative wt-arg cwd)
+                  (path->string (path-resolve (to-path gd-arg)))
+                ) ;cons
+               ) ;
+               ((string? gd-arg)
+                (let* ((gd (path-resolve (to-path gd-arg))) (wt (path-parent gd)))
+                  (cons (path->string wt) (path->string gd))
+                ) ;let*
+               ) ;
+               ((string? wt-arg) (locate-by-work-tree wt-arg cwd))
+               (else (upward-locate base cwd))
               ) ;cond
             ) ;if
           ) ;let
         ) ;if
       ) ;let
     ) ;define
-
-    ;; ---- git-permissions ----
 
     (define (work-tree-write? subcommand)
       (and (string? subcommand)

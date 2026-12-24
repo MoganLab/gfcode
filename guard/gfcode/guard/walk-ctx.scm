@@ -25,10 +25,7 @@
   ) ;export
   (begin
 
-    ;; 写目标无法静态确定的标记：与 #f（无写操作）区分，policy 据此 fail-closed。
     (define unknown-write-target 'unknown-write-target)
-
-    ;; ---- 分析上下文：cwd 与变量，纯内存、无副作用 ----
 
     (define (make-ctx cwd)
       (vector cwd #t '())
@@ -55,8 +52,6 @@
       (vector-set! ctx 1 #f)
     ) ;define
 
-    ;; 将所有已跟踪变量标记为未知（#f，优先于 getenv 回退），用于循环
-    ;; 发散无法收敛时的 fail-closed。
     (define (ctx-mark-all-vars-unknown! ctx)
       (for-each (lambda (e) (set-cdr! e #f)) (ctx-vars ctx))
     ) ;define
@@ -84,8 +79,6 @@
       (vector-set! ctx 2 (copy-vars (vector-ref snap 2)))
     ) ;define
 
-    ;; 比较两个快照是否等价：cwd 的已知性与取值一致，且变量绑定集合一致
-    ;; （顺序无关，同名变量取值相同）。用于循环体定点收敛判定。
     (define (snapshot-equal? a b)
       (and (eq? (vector-ref a 1) (vector-ref b 1))
         (or (not (vector-ref a 1)) (string=? (vector-ref a 0) (vector-ref b 0)))
@@ -102,10 +95,6 @@
       ) ;and
     ) ;define
 
-    ;; 保守合并多个分支可能的终态快照（sh-and/sh-or 等条件执行）：
-    ;; cwd 在各分支不一致或任一不可定 -> 未知；变量在各分支取值不一致 ->
-    ;; 存为 #f（未知，优先于 getenv 回退的 fail-closed）。仅当所有分支
-    ;; 一致时才保留确定值。空快照列表不修改 ctx。
     (define (ctx-join-snapshots! ctx snaps)
       (unless (null? snaps)
         (let ((first (car snaps)) (rest (cdr snaps)))
@@ -174,8 +163,6 @@
       ) ;let
     ) ;define
 
-    ;; 把词节点展开为字符串：静态可定则返回字符串，否则 #f。
-    ;; 不执行命令替换、不读取会话变量表之外的状态（仅 getenv 读环境）。
     (define (expand-word-to-string word ctx)
       (cond ((string? word) word)
             ((symbol? word) (symbol->string word))
@@ -209,10 +196,6 @@
       ) ;cond
     ) ;define
 
-    ;; 规范化为绝对路径：绝对路径直接 resolve；相对路径按当前 cwd 拼接。
-    ;; cwd 不可定或展开失败时返回 unknown-write-target。Windows 下 POSIX/MSYS
-    ;; 风格路径（/tmp、/c/...）先经 normalize-windows-permission-path 解析为
-    ;; 真实绝对路径，再进入通用 resolve；仅用于权限判断，不改写原始 AST。
     (define (resolve-path-string s ctx)
       (let ((p (path (normalize-windows-permission-path s))))
         (if (path-absolute? p)
@@ -227,9 +210,6 @@
       ) ;let
     ) ;define
 
-    ;; 目录项变更（如 mv 源）：解析父目录但保留最终项名，不跟随最终符号链接。
-    ;; 绝对路径取父目录 resolve 后拼接 basename；相对路径按 cwd 拼后再同样处理。
-    ;; Windows 下 POSIX/MSYS 路径先规范化为真实绝对路径（仅用于权限判断）。
     (define (resolve-entry-path-string s ctx)
       (let ((p (path (normalize-windows-permission-path s))))
         (let ((base-path
@@ -273,7 +253,6 @@
       (or (eq? target 'stdout) (equal? target ''stdout))
     ) ;define
 
-    ;; 重定向目标 -> 写目标（绝对路径 / unknown-write-target）或 #f（非写操作）。
     (define (redirect-write-target op target ctx)
       (cond ((eq? op 'sh-in) #f)
             ((and (eq? op 'sh-err) (redirect-target-stdout? target)) #f)
@@ -288,10 +267,6 @@
       ) ;cond
     ) ;define
 
-    ;; 命令头波浪号展开（~/bin/tool、~）：~ 只展开为当前用户 home 目录，
-    ;; 不执行命令、不依赖会话变量。取词面路径（~ 原样保留）作为命令名，
-    ;; 策略按 basename 匹配仍精确生效。其余动态头（$VAR、$(...)）无法静态
-    ;; 得知命令身份，由 walker 拒绝分析。
     (define (tilde-head-text word)
       (cond ((eq? (car word) 'sh-tilde) "~")
             ((eq? (car word) 'sh-concat)
@@ -344,9 +319,6 @@
         ((rest args))
         (cond ((null? rest) '())
               ((assignment-word? (car rest)) (loop (cdr rest)))
-              ;; 终止性选项：env 打印版本/帮助后直接退出，不执行子命令，
-              ;; 因此对 guard 无副作用，返回空调用列表即可。只认 --version/--help
-              ;; 这两种跨实现（GNU/uutils）通用的长形式，短形式 -V/-h 跨实现不一致。
               ((member (car rest) '("--version" "--help")) '())
               ((and (string? (car rest)) (string=? (car rest) "--")) (cdr rest))
               ((member (car rest) '("-i" "--ignore-environment")) (loop (cdr rest)))
@@ -367,8 +339,6 @@
       ) ;let
     ) ;define
 
-    ;; cd 跟踪当前目录：仅静态可定时更新 ctx；不可定则标记 cwd 未知，
-    ;; 后续相对写目标据此 fail-closed。选项形参数（- / -P 等）一律保守未知。
     (define (apply-cd! ctx args)
       (cond
        ((null? args)

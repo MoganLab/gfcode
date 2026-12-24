@@ -131,3 +131,12 @@ JSON 的字符串数组对应 Scheme vector，经校验后转成字符串列表�
 ```
 
 到内置规则库读取并校验一条规则；rule-id 不存在、文件无法解析或字段非法时抛 `sh-guard-config-error`。ruleSets 的 rule-id 引用与临时叠加层共用该入口。
+
+
+## 补充说明（源码注释迁移）
+
+- 可选非空字符串字段：字段缺省返回 `#f`（表示"不限制"），显式存在但不是非空字符串则报配置错误，避免把写错的字段静默当成缺省。
+- 可选布尔字段：`(liii json)` 把 JSON 布尔解析成符号 `true`/`false`，统一成 Scheme 布尔值。
+- `command` 缺省表示"任意命令"，`tool` 缺省为 `bash`。
+- rule-id 字符串引用：到内置规则库 `resources/rules/<id>.json` 读文件加载。规则库全局共享、不参与三层合并，policy 通过 rule-id 引用。文件不存在或解析失败抛 `sh-guard-config-error`，沿调用链被 `load-layer` 的 catch 捕获成 fail-closed 的配置错误 policy。
+- 配置损坏时的 fail-closed 兜底：`config-error` 字段优先于所有普通规则，受管 bash 调用一律 block，rules 为空仅承载错误信息。

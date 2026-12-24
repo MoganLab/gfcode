@@ -42,8 +42,6 @@
       ) ;let
     ) ;define
 
-    ;; 可选非空字符串字段：字段缺省返回 #f（表示“不限制”），显式存在但不是
-    ;; 非空字符串则报配置错误，避免把写错的字段静默当成缺省。
     (define (optional-string object key rule-id)
       (let ((value (field object key)))
         (cond ((null? value) #f)
@@ -55,8 +53,6 @@
       ) ;let
     ) ;define
 
-    ;; 可选布尔字段：(liii json) 把 JSON 布尔解析成符号 true / false，这里统一成
-    ;; Scheme 布尔值。
     (define (optional-boolean object key rule-id)
       (let ((value (field object key)))
         (cond ((null? value) #f)
@@ -106,7 +102,6 @@
              ) ;effect
              (raw-priority (field object "priority"))
              (priority (if (null? raw-priority) 0 raw-priority))
-             ;; command 缺省表示“任意命令”，tool 缺省为 bash
              (command (optional-string object "command" id))
              (raw-tool (optional-string object "tool" id))
              (tool (if raw-tool raw-tool "bash"))
@@ -193,10 +188,6 @@
       ) ;let
     ) ;define
 
-    ;; rule-id 字符串引用：到内置规则库 resources/rules/<id>.json 读文件加载。
-    ;; 规则库全局共享、不参与三层合并，policy 通过 rule-id 引用。文件不存在或
-    ;; 解析失败抛 sh-guard-config-error，沿调用链被 load-layer 的 catch 捕获
-    ;; 成 fail-closed 的配置错误 policy。
     (define (sh-guard-rules-dir)
       (let* ((source-dir (path-parent (path %guard-source-file)))
              (guard-root (path-parent (path-parent source-dir)))
@@ -285,8 +276,6 @@
       ) ;make-sh-guard-policy
     ) ;define
 
-    ;; 配置损坏时的 fail-closed 兜底：config-error 字段优先于所有普通规则，
-    ;; 受管 bash 调用一律 block。rules 为空，仅承载错误信息。
     (define (fallback-policy message)
       (make-sh-guard-policy '() message)
     ) ;define

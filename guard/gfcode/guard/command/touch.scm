@@ -56,8 +56,6 @@
       ) ;list
     ) ;define
 
-    ;; 取值选项的值被丢弃：它既不是写目标，也不限制读取来源（-r 参考文件只是
-    ;; 读取时间戳）。动态值以 #f 占位时只跳过该值，不产生写权限。
     (define (consume-arg-value rest val)
       (if (pair? rest) (values val (cdr rest)) (values val '()))
     ) ;define
@@ -144,13 +142,6 @@
       (assoc-ref 'help? parsed)
     ) ;define
 
-    ;; touch 对每个操作数修改时间戳，不存在时创建空文件（除非 -c / -h 抑制
-    ;; 创建）。无论是否新建，操作数本身都是写目标。默认形式跟随最终符号链接
-    ;; （entry?=#f：按写穿透路径解析，物理解析链接指向）；-h 只改链接本身
-    ;; （entry?=#t：按目录项词法路径裁决，不跟随最终符号链接）。
-    ;; -r 参考文件只是读取来源，不在此产生写权限，也不限制其位置。
-    ;; 操作数 "-" 指与标准输出关联的文件，其路径静态不可定，按
-    ;; unknown-write-target fail-closed。
     (define (touch-permissions parsed)
       (if (touch-help? parsed)
         '()

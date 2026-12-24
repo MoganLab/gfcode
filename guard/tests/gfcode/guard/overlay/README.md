@@ -36,3 +36,11 @@
 - 叠加层只影响开启窗口内的工具调用；窗口结束后恢复原 policy。
 - 叠加规则同样来自内置规则库，路径判定沿用 policy 模块的物理落点与 fail-closed 语义。
 - 叠加层是进程级状态，不跨进程；宿主必须用 `sh-guard-with-rule-ids` 或成对的 push/pop 保证恢复。
+
+
+## 补充说明（源码注释迁移）
+
+- 栈：最近一次 push 在表头，作用域嵌套时内层优先。
+- 当前生效的 rule-id 列表：内层优先，重复 id 只保留最内层的一次。
+- `sh-guard-with-rule-ids` 为作用域式开启：thunk 正常返回或抛异常都保证弹出。
+- 合并进 base policy：同 id 规则覆盖 base；base 已有配置错误时原样返回；叠加规则加载失败按 fail-closed 处理。

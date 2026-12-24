@@ -17,7 +17,6 @@
   (export extension)
   (begin
 
-    ;; 把 add-dirs 解析为相对 cwd 的绝对路径列表（非法项忽略）。
     (define (resolve-add-dirs cwd extra)
       (let ((entry (assoc 'add-dirs extra)))
         (if (and entry (list? (cdr entry)))
@@ -54,7 +53,6 @@
           ) ;let
         ) ;define
 
-        ;; 基础监听器：按 (cwd . add-dirs) 缓存三层 policy 快照。
         (define (base-listener-for cwd add-dirs)
           (cached (cons cwd add-dirs)
             (lambda ()
@@ -63,7 +61,6 @@
           ) ;cached
         ) ;define
 
-        ;; 叠加监听器：按 (cwd add-dirs . rule-ids) 缓存，临时叠加层开启期间使用。
         (define (overlay-listener-for cwd add-dirs ids)
           (cached (list cwd add-dirs ids)
             (lambda ()
