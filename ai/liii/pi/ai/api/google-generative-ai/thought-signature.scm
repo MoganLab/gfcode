@@ -69,9 +69,7 @@
                     (cond ((or (char-alphabetic? c) (char-numeric? c) (char=? c #\+) (char=? c #\/))
                            (loop (+ i 1))
                           ) ;
-                          ((char=? c #\=)
-                           (and (>= i (- (string-length sig) 2)) (loop (+ i 1)))
-                          ) ;
+                          ((char=? c #\=) (and (>= i (- (string-length sig) 2)) (loop (+ i 1))))
                           (else #f)
                     ) ;cond
                   ) ;let
