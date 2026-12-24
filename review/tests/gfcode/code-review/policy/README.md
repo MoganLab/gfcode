@@ -28,3 +28,8 @@ gf doc pi-review-with-guard-policy
 - 交互 `/review` 的 `%run-isolated` 窗口同时开启叠加层，主会话与降级重试都受同一约束。
 
 审查不再自己包装 `execute-tool-call`，也不再裁剪工具列表；工作区内的 `edit` / `write` 由 policy 拦截，工作区外（如临时副本）仍可写。bash 不受路径策略约束，仍由审查提示词约束。
+
+
+## 补充说明（源码注释迁移）
+
+- 在 thunk 执行期间叠加只读规则；正常返回或抛异常都会恢复原叠加层。

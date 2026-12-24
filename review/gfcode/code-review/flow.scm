@@ -202,8 +202,6 @@
 
     (define (%report-review-and-check report round result decide)
       (report 'review result)
-      ;; 每次成功审查都先评估手动切换决策，避免在自动选择为空（仅 MEDIUM/LOW）
-      ;; 或达到修复轮次上限时提前退出而忽略切换请求；%present 会妥善处理空 findings
       (if (and (procedure? decide) (eq? (decide round result) 'manual))
         'switch-manual
         (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))

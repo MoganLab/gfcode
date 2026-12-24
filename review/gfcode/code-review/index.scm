@@ -19,7 +19,6 @@
 
     (define (extension api . opt-context)
       (define tracker (make-pi-review-edit-tracker))
-      ;; 1. 注册 flags
       (register-flag! api
         (make-extension-flag-def "--review"
           "Review the changes in the diff (default: against main) and print a report; name files explicitly to review those files; combine with --auto to fix CRITICAL and HIGH findings"
@@ -44,7 +43,6 @@
         ) ;make-extension-flag-def
       ) ;register-flag!
 
-      ;; 2. 注册 commands
       (for-each (lambda (n)
                   (register-command! api
                     (make-extension-command-def n
@@ -57,7 +55,6 @@
         '("/review" "review")
       ) ;for-each
 
-      ;; 3. 注册 validator
       (register-validator! api
         (lambda (parsed . extra)
           (let ((code-review (pi-args-ref parsed 'code-review))
@@ -86,7 +83,6 @@
         ) ;lambda
       ) ;register-validator!
 
-      ;; 4. 注册 flow
       (register-flow! api
         (make-extension-flow-def 'code-review
           (lambda (p) (pi-args-ref p 'code-review))
@@ -106,8 +102,6 @@
         ) ;make-extension-flow-def
       ) ;register-flow!
 
-      ;; 5. 自动审查生命周期：tool_execution_end 只记成功编辑，
-      ;; turn_end 固化快照，下一次 agent 请求前注入一次并清空
       (pi-on! api
         'tool_execution_end
         (lambda (payload) (pi-review-track-tool-result! tracker payload))
@@ -124,7 +118,6 @@
         ) ;lambda
       ) ;pi-on!
 
-      ;; 5b. 手动修复 Todo 生命周期：与上方自动审查 tracker 分离
       (pi-on! api
         'session_start
         (lambda (payload ctx) (review-fix-todo 'session_start ctx #f))
@@ -142,9 +135,6 @@
         (lambda (payload ctx) (review-fix-todo 'clear ctx #f))
       ) ;pi-on!
 
-      ;; 6. 注册 prompt injector：自动审查默认启用（对齐 pi-code-review）；
-      ;; 消费上一 turn 的编辑快照（一次性）；--code-review 独立审查期间
-      ;; 由 interactive 模块置位抑制标志，避免历史快照重复注入
       (register-prompt-injector! api
         (lambda (tool-calls)
           (let* ((snapshot (and (pi-code-review-injection-enabled?)

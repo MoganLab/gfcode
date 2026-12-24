@@ -35,3 +35,10 @@ gf doc pi-review-tracker-take-edits!
 - `pi-code-review-injection-enabled?` - 自动注入是否启用（读取时求值）
 - `pi-code-review-injection-suppress!` - 独立审查期间抑制自动注入
 - `pi-code-review-injection-restore!` - 审查结算后恢复自动注入
+
+
+## 补充说明（源码注释迁移）
+
+- 独立审查（`--code-review` / 交互 `/review`）期间抑制自动注入；CLI 与 worker 均为单任务串行，普通标志即可，结算后由调用方恢复。读取时求值（导出变量是按值绑定，injector 必须调用本过程）。
+- 工具执行结束事件：只接受成功的 write/edit，路径取自执行参数；未知语言文件保留（language 为 `#f`），与 `pi-edited-files-from-tool-calls` 一致。
+- turn 结束把本轮累积编辑固化为快照，无编辑时清空旧快照。读取并清空快照：同一批编辑只注入一次。

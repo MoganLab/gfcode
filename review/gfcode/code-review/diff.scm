@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Diff Review 的变更收集：按比较范围获取 unified diff 与完整变更清单，
 ;; 不再回退到 HEAD~1，也不把变更裁剪成“前 N 个文件”。显式指定文件时
 ;; 仍由 (gfcode code-review files) 走 File Review，本模块只负责 Diff Review。
@@ -20,9 +19,6 @@
   (export PI_REVIEW_DIFF_MAX_CHARS pi-collect-review-diff)
   (begin
 
-    ;; Diff Review 内嵌提示词的内容预算（字符数）。不超过预算时把完整 unified
-    ;; diff 直接放进提示词；超过预算时改为只内嵌变更文件清单与准确的比较
-    ;; 范围，要求模型通过 Bash 分文件、分段读取剩余 diff。
     (define PI_REVIEW_DIFF_MAX_CHARS 24000)
 
     (define (pi-review-diff-scope ref staged)
