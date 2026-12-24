@@ -22,6 +22,7 @@
   (liii tui)
   (liii pi code core session-manager)
   (gfcode app interactive app)
+  (gfcode app interactive app-diff)
   (gfcode app interactive app-history)
   (gfcode app interactive state)
 ) ;import
@@ -67,11 +68,29 @@
         date
       ) ;save-session-message!
       (let ((original (path-read-text file)))
+        (do ((i 0 (+ i 1)))
+          ((= i 16))
+          (chan-try-send! (%pi-app-display-jobs app) i)
+        ) ;do
         (emit '(run_started 1)
+          '(tool_execution_start "same" "edit" (("path" . "never-read.txt")))
+          '(tool_execution_end "same"
+             "edit"
+             (("path" . "never-read.txt"))
+             #f
+             "old")
           '(diff_result 1 "same" "never-read.txt" "+old-live" 1 1 1)
           '(turn_diff_summary 1 (("never-read.txt" 1 1)))
         ) ;emit
+        (check-true (%pi-app-highlight-dirty? app))
         (check-true (pi-app-rebuild-history! app file))
+        (check-false (%pi-app-highlight-dirty? app))
+        (let loop
+          ()
+          (when (chan-try-recv! (%pi-app-display-jobs app) #f)
+            (loop)
+          ) ;when
+        ) ;let
         (emit '(diff_result 1 "same" "never-read.txt" "+late-live" 1 1 1)
           '(turn_diff_summary 1 (("never-read.txt" 1 1)))
           '(diff_highlight_result 1 "same" 1 (("+late-live" (0 10 "Added"))))
