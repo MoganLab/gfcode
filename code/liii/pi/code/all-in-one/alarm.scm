@@ -17,8 +17,6 @@
   (export pi-alarm-log!)
   (begin
 
-    ;; 日志路径规则：未传配置目录时写用户配置目录下的 logs/，
-    ;; 传入非空配置目录时写该目录下的 logs/。
     (define (resolve-alarm-log-path . opt-config-dir)
       (let ((dir
               (if (and (pair? opt-config-dir) (car opt-config-dir))
@@ -53,11 +51,9 @@
       ) ;cond
     ) ;define
 
-    ;; 单行记录格式：[TIMESTAMP] [TYPE] provider=P model=M error=E message="MSG"
     (define (pi-alarm-log! log-type provider model err-code message . opt-config-dir)
       (let* ((log-file (apply resolve-alarm-log-path opt-config-dir))
              (parent (path-parent (path log-file)))
-             ;; 机器本地时区，带显式 UTC 偏移；UTC 环境输出 Z。
              (now-iso (timestamp->iso-8601 (current-system-timestamp)))
              (err-str (if (number? err-code) (number->string err-code) (object->string err-code))
              ) ;err-str

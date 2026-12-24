@@ -13,22 +13,16 @@
     (liii date-time)
     (liii pi code all-in-one types)
   ) ;import
-  ;; 粘性节点状态
   (export pi-chain-current-sticky-index
     pi-chain-record-sticky-node!
     pi-chain-clear-sticky-node!
   ) ;export
-  ;; 节点冷却状态
   (export pi-chain-record-node-failure! pi-chain-clear-node-failure!
     pi-chain-node-last-failure pi-chain-node-in-cooldown?
   ) ;export
-  ;; 状态重置（测试清理与场景测试统一使用）
   (export pi-chain-reset-state! pi-chain-reset-cooldown-state!)
   (begin
 
-    ;; 状态容器不变量：粘性下标为 ((chain-id . index) ...)，节点最近故障为
-    ;; ((node-key . timestamp-ms) ...)；两者都是进程级、跨请求保留的单表，
-    ;; 同一 key 只保留最新一条记录。
     (define %last-success-index '())
 
     (define %node-failure-timestamps '())
@@ -98,8 +92,6 @@
       (%previous-success-index chain-id)
     ) ;define
 
-    ;; 节点身份键不变量：provider/model:thinkingLevel 三元组唯一标识一个能力
-    ;; 组合；日志标签（provider/model）是日志格式关注点，由 scheduler 自己生成。
     (define (%node-key node)
       (cond ((chain-node? node)
              (string-append (chain-node-provider node)
@@ -114,7 +106,6 @@
       ) ;cond
     ) ;define
 
-    ;; 时间注入：调用方可传毫秒数或无参过程，缺省用系统单调时钟。
     (define (%current-now now-val)
       (cond ((procedure? now-val) (now-val))
             ((number? now-val) now-val)
@@ -166,8 +157,6 @@
       (%clear-node-failure! node)
     ) ;define
 
-    ;; 冷却窗口：cooldown-ms <= 0 视为禁用冷却；故障时间戳在未来（elapsed 为负）
-    ;; 时按未冷却处理，避免时钟回拨把节点永久钉在冷却期。
     (define* (pi-chain-node-in-cooldown? node cooldown-ms (now-ms #f))
       (let ((last-fail (%node-last-failure node)) (now (%current-now now-ms)))
         (and (number? last-fail)

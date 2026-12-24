@@ -19,3 +19,10 @@
 ## 测试列表
 
 - `pi-recovery-run-test.scm`：全链故障步进式等待、Esc 中断、Enter steering 唤醒、连续故障累计超时与 EXHAUSTED 记录。
+
+
+## 补充说明（源码注释迁移）
+
+- 等待阶段不变量：Esc 中止 > 用户新消息唤醒 > 到期重试。新消息到达时不盲目重试（重试仍可能枯竭并重新进入等待），而是返回 `'interrupted` 交回前台，由前台把该消息当作新任务处理。
+- 等待结果分派：aborted / interrupted 就地结束交回上层；恢复成功返回真实响应；仍枯竭则进入下一轮等待。到期触发一次重试；中止事件已由 `%step-until-retry!` 发出。
+- `retryIntervalMs` 非法（0 或负）时回退 loader 默认 60s，避免立即超时；跨重试累计消耗全局 `maxWaitMs` 预算。

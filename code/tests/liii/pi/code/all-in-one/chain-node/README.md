@@ -53,3 +53,9 @@ gf doc json->chain-node
 - 非法或空白的 `thinkingLevel` 回退为 `off`；
 - 解析失败不抛异常，而是写 `pi-user-warn` 并返回 `#f`，让链定义可以跳过坏节点继续加载；
 - 不提供 setter，也不提供 `xxx->alist` 之类的第二形态转换。
+
+
+## 补充说明（源码注释迁移）
+
+- 源码按构造、谓词、属性访问、JSON 转换四段组织。
+- chain-def 解析链 ID 与展示名时复用 chain-node 的同一判定（跨模块共享底层原语）。

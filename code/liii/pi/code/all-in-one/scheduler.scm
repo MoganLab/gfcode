@@ -19,13 +19,10 @@
     (liii pi code all-in-one types)
     (liii pi code config)
   ) ;import
-  ;; 调度
   (export pi-chain-execute)
-  ;; 全链结算
   (export pi-chain-settle-exhausted!)
   (begin
 
-    ;; 日志标签不变量：只用 provider/model，等级不进入日志文本。
     (define (%node-label node)
       (string-append (chain-node-provider node) "/" (chain-node-model node))
     ) ;define
@@ -77,9 +74,6 @@
       ) ;let
     ) ;define
 
-    ;; 全链结算不变量：写一条 [EXHAUSTED] 日志、清除该链粘性，并返回 exhausted
-    ;; 哨兵。调度内部无候选可用与调用方用尽本轮真实请求预算都走这里，保证两条
-    ;; 路径的日志、粘性与返回值完全一致。
     (define* (pi-chain-settle-exhausted! chain-def (config-dir #f))
       (unless (chain-def? chain-def)
         (error 'type-error
@@ -106,8 +100,6 @@
       ) ;let*
     ) ;define*
 
-    ;; 调度分三段：正常路径（粘性复用或首个未冷却节点，直接真实请求，不探活）、
-    ;; 故障切换路径（真实失败后才探活候选节点）、全链结算（返回 exhausted 哨兵）。
     (define* (pi-chain-execute chain-def
                messages
                user-fn
@@ -146,7 +138,6 @@
              (chain-id (chain-def-id chain-def))
              (previous-index (pi-chain-current-sticky-index chain-id))
             ) ;
-        ;; 正常路径与切换路径共用的交接动作：边界清洗 -> 记录粘性 -> 清除候选故障
         (define (execute-candidate cand index)
           (let ((clean-msgs (pi-boundary-recover-messages messages)))
             (%log-handoff chain-id index cand previous-index node-total dir)
@@ -160,7 +151,6 @@
           ) ;let
         ) ;define
 
-        ;; 切换路径：从链头扫描，跳过刚失败下标与冷却期节点，命中即探活
         (define (probe-from-head skip-index)
           (let loop
             ((rest nodes) (index 0))
@@ -184,7 +174,6 @@
           ) ;let
         ) ;define
 
-        ;; 正常路径：从链头挑首个未冷却节点直接执行，不探活
         (define (execute-first-available)
           (let loop
             ((rest nodes) (index 0))

@@ -42,3 +42,9 @@ gf doc chain-conservative-context-window
 - 单链投影 `%chain->model` 是实现细节，保持私有；
 - `all-in-one-provider-entry` 保留为模型目录条目的构造接口，当前只有本模块与目录测试使用；
 - 上下文窗口取链内最小值，避免压缩判定按最强节点高估容量。
+
+
+## 补充说明（源码注释迁移）
+
+- 保守窗口不变量：取链内所有候选节点 contextWindow 的最小值，避免压缩判定按最强节点高估容量。
+- 可用性判定只表示"用户显式配置过 all-in-one"，不因默认回退而恒为真，因此不会被误当成内置 provider 反复出现在目录里。

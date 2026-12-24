@@ -64,3 +64,11 @@ gf doc pi-chain-reset-cooldown-state!
 历史上曾把「只清粘性」和「只清 REWIND 记忆」拆成两个别名
 （`pi-chain-reset-sticky-state!`、`pi-chain-reset-rewind-state!`），两者实际都同时
 清空粘性与冷却，命名与行为不一致，已收敛为单一的 `pi-chain-reset-state!`。
+
+
+## 补充说明（源码注释迁移）
+
+- 状态容器不变量：粘性下标为 `((chain-id . index) ...)`，节点最近故障为 `((node-key . timestamp-ms) ...)`；两者都是进程级、跨请求保留的单表，同一 key 只保留最新一条记录。
+- 节点身份键不变量：provider/model:thinkingLevel 三元组唯一标识一个能力组合；日志标签（provider/model）是日志格式关注点，由 scheduler 自己生成。
+- 时间注入：调用方可传毫秒数或无参过程，缺省用系统单调时钟。
+- 冷却窗口：`cooldown-ms <= 0` 视为禁用冷却；故障时间戳在未来（elapsed 为负）时按未冷却处理，避免时钟回拨把节点永久钉在冷却期。

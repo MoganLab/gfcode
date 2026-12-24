@@ -16,12 +16,9 @@
     (liii pi code all-in-one alarm)
   ) ;import
   (export resolve-node-thinking-level)
-  ;; 收敛诊断
   (export pi-log-thinking-clamp!)
   (begin
 
-    ;; 优先级不变量：用户显式等级 > 节点 thinkingLevel > off，随后必须按
-    ;; 真实物理模型能力 clamp（#f 收敛为 off，否则先向高、再向低）。
     (define (resolve-node-thinking-level explicit-level node-default-level
               models-store provider model-id
             ) ;resolve-node-thinking-level
