@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 重定向作用域栈（共享 fd 语义）：从 eval.scm 抽出的重定向作用域簇。
 ;;
 ;; 重定向作用域栈（最内层在前）：每帧登记本层重定向节点引入的文件目标

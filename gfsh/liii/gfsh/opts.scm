@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; opts plist 纯工具：从 eval.scm 抽出的无内部依赖簇，对 opts plist
 ;; （偶数长度、key 与 value 交替的关联表）做取值/查询/子集/合并/模式映射。
 ;; 作为拆分流程的验证点：零内部依赖，可独立测试。

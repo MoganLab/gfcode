@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; gfsh `exit` 内建命令实现：以异常实现非局部跳转。
 ;; `exit` 是 shell builtin：从命令树任意嵌套深度立即终止当前 shell
 ;; 边界，把退出码带回，后续命令一律不执行（与 bash 语义一致）。

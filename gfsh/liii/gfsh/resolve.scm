@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 ;;
-
 ;; Windows 上 `find` 裸命令名会优先解析到 System32 原生 find.exe
 ;; （文本过滤工具，语义与 GNU/uutils find 完全不同，参数不兼容直接
 ;;  误报）。gfsh 是 gfcode 专用的 bash 子集，命令语义以 GNU/coreutils

@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 内存管道逐级串联：从 eval.scm 抽出的管道簇。
 ;;
 ;; 管道逐级串联（内存管道，与 run-pipe 语义一致）：每级 stdout 捕获为字符串

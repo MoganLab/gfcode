@@ -22,7 +22,6 @@
       "app/*",
       "code/*",
       ".gf/*",
-      "gfsh/*",
       "guard/*",
       "highlight/*",
       "plan/*",
