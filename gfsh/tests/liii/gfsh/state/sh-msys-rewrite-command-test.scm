@@ -35,14 +35,15 @@
 
 (when (os-windows?)
   ;; 盘符路径：首个匹配替换为正斜杠形式
-  (check (sh-msys-rewrite-command "echo hi > /c/Users/darcy/x.txt" "/c/Users/darcy/x.txt")
+  (check (sh-msys-rewrite-command "echo hi > /c/Users/darcy/x.txt"
+           "/c/Users/darcy/x.txt"
+         ) ;sh-msys-rewrite-command
     =>
     "echo hi > C:/Users/darcy/x.txt"
   ) ;check
   ;; /tmp 路径：替换为真实临时目录（正斜杠）
   (check-true
-    (string=?
-      (sh-msys-rewrite-command "echo tst > /tmp/test.txt" "/tmp/test.txt")
+    (string=? (sh-msys-rewrite-command "echo tst > /tmp/test.txt" "/tmp/test.txt")
       (string-append "echo tst > "
         (string-replace (or (getenv "TMP") (getenv "TEMP")) "\\" "/")
         "/test.txt"
@@ -55,8 +56,8 @@
     "echo C:/x > /c/x"
   ) ;check
   ;; 含反斜杠的真实临时目录映射结果统一转为正斜杠
-  (check-false (string-contains?
-    (sh-msys-rewrite-command "echo x > /tmp/y" "/tmp/y") "\\"))
+  (check-false (string-contains? (sh-msys-rewrite-command "echo x > /tmp/y" "/tmp/y") "\\")
+  ) ;check-false
 ) ;when
 
 (unless (os-windows?)

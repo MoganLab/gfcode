@@ -189,17 +189,17 @@
     ;; 原始命令文本用于 MSYS 重定向报错时构造改写命令：从 args 中恢复
     ;; 用户输入的 bash 文本（-c 取字面量，其余分支合并参数）。
     (define (gfsh-command-text args)
-      (cond ((and (pair? args) (string=? (car args) "-c") (pair? (cdr args)))
-             (cadr args)
-            ) ;
-            ((and (pair? args)
-                  (or (string-ends? (car args) ".sh.stem")
-                      (string-ends? (car args) ".stem")
-                      (string-ends? (car args) ".bash"))
-             )
-             #f
-            ) ;
-            (else (string-join args " "))
+      (cond
+       ((and (pair? args) (string=? (car args) "-c") (pair? (cdr args))) (cadr args))
+       ((and (pair? args)
+          (or (string-ends? (car args) ".sh.stem")
+            (string-ends? (car args) ".stem")
+            (string-ends? (car args) ".bash")
+          ) ;or
+        ) ;and
+        #f
+       ) ;
+       (else (string-join args " "))
       ) ;cond
     ) ;define
 
