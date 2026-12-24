@@ -59,8 +59,6 @@
       ) ;and
     ) ;define
 
-    ;; target 可选：调用方已排空控制通道时传入该快照，避免重复排空吞掉
-    ;; 在切换处理期间入队的 /review --auto 等后续指令。
     (define* (%present ctx findings (target #f))
       (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
              (extra (if (extension-context? host) (extension-context-extra host) '()))
@@ -119,9 +117,6 @@
       ) ;lambda
     ) ;define
 
-    ;; 独立审查会话在抑制窗口内执行：首轮 injector 不消费
-    ;; 历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit / write）。
-    ;; dynamic-wind 保证异常/中止后两者都恢复。
     (define (%review-ui ctx)
       (let* ((host (cdr (or (assq 'extension-context ctx) '(host . #f))))
              (extra (if (extension-context? host) (extension-context-extra host) '()))
@@ -178,7 +173,6 @@
       ) ;and
     ) ;define
 
-    ;; 从扩展上下文取 Review 控制通道（前台 /review 与 /review --auto 写入）
     (define (%review-control-chan ctx-or-host)
       (let* ((host
                (if (extension-context? ctx-or-host)
@@ -195,8 +189,6 @@
       ) ;let*
     ) ;define
 
-    ;; 排空 Review 控制通道，返回最新请求的目标模式：
-    ;; 'auto = 切到 --auto，'manual = 切到手动，'none = 无切换。连续切换以最后为准。
     (define (%drain-review-control chan)
       (let loop
         ((latest 'none))
@@ -212,10 +204,6 @@
       ) ;let
     ) ;define
 
-    ;; 运行期切到手动模式：排空控制通道一次，若最终为 (switch . #f) 则把
-    ;; 该快照 target 传入 %present 展示预览，避免 %present 重复排空吞掉切换
-    ;; 处理期间入队的 /review --auto 等后续指令；返回 'manual 停止自动循环。
-    ;; 无切换或切到 auto 返回 #f 继续。
     (define (%maybe-switch-to-manual host findings)
       (let* ((chan (%review-control-chan host)) (target (%drain-review-control chan)))
         (cond
@@ -369,8 +357,6 @@
         ) ;let
       ) ;define
       (define (merge-limits parsed)
-        ;; 仅把 worker CLI 设置的执行限额透传进 parsed；#f 表示未设置、
-        ;; 保持 run-session-flow 的缺省回退
         (let loop
           ((keys '(timeout session-timeout max-turns)) (res parsed))
           (if (null? keys)
@@ -397,7 +383,6 @@
                        (cons 'code-review #t)
                        (cons 'no-auto-compact #t)
                        (cons 'no-skills #t)
-                       ;; worker --no-session 透传：auto-review 的修复轮次同样禁用持久化
                        (cons 'no-session (or worker-no-session #f))
                      ) ;list
                    ) ;merge-limits

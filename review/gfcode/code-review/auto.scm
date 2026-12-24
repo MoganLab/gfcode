@@ -20,8 +20,6 @@
   ) ;export
   (begin
 
-    ;; 独立审查（--code-review / 交互 /review）期间抑制自动注入；
-    ;; CLI 与 worker 均为单任务串行，普通标志即可，结算后由调用方恢复
     (define pi-code-review-injection-suppressed? #f)
 
     (define (pi-code-review-injection-suppress!)
@@ -32,7 +30,6 @@
       (set! pi-code-review-injection-suppressed? #f)
     ) ;define
 
-    ;; 读取时求值（导出变量是按值绑定，injector 必须调用本过程）
     (define (pi-code-review-injection-enabled?)
       (not pi-code-review-injection-suppressed?)
     ) ;define
@@ -149,8 +146,6 @@
       (%make-review-edit-tracker '() #f)
     ) ;define
 
-    ;; 工具执行结束事件：只接受成功的 write/edit，路径取自执行参数；
-    ;; 未知语言文件保留（language 为 #f），与 pi-edited-files-from-tool-calls 一致
     (define (pi-review-track-tool-result! tracker payload)
       (let* ((name (%field 'name payload ""))
              (failed (%field 'isError payload #f))
@@ -169,7 +164,6 @@
       ) ;let*
     ) ;define
 
-    ;; turn 结束：把本轮累积编辑固化为快照；无编辑时清空旧快照
     (define (pi-review-tracker-end-turn! tracker turn-index)
       (let ((files (%tracker-current tracker)))
         (%tracker-snapshot-set! tracker
@@ -179,7 +173,6 @@
       ) ;let
     ) ;define
 
-    ;; 读取并清空快照：同一批编辑只注入一次
     (define (pi-review-tracker-take-edits! tracker)
       (let ((snapshot (%tracker-snapshot tracker)))
         (%tracker-snapshot-set! tracker #f)

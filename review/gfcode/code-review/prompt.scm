@@ -83,7 +83,6 @@
       ) ;string-append
     ) ;define
 
-    ;; File Review：审查完整文件内容。
     (define (pi-build-file-review-prompt files)
       (string-append "Review the following files for code quality issues.\n\n"
         (%review-contract)
@@ -105,7 +104,6 @@
       ) ;let
     ) ;define
 
-    ;; Diff Review：仅审查本次变更引入的问题。
     (define (pi-build-diff-review-prompt collected)
       (let* ((diff-text (cdr (assoc 'diff collected)))
              (inline? (cdr (assoc 'inline? collected)))
@@ -133,8 +131,6 @@
       ) ;let*
     ) ;define
 
-    ;; 大 diff：不内嵌完整补丁，改为给出变更文件清单与准确的比较范围，
-    ;; 要求模型通过 Bash 分文件、分段读取剩余 diff。
     (define (%diff-large-section collected)
       (let* ((files (cdr (assoc 'files collected)))
              (ref (cdr (assoc 'ref collected)))
@@ -168,7 +164,6 @@
       ) ;let*
     ) ;define
 
-    ;; 统一入口：根据 records 形态分发到 Diff Review 或 File Review。
     (define (pi-build-review-prompt records)
       (if (and (pair? records) (assoc 'status records))
         (pi-build-diff-review-prompt records)
@@ -183,7 +178,6 @@
       ) ;string-join
     ) ;define
 
-    ;; Diff Review 降级提示词：保留相同的 diff 范围约束。
     (define (%diff-fallback-prompt collected)
       (let* ((diff-text (cdr (assoc 'diff collected)))
              (inline? (cdr (assoc 'inline? collected)))
@@ -216,7 +210,6 @@
       ) ;let*
     ) ;define
 
-    ;; File Review 降级提示词：审查完整文件。
     (define (%file-fallback-prompt files)
       (string-append "Review the following recently changed files for code quality issues. Read each file, then report findings.\n\n"
         "## Format\n\n"

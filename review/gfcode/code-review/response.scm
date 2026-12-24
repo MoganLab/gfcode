@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话结束后的响应处理：将 Agent 最终消息归一化并转换为统一的
 ;; 审查成功报告或可读错误。从 modes.scm 拆出，原 (gfcode code-review modes)
 ;; 入口仍重新导出 pi-code-review-response 以保持兼容。

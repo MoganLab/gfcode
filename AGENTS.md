@@ -52,7 +52,7 @@ error behavior documented at the top of each test file.
 
 当前 `gf_check.json` 中该规则对 `bash/`、`gfsh/`、`agent/`、`ai/`、
 `code/`、`.gf/`、`guard/`、`highlight/`、`plan/`、`question/`、`tools/`、
-`view/`、`web-search/` 生效；仅 `app/`、`review/` 暂以锚定通配 `dir/*` 形式
+`view/`、`web-search/`、`review/` 生效；仅 `app/` 暂以锚定通配 `dir/*` 形式
 列入 `excludes.no-comment` 豁免（待对应域注释清理完成后移除）。新增顶层目录时需
 同步追加豁免条目，否则其源码会立即受 `no-comment` 约束。注意豁免模式必须用
 `dir/*`（含斜杠的通配走 `glob-match?`，仅命中仓库根下该目录）；写成 `dir/` 会

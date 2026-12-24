@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话执行之前的准备逻辑：按是否显式指定文件区分 Diff Review 与 File Review，
 ;; 收集变更并构造审查参数与提示词。审查期间的“原工作区只读”约束改由 guard
 ;; 临时叠加层负责（见 (gfcode code-review policy)），本模块不再包装

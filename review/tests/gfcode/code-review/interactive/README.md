@@ -46,3 +46,12 @@ gf doc pi-code-review-command
 - 下一轮复审若发现新问题，以新 selection 创建全新批次，不继承上一轮进度。跨轮次隔离与轮次上限由 `review-auto-fix-todo-test.scm` 验证。
 
 交互式 `/review` 默认使用 `all-in-one/best`（仅当本地 `all-in-one.json` 配置了含节点的 `best` 链，否则沿用当前模型）：进入时以 job 携带的 `entry-model` 保存普通模型快照，页脚临时显示 `best`；审查期间手动 `/model` 选模后 `manual?` 置位并立即清除页脚覆盖，后续请求（含 fallback）改用所选模型。手动 `/review` 的主审查与 fallback 共享同一隔离窗口，退出该窗口时调用一次 `restore`；`/review --auto` 的 `isolate` 每轮只负责只读叠加层、自动注入抑制与临时页脚覆盖，不恢复模型，整条命令的 runner 在 `dynamic-wind` 出口统一调用一次 `restore`（恢复进入前模型）。该行为不影响命令行 `--code-review` 与自动审查注入。
+
+
+## 补充说明（源码注释迁移）
+
+- target 可选：调用方已排空控制通道时传入该快照，避免重复排空吞掉在切换处理期间入队的 `/review --auto` 等后续指令。
+- 独立审查会话在抑制窗口内执行：首轮 injector 不消费历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit/write）。`dynamic-wind` 保证异常/中止后两者都恢复。
+- 从扩展上下文取 Review 控制通道（前台 `/review` 与 `/review --auto` 写入）。排空 Review 控制通道返回最新请求的目标模式：`'auto` = 切到 `--auto`，`'manual` = 切到手动，`'none` = 无切换；连续切换以最后为准。
+- 运行期切到手动模式：排空控制通道一次，若最终为 `(switch . #f)` 则把该快照 target 传入 `%present` 展示预览，避免 `%present` 重复排空吞掉切换处理期间入队的 `/review --auto` 等后续指令；返回 `'manual` 停止自动循环。无切换或切到 auto 返回 `#f` 继续。
+- 仅把 worker CLI 设置的执行限额透传进 parsed；`#f` 表示未设置保持 `run-session-flow` 的缺省回退。worker `--no-session` 透传：auto-review 的修复轮次同样禁用持久化。
