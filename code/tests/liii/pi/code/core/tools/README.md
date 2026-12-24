@@ -70,3 +70,11 @@ bin/gf doc "函数名"
 - `pi-trunc-result-last-line-partial?`
 - `pi-trunc-result-last-line-truncated`
 - `pi-trunc-result->alist`
+
+
+## 补充说明（源码注释迁移）
+
+- 只引错误格式化小工具，不整库引入 `(liii pi agent tools)`，避免 `agent tools` -> `tools-parallel` -> `code core tools` 的循环依赖。
+- 内置默认工具集；扩展工具可通过 `register-tool!` 声明 `:default-active? #t` 并入默认集（见 `config.scm` 的 `resolve-active-tools` 与 registry 的 `extension-registry-default-tool-names`）——核心不写死扩展工具名。
+- 与 `config.scm`/`flow.scm` 的回退语义一致：优先取动态作用域注册表（`with-extension-registry`），缺失时回退默认注册表。TUI worker 会话（`(liii go)` 独立 s7 会话）无 `with-extension-registry` 作用域，扩展工具（如 web_search）依赖此回退才能生成工具 schema。
+- 扩展工具可能只接受固定个数的参数：先按 arity 判断能不能带 opts。不用 catch 兜底后重跑——那会把工具自身的失败也重跑一遍。扩展工具可返回带 content 块的 alist（如 web_search 的 sources/details 结构化结果）：直接透传，保持 JSON 事件的结构化字段不丢。

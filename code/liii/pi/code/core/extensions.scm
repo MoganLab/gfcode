@@ -13,9 +13,7 @@
     (liii pi code core extensions loader)
     (liii pi code core extension-notify)
   ) ;import
-  (export
-    ;; ExtensionRegistry
-    make-extension-registry
+  (export make-extension-registry
     extension-registry?
     extension-registry-tools
     extension-registry-flags
@@ -35,12 +33,10 @@
     set-extension-registry-prompt-injectors!
     extension-registry-get-listeners
 
-    ;; ExtensionAPI
     make-extension-api
     extension-api?
     extension-api-registry
 
-    ;; ExtensionContext
     make-extension-context
     extension-context?
     extension-context-session-id
@@ -51,7 +47,6 @@
     extension-context-notify
     extension-context-has-ui
 
-    ;; ExtensionToolDef
     make-extension-tool-def
     extension-tool-def?
     extension-tool-def-name
@@ -65,7 +60,6 @@
     extension-tool-def-render-call
     extension-tool-def-render-result
 
-    ;; Tool Render & Component Protocol
     make-tool-render-context
     tool-render-context?
     tool-render-context-args
@@ -111,7 +105,6 @@
     extension-custom-response-id
     extension-custom-response-value
 
-    ;; ExtensionFlagDef
     make-extension-flag-def
     extension-flag-def?
     extension-flag-def-flag
@@ -124,7 +117,6 @@
     extension-flag-def-takes-arg?
     extension-flag-def-validator
 
-    ;; ExtensionCommandDef
     make-extension-command-def
     extension-command-def?
     extension-command-def-name
@@ -132,7 +124,6 @@
     extension-command-def-handler
     extension-command-def-params
 
-    ;; ExtensionFlowDef
     make-extension-flow-def
     extension-flow-def?
     extension-flow-def-name
@@ -141,7 +132,6 @@
     extension-flow-def-local?
     extension-flow-def-priority
 
-    ;; Registry Operations
     target->registry
     default-extension-registry
     set-default-extension-registry!
@@ -183,17 +173,14 @@
     set-current-extension-registry!
     with-extension-registry
 
-    ;; Event Lifecycle
     pi-on!
     pi-emit!
 
-    ;; Extension Notify（会话级注入点；仿 ai/abort.scm）
     pi-extension-notify-set!
     pi-extension-notify-reset!
     pi-extension-notify?
     pi-extension-notify
 
-    ;; Discovery & Loader
     pi-scan-extension-dir
     pi-discover-extensions
     pi-default-builtin-extensions-dir

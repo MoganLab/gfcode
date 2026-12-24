@@ -46,3 +46,9 @@ gf doc <函数名>
 - `pi-format-token-count` - 将 Token 数量格式化为紧凑字符串（k/M 缩写）
 - `pi-calculate-cache-hit-rate` - 计算缓存命中率百分比
 - `pi-format-token-stats` - 构建紧凑 Token 传输与缓存统计行（含 CHxx.x%）
+
+
+## 补充说明（源码注释迁移）
+
+- 记录 assistant 消息使用的模型：去重并保持首次出现顺序，`#f`/空串忽略。更新会话时长上界取最后一条条目的 timestamp 与头部起始时间之差。时长格式化：秒转便于阅读的 `Xh Ym Zs` / `Ym Zs` / `Zs`，不足 1 秒记为 `0s`。
+- 退出时一行式统计摘要：时长 / 轮次 / 人类消息 / token / 缓存 / 模型。字段缺失（如内存会话或无消息）以 `"-"` 占位保持输出稳定。

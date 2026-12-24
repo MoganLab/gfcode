@@ -20,7 +20,6 @@
   ) ;import
   (begin
 
-    ;; usage 字段读取：兼容符号键与字符串键
     (define (%ref obj key default)
       (if (not (pair? obj))
         default
@@ -33,7 +32,6 @@
       ) ;if
     ) ;define
 
-    ;; 保留一位小数的定点格式化（12.34 -> "12.3"）
     (define (%fixed1 n)
       (let* ((negative? (< n 0))
              (scaled
@@ -50,8 +48,6 @@
       ) ;let*
     ) ;define
 
-    ;; 单轮 usage 换算上下文 Token 数
-    ;; （对齐上游 calculateContextTokens：totalTokens 优先，否则四项求和）
     (define (pi-calculate-context-tokens usage)
       (let* ((total (%ref usage 'totalTokens 0))
              (total-alt (%ref usage 'total 0))
@@ -72,7 +68,6 @@
       ) ;let*
     ) ;define
 
-    ;; 上下文占比（百分数）；窗口缺失或非正数时无法计算，返回 #f
     (define (pi-context-percent tokens window)
       (if (and (number? tokens) (number? window) (> window 0))
         (* 100.0 (/ tokens window))
@@ -80,8 +75,6 @@
       ) ;if
     ) ;define
 
-    ;; 格式化为页脚左下角的上下文描述："12.3%/1.0M (auto)"
-    ;; 占比未知时显示 "?"（压缩后尚无新响应，对齐上游）
     (define (pi-format-context-usage ctx . opt-auto)
       (let* ((window (if (pi-context-usage? ctx) (pi-context-usage-window ctx) #f))
              (known (if (pi-context-usage? ctx) (pi-context-usage-known? ctx) #f))
@@ -102,9 +95,6 @@
       ) ;let*
     ) ;define
 
-    ;; 从会话文件恢复上下文占用（对齐上游 getContextUsage）：
-    ;; 取最后一次压缩之后的最后一条 assistant usage 换算占比；
-    ;; 压缩之后尚无新响应时占比未知（显示 "?"）
     (define (pi-session-context-usage file-path window)
       (let* ((entries (if (and (string? file-path) (file-exists? file-path))
                         (pi-read-session-entries file-path)
@@ -144,7 +134,6 @@
              (tokens (if usage (pi-calculate-context-tokens usage) 0))
             ) ;
         (if (and (>= last-compaction 0) (not usage))
-          ;; 压缩后尚无新响应：占比未知
           (make-pi-context-usage #f window #f)
           (make-pi-context-usage (pi-context-percent tokens window) window #t)
         ) ;if

@@ -65,7 +65,6 @@
       ) ;let
     ) ;define
 
-    ;; 记录 assistant 消息使用的模型：去重并保持首次出现顺序，#f/空串忽略
     (define (%record-model! stats model)
       (when (and (string? model) (not (string-null? model)))
         (unless (member model (pi-session-stats-models stats))
@@ -104,7 +103,6 @@
           ) ;pi-session-stats-tool-results-set!
          ) ;
         ) ;cond
-        ;; 更新会话时长上界：取最后一条条目的 timestamp 与头部起始时间之差
         (when (string? entry-timestamp)
           (let ((secs (%iso->seconds entry-timestamp)))
             (when (number? secs)
@@ -156,7 +154,6 @@
           ) ;lambda
           entries
         ) ;for-each
-        ;; 时长 = 最后一条条目时刻 - 头部起始时刻
         (let ((start-secs
                 (and (pair? entries)
                   (equal? (%ref (car entries) 'type "") "session")
@@ -370,7 +367,6 @@
       ) ;let*
     ) ;define
 
-    ;; 时长格式化：秒→ 便于阅读的 “Xh Ym Zs” / “Ym Zs” / "Zs"；不足 1 秒记为 “0s”
     (define (%format-duration seconds)
       (let* ((total (inexact->exact (floor (max 0 seconds))))
              (h (quotient total 3600))
@@ -393,8 +389,6 @@
       ) ;let*
     ) ;define
 
-    ;; 退出时一行式统计摘要：时长 / 轮次 / 人类消息 / token / 缓存 / 模型
-    ;; 字段缺失（如内存会话或无消息）时以 “-” 占位，保持输出稳定
     (define (pi-format-session-summary stats)
       (let* ((tokens (pi-session-stats-tokens stats))
              (cache-read (pi-session-token-stats-cache-read tokens))

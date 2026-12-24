@@ -28,14 +28,12 @@
   (import (scheme base) (liii error))
   (begin
 
-    ;; 会话结算错误：模型请求失败、截断或占位返回值
     (define-record-type <review-error>
       (make-review-error message)
       review-error?
       (message review-error-message)
     ) ;define-record-type
 
-    ;; 无可审查文件
     (define-record-type <review-no-files>
       (make-review-no-files message notice)
       review-no-files?
@@ -43,7 +41,6 @@
       (notice review-no-files-notice)
     ) ;define-record-type
 
-    ;; 审查成功报告
     (define-record-type <review-ok>
       (%make-review-ok report findings present)
       review-ok?
@@ -64,7 +61,6 @@
       ) ;cond
     ) ;define*
 
-    ;; 降级重试请求：结构化失败后用新 prompt/on-finish 再跑一次只读 session
     (define-record-type <review-retry>
       (make-review-retry prompt on-finish)
       review-retry?
@@ -72,7 +68,6 @@
       (on-finish review-retry-on-finish)
     ) ;define-record-type
 
-    ;; 会话执行请求：交给通用 worker 驱动一次只读 session
     (define-record-type <review-session-request>
       (make-review-session-request parsed config prompt on-finish run-isolated
         notice records paths
@@ -98,7 +93,6 @@
       (runner review-auto-request-runner)
     ) ;define-record-type
 
-    ;; 统一谓词：是否为任一 review 结果变体
     (define (review-result? obj)
       (or (review-error? obj)
         (review-no-files? obj)
@@ -109,8 +103,6 @@
       ) ;or
     ) ;define
 
-    ;; 取结果变体的 status tag（供仍需按 tag 分发的兼容处使用），
-    ;; 返回符号：error / no-files / ok / retry / session-request
     (define (review-result-status r)
       (cond ((review-error? r) 'error)
             ((review-no-files? r) 'no-files)
