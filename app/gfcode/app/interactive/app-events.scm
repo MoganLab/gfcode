@@ -27,6 +27,7 @@
     (only (gfcode app interactive app-tool-timer)
       %pi-app-tool-pending-bash-count
       %pi-app-tool-pending-bash-sync!
+      %pi-app-tool-finish-pending-bash!
       %pi-app-tool-track-pending-bash!
     ) ;only
     (gfcode app interactive app-markdown)
@@ -413,7 +414,7 @@
                        (pi-app-add-assistant-text! app "Aborted")
                      ) ;when
                      (pi-queue-finish-task! q)
-                     (%pi-app-tool-pending-bash-sync! app)
+                     (%pi-app-tool-finish-pending-bash! app)
                      ;; Review 任务结束（正常或中止）：清除活动标志与残留切换指令
                      (pi-app-reset-review-control! app)
                      (%pi-app-settle-diff! app)
@@ -424,7 +425,7 @@
                      (%pi-app-close-assistant-card! app)
                      (pi-app-add-tool-result! app "error" '() 'error (cadr ev))
                      (pi-queue-finish-task! q)
-                     (%pi-app-tool-pending-bash-sync! app)
+                     (%pi-app-tool-finish-pending-bash! app)
                      (pi-app-reset-review-control! app)
                      (settle!)
                     ) ;

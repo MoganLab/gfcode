@@ -25,6 +25,7 @@
   (liii date-time current-time)
   (liii go)
   (liii path)
+  (liii string)
   (liii tempfile)
   (liii tui)
   (liii pi code core session-manager)
@@ -168,6 +169,78 @@
     (check (pi-app-rebuild-history! app file) => #t)
     (check (%pi-app-tool-pending-bash-count app) => 0)
   ) ;let*
+) ;let*
+
+;; 5. 缺失 tool_execution_end 的中断结算：结束未完成 bash，计数与计时器复位
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  (chan-send! ch
+    '(tool_execution_start "bash-a" "bash" '(("command" . "sleep 5")))
+  ) ;chan-send!
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (pi-app-tool-timer-tick! app)
+  (check-true (number? (pi-app-tool-timer-last-tick app)))
+  (let ((card (cdar (%pi-app-tool-cards app))))
+    (tool-card-set-output! card "partial output")
+    (chan-send! ch '(agent_settled #t))
+    (pi-app-poll-events! app)
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+    (pi-app-tool-timer-last-tick-set! app (- (current-monotonic-millis) 1000))
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+    (pi-app-render! app)
+    (let ((screen-text
+            (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+          ) ;screen-text
+         ) ;
+      (check-true (string-contains? screen-text "Aborted"))
+      (check-true (string-contains? screen-text "partial output"))
+      (check-false (string-contains? screen-text "Elapsed"))
+    ) ;let
+    ;; 迟到的重复 end 不再扣减计数或恢复计时器
+    (chan-send! ch '(tool_execution_end "bash-a" "bash" "late" #f 20))
+    (pi-app-poll-events! app)
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+  ) ;let
+) ;let*
+
+;; 6. 缺失 tool_execution_end 的异常结算：同样停止刷新
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  (chan-send! ch '(run_started 7))
+  (chan-send! ch
+    '(tool_execution_start "bash-e" "bash" '(("command" . "make test")))
+  ) ;chan-send!
+  (chan-send! ch '(tool_execution_start "edit-e" "edit" '(("path" . "a.scm"))))
+  (chan-send! ch '(tool_execution_end "edit-e" "edit" "edited" #f 20))
+  (pi-app-poll-events! app)
+  (pi-app-tool-timer-tick! app)
+  (check-true (number? (pi-app-tool-timer-last-tick app)))
+  (chan-send! ch '(error "provider failed"))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-false (pi-app-tool-timer-last-tick app))
+  (pi-app-tool-timer-last-tick-set! app (- (current-monotonic-millis) 1000))
+  (check-false (pi-app-tool-timer-tick! app))
+  ;; 已完成的非 bash 卡片保留在索引中，迟到的 diff 结果仍可应用
+  (check-true (pair? (assoc "edit-e" (%pi-app-tool-cards app))))
+  (chan-send! ch '(diff_result 7 "edit-e" "a.scm" "+new" 1 0 0))
+  (pi-app-poll-events! app)
+  (pi-app-render! app)
+  (let ((screen-text
+          (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+        ) ;screen-text
+       ) ;
+    (check-true (string-contains? screen-text "+new"))
+  ) ;let
 ) ;let*
 
 (check-report)

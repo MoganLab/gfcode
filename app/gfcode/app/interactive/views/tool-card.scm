@@ -8,8 +8,8 @@
   (export make-tool-card tool-card? tool-card-component? tool-card-expanded?
     tool-card-set-expanded! tool-card-set-output! tool-card-set-complete!
     tool-card-set-started-at! tool-card-started-at tool-card-pending-bash?
-    %tool-card-set-on-complete! %tool-card-live-view %tool-card-raw-diff
-    %tool-now-ms %tool-card-apply-diff! %tool-diff-counts
+    %tool-card-abort! %tool-card-set-on-complete! %tool-card-live-view
+    %tool-card-raw-diff %tool-now-ms %tool-card-apply-diff! %tool-diff-counts
   ) ;export
   (import (scheme base)
     (scheme time)
@@ -119,6 +119,9 @@
         ) ;let
       ) ;let
     ) ;define
+    (define (%tool-card-abort! card)
+      (tool-card-set-complete! card (%tool-card-result (component-data card)) #t #f)
+    ) ;define
 
     ;; #f requests deferred application; terminal failures and duplicate results
     ;; are ignored rather than replacing the body of an already-finished card.
@@ -155,7 +158,6 @@
         (string-append "Elapsed " (format-tool-duration elapsed))
       ) ;let
     ) ;define
-
     (define (%tool-timer-text st)
       (if (not (string=? (%tool-card-name st) "bash"))
         #f
@@ -178,7 +180,6 @@
         ) ;let
       ) ;if
     ) ;define
-
     ;; 状态仅由背景表达（对齐 pi Box bgFn）：pending 灰蓝 / success 绿 / error 红；
     ;; 前景不随状态染色（标题 toolTitle、输出 muted）
     (define (%tool-bg status)
@@ -188,7 +189,6 @@
        (else %bg-pending)
       ) ;case
     ) ;define
-
     ;; 对齐上游 VisualLinePreview：按 (result width expanded?) 缓存渲染行。
     ;; 转录中每个结果每帧都会渲染，不缓存时大输出会使 CPU 飕升
     (define (%cached-bash-result-lines st result width)

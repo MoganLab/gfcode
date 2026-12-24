@@ -10,7 +10,7 @@
     pi-app-tool-timer-tick! %pi-app-tool-pending-bash-count
     %pi-app-tool-pending-bash-inc! %pi-app-tool-pending-bash-dec!
     %pi-app-tool-pending-bash-sync! %pi-app-tool-track-pending-bash!
-    %pi-app-tool-pending-bash-audit!
+    %pi-app-tool-pending-bash-audit! %pi-app-tool-finish-pending-bash!
   ) ;export
   (import (scheme base)
     (liii date-time)
@@ -20,7 +20,7 @@
     (gfcode app interactive state)
     (gfcode app interactive render)
     (gfcode app interactive views)
-    (only (gfcode app interactive views tool-card) %tool-card-set-on-complete!)
+    (only (gfcode app interactive views tool-card) %tool-card-set-on-complete! %tool-card-abort!)
   ) ;import
   (begin
 
@@ -88,6 +88,20 @@
         ) ;for-each
         (%pi-app-pending-bash-audit-set! app (current-monotonic-millis))
       ) ;let
+    ) ;define
+
+    (define (%pi-app-tool-finish-pending-bash! app)
+      (for-each
+        (lambda (entry)
+          (let ((card (cdr entry)))
+            (when (tool-card-pending-bash? card)
+              (%tool-card-abort! card)
+            ) ;when
+          ) ;let
+        ) ;lambda
+        (%pi-app-tool-cards app)
+      ) ;for-each
+      (%pi-app-tool-pending-bash-sync! app)
     ) ;define
 
     (define (%pi-app-tool-pending-bash-audit! app now)
