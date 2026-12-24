@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 服务商用量上限（quota / usage limit）识别
 ;;
 ;; 分层约定：
@@ -32,7 +31,6 @@
   ) ;export
   (begin
 
-    ;; 仅在适配器仍持有原始错误对象时分类，避免从展示文案猜测。
     (define (pi-context-overflow? api status body)
       (and (member status '(400 413 422))
         (string? body)
@@ -67,9 +65,6 @@
       ) ;and
     ) ;define
 
-    ;; 从响应体识别「服务商额度耗尽」：完全委托给该 provider 注册的处理函数。
-    ;;
-    ;; 返回 <pi-quota-limit>；provider 未提供官方消息时用 HTTP 状态码兜底。
     (define* (pi-detect-usage-limit status-code body-str (provider #f))
       (let ((limit
               (and (string? body-str)
@@ -99,7 +94,6 @@
       ) ;let
     ) ;define*
 
-    ;; HTTP 状态码 + 响应体判定是否属于「额度耗尽」（不可重试）
     (define* (pi-usage-limit-error? status-code body-str (provider #f))
       (pi-detect-usage-limit status-code body-str provider)
     ) ;define*
@@ -108,7 +102,6 @@
       (and (pi-quota-limit? limit) (pi-quota-limit-kind limit))
     ) ;define
 
-    ;; 面向用户的消息：provider 前缀 + 服务商官方消息原文（不改写、不追加建议）
     (define* (pi-usage-limit-error-message limit (provider #f))
       (if (not (pi-quota-limit? limit))
         #f

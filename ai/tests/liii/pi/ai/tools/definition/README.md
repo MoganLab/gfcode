@@ -18,3 +18,7 @@
 - `pi-tool-definition-execute` - 获取工具执行函数
 - `pi-tool-definition-snippet` - 获取提示词片段
 - `pi-tool-definition-guidelines` - 获取使用指南列表
+
+## 字段说明
+
+- `execution-mode` 字段（`pi-tool-definition-execution-mode`）：工具级执行模式覆盖。当某工具声明为 `'sequential` 时，会使它所在的整个工具调用批次转为串行执行（避免有副作用或共享资源的工具被并发执行）；为 `#f`（默认）时跟随全局 `tool-execution` 配置。

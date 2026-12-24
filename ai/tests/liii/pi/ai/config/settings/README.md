@@ -25,3 +25,8 @@ bin/gf test library/tests/liii/pi/ai/config/settings/
 - `pi-settings-model-thinking-level` - 查询指定服务商与模型的思考级别
 - `pi-settings->json` - 将 `<pi-settings>` 转为 JSON 关联列表
 - `json->pi-settings` - 从 JSON 关联列表解析 `<pi-settings>`
+
+## 工具执行模式与 per-model 思考覆盖
+
+- `pi-settings-tool-execution`：读取工具批次执行模式（`parallel` 默认或 `sequential`），仅接受符号 `'parallel` / `'sequential` 或对应字符串 `"parallel"` / `"sequential"`，其他非法取值一律回退默认 `'parallel`，避免配置笔误静默改变执行语义。
+- per-model 思考级别覆盖：`pi-settings-model-thinking-level` 查询键为 `"provider/modelId"` 格式的映射表（对齐上游 `modelThinkingLevels` 配置项）。由于本实现的 `assoc` 对字符串键不按 `equal?` 比较，内部自行遍历 alist 做字符串相等匹配。

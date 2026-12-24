@@ -13,10 +13,6 @@
   ) ;export
   (begin
 
-    ;; 凭据记录：type 为 "api_key"（默认，key 承载 API Key）或 "oauth"
-    ;; （access/refresh/expires 承载 OAuth token，expires 为毫秒 epoch；
-    ;; region 记录登录时的 OAuth host 覆盖值，默认 host 不写 region，
-    ;; 对应上游 pi 的 ApiKeyCredential / OAuthCredential，1402 §5.1）
     (define*-record-type <pi-credential>
       (pi-credential provider
         key
@@ -45,8 +41,6 @@
         (type-error "pi-credential->json: expected pi-credential" c)
       ) ;unless
       (if (pi-credential-oauth? c)
-        ;; oauth 条目形状与 pi 的 auth.json OAuth 条目一致；region 仅在
-        ;; 有值（env 覆盖过 host）时落盘
         (append (list (cons "provider" (pi-credential-provider c))
                   (cons "type" "oauth")
                   (cons "access" (pi-credential-access c))

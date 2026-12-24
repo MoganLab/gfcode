@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; pi AI 层异常请求日志
 ;;
 ;; 目的：凡是异常的 HTTP 请求（429/403/5xx、网络错误、流式空闲超时等），
@@ -36,12 +35,9 @@
   ) ;export
   (begin
 
-    ;; 初始化后固定下来的日志目录（path 对象），#f 表示使用默认目录 ~/.gf/agent/logs
     (define *log-dir* #f)
-    ;; 目录是否已创建成功（失败一次后不再重复尝试）
     (define *log-dir-ready?* #f)
     (define *log-dir-failed?* #f)
-    ;; 静默回调：不向 stderr 输出（(liii logging) 的默认回调会打印到 stderr）
     (define (%noop-handler msg)
       #f
     ) ;define
@@ -54,7 +50,6 @@
       (get-environment-variable name)
     ) ;define
 
-    ;; 日志目录固定为 ~/.gf/agent/logs（显式初始化时可覆盖，仅测试使用）
     (define (pi-log-dir)
       (path-join (path-expanduser (path "~/.gf/agent")) "logs")
     ) ;define
@@ -63,7 +58,6 @@
       (or *log-dir* (pi-log-dir))
     ) ;define
 
-    ;; 日志文件：<日志目录>/pi-YYYY-MM-DD.log
     (define (pi-log-file-path)
       (path-join (%current-log-dir)
         (string-append "pi-"
@@ -73,7 +67,6 @@
       ) ;path-join
     ) ;define
 
-    ;; 文件日志开关（默认开启）
     (define (pi-log-enabled?)
       (let ((val (%env "PI_LOG")))
         (if (not (%non-empty-string? val))
@@ -103,7 +96,6 @@
       ) ;let
     ) ;define
 
-    ;; 幂等初始化：确定日志目录并创建出来
     (define* (pi-log-init! (dir #f))
       (when dir
         (set! *log-dir* (path dir))
@@ -117,22 +109,14 @@
           (lambda args (set! *log-dir-failed?* #t))
         ) ;catch
       ) ;unless
-      ;; 把落盘通道注入 quota 判定层：quota 不能反向 import 本库（循环依赖），
-      ;; 改为回调注入，解析异常会与本库其他错误写入同一份日志文件
       (set-pi-quota-error-logger! pi-log-error!)
       (and *log-dir-ready?* (pi-log-enabled?))
     ) ;define*
 
-    ;; 关闭文件端口并把回调换成空处理器
-    ;;
-    ;; 之所以每次写完就关闭而不常开：s7 的 (exit N) 在退出钩子之后会先 s7_quit
-    ;; 再读退出码（见 issue #1399），钩子里只要有分配就可能把退出码吞成 0。
-    ;; 这里让退出时 *log-file-port* 为 #f，钩子变成空操作，退出码才能保住。
     (define (%detach-handler!)
       (catch #t (lambda () (log-set-callback! %noop-handler)) (lambda args #f))
     ) ;define
 
-    ;; 关闭文件端口并清空状态（切换日志目录时使用）
     (define (pi-log-reset!)
       (%detach-handler!)
       (set! *log-dir-ready?* #f)
@@ -191,10 +175,6 @@
       (%meta-field key (if value "yes" "no"))
     ) ;define
 
-    ;; 记录一次异常 HTTP 请求：首行是请求上下文，随后原样记录响应体。
-    ;;
-    ;; info 为可选关联表，支持字段：
-    ;;   provider model url attempt max-attempts retryable retry-after reason
     (define* (pi-log-http-error! status body (info '()))
       (let* ((status-str (%as-string (or status 0)))
              (body-str (if (string? body) body ""))
@@ -232,7 +212,6 @@
       ) ;let*
     ) ;define*
 
-    ;; CLI 未捕获异常日志：提取发生位置、报错代码与堆栈并落盘，返回格式化后的简要错误文本。
     (define (pi-log-cli-error! tag info)
       (let* ((env (catch #t (lambda () (owlet)) (lambda _ #f)))
              (file

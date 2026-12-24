@@ -19,9 +19,6 @@
   (export pi-request-provider-stream pi-request-provider pi-make-request-config)
   (begin
 
-    ;; 构造标准请求配置 alist：根据 provider / model-id / api-key 自动推导默认
-    ;; 协议 (provider-api) 与端点 (base-url)，同时填充 model-meta、tools、
-    ;; proxy-url、settings 等下游必需字段，支持关键字参数覆盖。
     (define* (pi-make-request-config provider
                model-id
                api-key
@@ -36,7 +33,6 @@
       (let* ((p-str (if (symbol? provider) (symbol->string provider) provider))
              (eff-api (or provider-api (pi-provider-api p-str)))
              (eff-base-url (or base-url (pi-provider-base-url p-str) ""))
-             ;; model-meta 统一为 record（issue #1172 后续收敛）
              (meta (pi-model-metadata (or model-id "")
                      (or model-id "")
                      p-str
@@ -60,7 +56,6 @@
       ) ;let*
     ) ;define*
 
-    ;; 规范化配置：补齐 downstream 必需字段，防止缺失键触发 type-error
     (define (%normalize-config config provider api tools)
       (let* ((cfg (if (or (pi-config? config) (pair? config)) config (make-pi-config)))
              (c1 (if (pi-cfg-ref cfg 'provider) cfg (pi-cfg-set cfg 'provider provider)))
@@ -70,8 +65,6 @@
              (c5 (if (pi-cfg-ref c4 'settings) c4 (pi-cfg-set c4 'settings '())))
              (c5h (if (pi-cfg-ref c5 'headers) c5 (pi-cfg-set c5 'headers '())))
              (raw-meta (pi-cfg-ref c5h 'model-meta))
-             ;; model-meta 统一为 record：旧 alist（含会话 JSON 载入）规范化，
-             ;; 缺失时用注册表默认值补齐；不再把 record 降级为 alist
              (c6
                (let ((m
                        (if (pi-model-metadata? raw-meta)
@@ -109,13 +102,6 @@
       ) ;let*
     ) ;define
 
-    ;; 按 provider 注册表声明的协议（api 字段）把请求路由到对应协议实现
-    ;; （对应上游 pi-ai 中 provider.api 的路由职责；agent 层经 request-fn
-    ;; 参数引用本函数，自身不依赖具体 provider）
-    ;; 协议选择：优先用 config 中已解析的 provider-api（支持自定义 provider 的
-    ;; models/<id>.json 声明），缺失时回退注册表内置值
-    ;; 非流式请求：与流式入口共享协议路由和配置规范化，直接返回一次完整响应。
-    ;; opt-retry 可显式禁用自动重试，供轻量探活保持单次、快速失败。
     (define* (pi-request-provider provider
                config
                msgs

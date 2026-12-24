@@ -63,8 +63,6 @@
       ) ;cond
     ) ;define
 
-    ;; Extensions may return Scheme alists/lists rather than parsed JSON.
-    ;; Unlike message fields, keys inside details are opaque to the host.
     (define (details->json x)
       (define (entry? p)
         (and (pair? p) (or (symbol? (car p)) (string? (car p))))

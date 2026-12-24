@@ -23,9 +23,6 @@
       "user"
     ) ;define
 
-    ;; 将 bashExecution 消息转为注入 LLM 上下文的 user 消息文本
-    ;; （对齐 pi 的 bashExecutionToText）：
-    ;;   Ran `cmd` + 围栏输出（空输出为 (no output)）+ 非零退出码行
     (define (pi-bash-execution->user-text command output exit-code)
       (let ((base (string-append "Ran `"
                     command

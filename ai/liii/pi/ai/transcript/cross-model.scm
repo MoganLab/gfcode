@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 跨模型转录判定与内容块净化（对应上游 pi-ai 的 api/transform-messages.ts）。
 ;; 本库只做协议无关的判定与块级净化：
 ;;   - 同模型判定：provider / model / api 三者必须完全一致；
@@ -21,7 +20,6 @@
   (export pi-transcript-same-model? pi-transcript-normalize-block)
   (begin
 
-    ;; 关联表取值：兼容字符串键与符号键，缺失时返回默认值
     (define (%val key alist default-val)
       (cond
        ((pi-config? alist)
@@ -41,15 +39,10 @@
       ) ;cond
     ) ;define
 
-    ;; 可选元数据比对：目标侧缺省时要求消息侧同样缺省，否则要求严格相等
-    ;; 可选元数据比对：两侧都有值时要求严格相等；任一侧缺省时不做约束
-    ;; （缺失元数据的历史消息由 model 维度的严格比对兜底）
     (define (%match-optional target actual)
       (if (and target actual) (equal? target actual) #t)
     ) ;define
 
-    ;; 消息是否与当前请求目标属于同一模型（对标上游 isSameModel）
-    ;; model 必须完全匹配；provider 与 api 两侧都有值时同样要求严格相等
     (define (pi-transcript-same-model? msg config)
       (let ((target-model
               (%val "model-id"
@@ -87,7 +80,6 @@
       ) ;let
     ) ;define
 
-    ;; 从块关联表中剔除指定签名字段（同时兼容字符串键与符号键）
     (define (%strip-keys alist keys)
       (filter
         (lambda (p) (not (member (car p) keys)))
@@ -95,17 +87,14 @@
       ) ;filter
     ) ;define
 
-    ;; 剥离工具调用块的 thoughtSignature
     (define (%strip-thought-signature blk)
       (%strip-keys blk '("thoughtSignature" thoughtSignature))
     ) ;define
 
-    ;; 剥离文本块的私有签名元数据
     (define (%strip-text-signature blk)
       (%strip-keys blk '("textSignature" textSignature "signature" signature))
     ) ;define
 
-    ;; 同模型下思维链是否值得保留：含签名（加密推理）或思维正文非空
     (define (%keep-thinking? blk)
       (let ((thinking (%val "thinking" blk ""))
             (sig (or (%val "thinkingSignature" blk #f) (%val "thoughtSignature" blk #f)))
@@ -116,8 +105,6 @@
       ) ;let
     ) ;define
 
-    ;; 内容块净化：跨模型时丢弃思维链并剥离私有签名
-    ;; 返回新的块 alist；丢弃时返回 #f
     (define (pi-transcript-normalize-block blk same-model?)
       (let ((b (if (pi-block? blk) (pi-block->json blk) blk)))
         (if (not (pair? b))

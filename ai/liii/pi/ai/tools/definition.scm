@@ -20,7 +20,6 @@
         execute
         (snippet "")
         (guidelines '())
-        ;; 工具级执行模式覆盖：'sequential 使所在批次整批串行；#f 跟随全局配置
         (execution-mode #f)
       ) ;pi-tool-definition
       pi-tool-definition?
