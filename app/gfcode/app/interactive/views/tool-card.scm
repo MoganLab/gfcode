@@ -8,8 +8,8 @@
   (export make-tool-card tool-card? tool-card-component? tool-card-expanded?
     tool-card-set-expanded! tool-card-set-output! tool-card-set-complete!
     tool-card-set-started-at! tool-card-started-at tool-card-pending-bash?
-    %tool-card-live-view %tool-card-raw-diff %tool-now-ms %tool-card-apply-diff!
-    %tool-diff-counts
+    %tool-card-set-on-complete! %tool-card-live-view %tool-card-raw-diff
+    %tool-now-ms %tool-card-apply-diff! %tool-diff-counts
   ) ;export
   (import (scheme base)
     (scheme time)
@@ -29,8 +29,8 @@
     ;; 工具调用卡片的可变状态。pending 卡片在 start/update/end 事件间复用。
     (define-record-type <tool-card>
       (%make-tool-card tool-name args status result expanded? started-at
-        ended-at duration-ms render-cache card-render-cache diff-status
-        diff-text added-lines removed-lines highlight-view
+        ended-at duration-ms on-complete render-cache card-render-cache
+        diff-status diff-text added-lines removed-lines highlight-view
       ) ;%make-tool-card
       tool-card?
       (tool-name %tool-card-name)
@@ -41,6 +41,7 @@
       (started-at %tool-card-started-at %tool-card-started-at-set!)
       (ended-at %tool-card-ended-at %tool-card-ended-at-set!)
       (duration-ms %tool-card-duration-ms %tool-card-duration-ms-set!)
+      (on-complete %tool-card-on-complete %tool-card-on-complete-set!)
       ;; 原始 bash 输出缓存与完整卡片渲染缓存分别保存，避免互相覆盖。
       (render-cache %tool-card-render-cache %tool-card-render-cache-set!)
       (card-render-cache %tool-card-card-render-cache)
@@ -101,13 +102,21 @@
     (define (tool-card-set-output! card result)
       (%tool-card-result-set! (component-data card) result)
     ) ;define
-
+    (define (%tool-card-set-on-complete! card proc)
+      (%tool-card-on-complete-set! (component-data card) proc)
+    ) ;define
     (define (tool-card-set-complete! card result is-error? duration-ms)
       (let ((st (component-data card)))
-        (%tool-card-result-set! st result)
-        (%tool-card-status-set! st (if is-error? 'error 'success))
-        (%tool-card-ended-at-set! st (%tool-now-ms))
-        (%tool-card-duration-ms-set! st duration-ms)
+        (let ((on-complete (%tool-card-on-complete st)))
+          (%tool-card-result-set! st result)
+          (%tool-card-status-set! st (if is-error? 'error 'success))
+          (%tool-card-ended-at-set! st (%tool-now-ms))
+          (%tool-card-duration-ms-set! st duration-ms)
+          (%tool-card-on-complete-set! st #f)
+          (when on-complete
+            (on-complete card)
+          ) ;when
+        ) ;let
       ) ;let
     ) ;define
 
@@ -400,6 +409,7 @@
                    (if (eq? status 'pending) (%tool-now-ms) #f)
                    #f
                    duration
+                   #f
                    #f
                    (%make-render-cache #f '())
                    #f

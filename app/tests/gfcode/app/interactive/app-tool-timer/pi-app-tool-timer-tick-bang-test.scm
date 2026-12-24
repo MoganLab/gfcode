@@ -99,4 +99,66 @@
   (check-false (pi-app-tool-timer-last-tick app))
 ) ;let*
 
+;; 3. 非标准路径：pi-app-add-tool-result! 直接加入 pending Bash，tick 仍能自动刷新
+(let* ((vt (make-virtual-terminal :width 100 :height 30))
+       (app (make-pi-app :terminal vt))
+      ) ;
+  (pi-app-add-tool-result! app "bash" '(("command" . "make test")) 'pending)
+  (check-true (pi-app-has-pending-bash-tool? app))
+  ;; 首次 tick 发现非事件路径的卡片，记录 last-tick 并按 1000ms 节拍重绘
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-true (number? (pi-app-tool-timer-last-tick app)))
+  (let ((card (car (pi-app-chat app))))
+    (tool-card-set-started-at! card (- (%tool-now-ms) 2050))
+    (pi-app-tool-timer-last-tick-set! app (- (current-monotonic-millis) 1000))
+    (check-true (pi-app-tool-timer-tick! app))
+    (let ((screen-text
+            (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+          ) ;screen-text
+         ) ;
+      (check-true (string-contains? screen-text "Elapsed 2.0s"))
+    ) ;let
+    ;; 非事件路径直接完成卡片：回调即时注销计数，后续 tick 复位 last-tick
+    (tool-card-set-complete! card "ok" #f 1200)
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+    (pi-app-render! app)
+    (let ((screen-text
+            (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+          ) ;screen-text
+         ) ;
+      (check-true (string-contains? screen-text "Took 1.2s"))
+      (check-false (string-contains? screen-text "Elapsed"))
+    ) ;let
+  ) ;let
+) ;let*
+
+;; 4. 非标准路径：直接 container-add! 加入 chat，计数与 last-tick 随 tick 同步
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 100 30)))
+       (card (make-tool-card "bash" '(("command" . "ls")) 'pending))
+      ) ;
+  (container-add! (%pi-app-chat app) card)
+  (check-true (pi-app-has-pending-bash-tool? app))
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-true (number? (pi-app-tool-timer-last-tick app)))
+  (tool-card-set-complete! card "ok" #f 500)
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-false (pi-app-tool-timer-last-tick app))
+) ;let*
+
+;; 5. 非事件路径中直接完成已计数的卡片不会留下过期计数
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 100 30)))
+       (emit (make-tui-emit (pi-app-event-chan app)))
+      ) ;
+  (emit 'tool_execution_start "t-2" "bash" '(("command" . "sleep 5")))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (let ((card (cdar (%pi-app-tool-cards app))))
+    (tool-card-set-complete! card "ok" #f 100)
+    (check (%pi-app-tool-pending-bash-count app) => 0)
+    (check-false (pi-app-tool-timer-tick! app))
+    (check-false (pi-app-tool-timer-last-tick app))
+  ) ;let
+) ;let*
+
 (check-report)

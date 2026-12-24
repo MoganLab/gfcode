@@ -24,7 +24,11 @@
     (gfcode app interactive working)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-diff)
-    (gfcode app interactive app-tool-timer)
+    (only (gfcode app interactive app-tool-timer)
+      %pi-app-tool-pending-bash-count
+      %pi-app-tool-pending-bash-sync!
+      %pi-app-tool-track-pending-bash!
+    ) ;only
     (gfcode app interactive app-markdown)
     (gfcode app interactive app-highlight)
     (gfcode app interactive bash)
@@ -224,13 +228,9 @@
 
     (define (%pi-app-handle-tool-start! app ev)
       (unless (%pi-app-find-tool-card app (cadr ev))
-        (let ((card (%pi-app-register-pending-tool-card! app (cadr ev) (caddr ev) (cadddr ev))
-              ) ;card
-             ) ;
-          (when (tool-card-pending-bash? card)
-            (%pi-app-tool-pending-bash-inc! app)
-          ) ;when
-        ) ;let
+        (%pi-app-tool-track-pending-bash! app
+          (%pi-app-register-pending-tool-card! app (cadr ev) (caddr ev) (cadddr ev))
+        ) ;%pi-app-tool-track-pending-bash!
       ) ;unless
     ) ;define
 
@@ -253,9 +253,6 @@
                (duration (and (> (length ev) 6) (list-ref ev 6)))
                (card (%pi-app-find-tool-card app id))
               ) ;
-          (when (and card (tool-card-pending-bash? card))
-            (%pi-app-tool-pending-bash-dec! app)
-          ) ;when
           (unless card
             (set! card (%pi-app-register-pending-tool-card! app id name args))
           ) ;unless

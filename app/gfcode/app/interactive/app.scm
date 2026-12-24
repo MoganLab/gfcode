@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 (define-library (gfcode app interactive app)
   (export make-pi-app pi-app? pi-app-term pi-app-screen pi-app-editor
     pi-app-queue pi-app-chat pi-app-render! pi-app-submit!
@@ -237,7 +236,6 @@
         :on-change (lambda (ed txt) (%pi-app-editor-on-change app ed txt))
       ) ;make-editor
     ) ;define
-
     ;; 参数名与调用侧关键字一一对应（:terminal/:handler/:bash-handler/:record-sink 等）
     (define* (make-pi-app (terminal #f)
                (handler #f)
@@ -403,6 +401,8 @@
                     #f
                     #f
                     0
+                    #f
+                    #f
                   ) ;%make-pi-app
              ) ;app
              (ed (%make-pi-editor app tl))

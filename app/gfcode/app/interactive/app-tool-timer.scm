@@ -9,14 +9,18 @@
   (export %tool-timer-frame-interval-ms pi-app-has-pending-bash-tool?
     pi-app-tool-timer-tick! %pi-app-tool-pending-bash-count
     %pi-app-tool-pending-bash-inc! %pi-app-tool-pending-bash-dec!
-    %pi-app-tool-pending-bash-sync!
+    %pi-app-tool-pending-bash-sync! %pi-app-tool-track-pending-bash!
+    %pi-app-tool-pending-bash-audit!
   ) ;export
   (import (scheme base)
     (liii date-time)
+    (liii hash-table)
+    (liii comparator)
     (liii tui)
     (gfcode app interactive state)
     (gfcode app interactive render)
     (gfcode app interactive views)
+    (only (gfcode app interactive views tool-card) %tool-card-set-on-complete!)
   ) ;import
   (begin
 
@@ -36,13 +40,83 @@
       ) ;%pi-app-pending-bash-count-set!
     ) ;define
 
+    (define (%pi-app-pending-bash-ht app)
+      (or (%pi-app-pending-bash-cards app)
+        (let ((ht (make-hash-table (make-eq-comparator))))
+          (%pi-app-pending-bash-cards-set! app ht)
+          ht
+        ) ;let
+      ) ;or
+    ) ;define
+
+    (define (%pi-app-tool-track-pending-bash! app card)
+      (when (tool-card-pending-bash? card)
+        (let ((ht (%pi-app-pending-bash-ht app)))
+          (unless (eq? (hash-table-ref ht card) 'tracked)
+            (hash-table-set! ht card 'tracked)
+            (%pi-app-tool-pending-bash-inc! app)
+            (%tool-card-set-on-complete! card
+              (lambda (c)
+                (when (eq? (hash-table-ref ht c) 'tracked)
+                  (hash-table-delete! ht c)
+                  (%pi-app-tool-pending-bash-dec! app)
+                ) ;when
+              ) ;lambda
+            ) ;%tool-card-set-on-complete!
+          ) ;unless
+        ) ;let
+      ) ;when
+    ) ;define
+
     (define (%pi-app-tool-pending-bash-sync! app)
-      (let loop
-        ((rest (%pi-app-tool-cards app)) (n 0))
-        (if (null? rest)
-          (%pi-app-pending-bash-count-set! app n)
-          (loop (cdr rest) (+ n (if (tool-card-pending-bash? (cdar rest)) 1 0)))
-        ) ;if
+      (let ((ht (%pi-app-pending-bash-ht app)))
+        (hash-table-for-each (lambda (card val) (%tool-card-set-on-complete! card #f))
+          ht
+        ) ;hash-table-for-each
+        (hash-table-clear! ht)
+        (%pi-app-pending-bash-count-set! app 0)
+        (for-each (lambda (entry) (%pi-app-tool-track-pending-bash! app (cdr entry)))
+          (%pi-app-tool-cards app)
+        ) ;for-each
+        (for-each
+          (lambda (card)
+            (when (and (tool-card-pending-bash? card) (not (hash-table-ref ht card)))
+              (hash-table-set! ht card 'orphan)
+            ) ;when
+          ) ;lambda
+          (container-children (%pi-app-chat app))
+        ) ;for-each
+        (%pi-app-pending-bash-audit-set! app (current-monotonic-millis))
+      ) ;let
+    ) ;define
+
+    (define (%pi-app-tool-pending-bash-audit! app now)
+      (%pi-app-pending-bash-audit-set! app now)
+      (let ((ht (%pi-app-pending-bash-ht app)))
+        (let ((stale
+                (hash-table-fold (lambda (card val acc) (if (tool-card-pending-bash? card) acc (cons card acc)))
+                  '()
+                  ht
+                ) ;hash-table-fold
+              ) ;stale
+             ) ;
+          (for-each
+            (lambda (card)
+              (when (eq? (hash-table-ref ht card) 'tracked)
+                (%pi-app-tool-pending-bash-dec! app)
+              ) ;when
+              (hash-table-delete! ht card)
+              (%tool-card-set-on-complete! card #f)
+            ) ;lambda
+            stale
+          ) ;for-each
+        ) ;let
+        (for-each (lambda (entry) (%pi-app-tool-track-pending-bash! app (cdr entry)))
+          (%pi-app-tool-cards app)
+        ) ;for-each
+        (for-each (lambda (card) (%pi-app-tool-track-pending-bash! app card))
+          (container-children (%pi-app-chat app))
+        ) ;for-each
       ) ;let
     ) ;define
 
@@ -66,24 +140,29 @@
     ) ;define
 
     (define (pi-app-tool-timer-tick! app)
-      (if (zero? (%pi-app-tool-pending-bash-count app))
-        (begin
-          (when (pi-app-tool-timer-last-tick app)
-            (%pi-app-tool-timer-last-tick-set! app #f)
-          ) ;when
-          #f
-        ) ;begin
-        (let ((now (current-monotonic-millis)) (last (pi-app-tool-timer-last-tick app)))
-          (cond ((not last) (%pi-app-tool-timer-last-tick-set! app now) #f)
-                ((>= (- now last) %tool-timer-frame-interval-ms)
-                 (%pi-app-tool-timer-last-tick-set! app now)
-                 (pi-app-render! app)
-                 #t
-                ) ;
-                (else #f)
-          ) ;cond
-        ) ;let
-      ) ;if
+      (let ((now (current-monotonic-millis)) (audit (%pi-app-pending-bash-audit app)))
+        (when (or (not audit) (>= (- now audit) %tool-timer-frame-interval-ms))
+          (%pi-app-tool-pending-bash-audit! app now)
+        ) ;when
+        (if (zero? (%pi-app-tool-pending-bash-count app))
+          (begin
+            (when (pi-app-tool-timer-last-tick app)
+              (%pi-app-tool-timer-last-tick-set! app #f)
+            ) ;when
+            #f
+          ) ;begin
+          (let ((last (pi-app-tool-timer-last-tick app)))
+            (cond ((not last) (%pi-app-tool-timer-last-tick-set! app now) #f)
+                  ((>= (- now last) %tool-timer-frame-interval-ms)
+                   (%pi-app-tool-timer-last-tick-set! app now)
+                   (pi-app-render! app)
+                   #t
+                  ) ;
+                  (else #f)
+            ) ;cond
+          ) ;let
+        ) ;if
+      ) ;let
     ) ;define
 
   ) ;begin
