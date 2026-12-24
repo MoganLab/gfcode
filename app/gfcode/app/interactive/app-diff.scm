@@ -3,7 +3,8 @@
 
 (define-library (gfcode app interactive app-diff)
   (export %pi-app-handle-diff-event! %pi-app-apply-diff! %pi-app-settle-diff!
-    %pi-app-reset-diff! %pi-app-current-diff-id
+    %pi-app-reset-diff! %pi-app-current-diff-id %pi-app-highlight-dirty?
+    %pi-app-clear-highlight-dirty!
   ) ;export
   (import (scheme base)
     (liii string)
@@ -14,22 +15,49 @@
     (gfcode app interactive tool-diff)
     (gfcode app interactive views theme)
     (gfcode app interactive views tool-card)
+    (gfcode app interactive views highlight-view)
     (gfcode app interactive status-card)
     (only (gfcode app interactive app-tool-timer) %pi-app-tool-pending-bash-sync!)
   ) ;import
   (begin
     (define-record-type <app-diff-run>
-      (%make-app-diff-run id early settled? summary)
+      (%make-app-diff-run id early settled? summary highlight-dirty?)
       %app-diff-run?
       (id %app-diff-run-id)
       (early %app-diff-run-early)
       (settled? %app-diff-run-settled? %app-diff-run-settled-set!)
       (summary %app-diff-run-summary %app-diff-run-summary-set!)
+      (highlight-dirty? %app-diff-run-highlight-dirty?
+        %app-diff-run-highlight-dirty-set!
+      ) ;highlight-dirty?
     ) ;define-record-type
 
     (define (%pi-app-current-diff-id app)
       (let ((run (%pi-app-diff-run app)))
         (and run (%app-diff-run-id run))
+      ) ;let
+    ) ;define
+
+    (define (%pi-app-highlight-dirty? app)
+      (let ((run (%pi-app-diff-run app)))
+        (and run (%app-diff-run-highlight-dirty? run))
+      ) ;let
+    ) ;define
+
+    (define (%pi-app-clear-highlight-dirty! app)
+      (let ((run (%pi-app-diff-run app)))
+        (when run
+          (%app-diff-run-highlight-dirty-set! run #f)
+        ) ;when
+      ) ;let
+    ) ;define
+
+    (define (%pi-app-highlight-unsubmitted? card)
+      (let ((view (%tool-card-live-view card)))
+        (and view
+          (eq? (%highlight-status view) 'pending)
+          (not (equal? (%highlight-requested view) (%highlight-revision view)))
+        ) ;and
       ) ;let
     ) ;define
 
@@ -56,6 +84,9 @@
                   (scroll-view-invalidate! (pi-app-scroll-view app))
                 ) ;when
               ) ;let
+            ) ;when
+            (when (%pi-app-highlight-unsubmitted? card)
+              (%app-diff-run-highlight-dirty-set! run #t)
             ) ;when
           ) ;let*
         ) ;when
@@ -172,7 +203,7 @@
           ;; in a live run must not resolve to an earlier/history card.
           (%pi-app-tool-cards-set! app '())
           (%pi-app-tool-pending-bash-sync! app)
-          (%pi-app-diff-run-set! app (%make-app-diff-run id (make-hash-table) #f #f))
+          (%pi-app-diff-run-set! app (%make-app-diff-run id (make-hash-table) #f #f #f))
          ) ;
          ((and run (equal? id (%app-diff-run-id run)))
           (case (car event)

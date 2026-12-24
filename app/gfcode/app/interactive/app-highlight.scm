@@ -13,32 +13,34 @@
   (begin
     (define (%pi-app-pump-highlight! app)
       (let ((id (%pi-app-current-diff-id app)) (jobs (%pi-app-display-jobs app)))
-        (when (and id (not (chan-closed? jobs)))
+        (when (and id (%pi-app-highlight-dirty? app) (not (chan-closed? jobs)))
           (let loop
             ((cards (%pi-app-tool-cards app)))
-            (unless (null? cards)
-              (let* ((entry (car cards)) (card (cdr entry)) (view (%tool-card-live-view card)))
-                (cond
-                 ((or (not view)
-                    (not (eq? (%highlight-status view) 'pending))
-                    (equal? (%highlight-requested view) (%highlight-revision view))
-                  ) ;or
-                  (loop (cdr cards))
-                 ) ;
-                 ((chan-try-send! jobs
-                    (list 'diff_highlight_job
-                      id
-                      (car entry)
-                      (%highlight-revision view)
-                      (%tool-card-raw-diff card)
-                    ) ;list
-                  ) ;chan-try-send!
-                  (%highlight-requested-set! view (%highlight-revision view))
-                  (loop (cdr cards))
-                 ) ;
-                ) ;cond
-              ) ;let*
-            ) ;unless
+            (cond ((null? cards) (%pi-app-clear-highlight-dirty! app))
+                  (else
+                    (let* ((entry (car cards)) (card (cdr entry)) (view (%tool-card-live-view card)))
+                      (cond
+                       ((or (not view)
+                          (not (eq? (%highlight-status view) 'pending))
+                          (equal? (%highlight-requested view) (%highlight-revision view))
+                        ) ;or
+                        (loop (cdr cards))
+                       ) ;
+                       ((chan-try-send! jobs
+                          (list 'diff_highlight_job
+                            id
+                            (car entry)
+                            (%highlight-revision view)
+                            (%tool-card-raw-diff card)
+                          ) ;list
+                        ) ;chan-try-send!
+                        (%highlight-requested-set! view (%highlight-revision view))
+                        (loop (cdr cards))
+                       ) ;
+                      ) ;cond
+                    ) ;let*
+                  ) ;else
+            ) ;cond
           ) ;let
         ) ;when
       ) ;let
