@@ -73,7 +73,6 @@
               (string-append "Could not write file: " raw-path ". Error code: EACCES.")
             ) ;error
           ) ;unless
-          ;; 目标已存在且只读 / 无权限 / 被占用时，底层只返回 -1，必须转成工具错误
           (pi-guard-write-text abs-path raw-path "write" content)
           (string-append "Successfully wrote to " raw-path)
         ) ;let*

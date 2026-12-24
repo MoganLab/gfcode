@@ -56,9 +56,6 @@
       ) ;list
     ) ;define
 
-    ;; 读取候选文件并按行切分；读不出来（文件被删除、无权限、是目录等）时
-    ;; 返回 #f，交由调用方记为「已跳过」——静默当成空文件会让「无匹配」
-    ;; 掩盖真实失败（Issue #1189）
     (define (%read-grep-lines p)
       (let ((lines (guard (e (else #f)) (path-read-lines p))))
         (if (list? lines) lines #f)
@@ -125,7 +122,6 @@
             (filter (lambda (p) p) (map (lambda (l) (%parse-grep-line l rel-path)) lines))
           ) ;let
           (let ((e (to-left res)))
-            ;; grep 退出码 1 表示无匹配，其余非零退出码为真实失败
             (if (= (process-error-code e) 1) '() (pi-command-error "grep" e))
           ) ;let
         ) ;if
@@ -158,9 +154,6 @@
       ) ;if
     ) ;define
 
-    ;; 扫描单个候选文件：返回 (行列表 匹配列表)
-    ;; 文件已消失或读不出来时行列表为 #f，调用方据此记为「已跳过」——
-    ;; 静默当成空文件会让「无匹配」掩盖真实失败（Issue #1189）
     (define (%scan-grep-file f-abs f-rel pattern literal? ignore-case? rem-limit timeout)
       (if (not (path-file? (path f-abs)))
         (values #f '())
@@ -228,7 +221,6 @@
              (ignore-case? (pi-arg-ref args "ignoreCase" #f))
              (literal? (pi-arg-ref args "literal" #f))
              (l (pi-arg-ref args "limit" 100))
-             ;; 模型偶尔用 100.0 这类浮点形式表示数量，这里统一规范化为整数
              (effective-limit (if (number? l) (pi-int-arg l "limit") 100))
              (c (pi-arg-ref args "context" 0))
              (ctx-val (if (and (number? c) (> c 0)) (pi-int-arg c "context") 0))

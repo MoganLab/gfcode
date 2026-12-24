@@ -25,7 +25,6 @@
       ) ;error
     ) ;define
 
-    ;; 早失败预检：mode 取 'R_OK 或 'W_OK
     (define (pi-guard-access abs-path raw-path verb mode)
       (unless (access abs-path mode)
         (%guard-error verb raw-path)
@@ -33,7 +32,6 @@
       #t
     ) ;define
 
-    ;; 文本读取：path-read-text 失败时返回 #f，这里转成工具错误
     (define (pi-guard-read-text abs-path raw-path verb)
       (let ((content (path-read-text (path abs-path))))
         (unless (string? content)
@@ -43,7 +41,6 @@
       ) ;let
     ) ;define
 
-    ;; 二进制读取：path-read-bytes 失败时返回 #f，这里转成工具错误
     (define (pi-guard-read-bytes abs-path raw-path verb)
       (let ((bytes (path-read-bytes (path abs-path))))
         (unless (bytevector? bytes)
@@ -53,7 +50,6 @@
       ) ;let
     ) ;define
 
-    ;; 写入：path-write-text 成功返回写入字节数，失败返回 -1
     (define (pi-guard-write-text abs-path raw-path verb content)
       (let ((written (path-write-text (path abs-path) content)))
         (unless (and (exact-integer? written) (>= written 0))
