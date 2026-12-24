@@ -35,14 +35,12 @@
       ) ;if
     ) ;define
 
-    ;; DeepSeek Search API 的请求体：POST /v1/tools/search
     (define (deepseek-build-search-request-body query . opt-count)
       (let ((count (if (pair? opt-count) (car opt-count) 10)))
         (list (cons "query" query) (cons "count" count))
       ) ;let
     ) ;define
 
-    ;; DeepSeek Fetch API 的请求体：POST /v1/tools/fetch
     (define (deepseek-build-fetch-request-body url)
       (list (cons "url" url))
     ) ;define
@@ -75,8 +73,6 @@
       ) ;let
     ) ;define
 
-    ;; 单条结果 -> (("title" . ...) ("url" . ...) ("snippet" . ...) ("summary" . ...))
-    ;; summary 缺失时回退到 snippet；无有效 url 时返回 #f（跳过该条）
     (define (%result-item item)
       (let* ((title (%json-field item "title"))
              (url (%json-field item "url"))
@@ -100,7 +96,6 @@
       ) ;let*
     ) ;define
 
-    ;; 解析 Search API 响应：每条结果取 title/url/snippet/summary
     (define (deepseek-parse-search-results json-data)
       (let loop
         ((rem (%results-list json-data)) (acc '()))
@@ -113,7 +108,6 @@
       ) ;let
     ) ;define
 
-    ;; results -> ((title . url) ...)，供 pi-format-web-search-result 的 :sources
     (define (deepseek-sources-from-results results)
       (map
         (lambda (item)
@@ -125,7 +119,6 @@
       ) ;map
     ) ;define
 
-    ;; 正文：每条结果 "[n] title\nsummary"
     (define (deepseek-format-search-text results)
       (let loop
         ((rem results) (i 1) (acc '()))
@@ -149,7 +142,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析 Fetch API 响应：((title . ...) (content . ...))
     (define (deepseek-parse-fetch-page json-data)
       (let ((title (%json-field json-data "title"))
             (content (%json-field json-data "content"))
@@ -184,7 +176,6 @@
       ) ;let
     ) ;define
 
-    ;; 把 fetch 到的页面拼进正文（content 截断，避免正文爆炸）
     (define (deepseek-append-fetched-page text page . opt-max-chars)
       (let* ((max-chars (if (pair? opt-max-chars) (car opt-max-chars) 2000))
              (url (%json-field page "url"))

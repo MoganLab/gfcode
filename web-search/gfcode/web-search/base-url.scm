@@ -156,8 +156,6 @@
       ) ;and
     ) ;define
 
-    ;; model-meta 可能是 pi-model-metadata record（会话配置的常态），也可能是 alist；
-    ;; record 不能用 pair?/assoc 读取字段，必须用访问器（issue #1172）
     (define (%model-meta-base-url config)
       (let ((meta (%cfg-ref config 'model-meta)))
         (cond

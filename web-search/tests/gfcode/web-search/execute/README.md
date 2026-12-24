@@ -20,3 +20,10 @@ gf doc pi-execute-web-search
 
 ### 工具执行
 - `pi-execute-web-search` - 执行联网搜索工具调用，校验参数、鉴权并返回搜索结果
+
+## 设计说明
+
+- 单个页面拉取失败不中断整体搜索结果。
+- 统一解析搜索模型，两个后端共用同一入口；优先级：显式 `:model-id` >
+  web-search.json model > 匹配会话 model-id > provider 缺省。
+- DeepSeek 后端使用独立的 Search / Fetch API；Google 后端使用 Gemini grounding API。

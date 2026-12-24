@@ -40,3 +40,17 @@ gf doc deepseek-append-fetched-page
 - `deepseek-sources-from-results` - 从 deepseek 搜索结果中提取来源列表
 - `deepseek-format-search-text` - 将 deepseek 搜索结果列表格式化为可读文本
 - `deepseek-append-fetched-page` - 将抓取到的页面内容追加到搜索结果正文末尾
+
+## 设计说明
+
+- DeepSeek Search API 请求体：`POST /v1/tools/search`。
+- DeepSeek Fetch API 请求体：`POST /v1/tools/fetch`。
+- 单条结果归一为 `(("title" . ...) ("url" . ...) ("snippet" . ...)
+  ("summary" . ...))`；`summary` 缺失时回退到 `snippet`，无有效 `url` 时返回
+  `#f`（跳过该条）。
+- `deepseek-sources-from-results`：`results` 转为 `((title . url) ...)`，供
+  `pi-format-web-search-result` 的 `:sources`。
+- `deepseek-format-search-text`：正文每条结果 `"[n] title\nsummary"`。
+- `deepseek-parse-fetch-page`：解析 Fetch API 响应为 `((title . ...) (content . ...))`。
+- `deepseek-append-fetched-page`：把 fetch 到的页面拼进正文（content 截断，避免
+  正文爆炸）。

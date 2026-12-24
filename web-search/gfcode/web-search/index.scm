@@ -15,9 +15,6 @@
   (export extension)
   (begin
 
-    ;; web-search 扩展：注册 web_search 工具并声明默认启用（:default-active? #t，
-    ;; 由 resolve-active-tools 并入默认集）；实现位于 (gfcode web-search ...) 子库。
-
     (define (extension api . opt-context)
       (register-tool! api
         (make-extension-tool-def "web_search"

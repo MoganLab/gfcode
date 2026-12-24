@@ -9,3 +9,8 @@ gf test web-search/tests/gfcode/web-search
 ```
 
 - `extension-test.scm` - 扩展加载与行为验证
+
+## 设计说明
+
+web-search 扩展注册 `web_search` 工具并声明默认启用（`:default-active? #t`，
+由 `resolve-active-tools` 并入默认集）；实现位于 `(gfcode web-search ...)` 子库。
