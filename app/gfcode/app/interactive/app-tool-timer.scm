@@ -110,35 +110,60 @@
     (define (%pi-app-tool-pending-bash-audit! app now)
       (%pi-app-pending-bash-audit-set! app now)
       (let ((ht (%pi-app-pending-bash-ht app)))
-        (let ((stale
-                (hash-table-fold (lambda (card val acc) (if (tool-card-pending-bash? card) acc (cons card acc)))
-                  '()
-                  ht
-                ) ;hash-table-fold
-              ) ;stale
-             ) ;
+        (let ((alive (make-hash-table (make-eq-comparator))))
+          (for-each
+            (lambda (entry)
+              (let ((card (cdr entry)))
+                (when (tool-card-pending-bash? card)
+                  (hash-table-set! alive card #t)
+                ) ;when
+              ) ;let
+            ) ;lambda
+            (%pi-app-tool-cards app)
+          ) ;for-each
+          (for-each (lambda (card)
+                      (when (tool-card-pending-bash? card)
+                        (hash-table-set! alive card #t)
+                      ) ;when
+                    ) ;lambda
+            (container-children (%pi-app-chat app))
+          ) ;for-each
+          (let ((stale
+                  (hash-table-fold
+                    (lambda (card val acc)
+                      (if (and (tool-card-pending-bash? card) (hash-table-ref alive card))
+                        acc
+                        (cons card acc)
+                      ) ;if
+                    ) ;lambda
+                    '()
+                    ht
+                  ) ;hash-table-fold
+                ) ;stale
+               ) ;
+            (for-each
+              (lambda (card)
+                (when (eq? (hash-table-ref ht card) 'tracked)
+                  (%pi-app-tool-pending-bash-dec! app)
+                ) ;when
+                (hash-table-delete! ht card)
+                (%tool-card-set-on-complete! card #f)
+              ) ;lambda
+              stale
+            ) ;for-each
+          ) ;let
+          (for-each (lambda (entry) (%pi-app-tool-track-pending-bash! app (cdr entry)))
+            (%pi-app-tool-cards app)
+          ) ;for-each
           (for-each
             (lambda (card)
-              (when (eq? (hash-table-ref ht card) 'tracked)
-                (%pi-app-tool-pending-bash-dec! app)
-              ) ;when
-              (hash-table-delete! ht card)
-              (%tool-card-set-on-complete! card #f)
+              (unless (eq? (hash-table-ref ht card) 'orphan)
+                (%pi-app-tool-track-pending-bash! app card)
+              ) ;unless
             ) ;lambda
-            stale
+            (container-children (%pi-app-chat app))
           ) ;for-each
         ) ;let
-        (for-each (lambda (entry) (%pi-app-tool-track-pending-bash! app (cdr entry)))
-          (%pi-app-tool-cards app)
-        ) ;for-each
-        (for-each
-          (lambda (card)
-            (unless (eq? (hash-table-ref ht card) 'orphan)
-              (%pi-app-tool-track-pending-bash! app card)
-            ) ;unless
-          ) ;lambda
-          (container-children (%pi-app-chat app))
-        ) ;for-each
       ) ;let
     ) ;define
 
