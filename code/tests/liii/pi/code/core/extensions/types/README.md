@@ -19,3 +19,8 @@
 gf doc make-extension-registry
 gf doc make-extension-tool-def
 ```
+
+
+## 补充说明（源码注释迁移）
+
+- record 分组：ExtensionRegistry、ExtensionAPI、ExtensionContext、ExtensionToolDef、Tool Render & Component Protocol、ExtensionFlagDef、ExtensionCommandDef、ExtensionFlowDef。

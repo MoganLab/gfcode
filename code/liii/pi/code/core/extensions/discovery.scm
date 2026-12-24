@@ -20,14 +20,6 @@
   ) ;export
   (begin
 
-    ;; --no-guard 开关：置位后 discovery 直接过滤掉内置 guard 扩展，
-    ;; guard 不注册 tool_call 监听器，也就没有任何 guard 规则生效。
-    ;;
-    ;; 只用进程内 flag + argv，绝不写环境变量：putenv 会被子进程继承，
-    ;; agent 启动的 gf pi 会跟着变成 no-guard。
-    ;; TUI 的 agent 跑在 go 起的独立 s7 会话，主会话的进程内 flag 对 worker
-    ;; 不可见；但 worker 与主会话同进程、共享 argv，故再从 (command-line)
-    ;; 兜底识别 --no-guard，保证 worker 会话同样生效。
     (define *guard-disabled* #f)
 
     (define (%guard-cli-arg?)
@@ -44,16 +36,6 @@
       (or *guard-disabled* (%guard-cli-arg?))
     ) ;define
 
-    ;; 源码树内的扩展候选目录：除 .gf/gfcode 外，各 domain 根下的
-    ;; gfcode/ 目录（如 review/gfcode、web-search/gfcode）
-    ;; 也参与内置发现；同一 gfcode 目录只收录一次。
-    ;;
-    ;; 注意：当 load-path 含项目仓库的父目录（如 "." 解析到 ~/git）时，
-    ;; 会发现名为 gfcode 的项目仓库根目录（~/git/gfcode，含 gfproject.json）。
-    ;; 该目录是包源码树，其下 .scm 声明为 (liii pi ...) 等非扩展库，
-    ;; 一旦被当作扩展目录扫描，load-path 推导出的预期库名 (gfcode agent ...)
-    ;; 与文件实际声明不符，触发大量 "failed to load extension" 警告。
-    ;; 故收录前排除自身含 gfproject.json 的 gfcode/ 目录（项目根标记）。
     (define (%extension-dir? dir)
       (and (path-dir? dir) (not (path-exists? (path-join dir "gfproject.json"))))
     ) ;define
@@ -63,13 +45,8 @@
         ((roots *load-path*) (acc '()))
         (if (null? roots)
           (reverse acc)
-          ;; 先绝对化：load-path 常含 "."，其 path-name 为空会绕过
-          ;; domain 判定；gf test 以 domain 根为 cwd 时 "." 即 app/ 等，
-          ;; 其 gfcode/ 是内部库子树，必须按绝对化后的域名跳过。
           (let* ((root (path-absolute (path (car roots))))
                  (gfcode-dir (path-join root "gfcode"))
-                 ;; 跳过 domain 库根：gfproject.json 声明的 domain 根目录
-                 ;; 下的 gfcode/ 是 domain 内部库子树，而非扩展目录。
                  (domain-lib? (%domain-lib-root? root (%project-domain-roots root) %normalize-path)
                  ) ;domain-lib?
                  (next-acc (if (and (%extension-dir? gfcode-dir) (not domain-lib?))
@@ -103,10 +80,6 @@
       ) ;let
     ) ;define
 
-    ;; 纯词法绝对路径规范化：解析为绝对路径并折叠 . 和 .. 段，
-    ;; 统一为 Posix 斜杠风格。不调用 path-resolve（realpath），
-    ;; 以便保留软链接结构（如 ~/.gf/gfcode/<name> 指向外部开发源码），
-    ;; 保证其相对前缀与扩展库名推导正常工作。
     (define (%normalize-path p)
       (let* ((abs-p (path-absolute (path p))) (parts (vector->list (path-parts abs-p))))
         (let loop
@@ -161,9 +134,6 @@
       ) ;let
     ) ;define
 
-    ;; 多文件扩展包：gfcode/<dir>/ 下存在 index.scm 时，只有 index.scm
-    ;; 是扩展入口（导出 extension 工厂），同目录其余 .scm 为内部子库，
-    ;; 不作为独立扩展加载。
     (define (%package-index-path? root path-str)
       (let* ((p (path path-str)) (dir (path-parent p)))
         (and (string=? (path-name p) "index.scm")
@@ -274,7 +244,6 @@
       ) ;let
     ) ;define
 
-    ;; guard 扩展入口固定为 (gfcode guard index)，key 为 "guard/index"。
     (define (%guard-extension? entry)
       (let ((name
               (cond
@@ -353,8 +322,6 @@
                ) ;if
              ) ;builtin-dir
              (cwd-dir (pi-keyword-value :cwd options (getcwd)))
-             ;; 项目根：cwd 向上最近的 gfproject.json 所在目录；
-             ;; 源码树 domain 扫描与项目级 .gf/gfcode 均以它为基准。
              (project-root (%find-project-root cwd-dir))
              (project-base (if project-root project-root (path cwd-dir)))
              (project-gfcode-dir (path-join project-base ".gf" "gfcode"))
@@ -362,8 +329,6 @@
              (user-entries (pi-scan-extension-dir (path-join (%config-library-root) "gfcode"))
              ) ;user-entries
              (project-entries (pi-scan-extension-dir project-gfcode-dir))
-             ;; 内置层扫描目录见 %resolve-builtin-dirs；按归一化路径去重，
-             ;; 同名扩展由 %merge-extension-layer 仲裁。
              (builtin-dirs
                (%dedup-paths (if include-builtin?
                                (%resolve-builtin-dirs builtin-dir
@@ -376,8 +341,6 @@
                ) ;%dedup-paths
              ) ;builtin-dirs
              (builtin-entries (append-map pi-scan-extension-dir builtin-dirs))
-             ;; 内置扩展与项目扩展统一位于 .gf/gfcode：cwd 的 .gf/gfcode 即内置目录
-             ;; 时只扫描一次，避免同名副本重复注册；用户级 ~/.gf/gfcode 作为中间层。
              (builtin-is-project? (string=? (%normalize-path builtin-dir) (%normalize-path project-gfcode-dir))
              ) ;builtin-is-project?
              (protected-names '())

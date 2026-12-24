@@ -39,9 +39,6 @@
       ) ;let*
     ) ;define
 
-    ;; 按“能否接受 2 个参数”判定是否传 ctx：变参监听器（如 (payload . opt-context)）
-    ;; 的 arity 最小值也是 1，不能只看 car，否则 ctx 会被丢掉（guard 依赖 ctx
-    ;; 里的 cwd 与 add-dirs 判定工作区）。
     (define (call-listener-handler fn payload ctx)
       (if (and (procedure? fn) (not (aritable? fn 2))) (fn payload) (fn payload ctx))
     ) ;define
@@ -224,7 +221,6 @@
                 ) ;lambda
               ) ;catch
               (if (not invoked-ok)
-                ;; 监听器出错时隔离，继续执行后续监听器
                 (loop (cdr handlers) current-payload)
                 (%handle-handler-ret evt-sym invoked-val current-payload handlers loop)
               ) ;if

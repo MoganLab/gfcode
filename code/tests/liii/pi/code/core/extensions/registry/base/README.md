@@ -32,3 +32,8 @@ gf doc with-extension-registry
 - `set-default-extension-registry!` - 设置进程级默认扩展注册表记录
 - `set-registry-initializer!` - 注册默认注册表的初始化过程
 - `add-registry-initializer!` - 注册默认注册表的初始化过程
+
+
+## 补充说明（源码注释迁移）
+
+- Active & Default Registry 段。
