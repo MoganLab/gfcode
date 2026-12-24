@@ -30,7 +30,6 @@
       (refresh refresh-of)
     ) ;define-record-type
 
-    ;; Only the selected provider's saved login is eligible. No inference fallbacks.
     (define (literal entry key)
       (let ((v (json-ref entry key)))
         (and (string? v)
@@ -89,7 +88,6 @@
         (lambda args #f)
       ) ;catch
     ) ;define
-    ;; Jobs carry a digest of the submitted login, never the login itself.
     (define (%catalog-login-stamp access refresh region)
       (%kimi-oauth-stamp access refresh region)
     ) ;define

@@ -60,7 +60,6 @@
         (vector->list (listdir dir))
       ) ;filter
     ) ;define
-    ;; Enumerate instead of file-exists?: a dangling link still occupies a name.
     (define (%existing-dir parent name)
       (and parent
         (let ((match (find (lambda (s) (string-ci=? s name)) (%entries parent))))
@@ -247,7 +246,6 @@
         ) ;for-each
       ) ;let
     ) ;define
-    ;; %scan lists each directory before its children. Re-read in reverse order.
     (define (%prune! dir provider ids clean! after! mode)
       (let* ((base (%existing-dir dir "models"))
              (root (%existing-dir base provider))
@@ -342,7 +340,6 @@
         ) ;let
       ) ;let*
     ) ;define*
-    ;; Keep the original ID in JSON. Names are single portable path components.
     (define (%display-name obj entries)
       (define id (json-ref obj "id"))
       (define old (find (lambda (e) (equal? id (cdr e))) entries))

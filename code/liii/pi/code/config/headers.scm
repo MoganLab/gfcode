@@ -16,8 +16,6 @@
   (export %resolve-header-value pi-resolve-request-headers)
   (begin
 
-    ;; 将模型目录的 headers 对象转换为请求层使用的 header alist。
-    ;; ${API_KEY} 保留至每次请求时按当前 key 展开，支持密钥轮换；环境变量在此解析。
     (define (%resolve-header-value name value api-key opt-env provider model-id)
       (unless (string? value)
         (error 'pi-config-error

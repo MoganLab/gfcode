@@ -34,3 +34,9 @@ gf doc json-dict-ref
 ```bash
 bin/gf test tools/pi/tests/liii/pi/code/config/settings/
 ```
+
+
+## 补充说明（源码注释迁移）
+
+- JSON 对象（alist）取键值：键可为字符串或符号。空 JSON 对象在 `(liii json)` 中解析为 `(())`，故不能直接交给 `assoc`（要求每项都是 pair），这里自行遍历并跳过非 pair 项。
+- `/model` Ctrl+S 持久化：只更新 `defaultProvider`/`defaultModel`，保留其他设置。Ctrl+T 切换思考块显隐后持久化：只更新 `hideThinkingBlock`，保留其他设置（对齐上游 `setHideThinkingBlock`；JSON 布尔值为符号 `true`/`false`）。

@@ -4,7 +4,6 @@
   (begin
     (define protected '("contextWindow" "maxTokens" "thinkingLevelMap"))
 
-    ;; json-set only replaces an existing key. Never append a second copy.
     (define (put row key value)
       (if (json-contains-key? row key)
         (json-set row key value)
@@ -26,8 +25,6 @@
       ) ;let
     ) ;define
 
-    ;; A failed cleanup can leave multiple paths for one Go ID. Compare only
-    ;; the protected keys, including presence, ignoring JSON object key order.
     (define (signature old)
       (map
         (lambda (key)
@@ -113,7 +110,6 @@
                    (member provider '("kimi-coding" "minimax-cn" "deepseek"
                                       "qwen-token-plan-cn"))
                  ) ;and
-                 ;; 这四家与 Go 目录一样，仅继承本地已有的三项规格。
                  (inherit row old protected)
                 ) ;
                 ((eq? mode 'strict)

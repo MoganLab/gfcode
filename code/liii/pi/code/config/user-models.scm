@@ -28,15 +28,10 @@
   ) ;export
   (begin
 
-    ;; ---------- 字段级合并 ----------
-
     (define (%field-key f)
       (if (symbol? (car f)) (symbol->string (car f)) (car f))
     ) ;define
 
-    ;; override 写了的字段生效，其余从 base 取；结果键统一为字符串
-    ;; headers 是对象级合并：上层提供默认值，下层覆盖同名 header，
-    ;; 其他 header 保留；其余模型字段仍按整个字段覆盖。
     (define (%header-key? key)
       (equal? (%field-key key) "headers")
     ) ;define
@@ -83,7 +78,6 @@
       ) ;let*
     ) ;define
 
-    ;; 单模型合成：provider 层字段覆盖内置值，模型文件再覆盖其上
     (define (%compose-model p-fields base file-entry)
       (let* ((with-provider (if (pair? base) (%merge-fields base p-fields) p-fields))
              (merged (if file-entry (%merge-fields with-provider file-entry) with-provider))
@@ -92,7 +86,6 @@
       ) ;let*
     ) ;define
 
-    ;; 合成结果补齐 id 并去掉重复 id 字段（优先保留数据中已声明的 id）
     (define (%with-id m-id merged)
       (let ((actual-id (or (pi-user-dict-ref merged "id" #f) m-id)))
         (cons (cons "id" actual-id)
@@ -103,8 +96,6 @@
         ) ;cons
       ) ;let
     ) ;define
-
-    ;; ---------- 内置目录 ----------
 
     (define (%builtin-table p-id)
       (let ((raw (pi-user-dict-ref PI_PROVIDER_BUILTIN_MODELS p-id '())))
@@ -123,9 +114,6 @@
       (map (lambda (m) (pi-user-dict-ref m "id" "")) builtin)
     ) ;define
 
-    ;; ---------- 模型文件 ----------
-
-    ;; 判断模型是否存在于内置目录或模型文件中（ollama 允许本地任意模型）
     (define (pi-user-model-exists? config-dir p-id m-id)
       (and (string? p-id)
         (string? m-id)
@@ -158,9 +146,6 @@
       ) ;and
     ) ;define
 
-    ;; ---------- provider 层字段 ----------
-
-    ;; provider 文件的 baseUrl/api/headers（字段级覆盖内置值；支持 record 或 alist）
     (define (%runtime-fields config-dir p-entry p-id)
       (cond
        ((equal? p-id "gfcode-go-cn")
@@ -198,9 +183,6 @@
       ) ;let
     ) ;define
 
-    ;; ---------- 两种模式 ----------
-
-    ;; 白名单模式：按白名单顺序逐个合成；查无此模型时告警忽略（支持字符串 id 或内联模型对象）
     (define (%whitelist-model config-dir p-id p-fields builtin m-spec)
       (cond
        ((pair? m-spec)
@@ -258,8 +240,6 @@
       ) ;let
     ) ;define
 
-    ;; 全量模式：内置目录逐个套 provider 字段（+ 同名模型文件），
-    ;; 再追加目录中不在内置目录里的模型
     (define (%full-models config-dir p-id p-fields builtin)
       (let* ((extra
                (filter
@@ -296,7 +276,6 @@
       ) ;let*
     ) ;define
 
-    ;; 白名单之外但仍存在于内置目录/模型文件中的模型（配置视图里灰显为不可用）
     (define (%non-whitelist-models config-dir p-id p-fields builtin wl)
       (let* ((known (append (%builtin-ids builtin) (%directory-model-ids config-dir p-id)))
              (rest
@@ -318,7 +297,6 @@
       ) ;let*
     ) ;define
 
-    ;; 给模型条目追加可用标记
     (define (%mark n m)
       (append m (list (cons "enabled" (and n #t))))
     ) ;define
@@ -360,8 +338,6 @@
       ) ;let*
     ) ;define
 
-    ;; 配置视图用的完整模型列表：
-    ;;   可用（白名单内）在前，不可用（被白名单过滤）在后，各带 "enabled" 标记
     (define* (pi-user-provider-model-list config-dir p-id (entry 'not-supplied))
       (if (equal? p-id "all-in-one")
         (map (lambda (m) (%mark #t m)) (all-in-one-models config-dir))
@@ -388,7 +364,6 @@
       ) ;if
     ) ;define*
 
-    ;; provider 的模型列表（对外入口）
     (define* (pi-user-provider-models config-dir p-id (entry 'not-supplied))
       (if (equal? p-id "all-in-one")
         (all-in-one-models config-dir)
