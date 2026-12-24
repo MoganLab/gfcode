@@ -45,4 +45,4 @@ gf doc pi-code-review-command
 - 每轮 Fix 结束、失败、Provider 异常或中止时，在 `dynamic-wind` 出口结算（中止或未确认项按 `review-fix-todo` 规则处理）并清理 Widget、快照与 Status，确保下一轮只读 Review 前 Todo 已消失。
 - 下一轮复审若发现新问题，以新 selection 创建全新批次，不继承上一轮进度。跨轮次隔离与轮次上限由 `review-auto-fix-todo-test.scm` 验证。
 
-交互式 `/review` 默认使用 `all-in-one/best`（仅当本地 `all-in-one.json` 配置了含节点的 `best` 链，否则沿用当前模型）：进入时保存普通模型快照，页脚临时显示 `best`；审查期间手动切换模型后，后续请求改用所选模型，退出窗口时统一通过 worker 的 `model-restorer` 恢复进入前的模型（含页脚、有效请求配置与会话状态）。该行为不影响命令行 `--code-review` 与自动审查注入。
+交互式 `/review` 默认使用 `all-in-one/best`（仅当本地 `all-in-one.json` 配置了含节点的 `best` 链，否则沿用当前模型）：进入时以 job 携带的 `entry-model` 保存普通模型快照，页脚临时显示 `best`；审查期间手动 `/model` 选模后 `manual?` 置位并立即清除页脚覆盖，后续请求（含 fallback）改用所选模型。手动 `/review` 的主审查与 fallback 共享同一隔离窗口，退出该窗口时调用一次 `restore`；`/review --auto` 的 `isolate` 每轮只负责只读叠加层、自动注入抑制与临时页脚覆盖，不恢复模型，整条命令的 runner 在 `dynamic-wind` 出口统一调用一次 `restore`（恢复进入前模型）。该行为不影响命令行 `--code-review` 与自动审查注入。

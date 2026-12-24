@@ -269,52 +269,97 @@
     ) ;define
 
     (define (pi-code-review-auto-runner parsed config review-cfg isolate host
-              session-file emit report
+              session-file emit report model-restore
             ) ;pi-code-review-auto-runner
       (let ((todo-host? (%auto-fix-todo-host? host)))
-        (run-code-review-auto parsed
-          config
-          :review-cfg   review-cfg
-          :isolate      isolate
-          :review-emit  emit
-          :fix-emit     (if todo-host? (%auto-fix-emit host emit) emit)
-          :session-file session-file
-          :run-fix-round
-          (and todo-host?
-            (lambda (round selection run-fix)
-              (%run-auto-fix-with-todo host round selection run-fix)
-            ) ;lambda
-          ) ;and
-          :decide
-          (lambda (round result)
-            (and (review-ok? result)
-              (%maybe-switch-to-manual host (review-ok-findings result))
-            ) ;and
+        (dynamic-wind (lambda () #t)
+          (lambda ()
+            (run-code-review-auto parsed
+              config
+              :review-cfg   review-cfg
+              :isolate      isolate
+              :review-emit  emit
+              :fix-emit     (if todo-host? (%auto-fix-emit host emit) emit)
+              :session-file session-file
+              :run-fix-round
+              (and todo-host?
+                (lambda (round selection run-fix)
+                  (%run-auto-fix-with-todo host round selection run-fix)
+                ) ;lambda
+              ) ;and
+              :decide
+              (lambda (round result)
+                (and (review-ok? result)
+                  (%maybe-switch-to-manual host (review-ok-findings result))
+                ) ;and
+              ) ;lambda
+              :report
+              (lambda (kind payload)
+                (report kind
+                  (if (and (eq? kind 'review) (review-ok? payload))
+                    (pi-format-review-findings (review-ok-findings payload))
+                    payload
+                  ) ;if
+                ) ;report
+              ) ;lambda
+            ) ;run-code-review-auto
           ) ;lambda
-          :report
-          (lambda (kind payload)
-            (report kind
-              (if (and (eq? kind 'review) (review-ok? payload))
-                (pi-format-review-findings (review-ok-findings payload))
-                payload
-              ) ;if
-            ) ;report
-          ) ;lambda
-        ) ;run-code-review-auto
+          model-restore
+        ) ;dynamic-wind
       ) ;let
     ) ;define
 
-    (define (%auto-request parsed config request-config isolate host)
+    (define (%auto-request parsed config request-config isolate host model-restore)
       (make-review-auto-request parsed
         config
         request-config
         isolate
         (lambda (session-file emit report)
           (pi-code-review-auto-runner parsed config request-config isolate host
-            session-file emit report
+            session-file emit report model-restore
           ) ;pi-code-review-auto-runner
         ) ;lambda
       ) ;make-review-auto-request
+    ) ;define
+
+    (define (%manual-model-isolate isolate model-restore)
+      (lambda (thunk)
+        (dynamic-wind (lambda () #t) (lambda () (isolate thunk)) model-restore)
+      ) ;lambda
+    ) ;define
+
+    (define (%review-model-result parsed auto? config request ctx host)
+      (let* ((hooks (make-review-model-hooks config ctx))
+             (model-isolate (cdr (assq 'isolate hooks)))
+             (model-restore (cdr (assq 'restore hooks)))
+             (model-sink (cdr (assq 'sink hooks)))
+             (request-config
+               (pi-cfg-merge config
+                 (list (cons 'prepare-request (cdr (assq 'prepare hooks)))
+                   (cons 'model-select-sink model-sink)
+                 ) ;list
+               ) ;pi-cfg-merge
+             ) ;request-config
+             (fix-config (pi-cfg-set config 'model-select-sink model-sink))
+             (mode-isolated (if auto? (%run-auto-isolated ctx) (%run-isolated ctx "🔍 review"))
+             ) ;mode-isolated
+             (isolate
+               (lambda (thunk) (model-isolate (lambda () (mode-isolated thunk))))
+             ) ;isolate
+            ) ;
+        (if auto?
+          (%auto-request parsed fix-config request-config isolate host model-restore)
+          (make-review-session-request (pi-code-review-parsed parsed)
+            request-config
+            (review-session-request-prompt request)
+            (%on-finish ctx request #f)
+            (%manual-model-isolate isolate model-restore)
+            (review-session-request-notice request)
+            (review-session-request-records request)
+            (review-session-request-paths request)
+          ) ;make-review-session-request
+        ) ;if
+      ) ;let*
     ) ;define
 
     (define* (pi-code-review-command args ctx (prepare pi-prepare-code-review))
@@ -363,34 +408,13 @@
               request
               (if (review-no-files? request)
                 (make-review-no-files %no-files-message #f)
-                (let* ((hooks (make-review-model-hooks config ctx))
-                       (model-prepare (cdr (assq 'prepare hooks)))
-                       (model-isolate (cdr (assq 'isolate hooks)))
-                       (request-config (pi-cfg-set config 'prepare-request model-prepare))
-                       (mode-isolated (if auto? (%run-auto-isolated ctx) (%run-isolated ctx "🔍 review"))
-                       ) ;mode-isolated
-                       (isolate
-                         (lambda (thunk) (model-isolate (lambda () (mode-isolated thunk))))
-                       ) ;isolate
-                      ) ;
-                  (if auto?
-                    (%auto-request parsed
-                      config
-                      request-config
-                      isolate
-                      (ctx-ref 'extension-context)
-                    ) ;%auto-request
-                    (make-review-session-request (pi-code-review-parsed parsed)
-                      request-config
-                      (review-session-request-prompt request)
-                      (%on-finish ctx request #f)
-                      isolate
-                      (review-session-request-notice request)
-                      (review-session-request-records request)
-                      (review-session-request-paths request)
-                    ) ;make-review-session-request
-                  ) ;if
-                ) ;let*
+                (%review-model-result parsed
+                  auto?
+                  config
+                  request
+                  ctx
+                  (ctx-ref 'extension-context)
+                ) ;%review-model-result
               ) ;if
             ) ;if
           ) ;let*

@@ -17,7 +17,8 @@
 ;; 返回值
 ;; ----
 ;; #t
-;; 空闲时先发布界面上的普通模型选择，再向 jobs-chan 投递 (extension_command name args)、清空编辑器，
+;; 空闲时先发布界面上的普通模型选择，再向 jobs-chan 投递 (extension_command name args 入口模型)、清空编辑器，
+;; review 命令投递成功后立即把 review-active 置位；非 review 或投递失败不置位。
 ;; 并将队列转入 busy（后续消息排队、ESC 可中止）；
 ;; busy 时只提示，不投递命令。
 
@@ -49,6 +50,7 @@
     (check (and job (car job)) => 'extension_command)
     (check (and job (cadr job)) => "/probe")
     (check (and job (caddr job)) => "--staged")
+    (check (list-ref job 3) => (list (pi-app-provider app) (pi-app-model app)))
   ) ;let
   (let ((selection (chan-try-recv! (pi-app-request-selection-chan app) #f)))
     (check (car selection) => (pi-app-provider app))
@@ -103,6 +105,41 @@
   (pi-app-submit! app "/compact")
   (check-true (pi-queue-idle? (pi-app-queue app)))
   (check (editor-text (pi-app-editor app)) => "draft text")
+) ;let*
+
+
+(define (review-command)
+  (make-extension-command-def "review"
+    "review"
+    (lambda (args ctx) (make-review-no-files #f #f))
+  ) ;make-extension-command-def
+) ;define
+
+(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24))))
+  (pi-app-submit-extension-command! app (review-command) "file.scm")
+  (check-true (%pi-app-review-active? app))
+  (let ((job (chan-try-recv! (pi-app-jobs-chan app) #f)))
+    (check (list-ref job 3) => (list (pi-app-provider app) (pi-app-model app)))
+  ) ;let
+  (%pi-app-review-active?-set! app #f)
+  (pi-queue-finish-task! (pi-app-queue app))
+  (pi-app-submit-extension-command! app
+    (make-extension-command-def "/probe" "p" (lambda (a c) #t))
+    ""
+  ) ;pi-app-submit-extension-command!
+  (check-false (%pi-app-review-active? app))
+  (pi-queue-finish-task! (pi-app-queue app))
+  (pi-app-submit-extension-command! app (review-command) "")
+  (check-true (%pi-app-review-active? app))
+  (%pi-app-review-active?-set! app #f)
+) ;let
+
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (jobs (pi-app-jobs-chan app))
+      ) ;
+  (chan-close! jobs)
+  (pi-app-submit-extension-command! app (review-command) "")
+  (check-false (%pi-app-review-active? app))
 ) ;let*
 
 (check-report)

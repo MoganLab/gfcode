@@ -220,64 +220,78 @@
       ) ;let
     ) ;define
 
+    (define (%send-extension-job! app job)
+      (catch #t
+        (lambda ()
+          ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
+          (chan-try-recv! (pi-app-abort-chan app) #f)
+          (when (eq? (car job) 'extension_command)
+            (pi-app-publish-request-selection! app)
+          ) ;when
+          (chan-send! (pi-app-jobs-chan app) job 1000)
+        ) ;lambda
+        (lambda (tag . err) #f)
+      ) ;catch
+    ) ;define
+
     (define (%submit-command! app label job)
-      (let ((saved-text (editor-text (pi-app-editor app))))
-        (cond
-         ((not (pi-queue-idle? (pi-app-queue app)))
-          (editor-set-text! (pi-app-editor app) "")
-          (pi-app-flash! app "Wait for the current task before running a command.")
-         ) ;
-         (else (pi-app-add-user-message! app label)
-           (let ((sent?
-                   (catch #t
-                     (lambda ()
-                       ;; 通道不能序列化过程：只发送命令名，worker 侧从注册表重新解析 handler
-                       (chan-try-recv! (pi-app-abort-chan app) #f)
-                       (when (eq? (car job) 'extension_command)
-                         (pi-app-publish-request-selection! app)
-                       ) ;when
-                       (chan-send! (pi-app-jobs-chan app) job 1000)
-                     ) ;lambda
-                     (lambda (tag . err) #f)
-                   ) ;catch
-                 ) ;sent?
-                ) ;
-             (if sent?
-               ;; 直投 job 不经 dequeue 的原子转 busy：这里显式转入，
-               ;; 保证后续消息排队而非并发直投、Working 动画启动、
-               ;; ESC 能命中 busy 门控发出中止信号；结算由 worker 的
-               ;; agent_settled 事件经 pi-queue-finish-task! 解除
-               (begin
-                 (editor-set-text! (pi-app-editor app) "")
-                 (pi-queue-set-busy! (pi-app-queue app))
-                 (working-reset! (pi-app-working app))
-               ) ;begin
-               (begin
-                 (editor-set-text! (pi-app-editor app) saved-text)
-                 (pi-app-flash! app "Failed to start command.")
-               ) ;begin
-             ) ;if
-           ) ;let
-         ) ;else
-        ) ;cond
+      (let ((saved-text (editor-text (pi-app-editor app)))
+            (ok? (if (pi-queue-idle? (pi-app-queue app))
+                   (begin
+                     (pi-app-add-user-message! app label)
+                     (%send-extension-job! app job)
+                   ) ;begin
+                   #f
+                 ) ;if
+            ) ;ok?
+           ) ;
+        (pi-app-render! app)
+        (if ok?
+          (begin
+            (editor-set-text! (pi-app-editor app) "")
+            (pi-queue-set-busy! (pi-app-queue app))
+            (working-reset! (pi-app-working app))
+            #t
+          ) ;begin
+          (begin
+            (if (pi-queue-idle? (pi-app-queue app))
+              (begin
+                (editor-set-text! (pi-app-editor app) saved-text)
+                (pi-app-flash! app "Failed to start command.")
+              ) ;begin
+              (begin
+                (editor-set-text! (pi-app-editor app) "")
+                (pi-app-flash! app "Wait for the current task before running a command.")
+              ) ;begin
+            ) ;if
+            #f
+          ) ;begin
+        ) ;if
       ) ;let
-      (pi-app-render! app)
-      #t
     ) ;define
 
     (define (pi-app-submit-extension-command! app command args)
-      (let ((name (extension-command-def-name command)))
-        (%submit-command! app
-          (string-append (if (string-starts? name "/") "" "/")
-            name
-            (if (string-null? args) "" (string-append " " args))
-          ) ;string-append
-          (list 'extension_command name args)
-        ) ;%submit-command!
-      ) ;let
+      (let* ((name (extension-command-def-name command))
+             (label (string-append (if (string-starts? name "/") "" "/")
+                      name
+                      (if (string-null? args) "" (string-append " " args))
+                    ) ;string-append
+             ) ;label
+             (job (list 'extension_command
+                    name
+                    args
+                    (list (pi-app-provider app) (pi-app-model app))
+                  ) ;list
+             ) ;job
+             (cmd-sent (%submit-command! app label job))
+            ) ;
+        (when (and cmd-sent (or (equal? name "review") (equal? name "/review")))
+          (%pi-app-review-active?-set! app #t)
+        ) ;when
+        #t
+      ) ;let*
     ) ;define
 
-    ;; 启动初始消息：按顺序提交，保证接在恢复的历史之后
     (define (pi-app-submit-initial! app initial-msg rest-msgs)
       (unless (string-null? initial-msg)
         (pi-app-submit! app initial-msg)

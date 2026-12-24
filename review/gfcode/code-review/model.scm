@@ -41,19 +41,24 @@
       ) ;let*
     ) ;define
 
-    (define (%original-model base-cfg ctx)
-      (let* ((getter (%ctx-extra ctx 'get-request-model))
-             (model
-               (and (procedure? getter) (catch #t (lambda () (getter)) (lambda args #f)))
-             ) ;model
-            ) ;
-        (if (and (pair? model) (string? (car model)) (string? (cdr model)))
-          model
-          (let ((p (pi-cfg-ref base-cfg 'provider)) (m (pi-cfg-ref base-cfg 'model-id)))
-            (and (string? p) (string? m) (cons p m))
-          ) ;let
-        ) ;if
-      ) ;let*
+    (define (%entry-model-orig entry-model base-cfg)
+      (cond
+       ((and (pair? entry-model)
+          (string? (car entry-model))
+          (or (and (pair? (cdr entry-model)) (string? (cadr entry-model)))
+            (string? (cdr entry-model))
+          ) ;or
+        ) ;and
+        (cons (car entry-model)
+          (if (pair? (cdr entry-model)) (cadr entry-model) (cdr entry-model))
+        ) ;cons
+       ) ;
+       (else
+         (let ((p (pi-cfg-ref base-cfg 'provider)) (m (pi-cfg-ref base-cfg 'model-id)))
+           (and (string? p) (string? m) (cons p m))
+         ) ;let
+       ) ;else
+      ) ;cond
     ) ;define
 
     (define (%best-config cfg chain-id)
@@ -76,52 +81,62 @@
       ) ;when
     ) ;define
 
-    (define (%isolate-model chain-id ui restorer original thunk)
-      (dynamic-wind (lambda () (when chain-id (%ui-call ui 'model-override "all-in-one" chain-id)))
-        thunk
-        (lambda ()
-          (%ui-call ui 'model-override #f #f)
-          (when (and (procedure? restorer) (pair? original))
-            (restorer (car original) (cdr original))
-          ) ;when
-        ) ;lambda
-      ) ;dynamic-wind
-    ) ;define
-
     (define (make-review-model-hooks base-cfg ctx)
-      (let* ((original (%original-model base-cfg ctx))
-             (chain-id (review-default-chain (pi-cfg-config-dir base-cfg)))
-             (base-prepare (pi-cfg-ref base-cfg 'prepare-request))
-             (ui (%ctx-extra ctx 'ui))
-             (r (and (list? ctx) (assq 'model-restorer ctx)))
-             (restorer (and r (cdr r)))
-             (last-base #f)
-             (manual? #f)
-            ) ;
-        (list
-          (cons 'prepare
-            (lambda (req-cfg)
-              (let* ((eff (if (procedure? base-prepare) (base-prepare req-cfg) req-cfg))
-                     (cur (cons (pi-cfg-ref eff 'provider) (pi-cfg-ref eff 'model-id)))
-                    ) ;
-                (cond ((not last-base) (set! last-base cur))
-                      ((not (equal? last-base cur))
-                       (set! last-base cur)
-                       (unless manual?
-                         (set! manual? #t)
-                         (%ui-call ui 'model-override #f #f)
-                       ) ;unless
-                      ) ;
-                ) ;cond
-                (if (and chain-id (not manual?)) (%best-config eff chain-id) eff)
-              ) ;let*
-            ) ;lambda
-          ) ;cons
-          (cons 'isolate
-            (lambda (thunk) (%isolate-model chain-id ui restorer original thunk))
-          ) ;cons
-        ) ;list
-      ) ;let*
+      (let ((original
+              (%entry-model-orig
+                (let ((em (and (list? ctx) (assq 'entry-model ctx))))
+                  (and em (cdr em))
+                ) ;let
+                base-cfg
+              ) ;%entry-model-orig
+            ) ;original
+            (chain-id (review-default-chain (pi-cfg-config-dir base-cfg)))
+            (base-prepare (pi-cfg-ref base-cfg 'prepare-request))
+            (ui (%ctx-extra ctx 'ui))
+            (r (and (list? ctx) (assq 'model-restorer ctx)))
+            (manual? #f)
+            (override-active? #f)
+            (restored? #f)
+           ) ;
+        (let ((restorer (and r (cdr r))))
+          (define (show-best! active?)
+            (when (and (not active?) override-active?)
+              (set! override-active? #f)
+              (%ui-call ui 'model-override #f #f)
+            ) ;when
+            (when (and active? (not override-active?) chain-id (not manual?))
+              (set! override-active? #t)
+              (%ui-call ui 'model-override "all-in-one" chain-id)
+            ) ;when
+          ) ;define
+          (list
+            (cons 'prepare
+              (lambda (req-cfg)
+                (let ((eff (if (procedure? base-prepare) (base-prepare req-cfg) req-cfg)))
+                  (if (and chain-id (not manual?)) (%best-config eff chain-id) eff)
+                ) ;let
+              ) ;lambda
+            ) ;cons
+            (cons 'isolate
+              (lambda (thunk)
+                (dynamic-wind (lambda () (show-best! #t)) thunk (lambda () (show-best! #f)))
+              ) ;lambda
+            ) ;cons
+            (cons 'restore
+              (lambda ()
+                (unless restored?
+                  (set! restored? #t)
+                  (show-best! #f)
+                  (when (and (procedure? restorer) (pair? original))
+                    (restorer (car original) (cdr original))
+                  ) ;when
+                ) ;unless
+              ) ;lambda
+            ) ;cons
+            (cons 'sink (lambda () (set! manual? #t) (show-best! #f)))
+          ) ;list
+        ) ;let
+      ) ;let
     ) ;define
 
   ) ;begin

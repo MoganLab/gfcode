@@ -14,7 +14,8 @@
 ;; 返回值
 ;; ----
 ;; procedure?，prepare-request 过程（接收 cfg，返回本次有效 cfg）。
-;; 快照附带 model_select 时，在应用选择后向扩展派发一次同名事件，只传 provider 和 model-id。
+;; 快照附带 model_select 时，在应用选择后向扩展派发一次同名事件，只传 provider 和 model-id；
+;; 若 cfg 配置了 model-select-sink 过程则同步调用一次，普通快照或空通道不调用。
 
 (import (scheme base)
   (scheme file)
@@ -142,6 +143,29 @@
     =>
     '((model_select (provider . "google") (model-id . "gemini-2.5-pro")))
   ) ;check
+) ;let*-values
+
+(let*-values (((cfg parsed) (make-base-cfg)))
+  (define sink-calls 0)
+  (define chan (make-chan 8))
+  (define box (pi-make-effective-cfg-box cfg))
+  (define run
+    (pi-cfg-set cfg
+      'model-select-sink
+      (lambda () (set! sink-calls (+ sink-calls 1)))
+    ) ;pi-cfg-set
+  ) ;define
+  (define prepare (pi-worker-make-prepare-request box chan parsed))
+  (chan-send! chan '("google" "gemini-2.5-pro" "high" #t) 1000)
+  (prepare run)
+  (check sink-calls => 0)
+  (chan-send! chan '("google" "gemini-2.5-pro" "high" #f model_select) 1000)
+  (prepare run)
+  (prepare run)
+  (check sink-calls => 1)
+  (chan-send! chan '("anthropic" "claude-haiku-4-5" "low" #f model_select) 1000)
+  (prepare run)
+  (check sink-calls => 2)
 ) ;let*-values
 
 (rmtree TMP-AGENT-DIR)

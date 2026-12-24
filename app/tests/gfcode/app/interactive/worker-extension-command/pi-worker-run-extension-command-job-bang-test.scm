@@ -9,7 +9,7 @@
 ;; 参数
 ;; ----
 ;; job : pair?
-;; (extension_command name args) 形式的任务。
+;; (extension_command name args) 或带第 4 项入口模型 (provider model-id) 的任务。
 ;; parsed : alist?
 ;; worker CLI 参数。
 ;; cfg : alist?
@@ -26,6 +26,7 @@
 ;; unspecified
 ;; 已注册命令执行其 handler 并结算；未知命令投递 extension_command_error
 ;; 与 agent_settled。命令名可带或不带前导斜杠。
+;; job 第 4 项（入口模型列表或点对）透传为 handler ctx 的 entry-model；未提供时为 #f。
 
 (import (scheme base)
   (liii check)
@@ -84,6 +85,37 @@
     (check (car (car events)) => 'extension_command_error)
     (check (car (car (reverse events))) => 'agent_settled)
   ) ;let
+) ;let
+
+
+(let ((chan (make-chan 16)) (seen #f))
+  (register-command! (default-extension-registry)
+    (make-extension-command-def "/ext-entry-probe"
+      "probe"
+      (lambda (args ctx)
+        (set! seen (assq 'entry-model ctx))
+        (make-review-no-files "nothing" #f)
+      ) ;lambda
+    ) ;make-extension-command-def
+  ) ;register-command!
+  (pi-worker-run-extension-command-job! (list 'extension_command "ext-entry-probe" "" '("other"
+                                                                                        . "B"))
+    '()
+    '()
+    (vector #f)
+    chan
+    (lambda () #f)
+  ) ;pi-worker-run-extension-command-job!
+  (check (and seen (cdr seen)) => '("other" . "B"))
+  (set! seen #f)
+  (pi-worker-run-extension-command-job! (list 'extension_command "ext-entry-probe" "")
+    '()
+    '()
+    (vector #f)
+    chan
+    (lambda () #f)
+  ) ;pi-worker-run-extension-command-job!
+  (check (and seen (cdr seen)) => #f)
 ) ;let
 
 (check-report)
