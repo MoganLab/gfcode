@@ -42,7 +42,8 @@
 (when (os-windows?)
   (check (run-stderr '("-c" "echo tst > /tmp/test.txt"))
     =>
-    '(1 . "gfsh: redirect target: MSYS-style path not supported: \"/tmp/test.txt\"\nTry: echo tst > $TMP/test.txt\n")
+    '(1
+      . "gfsh: redirect target: MSYS-style path not supported: \"/tmp/test.txt\"\nTry: echo tst > $TMP/test.txt\n")
   ) ;check
 ) ;when
 
