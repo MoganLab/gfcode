@@ -111,10 +111,15 @@
                (effective (if (pair? selection) (pi-worker-apply-selection base selection parsed) base)
                ) ;effective
                (emit (pi-cfg-ref cfg 'emit-extension-event))
+               (sink (pi-cfg-ref cfg 'model-select-sink #f))
+               (selected? (and selection (memq 'model_select selection)))
               ) ;
           (%assert-request-model! effective)
           (pi-effective-cfg-set! eff-box effective)
-          (when (and selection (memq 'model_select selection) (procedure? emit))
+          (when (and selected? (procedure? sink))
+            (sink)
+          ) ;when
+          (when (and selected? (procedure? emit))
             (emit 'model_select
               (list (cons 'provider (car selection)) (cons 'model-id (cadr selection)))
             ) ;emit

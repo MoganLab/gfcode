@@ -205,12 +205,14 @@
              (old-model (pi-app-model app))
              (provider (%model-ref model 'provider))
              (model-id (%model-ref model 'id))
-             (plan-mode? (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode")
-             ) ;plan-mode?
+             (model-mode? (or (extension-ui-state-ref (%pi-app-extension-ui app) 'status "plan-mode")
+                            (%pi-app-review-active? app)
+                          ) ;or
+             ) ;model-mode?
              (changed? (not (and (equal? old-provider provider) (equal? old-model model-id)))
              ) ;changed?
             ) ;
-        (when plan-mode?
+        (when model-mode?
           (pi-footer-set-model-override! (%pi-app-footer app) #f #f #f)
         ) ;when
         (pi-app-apply-model-ui! app model)
@@ -226,7 +228,7 @@
         (when changed?
           (%record-model-change! app provider model-id)
         ) ;when
-        (pi-app-publish-request-selection! app plan-mode?)
+        (pi-app-publish-request-selection! app model-mode?)
         (%pi-app-active-selector-set! app #f)
         (editor-set-focused! (pi-app-editor app) #t)
         (scroll-view-invalidate! (pi-app-scroll-view app))

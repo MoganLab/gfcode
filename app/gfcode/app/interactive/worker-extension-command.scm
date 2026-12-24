@@ -45,6 +45,33 @@
       ) ;pi-cfg-merge
     ) ;define
 
+    (define (%drain-and-restorer-channel req-sel-chan provider model-id tl)
+      (let ((dropped-select? #f))
+        (let ((sent?
+                (catch #t
+                  (lambda ()
+                    (let drain
+                      ()
+                      (let ((item (chan-try-recv! req-sel-chan #f)))
+                        (when (pair? item)
+                          (when (memq 'model_select item)
+                            (set! dropped-select? #t)
+                          ) ;when
+                          (drain)
+                        ) ;when
+                      ) ;let
+                    ) ;let
+                    (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
+                  ) ;lambda
+                  (lambda args #f)
+                ) ;catch
+              ) ;sent?
+             ) ;
+          (cons (and sent? #t) dropped-select?)
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define (make-worker-model-restorer eff-box req-sel-chan parsed event-chan base-cfg)
       (lambda (provider model-id)
         (when eff-box
@@ -58,28 +85,29 @@
             (pi-effective-cfg-set! eff-box next)
           ) ;let*
         ) ;when
-        (let ((delivered?
-                (if req-sel-chan
-                  (let ((tl (pi-cfg-ref base-cfg 'thinking-level)))
-                    (catch #t
-                      (lambda ()
-                        (let drain
-                          ()
-                          (when (pair? (chan-try-recv! req-sel-chan #f))
-                            (drain)
-                          ) ;when
-                        ) ;let
-                        (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
-                      ) ;lambda
-                      (lambda args #f)
-                    ) ;catch
-                  ) ;let
-                  #t
-                ) ;if
-              ) ;delivered?
+        (let ((result (if req-sel-chan
+                        (%drain-and-restorer-channel req-sel-chan
+                          provider
+                          model-id
+                          (pi-cfg-ref base-cfg 'thinking-level)
+                        ) ;%drain-and-restorer-channel
+                        (cons #t #f)
+                      ) ;if
+              ) ;result
              ) ;
-          (if delivered?
-            (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+          (if (car result)
+            (begin
+              (pi-tui-send-event! event-chan (list 'model_restored provider model-id))
+              (when (cdr result)
+                (pi-tui-send-event! event-chan
+                  (list 'extension_command_notice
+                    (string-append "Review ended before the model switch took effect; restored "
+                      provider "/" model-id "."
+                    ) ;string-append
+                  ) ;list
+                ) ;pi-tui-send-event!
+              ) ;when
+            ) ;begin
             (pi-tui-send-event! event-chan (list 'model_restore_failed provider model-id))
           ) ;if
         ) ;let
@@ -94,6 +122,7 @@
                event-chan
                (eff-box #f)
                (req-sel-chan #f)
+               (entry-model #f)
              ) ;pi-tui-run-extension-command!
       (catch #t
         (lambda ()
@@ -104,6 +133,7 @@
                    (list (cons 'config cfg)
                      (cons 'extension-context (pi-cfg-ref cfg 'extension-context))
                      (cons 'model-restorer restorer)
+                     (cons 'entry-model (and (pair? entry-model) entry-model))
                      (cons 'cwd (path->string (path-cwd)))
                      ;; worker --no-session 设置透传给命令 handler，
                      ;; 使 auto-review 的修复轮次同样禁用持久化
@@ -373,6 +403,7 @@
               event-chan
               (and (pair? opt-eff-req) (car opt-eff-req))
               (and (pair? opt-eff-req) (pair? (cdr opt-eff-req)) (cadr opt-eff-req))
+              (and (>= (length job) 4) (list-ref job 3))
             ) ;pi-tui-run-extension-command!
           ) ;let
           (begin

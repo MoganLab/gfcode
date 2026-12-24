@@ -20,10 +20,14 @@
 ;; 新选择，event-chan 收到 (model_restored provider model-id)；
 ;; 选择通道发送失败（如通道已关闭）时不报成功，而是投递
 ;; (model_restore_failed provider model-id)。
+;; 若被排空的快照中含 model_select（尚未被请求消费的显式切换），额外投递一条 extension_command_notice。
+;; 若被排空的快照中带有 model_select（尚未被请求消费的显式切换），在 model_restored 后
+;; 额外投递 extension_command_notice 提示已恢复原模型；普通快照不提示。
 
 (import (scheme base)
   (liii check)
   (liii go)
+  (liii string)
   (only (liii list) take)
   (liii path)
   (liii pi ai auth)
@@ -95,6 +99,31 @@
   (restorer "stub" "A")
   (check (chan-try-recv! ev-chan #f) => '(model_restore_failed "stub" "A"))
   (check (pi-cfg-ref (pi-effective-cfg-ref eff-box) 'model-id) => "A")
+) ;let*
+
+
+(let* ((dir (path->string (path-temp-dir)))
+       (ev-chan (make-chan 16))
+       (req-chan (make-chan 16))
+       (base (list (cons 'config-dir dir)
+               '(provider . "stub")
+               '(model-id . "A")
+               '(thinking-level . "medium")
+             ) ;list
+       ) ;base
+       (restorer (make-worker-model-restorer #f req-chan '() ev-chan base))
+      ) ;
+  (chan-send! req-chan (list "other" "B" "medium" #f 'model_select) 1000)
+  (restorer "stub" "A")
+  (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A"))
+  (let ((notice (chan-try-recv! ev-chan #f)))
+    (check (car notice) => 'extension_command_notice)
+    (check-true (and (string-contains? (cadr notice) "restored stub/A") #t))
+  ) ;let
+  (chan-send! req-chan (list "other" "B" "medium" #f) 1000)
+  (restorer "stub" "A")
+  (check (chan-try-recv! ev-chan #f) => '(model_restored "stub" "A"))
+  (check (chan-try-recv! ev-chan #f) => #f)
 ) ;let*
 
 (check-report)

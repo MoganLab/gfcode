@@ -13,17 +13,20 @@
 ;; ----
 ;; unspecified
 ;; 返回值未指定。
+;; Review 活动（review-active? 为真）时切换模型同样立即清除页脚 model-override，并在选择快照中携带 model_select 标记。
 
 (import (scheme base)
   (liii check)
   (liii go)
   (liii string)
+  (liii list)
   (liii tui)
   (liii pi agent queue)
   (gfcode app interactive app)
   (gfcode app interactive app-model)
   (gfcode app interactive app-events)
   (gfcode app interactive model-selector)
+  (gfcode app interactive extension-ui)
   (gfcode app interactive state)
 ) ;import
 
@@ -392,6 +395,33 @@
     (check-false (string-contains? plain "已经切换到"))
     (check-false (string-contains? plain "->"))
   ) ;let
+) ;let
+
+
+(let ((app (make-test-app :supports-thinking #t)))
+  (%pi-app-review-active?-set! app #t)
+  (handle-extension-ui! app 'model-override "all-in-one" "best")
+  (pi-app-render! app)
+  (check-true
+    (string-contains?
+      (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+      "all-in-one/best"
+    ) ;string-contains?
+  ) ;check-true
+  (pi-app-submit! app "/model zai/glm-5")
+  (pi-app-render! app)
+  (let ((plain
+          (string-join (map strip-ansi (alt-screen-lines (pi-app-screen app))) "\n")
+        ) ;plain
+       ) ;
+    (check-true (string-contains? plain "(zai) glm-5"))
+    (check-false (string-contains? plain "all-in-one/best"))
+  ) ;let
+  (let ((sel (chan-try-recv! (pi-app-request-selection-chan app) #f)))
+    (check (take sel 2) => '("zai" "glm-5"))
+    (check-true (and (memq 'model_select sel) #t))
+  ) ;let
+  (%pi-app-review-active?-set! app #f)
 ) ;let
 
 (check-report)

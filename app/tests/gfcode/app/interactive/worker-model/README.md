@@ -10,7 +10,7 @@
 
 ## 函数分类索引
 
-- `pi-worker-make-prepare-request` - 构造 prepare-request 过程（排空通道、latest-wins、派生并保存 effective-cfg）
+- `pi-worker-make-prepare-request` - 构造 prepare-request 过程（排空通道、latest-wins、派生并保存 effective-cfg）；当最新快照带 `model_select` 标记时，除派发扩展事件外还会调用 cfg 中可选的 `model-select-sink` 过程
 - `pi-worker-apply-selection` - 把一条选择快照应用到 base-cfg，派生完整配置（跨 provider 执行 augment）
 - `pi-worker-merge-model` - 使用与扩展临时覆盖共用的 `pi-derive-request-model`，覆盖模型相关项并按新 provider 重同步 OAuth 刷新钩子（含同 provider 切模）
 - `pi-make-effective-cfg-box` / `pi-effective-cfg-ref` / `pi-effective-cfg-set!` - runtime/effective-cfg 容器
