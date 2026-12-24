@@ -9,8 +9,6 @@
   (export PI_OLLAMA_PROVIDER PI_OLLAMA_BUILTIN_MODELS)
   (begin
 
-    ;; Provider 配置：api 为协议实现标识，baseUrl 为默认端点，
-    ;; envKeys 为尝试的 API key 环境变量（本地模型免密，缺省回退虚拟 key）
     (define PI_OLLAMA_PROVIDER
       '((api . "openai-completions")
         (baseUrl . "http://localhost:11434/v1")

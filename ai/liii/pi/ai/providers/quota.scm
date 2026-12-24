@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 额度耗尽（quota / usage limit）识别的共享工具
 ;;
 ;; 具体判定由各 provider 模块注册的处理函数完成（见 providers/<id>.scm），
@@ -26,10 +25,6 @@
   ) ;export
   (begin
 
-    ;; 「额度耗尽」判定结果
-    ;;   kind    —— 额度窗口类型（five-hour / weekly / quota，由 provider 定义）
-    ;;   code    —— 命中的错误标识（如 "1310"、"exceeded_current_quota_error"）
-    ;;   message —— 服务商官方消息原文（可能 #f）
     (define*-record-type <pi-quota-limit>
       (pi-quota-limit kind code (message #f))
       pi-quota-limit?
@@ -38,7 +33,6 @@
       (message pi-quota-limit-message)
     ) ;define*-record-type
 
-    ;; 判断是否为形如 ((k . v) ...) 的关联表
     (define (%alist? obj)
       (and (pair? obj)
         (let loop
@@ -51,7 +45,6 @@
       ) ;and
     ) ;define
 
-    ;; JSON 对象取值：兼容字符串键与符号键
     (define (%val key obj default-val)
       (if (not (%alist? obj))
         default-val
@@ -61,7 +54,6 @@
       ) ;if
     ) ;define
 
-    ;; 业务标识统一成字符串（服务商有的返回字符串，有的返回数字）
     (define (%as-code obj)
       (cond ((string? obj) (string-trim-both obj))
             ((number? obj) (number->string obj))
@@ -76,12 +68,6 @@
       ) ;cond
     ) ;define
 
-    ;; 从错误响应体提取 (候选标识列表 . 官方消息)
-    ;;
-    ;;   {"error":{"code":"1310","message":"..."}}                 -> error.code（智谱）
-    ;;   {"code":1310,"msg":"..."}                                 -> code
-    ;;   {"error":{...,"type":"exceeded_current_quota_error",...}} -> error.type（kimi）
-    ;;   {"type":"error","error":{"type":"rate_limit_error",...}}  -> type
     (define (pi-quota-json-fields body-str)
       (let ((parsed (catch #t (lambda () (string->json body-str)) (lambda args #f))))
         (if (not (%alist? parsed))
@@ -120,7 +106,6 @@
       ) ;let
     ) ;define
 
-    ;; 候选标识与码表匹配：码表为 ((标识 . 额度类型) ...)，命中返回 (标识 . 额度类型)
     (define (pi-quota-match-codes codes table)
       (let loop
         ((rest codes))
@@ -131,9 +116,6 @@
       ) ;let
     ) ;define
 
-    ;; 从官方消息尾部提取形如 "(2067)" 的业务码（MiniMax 等把业务码附在
-    ;; 消息末尾，没有独立的 code 字段）。数字码是稳定标识，不受文案改写与
-    ;; 本地化影响；判定依据是码本身而不是文案，符合本模块的约定。
     (define (%ascii-digit? ch)
       (and (char>=? ch #\0) (char<=? ch #\9))
     ) ;define
@@ -160,17 +142,12 @@
       ) ;if
     ) ;define
 
-    ;; 错误响应体解析异常的日志通道：由 (liii pi ai log) 初始化时注入
-    ;; pi-log-error!。quota 层不能反向 import log（log -> limits -> registry
-    ;; -> 各 provider -> quota，反向会循环依赖），故用回调注入；
-    ;; 未注入时静默，不影响判定主流程。
     (define *quota-error-logger* #f)
 
     (define (set-pi-quota-error-logger! logger)
       (set! *quota-error-logger* logger)
     ) ;define
 
-    ;; 日志用响应体片段：超长截断，避免畸形大 body 刷屏
     (define (%quota-body-snippet body-str)
       (if (not (string? body-str))
         ""
@@ -183,10 +160,6 @@
       ) ;if
     ) ;define
 
-    ;; 从错误响应体安全提取 error.message：
-    ;;   正常 -> message 字符串（可能为 '() 等其他类型，由调用方 string? 过滤）
-    ;;   解析失败（非 JSON、畸形结构）-> 经注入的 logger 记录后返回 '()。
-    ;; provider 的额度判定函数可直接复用，不必各自内联 catch。
     (define (pi-quota-error-message body-str)
       (catch #t
         (lambda () (json-ref (string->json body-str) "error" "message"))
@@ -205,10 +178,6 @@
       ) ;catch
     ) ;define
 
-    ;; 默认实现：状态码 ∈ {403, 429} 且业务标识命中码表
-    ;;
-    ;; provider 也可以不调用本函数，自行实现更复杂的判定（例如别的状态码、
-    ;; 别的字段结构、或需要从结构化字段里读取重置时间）。
     (define (pi-quota-error-result status-code body-str table)
       (if (or (= status-code 429) (= status-code 403))
         (let* ((fields (pi-quota-json-fields body-str))

@@ -19,5 +19,7 @@ gf doc PI_OLLAMA_PROVIDER
 ## 函数分类索引
 
 ### 服务商配置与模型定义
+
 - `PI_OLLAMA_PROVIDER` - Ollama 服务商基础配置
+  - `api` 为协议实现标识（`"openai-completions"`），`baseUrl` 为默认端点，`envKeys` 为尝试的 API key 环境变量；本地模型免密，缺省回退虚拟 key。
 - `PI_OLLAMA_BUILTIN_MODELS` - Ollama 内置模型定义列表

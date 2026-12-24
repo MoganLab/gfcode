@@ -9,24 +9,12 @@
   (export PI_OPENCODE_PROVIDER PI_OPENCODE_BUILTIN_MODELS PI_OPENCODE_QUOTA_ERROR)
   (begin
 
-    ;; Provider 配置：api 为协议实现标识（OpenAI Chat Completions 兼容），
-    ;; baseUrl 为 OpenCode Go 官方订阅端点，
-    ;; envKeys 为依次尝试的 API key 环境变量（OPENCODE_API_KEY / OPENCODE_GO_API_KEY）
     (define PI_OPENCODE_PROVIDER
       '((api . "openai-completions")
         (baseUrl . "https://opencode.ai/zen/go/v1")
         (envKeys "OPENCODE_API_KEY" "OPENCODE_GO_API_KEY"))
     ) ;define
 
-    ;; 「额度耗尽」识别：OpenCode Go 订阅
-    ;;
-    ;;   HTTP 403/429 且错误标识（name / type / code）为 GoUsageLimitError、
-    ;;   go-limit 或 FreeUsageLimitError：
-    ;;   {"type":"error","error":{"type":"go-limit",
-    ;;    "message":"Usage limit reached. It will reset in ...",
-    ;;    "metadata":{"limitName":"5-hour"}}}
-    ;;
-    ;; 返回值：((kind . quota) (code . ...) (message . ...)) 或 #f
     (define (PI_OPENCODE_QUOTA_ERROR status-code body-str)
       (pi-quota-error-result status-code
         body-str
@@ -36,7 +24,6 @@
       ) ;pi-quota-error-result
     ) ;define
 
-    ;; GLM-5.3 (Go)：该供应商的内置模型共用同一档位表。
     (define %thinking-map
       '("thinkingLevelMap" ("low" . "low") ("high" . "high") ("max" . "max"))
     ) ;define
