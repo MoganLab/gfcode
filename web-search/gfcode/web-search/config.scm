@@ -69,15 +69,10 @@
       ) ;let
     ) ;define
 
-    ;; 有效搜索 provider 专属缺省模型。
-    ;; DeepSeek 缺省 deepseek-flash，Google 缺省 gemini-2.5-flash。
     (define (%default-search-model provider)
       (if (equal? provider "deepseek") "deepseek-flash" "gemini-2.5-flash")
     ) ;define
 
-    ;; 解析联网搜索使用的模型标识。provider 为有效搜索后端（deepseek/google）。
-    ;; 优先级：显式模型 > web-search.json 模型 > 匹配会话 provider 的 model-id > provider 缺省。
-    ;; 会话 provider 与搜索 provider 不一致时跳过会话 model-id，避免跨 provider 串值。
     (define (pi-resolve-search-model-id config opt-model . opt-provider)
       (let* ((provider (%norm-provider (if (pair? opt-provider) (car opt-provider) #f)))
              (opt-model-str
@@ -94,9 +89,7 @@
              ) ;same-provider?
             ) ;
         (cond (opt-model-str opt-model-str)
-              ;; 未传入 provider（两参数调用）时保留原有行为：无条件使用会话 model-id
               ((and (not provider) (string? cfg-model)) cfg-model)
-              ;; 传入 provider 后按 provider 匹配决定是否沿用会话 model-id
               ((and same-provider? (string? cfg-model)) cfg-model)
               (else (%default-search-model provider))
         ) ;cond
@@ -120,7 +113,6 @@
     ) ;define
 
     (define (%env-ref-str name env)
-      ;; env 是 alist 时只查 env（测试可控）；否则查真实环境变量
       (let ((v
               (if (pair? env)
                 (let ((p (assoc name env)))
@@ -134,7 +126,6 @@
       ) ;let
     ) ;define
 
-    ;; JSON 配置文件目录：固定 ~/.gf/agent（不再回退 ~/.pi/agent）
     (define (%config-dir-from env)
       (catch #t
         (lambda ()
@@ -172,10 +163,6 @@
       ) ;if
     ) ;define
 
-    ;; 加载 <config-dir>/web-search.json（可用 PI_WEB_SEARCH_CONFIG 指定路径）：
-    ;; {"provider": "deepseek|google", "model": "..."}
-    ;; 存在时是全局覆盖：任何会话 provider/模型的 web_search 都用它。
-    ;; 不存在或解析失败返回 #f。opt-env 提供时只查 opt-env（测试可控）。
     (define (pi-load-web-search-config . opt-env)
       (let* ((env (if (pair? opt-env) (car opt-env) #f))
              (explicit (%env-ref-str "PI_WEB_SEARCH_CONFIG" env))
@@ -197,10 +184,6 @@
       ) ;and
     ) ;define
 
-    ;; 决定 web_search 用哪个后端：只有 google/deepseek 两个后端，
-    ;; 其余 provider 及缺省一律回退 deepseek；只有明确解析为 google 时
-    ;; 继续使用 Gemini grounding。
-    ;; 优先级：显式 opt > web-search.json（全局覆盖） > 环境变量 > config
     (define (pi-resolve-web-search-provider config opt-provider ws-config . opt-env)
       (let* ((env (if (pair? opt-env) (car opt-env) #f))
              (ws-provider (and (pi-web-search-config? ws-config)
@@ -228,7 +211,6 @@
     ) ;define
 
     (define (%deepseek-key-from-auth env)
-      ;; 环境变量 + auth.json + deepseek 回退链（claude settings、~/.deepseek.json 等）
       (catch #t
         (lambda ()
           (if (pair? env)
@@ -247,17 +229,15 @@
     (define (pi-resolve-deepseek-api-key config opt-key . opt-env)
       (let ((env (if (pair? opt-env) (car opt-env) #f)))
         (cond
-          ;; 显式传入的 key：字符串但空白时直接失败，不再回退（与 Google 版一致）
-          ((string? opt-key)
-           (let ((trimmed (string-trim-both opt-key)))
-             (if (string-null? trimmed) #f trimmed)
-           ) ;let
-          ) ;
-          ;; config 的 api-key 仅当 provider 是 deepseek 时才可用
-          ((and (%config-wants-deepseek? config) (%cfg-str config 'api-key))
-           (%cfg-str config 'api-key)
-          ) ;
-          (else (%deepseek-key-from-auth env))
+         ((string? opt-key)
+          (let ((trimmed (string-trim-both opt-key)))
+            (if (string-null? trimmed) #f trimmed)
+          ) ;let
+         ) ;
+         ((and (%config-wants-deepseek? config) (%cfg-str config 'api-key))
+          (%cfg-str config 'api-key)
+         ) ;
+         (else (%deepseek-key-from-auth env))
         ) ;cond
       ) ;let
     ) ;define

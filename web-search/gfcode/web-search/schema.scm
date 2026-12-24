@@ -35,8 +35,6 @@
       ) ;list
     ) ;define
 
-    ;; string->json 把 JSON 数组解析为 vector，而手写 alist 参数常用 list；
-    ;; 两种表示都合法，统一规范化为 list，避免间歇性的 urls 类型错误。
     (define (pi-normalize-web-search-urls urls)
       (cond ((vector? urls) (vector->list urls))
             ((list? urls) urls)

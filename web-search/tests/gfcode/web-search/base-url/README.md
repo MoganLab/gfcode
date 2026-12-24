@@ -24,3 +24,9 @@ gf doc pi-web-search-config-base-url
 - `pi-resolve-search-base-url` - 解析用于 web_search 联网搜索的基础 URL
 - `pi-resolve-deepseek-search-base-url` - 解析 deepseek 联网搜索使用的基础 URL
 - `pi-web-search-config-base-url` - 从 web-search 配置中读取基础 URL
+
+## 设计说明
+
+`%model-meta-base-url`：`model-meta` 可能是 `pi-model-metadata` record（会话配置
+的常态），也可能是 alist；record 不能用 `pair?`/`assoc` 读取字段，必须用
+访问器（issue #1172）。

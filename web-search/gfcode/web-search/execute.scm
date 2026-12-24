@@ -200,7 +200,6 @@
                  (body-str (or (%resp-field resp 'text) ""))
                 ) ;
             (if (>= status 400)
-              ;; 单个页面拉取失败不中断整体搜索结果
               (loop (cdr rem) text)
               (let* ((json-data (catch #t (lambda () (string->json body-str)) (lambda _ #f)))
                      (page
@@ -291,14 +290,11 @@
                (timeout (pi-keyword-value :timeout opts 600))
                (query (pi-arg-ref args "query"))
                (urls (pi-normalize-web-search-urls (pi-arg-ref args "urls" '())))
-               ;; 统一解析搜索模型：两个后端共用同一入口。
-               ;; 优先级：显式 :model-id > web-search.json model > 匹配会话 model-id > provider 缺省
                (opt-model (pi-keyword-value :model-id opts #f))
                (ws-model (pi-web-search-config-model ws-config))
                (model-id (pi-resolve-search-model-id config (or opt-model ws-model) provider))
               ) ;
           (if (equal? provider "deepseek")
-            ;; DeepSeek 后端：独立 Search / Fetch API
             (let* ((api-key (if (pair? opt-env)
                               (pi-resolve-deepseek-api-key config opt-key opt-env)
                               (pi-resolve-deepseek-api-key config opt-key)
@@ -320,7 +316,6 @@
                 proxy-alist timeout model-id
               ) ;pi-execute-deepseek-web-search
             ) ;let*
-            ;; Google 后端：Gemini grounding API
             (let* ((api-key (if (pair? opt-env)
                               (pi-resolve-google-api-key config opt-key opt-env)
                               (pi-resolve-google-api-key config opt-key)
