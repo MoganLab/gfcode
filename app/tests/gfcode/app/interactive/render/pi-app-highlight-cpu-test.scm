@@ -94,12 +94,15 @@
     (when (> pending 0)
       (pi-app-poll-events! app)
     ) ;when
-    (do ((i 0 (+ i 1)))
-      ((= i 20))
-      (drain-display-jobs! app)
-      (%pi-app-pump-highlight! app)
-    ) ;do
+    (let ((limit (+ (quotient (+ n-cards 15) 16) 2)))
+      (do ((i 0 (+ i 1)))
+        ((or (>= i limit) (not (%pi-app-highlight-dirty? app))))
+        (drain-display-jobs! app)
+        (%pi-app-pump-highlight! app)
+      ) ;do
+    ) ;let
     (drain-display-jobs! app)
+    (check-false (%pi-app-highlight-dirty? app))
     app
   ) ;let*
 ) ;define
@@ -217,6 +220,7 @@
           ) ;chan-send!
           (pi-app-poll-events! app)
         ) ;when
+        (check-false (%pi-app-highlight-dirty? app))
         (run-busy-bench (if bash?
                           (string-append "busy 综合（"
                             (number->string n-cards)
