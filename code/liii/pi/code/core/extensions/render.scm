@@ -35,9 +35,6 @@
   ) ;export
   (begin
 
-    ;; 工具渲染上下文：对齐上游 ToolRenderContext，承载调用参数、执行状态与
-    ;; 共享状态。state 由宿主按工具调用 ID 维护，render-call 与 render-result
-    ;; 共享同一实例。invalidate 通知宿主重绘当前工具行。
     (define*-record-type <tool-render-context>
       (make-tool-render-context (args #f)
         (tool-call-id #f)
@@ -69,7 +66,6 @@
       (output-pad tool-render-context-output-pad)
     ) ;define*-record-type
 
-    ;; 工具结果渲染选项：对齐上游 ToolRenderResultOptions。
     (define*-record-type <tool-render-result-options>
       (make-tool-render-result-options (expanded? #f) (is-partial? #f))
       tool-render-result-options?
@@ -77,18 +73,12 @@
       (is-partial? tool-render-result-options-is-partial?)
     ) ;define*-record-type
 
-    ;; 扩展主题：对齐上游 Theme，仅暴露命名配色角色访问，不让插件依赖
-    ;; 应用主题常量。fg 是 (role text) -> styled-text 的过程。
     (define*-record-type <extension-theme>
       (make-extension-theme (fg #f))
       extension-theme?
       (fg extension-theme-fg)
     ) ;define*-record-type
 
-    ;; 扩展组件：对齐 (liii tui component) 的契约，但以记录形式跨模块传递，
-    ;; 避免插件 import app。render 接收 width 返回行列表；handle-input 接收
-    ;; 按键；handle-mouse 接收鼠标事件；invalidate 标记脏区；cursor-position
-    ;; 返回 (row col) 供宿主对齐硬件光标（IME 预编辑定位）。
     (define*-record-type <extension-component>
       (make-extension-component (render #f)
         (handle-input #f)
@@ -104,9 +94,6 @@
       (cursor-position extension-component-cursor-position)
     ) ;define*-record-type
 
-    ;; 命名组件工厂：插件加载时在前台会话注册，工具执行经通道只传工厂名与
-    ;; 可序列化参数，前台解析工厂后调用 make 构造组件。source 为插件来源
-    ;; 标记（如扩展库名），供调试与卸载。
     (define*-record-type <extension-component-factory>
       (make-extension-component-factory name (source #f) (make #f))
       extension-component-factory?
@@ -115,8 +102,6 @@
       (make extension-component-factory-make)
     ) ;define*-record-type
 
-    ;; 通用 custom UI 请求：跨通道消息，仅携带请求 ID、工厂名与可序列化
-    ;; 参数。reply 是前台会话内的回答通道，不跨通道传输。
     (define*-record-type <extension-custom-request>
       (make-extension-custom-request id factory-name (args '()) (reply #f))
       extension-custom-request?
@@ -126,7 +111,6 @@
       (reply extension-custom-request-reply)
     ) ;define*-record-type
 
-    ;; 通用 custom UI 响应：前台结算后回传结果，按 ID 关联请求。
     (define*-record-type <extension-custom-response>
       (make-extension-custom-response id (value #f))
       extension-custom-response?

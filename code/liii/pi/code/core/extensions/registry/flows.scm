@@ -83,8 +83,6 @@
       (extension-registry-flows (target->registry target))
     ) ;define
 
-    ;; ----------------- Validators -----------------
-
     (define (register-validator! target validator-proc)
       (unless (procedure? validator-proc)
         (type-error "validator must be a procedure")
@@ -103,8 +101,6 @@
     (define (extension-registry-validators-list target)
       (extension-registry-validators (target->registry target))
     ) ;define
-
-    ;; ----------------- Config Augmenters -----------------
 
     (define (register-config-augmenter! target proc)
       (unless (procedure? proc)

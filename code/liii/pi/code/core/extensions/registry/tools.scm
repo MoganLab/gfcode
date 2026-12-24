@@ -83,8 +83,6 @@
       (extension-registry-tools (target->registry target))
     ) ;define
 
-    ;; 注册表中声明 default-active? 的工具名（按注册顺序），
-    ;; 供 resolve-active-tools 并入默认工具集
     (define (extension-registry-default-tool-names target)
       (let* ((reg (target->registry target)) (tools (extension-registry-tools reg)))
         (map extension-tool-def-name (filter extension-tool-def-default-active? tools))

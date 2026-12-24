@@ -23,9 +23,7 @@
         (snippet "")
         (guidelines '())
         (default-active? #f)
-        ;; 工具级执行模式覆盖：'sequential 使所在批次整批串行；#f 跟随全局配置
         (execution-mode #f)
-        ;; 可选工具渲染器：调用标题与结果摘要，签名见 (liii pi code core extensions render)
         (render-call #f)
         (render-result #f)
       ) ;make-extension-tool-def

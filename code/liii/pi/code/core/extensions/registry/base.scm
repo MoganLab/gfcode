@@ -52,8 +52,6 @@
       ) ;let*
     ) ;define
 
-    ;; ----------------- Active & Default Registry -----------------
-
     (define *current-extension-registry* #f)
     (define *default-extension-registry* #f)
     (define *registry-initializers* '())

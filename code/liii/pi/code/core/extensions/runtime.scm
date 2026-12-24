@@ -15,11 +15,7 @@
     (liii pi code core session-manager append)
   ) ;import
   (begin
-    ;; The worker retains the bound config between jobs, never in the global registry.
 
-    ;; 已绑定 ctx 里的 add-dirs（缺失视为 '()）。幂等判定必须把它算进去：
-    ;; 否则先以缺省 '() 绑定过的调用方（如 TUI worker 预绑定）会让后续带
-    ;; add-dirs 的重绑静默失效，扩展永远看不到额外工作区。
     (define (bound-add-dirs cfg)
       (let ((ctx (pi-cfg-ref cfg 'extension-context)))
         (if (extension-context? ctx)
@@ -51,8 +47,6 @@
              (busy? #f)
              (ending? #f)
              (scheduled? #f)
-             ;; 写入闸门：flow 在提前触发扩展 agent_end（abort 路径）期间安装，
-             ;; 保证扩展条目不会插到尚未落盘的本回合消息之前
              (before-write #f)
              (trigger (pi-cfg-ref cfg 'trigger-extension-turn))
              (reg (or (pi-cfg-ref cfg 'registry)
@@ -90,8 +84,6 @@
           ) ;if
         ) ;define
         (define (append-entry build)
-          ;; 先让闸门把该落盘的回合消息补齐，再追加本条目，
-          ;; 否则父链会绕过未落盘的消息，恢复回放顺序与内存消息顺序不一致
           (when (procedure? before-write)
             (before-write)
           ) ;when

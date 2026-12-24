@@ -25,3 +25,8 @@ gf doc find-extension-tool
 - `find-extension-tool` - 按名称查找注册表中已注册的工具
 - `extension-registry-tools-list` - 列出注册表中已注册的全部工具
 - `extension-registry-default-tool-names` - 列出声明为默认启用的工具名
+
+
+## 补充说明（源码注释迁移）
+
+- 注册表中声明 `default-active?` 的工具名（按注册顺序），供 `resolve-active-tools` 并入默认工具集。

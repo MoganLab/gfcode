@@ -34,3 +34,8 @@ gf doc register-config-augmenter!
 ### 配置增强器
 - `register-config-augmenter!` - 向注册表追加配置增强过程
 - `extension-registry-augmenters-list` - 列出注册表中已注册的全部配置增强过程
+
+
+## 补充说明（源码注释迁移）
+
+- 源码分 Validators 与 Config Augmenters 两段。
