@@ -131,7 +131,12 @@
         (for-each (lambda (entry) (%pi-app-tool-track-pending-bash! app (cdr entry)))
           (%pi-app-tool-cards app)
         ) ;for-each
-        (for-each (lambda (card) (%pi-app-tool-track-pending-bash! app card))
+        (for-each
+          (lambda (card)
+            (unless (eq? (hash-table-ref ht card) 'orphan)
+              (%pi-app-tool-track-pending-bash! app card)
+            ) ;unless
+          ) ;lambda
           (container-children (%pi-app-chat app))
         ) ;for-each
       ) ;let

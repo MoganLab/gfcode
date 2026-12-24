@@ -243,4 +243,41 @@
   ) ;let
 ) ;let*
 
+;; 7. High 1 回归：run_started 重置后孤儿卡片被多次周期性审计仍不应重新激活
+(let* ((app (make-pi-app :terminal (make-virtual-terminal 80 24)))
+       (ch (pi-app-event-chan app))
+      ) ;
+  ;; 上一轮遗留一个运行中的 bash 卡片
+  (chan-send! ch
+    '(tool_execution_start "bash-old" "bash" '(("command" . "sleep 5")))
+  ) ;chan-send!
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  ;; 新一轮 run_started 清空工具索引并同步，旧卡片成为孤儿，计数归零
+  (chan-send! ch '(run_started 2))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  ;; 连续多次周期性审计：孤儿卡片不得重新激活计数
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  (%pi-app-tool-pending-bash-audit! app (current-monotonic-millis))
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+  ;; 计时器不再为退休的 run 触发整帧重绘
+  (check-false (pi-app-tool-timer-tick! app))
+  (check-false (pi-app-tool-timer-last-tick app))
+  ;; 孤儿卡片仍保留在 chat 中，查询接口保持原扫描语义
+  (check-true (pi-app-has-pending-bash-tool? app))
+  ;; 新一轮加入新的 pending bash：只统计新卡片，孤儿仍不计入
+  (chan-send! ch
+    '(tool_execution_start "bash-new" "bash" '(("command" . "sleep 1")))
+  ) ;chan-send!
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 1)
+  (chan-send! ch '(tool_execution_end "bash-new" "bash" "ok" #f 10))
+  (pi-app-poll-events! app)
+  (check (%pi-app-tool-pending-bash-count app) => 0)
+) ;let*
+
 (check-report)
