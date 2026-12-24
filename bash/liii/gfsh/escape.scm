@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; 转义哨兵（issue #242）：反斜杠转义产生的 $ / ~ 若直接以裸字符
 ;; 合入词文本，展开层无法区分它来自 \$ 还是裸 $，会照常展开。
 ;; lexer 用 U+0001/U+0002 哨兵标记「此字符来自转义」，parser 据此

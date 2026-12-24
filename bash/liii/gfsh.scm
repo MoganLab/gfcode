@@ -13,7 +13,6 @@
 ;; See the License for the specific language governing permissions and limitations
 ;; under the License.
 ;;
-
 ;; (liii gfsh) 是 gfsh 的 bash domain 入口库，提供 bash 命令文本与
 ;; sh-stem 结构之间的双向转换。对应 spec.md 第 4 节的映射规则与第 5.4
 ;; 节的双向转换：
