@@ -18,14 +18,11 @@
             ((cards (%pi-app-tool-cards app)))
             (cond ((null? cards) (%pi-app-clear-highlight-dirty! app))
                   (else
-                    (let* ((entry (car cards)) (card (cdr entry)) (view (%tool-card-live-view card)))
+                    (let* ((entry (car cards))
+                           (card (cdr entry))
+                           (view (%pi-app-highlight-submit-view card)))
                       (cond
-                       ((or (not view)
-                          (not (eq? (%highlight-status view) 'pending))
-                          (equal? (%highlight-requested view) (%highlight-revision view))
-                        ) ;or
-                        (loop (cdr cards))
-                       ) ;
+                       ((not view) (loop (cdr cards)))
                        ((chan-try-send! jobs
                           (list 'diff_highlight_job
                             id

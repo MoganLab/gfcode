@@ -7,6 +7,7 @@
 - `%pi-app-settle-diff!` / `%pi-app-reset-diff!`：结算时展示汇总，或在新一轮派发时丢弃旧状态。
 - `%pi-app-highlight-dirty?`：查询当前轮是否存在可能尚未成功提交的高亮请求；无活动轮次时返回 `#f`。
 - `%pi-app-clear-highlight-dirty!`：清除当前轮的高亮待提交标记；无活动轮次时安全忽略。
+- `%pi-app-highlight-submit-view`：返回工具卡片当前可提交高亮请求的 live highlight view（存在、状态为 `pending` 且 `requested` 不等于 `revision`），否则返回 `#f`；dirty 标记判定与 `%pi-app-pump-highlight!` 投递共用此资格判断。
 
 ## 高亮待提交标记生命周期
 

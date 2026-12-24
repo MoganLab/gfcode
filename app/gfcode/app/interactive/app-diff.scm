@@ -4,7 +4,7 @@
 (define-library (gfcode app interactive app-diff)
   (export %pi-app-handle-diff-event! %pi-app-apply-diff! %pi-app-settle-diff!
     %pi-app-reset-diff! %pi-app-current-diff-id %pi-app-highlight-dirty?
-    %pi-app-clear-highlight-dirty!
+    %pi-app-clear-highlight-dirty! %pi-app-highlight-submit-view
   ) ;export
   (import (scheme base)
     (liii string)
@@ -52,11 +52,12 @@
       ) ;let
     ) ;define
 
-    (define (%pi-app-highlight-unsubmitted? card)
+    (define (%pi-app-highlight-submit-view card)
       (let ((view (%tool-card-live-view card)))
         (and view
           (eq? (%highlight-status view) 'pending)
           (not (equal? (%highlight-requested view) (%highlight-revision view)))
+          view
         ) ;and
       ) ;let
     ) ;define
@@ -85,7 +86,7 @@
                 ) ;when
               ) ;let
             ) ;when
-            (when (%pi-app-highlight-unsubmitted? card)
+            (when (%pi-app-highlight-submit-view card)
               (%app-diff-run-highlight-dirty-set! run #t)
             ) ;when
           ) ;let*
