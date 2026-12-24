@@ -98,9 +98,13 @@
 
 
 (define (drain-events chan)
-  (let loop ((acc '()))
+  (let loop
+    ((acc '()))
     (let ((ev (chan-try-recv! chan #f)))
-      (if ev (loop (cons ev acc)) (reverse acc))))) 
+      (if ev (loop (cons ev acc)) (reverse acc))
+    ) ;let
+  ) ;let
+) ;define
 
 (define (exercise-auto-manual-model-switch)
   (let* ((dir (setup-repo!))
