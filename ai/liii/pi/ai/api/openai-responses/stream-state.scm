@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API 流式状态记录：累积 blocks / usage / stop-reason /
 ;; 工具调用 / 思考内容，与 openai-completions stream-state 字段对齐。
 (define-library (liii pi ai api openai-responses stream-state)

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API 非流式请求实现：
 ;; - 端点：POST {base-url}/responses
 ;; - 鉴权：Authorization: Bearer <key>，支持自定义 headers（${API_KEY} 延迟展开）
@@ -47,8 +46,6 @@
       ) ;cond
     ) ;define
 
-    ;; 端点：base-url 以 /responses 结尾直接用；以 /v1 结尾追加 responses；
-    ;; 其余追加 v1/responses（与 openai-completions build-endpoint 同策略）。
     (define (responses-build-endpoint base-url)
       (let* ((u (make-uri (or base-url "https://api.openai.com/v1")))
              (raw-path (or (uri-path u) ""))
@@ -86,7 +83,6 @@
                 (cons "User-Agent" "Goldfish-Pi/1.0")
               ) ;list
             ) ;base
-            ;; 延迟展开 ${API_KEY}：每次尝试（含密钥轮换）使用本次 api-key。
             (extras
               (map
                 (lambda (h)

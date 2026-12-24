@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API 流式请求实现：
 ;; - 流式 SSE 事件（response.output_text.delta 等）经 stream-parse 映射为内部事件
 ;; - 复用 openai-completions stream 的重试 / key 轮换 / 空闲超时 / 用户中止骨架
@@ -94,7 +93,6 @@
       ) ;pi-assistant-message
     ) ;define
 
-    ;; 日志只收录限长的标识符；服务端的自由文本可能包含用户内容或认证信息。
     (define (%log-id value)
       (cond ((not (string? value)) "-")
             ((or (> (string-length value) 128) (string-starts? value "sk-")) "[redacted]")
@@ -267,7 +265,6 @@
                        (lambda (event code kind id pending-tools?)
                          (set! failure (%failure-summary provider model-id event code kind id))
                          (set! failure-code code)
-                         ;; 没有事件回调时也不能重放已有内容或工具的请求。
                          (set! emitted?
                            (or emitted?
                              pending-tools?

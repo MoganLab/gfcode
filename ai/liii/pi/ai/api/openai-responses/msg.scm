@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API 请求体构建：
 ;; - input 是扁平 item 列表：message/function_call/function_call_output
 ;; - 工具声明扁平结构（name/description/parameters 在顶层，非 function 包装）
@@ -48,7 +47,6 @@
       (if (pi-message? msg) (pi-message-role msg) (%val 'role msg ""))
     ) ;define
 
-    ;; 工具声明：Responses 扁平结构（type="function"，name/description/parameters 在顶层）
     (define (responses-build-tool-declarations tool-defs)
       (map
         (lambda (def)
@@ -104,7 +102,6 @@
       (or (pi-image-block? b) (equal? (%val 'type b "") "image"))
     ) ;define
 
-    ;; 把内部 image block 转为 Responses input_image content part
     (define (%image-block->responses-item b)
       (let ((mime (if (pi-image-block? b)
                     (pi-image-block-mime-type b)
@@ -170,7 +167,6 @@
       ) ;cond
     ) ;define
 
-    ;; 把 assistant 消息的 tool-call 块转为 function_call input item
     (define (%assistant-block->function-call blk)
       (and (or (pi-tool-call-block? blk) (equal? (%val 'type blk "") "toolCall"))
         (let* ((id (if (pi-tool-call-block? blk) (pi-tool-call-block-id blk) (%val 'id blk ""))
@@ -193,8 +189,6 @@
       ) ;and
     ) ;define
 
-    ;; assistant 消息：拆成一条 message（output_text）+ 若干 function_call item
-    ;; 空 assistant 消息（ESC abort 残留）跳过，避免被 API 拒绝。
     (define (%convert-assistant-msg msg)
       (let* ((raw-c (if (pi-assistant-message? msg)
                       (pi-assistant-message-content msg)
@@ -240,7 +234,6 @@
       ) ;let*
     ) ;define
 
-    ;; 仅在含图片且模型支持时使用多模态数组；纯文本保留原有表示。
     (define (%image-content-parts blocks model)
       (and (%model-supports-images? model)
         (any %is-image-block? blocks)
@@ -273,7 +266,6 @@
       ) ;cond
     ) ;define
 
-    ;; user 消息：文本走 input_text，图片走 input_image
     (define (%convert-user-msg msg opt-model)
       (let* ((raw-c (if (pi-user-message? msg)
                       (pi-user-message-content msg)
@@ -296,7 +288,6 @@
       ) ;let*
     ) ;define
 
-    ;; tool result 消息：转为 function_call_output item
     (define (%convert-tool-result-msg tmsg opt-model)
       (let* ((raw-c (if (pi-tool-result-message? tmsg)
                       (pi-tool-result-message-content tmsg)
@@ -325,8 +316,6 @@
       ) ;let*
     ) ;define
 
-    ;; 把系统提示构造成 input[0] 的 system 消息（纳入可缓存前缀）。
-    ;; 空系统提示不插入，保持 input 仅含会话内容。
     (define (%system-message-item sys-inst)
       (if
         (and (string? sys-inst) (not (string-null? (string-trim-both sys-inst))))
@@ -340,9 +329,6 @@
       ) ;if
     ) ;define
 
-    ;; 把内部会话消息列表转为 Responses input item 列表（vector）。
-    ;; 系统提示作为 input[0] 的 system 消息，保证其进入可缓存前缀。
-    ;; acc 以 cons 逆序累积，末尾 reverse 后再拼接 sys-item 到最前。
     (define* (responses-build-messages messages system-instruction (opt-model #f))
       (let* ((sys-item (%system-message-item system-instruction))
              (rev
@@ -361,8 +347,6 @@
                        ) ;let
                       ) ;
                       ((equal? role "assistant")
-                       ;; items 正向顺序 [message, function_call...]；acc 逆序，
-                       ;; 逐项反序 cons 使最终 reverse 后保持正向。
                        (let ((items (%convert-assistant-msg msg)))
                          (loop (cdr rest) (append (reverse items) acc))
                        ) ;let
@@ -379,7 +363,6 @@
       ) ;let*
     ) ;define*
 
-    ;; prompt_cache_key 最大长度（对齐上游 Responses 文档约束）
     (define %prompt-cache-key-max-length 64)
 
     (define (responses-clamp-prompt-cache-key key)
@@ -389,8 +372,6 @@
       ) ;if
     ) ;define
 
-    ;; prompt_cache_key 是把同一会话的请求路由到同一缓存实例的提示（非保证）。
-    ;; 保留 base-url 参数以兼容已有调用；所有 Responses 端点采用同一策略。
     (define (responses-resolve-prompt-cache-key base-url session-id)
       (and (string? session-id)
         (not (string-null? session-id))
@@ -428,7 +409,6 @@
              ) ;pairs
              (base (list (cons "model" model-id) (cons "input" messages)))
             ) ;
-        ;; 无状态使用：每次请求带完整 input，不依赖服务端存储
         (let loop
           ((rest pairs) (acc (append base (list (cons "store" #f)))))
           (cond ((null? rest) acc)

@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; OpenAI Responses API 核心解析：
 ;; - responses-map-stop-reason：把 Responses 状态映射为内部 stop-reason
 ;; - responses-map-usage：把 Responses usage 映射为内部 usage alist
@@ -23,7 +22,6 @@
   ) ;export
   (begin
 
-    ;; 兼容字符串/符号键的 alist 取值
     (define (%val key obj default-val)
       (if (not (pair? obj))
         default-val
@@ -44,8 +42,6 @@
       ) ;let
     ) ;define
 
-    ;; Responses 响应状态 -> 内部 stop-reason
-    ;; completed/incomplete/failed/cancelled 等映射；function_call 视为 toolUse。
     (define (responses-map-stop-reason status)
       (let ((s (if (symbol? status) (symbol->string status) status)))
         (cond ((equal? s "completed") "stop")
@@ -59,8 +55,6 @@
       ) ;let
     ) ;define
 
-    ;; Responses 的 input_tokens 已含缓存读写，内部按互斥分项累计和计费。
-    ;; reasoning 属于 output_tokens 的子集，不额外计入总量。
     (define (responses-map-usage usage-meta)
       (let* ((prompt-tokens (%num-val "input_tokens" usage-meta 0))
              (completion-tokens (%num-val "output_tokens" usage-meta 0))
@@ -83,8 +77,6 @@
       ) ;let*
     ) ;define
 
-    ;; 从 output item 列表中提取 message/reasoning/function_call 的内容块。
-    ;; message：content 内的 output_text 文本；function_call：工具调用块。
     (define (%extract-message-text msg-item)
       (let ((content (%val "content" msg-item #())))
         (cond ((string? content) (list (pi-text-block content)))
@@ -147,7 +139,6 @@
       ) ;let*
     ) ;define
 
-    ;; 从 output item 列表中按出现顺序提取内容块（文本 + 工具调用）。
     (define (%extract-blocks output)
       (let loop
         ((rest (if (vector? output) (vector->list output) output)) (acc '()))
@@ -238,7 +229,6 @@
       ) ;if
     ) ;define*
 
-    ;; 与 openai-completions 一致：额度耗尽不可重试，其余瞬时错误可重试。
     (define* (responses-is-retriable-error? status-code response-body-str (provider #f))
       (if (pi-usage-limit-error? status-code response-body-str provider)
         #f

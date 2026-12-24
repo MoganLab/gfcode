@@ -93,3 +93,9 @@ gf test ai/tests/liii/pi/ai/api/openai-responses/
 - `msg/responses-cache-optimization-test.scm` — 缓存优化：系统提示置于 input\[0\]、前缀稳定、prompt\_cache\_key 解析
 - `stream-parse/process-responses-chunk-test.scm` — `process-responses-chunk`/`make-responses-stream-decoder`：SSE 事件解析
 - `request/responses-request-test.scm` — `responses-request`/`responses-request-stream`：非流式/流式集成测试
+
+## 说明
+
+`openai-responses.scm` 是 OpenAI Responses API（`POST /v1/responses`）的协议聚合层，与 `openai-completions` 平行：子模块按职责拆分，入口库仅做导出汇总。
+
+内部 `stream-state.scm` 模块提供 `make-responses-stream-state` 及 7 个字段的 getter/setter，字段默认值与测试文档见 [stream-state/README.md](stream-state/README.md)。
