@@ -8,8 +8,8 @@
   (export make-tool-card tool-card? tool-card-component? tool-card-expanded?
     tool-card-set-expanded! tool-card-set-output! tool-card-set-complete!
     tool-card-set-started-at! tool-card-started-at tool-card-pending-bash?
-    %tool-card-live-view %tool-card-raw-diff %tool-now-ms %tool-card-apply-diff!
-    %tool-diff-counts
+    %tool-card-abort! %tool-card-set-on-complete! %tool-card-live-view
+    %tool-card-raw-diff %tool-now-ms %tool-card-apply-diff! %tool-diff-counts
   ) ;export
   (import (scheme base)
     (scheme time)
@@ -29,8 +29,8 @@
     ;; 工具调用卡片的可变状态。pending 卡片在 start/update/end 事件间复用。
     (define-record-type <tool-card>
       (%make-tool-card tool-name args status result expanded? started-at
-        ended-at duration-ms render-cache card-render-cache diff-status
-        diff-text added-lines removed-lines highlight-view
+        ended-at duration-ms on-complete render-cache card-render-cache
+        diff-status diff-text added-lines removed-lines highlight-view
       ) ;%make-tool-card
       tool-card?
       (tool-name %tool-card-name)
@@ -41,6 +41,7 @@
       (started-at %tool-card-started-at %tool-card-started-at-set!)
       (ended-at %tool-card-ended-at %tool-card-ended-at-set!)
       (duration-ms %tool-card-duration-ms %tool-card-duration-ms-set!)
+      (on-complete %tool-card-on-complete %tool-card-on-complete-set!)
       ;; 原始 bash 输出缓存与完整卡片渲染缓存分别保存，避免互相覆盖。
       (render-cache %tool-card-render-cache %tool-card-render-cache-set!)
       (card-render-cache %tool-card-card-render-cache)
@@ -101,14 +102,25 @@
     (define (tool-card-set-output! card result)
       (%tool-card-result-set! (component-data card) result)
     ) ;define
-
+    (define (%tool-card-set-on-complete! card proc)
+      (%tool-card-on-complete-set! (component-data card) proc)
+    ) ;define
     (define (tool-card-set-complete! card result is-error? duration-ms)
       (let ((st (component-data card)))
-        (%tool-card-result-set! st result)
-        (%tool-card-status-set! st (if is-error? 'error 'success))
-        (%tool-card-ended-at-set! st (%tool-now-ms))
-        (%tool-card-duration-ms-set! st duration-ms)
+        (let ((on-complete (%tool-card-on-complete st)))
+          (%tool-card-result-set! st result)
+          (%tool-card-status-set! st (if is-error? 'error 'success))
+          (%tool-card-ended-at-set! st (%tool-now-ms))
+          (%tool-card-duration-ms-set! st duration-ms)
+          (%tool-card-on-complete-set! st #f)
+          (when on-complete
+            (on-complete card)
+          ) ;when
+        ) ;let
       ) ;let
+    ) ;define
+    (define (%tool-card-abort! card)
+      (tool-card-set-complete! card (%tool-card-result (component-data card)) #t #f)
     ) ;define
 
     ;; #f requests deferred application; terminal failures and duplicate results
@@ -146,7 +158,6 @@
         (string-append "Elapsed " (format-tool-duration elapsed))
       ) ;let
     ) ;define
-
     (define (%tool-timer-text st)
       (if (not (string=? (%tool-card-name st) "bash"))
         #f
@@ -169,7 +180,6 @@
         ) ;let
       ) ;if
     ) ;define
-
     ;; 状态仅由背景表达（对齐 pi Box bgFn）：pending 灰蓝 / success 绿 / error 红；
     ;; 前景不随状态染色（标题 toolTitle、输出 muted）
     (define (%tool-bg status)
@@ -179,7 +189,6 @@
        (else %bg-pending)
       ) ;case
     ) ;define
-
     ;; 对齐上游 VisualLinePreview：按 (result width expanded?) 缓存渲染行。
     ;; 转录中每个结果每帧都会渲染，不缓存时大输出会使 CPU 飕升
     (define (%cached-bash-result-lines st result width)
@@ -400,6 +409,7 @@
                    (if (eq? status 'pending) (%tool-now-ms) #f)
                    #f
                    duration
+                   #f
                    #f
                    (%make-render-cache #f '())
                    #f

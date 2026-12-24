@@ -324,6 +324,45 @@
   ) ;let*
 ) ;when
 
+;; 6. Bash 计时器巡检：无运行中 Bash 时，0/100/400 历史卡片下巡检本身不随历史线性增长。
+(when %cpu-test-enabled?
+  (let ((costs '()))
+    (for-each
+      (lambda (n-cards)
+        (let ((app (make-bench-app)))
+          (do ((i 0 (+ i 1)))
+            ((= i n-cards))
+            (pi-app-add-tool-result! app "read" '() 'success "ok")
+          ) ;do
+          (pi-app-tool-timer-tick! app)
+          (let ((c0 (thread-time-ns)))
+            (do ((i 0 (+ i 1)))
+              ((= i 20000))
+              (pi-app-tool-timer-tick! app)
+            ) ;do
+            (set! costs (cons (cons n-cards (- (thread-time-ns) c0)) costs))
+          ) ;let
+        ) ;let
+      ) ;lambda
+      '(0 100 400)
+    ) ;for-each
+    (set! costs (reverse costs))
+    (for-each
+      (lambda (pair)
+        (format #t
+          "bash-timer tick 历史 ~a 卡片：~aμs/20000拍~%"
+          (car pair)
+          (quotient (cdr pair) 20000)
+        ) ;format
+      ) ;lambda
+      costs
+    ) ;for-each
+    (let ((zero-c (cdar costs)) (many-c (cdar (reverse costs))))
+      (check-true (< many-c (* 5 (max 1000000 zero-c))))
+    ) ;let
+  ) ;let
+) ;when
+
 (unless %cpu-test-enabled?
   (format #t
     "[skipped] pi-app-render-cpu-test：默认禁用；设置 GF_PI_RENDER_CPU_TEST=1 启用~%"

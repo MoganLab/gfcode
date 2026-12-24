@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 会话历史重建：把目标会话当前有效分支的条目转换为可见的 TUI 卡片。
 ;;
 ;; 展示与模型上下文共用同一套投影语义（当前分支、压缩裁剪、context_edit）：
@@ -27,6 +26,7 @@
     (gfcode app interactive render)
     (gfcode app interactive views)
     (gfcode app interactive bash)
+    (only (gfcode app interactive app-tool-timer) %pi-app-tool-pending-bash-sync!)
   ) ;import
   (begin
 
@@ -345,6 +345,7 @@
                   (%pi-app-history-count-set! app (length cards))
                   ;; 复位旧会话的引用：工具卡片索引、thinking 引用与文本选区
                   (%pi-app-tool-cards-set! app index)
+                  (%pi-app-tool-pending-bash-sync! app)
                   (%pi-app-thinking-card-set! app #f)
                   (%pi-app-assistant-card-set! app #f)
                   ;; 旧会话的 ! 命令卡片索引一并复位：历史 bash 卡片由条目重建，

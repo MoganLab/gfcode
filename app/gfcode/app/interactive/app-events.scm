@@ -24,6 +24,12 @@
     (gfcode app interactive working)
     (gfcode app interactive app-bash)
     (gfcode app interactive app-diff)
+    (only (gfcode app interactive app-tool-timer)
+      %pi-app-tool-pending-bash-count
+      %pi-app-tool-pending-bash-sync!
+      %pi-app-tool-finish-pending-bash!
+      %pi-app-tool-track-pending-bash!
+    ) ;only
     (gfcode app interactive app-markdown)
     (gfcode app interactive app-highlight)
     (gfcode app interactive bash)
@@ -212,21 +218,21 @@
         (and entry (cdr entry))
       ) ;let
     ) ;define
+    (define (%pi-app-register-pending-tool-card! app id name args)
+      (let ((card (make-tool-card name args 'pending)))
+        (tool-card-set-expanded! card (pi-app-tools-expanded? app))
+        (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
+        (container-add! (%pi-app-chat app) card)
+        card
+      ) ;let
+    ) ;define
 
     (define (%pi-app-handle-tool-start! app ev)
-      (let* ((id (cadr ev))
-             (name (caddr ev))
-             (args (cadddr ev))
-             (existing (%pi-app-find-tool-card app id))
-            ) ;
-        (unless existing
-          (let ((card (make-tool-card name args 'pending)))
-            (tool-card-set-expanded! card (pi-app-tools-expanded? app))
-            (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
-            (container-add! (%pi-app-chat app) card)
-          ) ;let
-        ) ;unless
-      ) ;let*
+      (unless (%pi-app-find-tool-card app (cadr ev))
+        (%pi-app-tool-track-pending-bash! app
+          (%pi-app-register-pending-tool-card! app (cadr ev) (caddr ev) (cadddr ev))
+        ) ;%pi-app-tool-track-pending-bash!
+      ) ;unless
     ) ;define
 
     (define (%pi-app-handle-tool-update! app ev)
@@ -249,10 +255,7 @@
                (card (%pi-app-find-tool-card app id))
               ) ;
           (unless card
-            (set! card (make-tool-card name args 'pending))
-            (tool-card-set-expanded! card (pi-app-tools-expanded? app))
-            (%pi-app-tool-cards-set! app (cons (cons id card) (%pi-app-tool-cards app)))
-            (container-add! (%pi-app-chat app) card)
+            (set! card (%pi-app-register-pending-tool-card! app id name args))
           ) ;unless
           (tool-card-set-complete! card raw-res is-err? duration)
           (%pi-app-apply-diff! app id card)
@@ -411,6 +414,7 @@
                        (pi-app-add-assistant-text! app "Aborted")
                      ) ;when
                      (pi-queue-finish-task! q)
+                     (%pi-app-tool-finish-pending-bash! app)
                      ;; Review 任务结束（正常或中止）：清除活动标志与残留切换指令
                      (pi-app-reset-review-control! app)
                      (%pi-app-settle-diff! app)
@@ -421,6 +425,7 @@
                      (%pi-app-close-assistant-card! app)
                      (pi-app-add-tool-result! app "error" '() 'error (cadr ev))
                      (pi-queue-finish-task! q)
+                     (%pi-app-tool-finish-pending-bash! app)
                      (pi-app-reset-review-control! app)
                      (settle!)
                     ) ;

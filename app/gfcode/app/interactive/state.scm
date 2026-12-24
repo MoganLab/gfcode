@@ -3,9 +3,7 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
-;; <pi-app> 状态层：record 定义与全部字段访问器/修改器集中导出，
-;; 供 app（构造与调度）、render（渲染）等子模块共同使用，避免循环依赖
+;; <pi-app> 状态层：record 定义与全部字段访问器/修改器集中导出，供 app、render 等子模块共同使用
 (define-library (gfcode app interactive state)
   (export %make-pi-app
     pi-app?
@@ -51,6 +49,12 @@
     %pi-app-bash-cards-set!
     %pi-app-tool-cards
     %pi-app-tool-cards-set!
+    %pi-app-pending-bash-count
+    %pi-app-pending-bash-count-set!
+    %pi-app-pending-bash-cards
+    %pi-app-pending-bash-cards-set!
+    %pi-app-pending-bash-audit-set!
+    %pi-app-pending-bash-audit
     pi-app-thinking-card
     %pi-app-thinking-card-set!
     pi-app-assistant-card
@@ -164,7 +168,6 @@
     (gfcode app interactive headless-login)
   ) ;import
   (begin
-
     (define-record-type <browser-login-state>
       (%make-browser-login-state id on-close on-url)
       browser-login-state?
@@ -238,7 +241,8 @@
         display-jobs diff-run markdown extension-ui history-count session-dir
         prompt-history-seeded? session-file plan-snapshot plan-pause-pending?
         plan-control-chan review-control-chan review-active? review-user-mode
-        review-round todos-snapshot plan-user-mode
+        review-round todos-snapshot plan-user-mode pending-bash-count
+        pending-bash-cards pending-bash-audit
       ) ;%make-pi-app
       pi-app?
       (term pi-app-term)
@@ -399,20 +403,18 @@
       (review-round %pi-app-review-round %pi-app-review-round-set!)
       (todos-snapshot %pi-app-todos-snapshot %pi-app-todos-snapshot-set!)
       (plan-user-mode %pi-app-plan-user-mode %pi-app-plan-user-mode-set!)
+      (pending-bash-count %pi-app-pending-bash-count %pi-app-pending-bash-count-set!)
+      (pending-bash-cards %pi-app-pending-bash-cards %pi-app-pending-bash-cards-set!)
+      (pending-bash-audit %pi-app-pending-bash-audit %pi-app-pending-bash-audit-set!)
     ) ;define-record-type
-
     (define %pi-app-term pi-app-term)
-
     (define pi-app-tool-timer-last-tick-set! %pi-app-tool-timer-last-tick-set!)
-
     (define (pi-app-selection-set! app sel)
       (%pi-app-selection-set! app sel)
     ) ;define
-
     (define (pi-app-selection-clear! app)
       (%pi-app-selection-set! app #f)
     ) ;define
-
     (define (pi-app-selection-active? app)
       (and (pi-app-selection app) (selection-active? (pi-app-selection app)))
     ) ;define
@@ -427,13 +429,11 @@
     (define (pi-app-flash-clear! app)
       (%pi-app-flash-set! app #f)
     ) ;define
-
     (define (pi-app-flash-message app)
       (let ((f (%pi-app-flash app)))
         (if (and (pair? f) (< (current-monotonic-millis) (cdr f))) (car f) #f)
       ) ;let
     ) ;define
-
     (define (pi-app-flash-tick! app)
       (let ((f (%pi-app-flash app)))
         (if (and (pair? f) (>= (current-monotonic-millis) (cdr f)))
