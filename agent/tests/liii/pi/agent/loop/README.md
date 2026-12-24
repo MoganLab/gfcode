@@ -263,6 +263,27 @@ turn_end（携工具结果向量）
 | `(liii pi ai abort)` | 会话级中止信号（`pi-aborted?` 检查点） |
 | `(liii pi ai dispatch)` | 默认 `request-fn`（`pi-request-provider-stream`） |
 
-## 9. TODO
+## 9. 实现说明
+
+### usage 回填与事件上报
+
+模型回复的 `usage` 字段需要从流式累计事件回填到最终回复。代码中据此区分两路处理：
+
+- `pi-step-agent-turn`：结算事件（`message_end`）用回填后的副本，落盘历史（`new-msgs`）保留原始 `usage`。
+- `pi-emit-agent-error`：事件上报使用回填后的 `resp`；返回 / 落盘保留原始占位 `usage`。
+
+### 扩展事件系统桥接
+
+`pi-emit-agent-end` 在发完 UI 事件后，同步桥接到扩展事件系统：payload 携带 `final-msgs` 供扩展统计 `usage`（受 `defer-agent-end?` 配置控制）。
+
+### ESC 中止必须显式返回 msgs
+
+主循环中用户中止（ESC）分支不再发起新一轮请求，直接以 `aborted` 结算；已在途的流式请求由 stream 层检查点中止。`pi-emit-agent-end` 返回 emit 回调的结果（非消息列表），因此分支必须显式返回 `msgs`，否则下游 `persist-new-messages!` 会把 `#t`/`#f` 当消息列表处理而报 `type-error`。
+
+### 自然停止前轮询点
+
+主循环的 `else`（自然停止）分支在结算前调用 `%stop-or-continue`：steering 优先，其次 follow-up（含工具批次 `terminate` 后的场景，对齐上游不阻断排队消息）。
+
+## 10. TODO
 
 - **动态注入导致前缀缓存逐轮失效**：系统提示词的动态注入块（见 4.3）依赖上一轮工具调用——如 code-review 扩展检测到编辑文件后注入的 "You edited: …" 提醒块，编辑活跃期间注入内容几乎逐轮出现/消失/变化，导致系统提示词之后的全部前缀缓存（工具定义 + 消息历史）每轮重建。候选修复：将动态注入移出系统提示词（如改为历史末尾的 user 消息），或改用供应商的多断点缓存。

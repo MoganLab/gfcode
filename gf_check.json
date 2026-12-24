@@ -17,7 +17,6 @@
   },
   "excludes": {
     "no-comment": [
-      "agent/*",
       "ai/*",
       "app/*",
       "code/*",

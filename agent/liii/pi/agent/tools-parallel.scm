@@ -2,7 +2,6 @@
 ;; Copyright (C) 2026 The Goldfish Scheme Authors
 ;; Licensed under the MIT License
 ;;
-
 ;; 并行执行段与第一阶段批次分发协议（#1424 part1）的桥接。注入的
 ;; runner 只接收 ready 条目；分发层保留 blocked/skipped 的预落定结果，
 ;; 避免跳过项被再次执行。未注入 runner 时保留父进程内顺序回退。

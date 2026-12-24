@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; 工具调用批次分发共享的小工具：字段提取与结果文本/块抽取，
 ;; 供 (liii pi agent tools) 与 (liii pi agent tools-exec) 共用。
 (define-library (liii pi agent tools-shared)
@@ -22,9 +21,6 @@
   ) ;export
   (begin
 
-    ;; obj 可能是执行器返回的任意形状（字符串 / #f / vector / 非 alist 的
-    ;; pair 如 (1 2)、("a" "b")、点对）：非 alist 时直接返回默认值，
-    ;; 不让 assoc 抛 type-error 拖垮调用方
     (define (pi-agent-assoc-val key alt-key obj default-val)
       (if (%alist? obj)
         (let ((pair (or (assoc key obj) (assoc alt-key obj))))
@@ -34,10 +30,6 @@
       ) ;if
     ) ;define
 
-    ;; 将异常 info 格式化为可读文本：(error 'boom "msg") 的 info 为
-    ;; (("msg"))，需递归拆包取字符串；s7 原生错误（如 type-error）的
-    ;; info 为（格式串 . 参数），用 format 插值；插值失败时退回
-    ;; object->string，保证格式化本身不再抛异常
     (define (%format-error-info info)
       (cond ((null? info) "An error occurred")
             ((string? (car info)) (%interpolate-error-info info))
@@ -56,7 +48,6 @@
       ) ;if
     ) ;define
 
-    ;; 首元素为字符串时也转文本块，避免字符串列表 content 被当作无块
     (define (pi-first-block-from-content c)
       (let ((first
               (cond
@@ -98,9 +89,6 @@
       ) ;%to-block-list
     ) ;define
 
-    ;; content 是单个对象（alist：首项的键为原子）时整体转一个块；
-    ;; 列表 / 向量则逐元素归一化，字符串元素转文本块，避免把
-    ;; ("hello") 这类非 alist 的 pair 整体交给 assoc 抛 type-error
     (define (%single-object-content? content)
       (and (pair? content) (%alist? content) (not (pair? (car (car content)))))
     ) ;define

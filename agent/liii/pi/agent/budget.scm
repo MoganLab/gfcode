@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Agent 轮数限制与执行时间预算的临界预警。
 ;;
 ;; 设计动机：常规的逐轮预算状态（当前轮数、剩余秒数）每轮都变化，拼进系统
@@ -15,7 +14,6 @@
   (export pi-budget-warning)
   (begin
 
-    ;; 轮数临界：剩余轮数 <= 3（max-turns 为 #f 或 0 视为无限制）
     (define (%turn-warning max-turns turn)
       (if (and (number? max-turns) (> max-turns 0) (<= (- max-turns turn) 3))
         (string-append "<budget_warning>\n"
@@ -26,7 +24,6 @@
       ) ;if
     ) ;define
 
-    ;; 时间临界：剩余时间 < max(60s, 10% * session-timeout)
     (define (%time-warning deadline-sec remaining-sec session-timeout)
       (if
         (and deadline-sec
