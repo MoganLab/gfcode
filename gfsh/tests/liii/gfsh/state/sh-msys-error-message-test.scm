@@ -17,6 +17,8 @@
 ;; string?，统一格式文案：
 ;; "gfsh: <ctx>: MSYS-style path not supported: \"<target>\"; please use Windows style, e.g. \"<suggest>\""
 ;; 其中 <suggest> 由 sh-msys-suggest 给出（/c/... → C:/...、/tmp/... → $TMP/...）。
+;; 仅给出路径建议；可直接执行的改写命令由 sh-msys-rewrite-command 生成，
+;; 顶层 guard 经 sh-msys-error-target 提取 target 后拼接（见各自测试）。
 
 (import (scheme base) (liii check) (liii gfsh state))
 

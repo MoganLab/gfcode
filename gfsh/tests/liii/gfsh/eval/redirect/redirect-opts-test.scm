@@ -20,7 +20,7 @@
 ;; list?
 ;; 底层 I/O opts plist（:stdout/:stderr/:stdin + 模式选项）。
 
-(import (scheme base) (liii check) (liii gfsh eval redirect))
+(import (scheme base) (liii check) (liii os) (liii gfsh eval redirect))
 
 (check-set-mode! 'report-failed)
 
@@ -63,6 +63,17 @@
 
 ;; discard + stdin 映射为底层 'null
 (check (redirect-opts 'sh-in "/dev/null" (lambda (c) #f)) => '(:stdin null))
+
+;; Windows 上 MSYS 风格路径（/tmp、盘符、不可映射挂载点）一律拦截报 value-error，
+;; 不误建 ./tmp/... 等垃圾目录。具体报错文案见 sh-msys-error-message 测试。
+(when (os-windows?)
+  ;; /tmp 可映射挂载点：拦截
+  (check-catch 'value-error (redirect-opts 'sh-out "/tmp/x.log" (lambda (c) #f)))
+  ;; 盘符路径 /c/...：拦截
+  (check-catch 'value-error (redirect-opts 'sh-append "/c/x.txt" (lambda (c) #f)))
+  ;; 不可映射挂载点 /usr/...：拦截
+  (check-catch 'value-error (redirect-opts 'sh-err "/usr/bin/x" (lambda (c) #f)))
+) ;when
 
 ;; 参数个数错误
 (check-catch 'wrong-number-of-args (redirect-opts 'sh-out "f"))

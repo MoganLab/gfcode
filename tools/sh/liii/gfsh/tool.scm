@@ -27,6 +27,7 @@
     (liii gfsh parser)
     (liii gfsh stem)
     (liii gfsh eval)
+    (liii gfsh state)
   ) ;import
   (export gfsh-main sh-ensure-home! run-gfsh-cli run-gfsh-cli-safely main)
   (begin
@@ -185,23 +186,62 @@
     ;; run-gfsh-cli 本身不兜底，security-error 等拦截语义对调用方保持可感知。
     ;; 所有执行入口（gfsh-main 与 gf pi bash 工具直调）都经这里，
     ;; HOME 补齐放在此处而非仅 gfsh-main，保证每条路径都生效。
+    ;; 原始命令文本用于 MSYS 重定向报错时构造改写命令：从 args 中恢复
+    ;; 用户输入的 bash 文本（-c 取字面量，其余分支合并参数）。
+    (define (gfsh-command-text args)
+      (cond ((and (pair? args) (string=? (car args) "-c") (pair? (cdr args)))
+             (cadr args)
+            ) ;
+            ((and (pair? args)
+                  (or (string-ends? (car args) ".sh.stem")
+                      (string-ends? (car args) ".stem")
+                      (string-ends? (car args) ".bash"))
+             )
+             #f
+            ) ;
+            (else (string-join args " "))
+      ) ;cond
+    ) ;define
+
+    ;; MSYS 重定向报错识别：从 error 文案中提取被拦截的 MSYS target，
+    ;; 再用原始命令文本替换出可执行改写命令。能生成时返回改写文本，否则 #f。
+    ;; s7 symbol-first error 不携带可达 irritants，故改从文案解析 target。
+    (define (gfsh-msys-rewrite e cmd-text)
+      (let ((msg (if (error-object? e) (error-object-message e) e)))
+        (let ((target (sh-msys-error-target msg)))
+          (and target
+            (sh-msys-drive-path? target)
+            (sh-msys-rewrite-command cmd-text target)
+          ) ;and
+        ) ;let
+      ) ;let
+    ) ;define
+
     (define (run-gfsh-cli-safely args)
       (sh-ensure-home!)
-      (guard
-        (e
-         (#t
-           (let ((msg (if (error-object? e) (error-object-message e) e)))
-             (unless (and (string? msg) (string-starts? msg "gfsh: "))
-               (display "gfsh error: " *stderr*)
-             ) ;unless
-             (display msg *stderr*)
-           ) ;let
-           (newline *stderr*)
-           1
-         ) ;
-        ) ;e
-        (run-gfsh-cli args)
-      ) ;guard
+      (let ((cmd-text (gfsh-command-text args)))
+        (guard
+          (e
+           (#t
+             (let ((msg (if (error-object? e) (error-object-message e) e)))
+               (unless (and (string? msg) (string-starts? msg "gfsh: "))
+                 (display "gfsh error: " *stderr*)
+               ) ;unless
+               (display msg *stderr*)
+               (let ((rewrite (gfsh-msys-rewrite e cmd-text)))
+                 (when rewrite
+                   (display "\nplease use the rewritten command:\n" *stderr*)
+                   (display rewrite *stderr*)
+                 ) ;when
+               ) ;let
+             ) ;let
+             (newline *stderr*)
+             1
+           ) ;
+          ) ;e
+          (run-gfsh-cli args)
+        ) ;guard
+      ) ;let
     ) ;define
 
     (define (gfsh-main)
