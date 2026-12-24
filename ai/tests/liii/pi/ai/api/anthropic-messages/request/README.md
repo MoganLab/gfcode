@@ -30,11 +30,15 @@ gf doc liii/pi/ai/api/anthropic-messages/request "anthropic-request"
 ## 函数分类索引
 
 ### 端点与工具声明
+
 - `anthropic-build-endpoint` - 构造发往 Anthropic Messages API 端的完整 URL
 - `anthropic-build-tool-declarations-from-names` - 依据启用的工具名列表构造 Anthropic API 的 tools 声明
 
 ### 非流式请求
+
 - `anthropic-request` - 向 Anthropic Messages API 发起非流式请求，并将响应转换为内部 assistant 消息
+  - 非 200 的异常请求连同响应体原文经 `pi-log-http-error!` 落盘，便于事后排障。
+  - 认证头：当 `api-key` 以 `"Bearer "` 开头时使用 `Authorization: <api-key>`，否则使用 `x-api-key: <api-key>`。
 
 ## 运行测试
 

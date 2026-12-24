@@ -3,7 +3,6 @@
 ;;
 ;; Licensed under the MIT License
 ;;
-
 ;; Anthropic prompt caching 断点构造。
 ;;
 ;; 对齐上游 pi 的实现，cache_control: {"type": "ephemeral"} 断点挂在三处：
@@ -48,10 +47,8 @@
       ) ;list->vector
     ) ;define
 
-    ;; system 提示词转为挂断点的 content block 数组
     (define anthropic-system-blocks %string-content->blocks)
 
-    ;; 仅最后一个工具声明挂断点，其余保持原样
     (define (anthropic-tool-decls-add-cache-control tool-decls)
       (if (null? tool-decls)
         '()
@@ -61,7 +58,6 @@
       ) ;if
     ) ;define
 
-    ;; 替换消息 alist 中的 content 键
     (define (%msg-set-content msg new-content)
       (map
         (lambda (kv) (if (equal? (car kv) "content") (cons "content" new-content) kv))
@@ -81,8 +77,6 @@
       ) ;let
     ) ;define
 
-    ;; 最后一条消息若是 user，给末尾 content 块挂断点：
-    ;; content 为字符串时转为带断点的 text 块数组
     (define (anthropic-messages-add-cache-control messages)
       (if (or (not (vector? messages)) (zero? (vector-length messages)))
         messages

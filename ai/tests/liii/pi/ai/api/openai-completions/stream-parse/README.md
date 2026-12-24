@@ -30,15 +30,21 @@ gf doc liii/pi/ai/api/openai-completions/stream-parse "make-openai-stream-decode
 ## 函数分类索引
 
 ### 增量处理
-- `append-openai-stream-text` - 向 OpenAI 流状态追加文本增量，并派发 text_start / text_delta 事件
-- `process-openai-tool-call-delta` - 处理 OpenAI 流式 tool_calls 增量，累积参数并在首个分块派发 toolcall_start
+
+- `append-openai-stream-text` - 向 OpenAI 流状态追加文本增量，并派发 text\_start / text\_delta 事件
+- `process-openai-tool-call-delta` - 处理 OpenAI 流式 tool\_calls 增量，累积参数并在首个分块派发 toolcall\_start
 
 ### 流式结束与分块
+
 - `finish-openai-stream` - 完成 OpenAI 流式请求，将累积的工具调用转换为 toolCall 块写入 blocks
+  - 若只有思考内容而无正文文本，结束时也会显式调用思考块结束逻辑以关闭 thinking 卡片，避免思考卡片一直停在「进行中」状态。
 - `process-openai-chunk` - 处理单个 OpenAI Chat Completions chunk JSON 对象，更新用量、停止原因与文本/工具增量
+  - usage 仅在非零时覆盖（`%usage-has-tokens?`：input/output/cacheRead/cacheWrite 四项之和 \> 0）：部分网关逐 chunk 下发全零 usage 占位，若末 chunk 携带全零 usage 会把已累积的真实用量清零（导致页脚闪回 0.0%）。
+  - 内部按 `blocks` 查找已有 thinking 块下标（每轮最多一个），保证思考块索引稳定。
 - `make-openai-stream-decoder` - 创建 OpenAI Chat Completions SSE 流解码器，累积文本和工具调用增量
 
 ### 错误提取
+
 - `extract-openai-stream-error-message` - 从 OpenAI 错误响应体中提取错误信息
 
 ## 运行测试

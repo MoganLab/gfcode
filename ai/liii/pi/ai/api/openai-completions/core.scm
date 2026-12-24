@@ -65,7 +65,6 @@
              (in-tok (max 0 (- prompt-tokens c-read c-write)))
              (out-tok completion-tokens)
              (tot-tok (+ in-tok out-tok c-read c-write))
-             ;; reasoning 为 output 的子集（completion_tokens 已含 reasoning_tokens）
              (reasoning-tok (%num-val "reasoning_tokens"
                               (%val "completion_tokens_details" usage-meta '())
                               0
@@ -167,8 +166,6 @@
       ) ;if
     ) ;define*
 
-    ;; 额度耗尽（5 小时窗口 / 周额度等）不是瞬时错误，重试无意义，
-    ;; 直接判定为不可重试，由上层给出服务商官方消息。
     (define* (openai-is-retriable-error? status-code response-body-str (provider #f))
       (if (pi-usage-limit-error? status-code response-body-str provider)
         #f

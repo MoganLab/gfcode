@@ -42,7 +42,6 @@
       ) ;cond
     ) ;define
 
-    ;; 1404：取 token 末 4 位用于日志，不泄露完整 token；空/短串安全
     (define (%token-tail s)
       (if (and (string? s) (> (string-length s) 0))
         (let ((n (string-length s)))
@@ -52,7 +51,6 @@
       ) ;if
     ) ;define
 
-    ;; 1404：oauth 401 强制刷新结果描述（用于日志），不暴露完整 token
     (define (%oauth-refresh-result-desc next)
       (cond ((string? next) (string-append "ok new-token=..." (%token-tail next)))
             ((eq? next 'unauthorized) "unauthorized")
@@ -60,7 +58,6 @@
       ) ;cond
     ) ;define
 
-    ;; 1404：写一行 [oauth-401] 日志到 ~/.gf/agent/logs/pi-YYYY-MM-DD.log
     (define (%log-oauth-401 provider attempt api-key next)
       (pi-log-error! (string-append "[oauth-401] provider="
                        (or provider "")
@@ -74,7 +71,6 @@
       ) ;pi-log-error!
     ) ;define
 
-    ;; 401 报错结算：解析响应体构造 assistant 消息（oauth 刷新失败或重试耗尽后复用）
     (define (%parse-401-response body-str status provider model-id)
       (let* ((parsed-json (catch #t (lambda () (string->json body-str)) (lambda args #f))))
         (openai-parse-response parsed-json status provider model-id
@@ -115,7 +111,6 @@
                 (cons "User-Agent" "Goldfish-Pi/1.0")
               ) ;list
             ) ;base
-            ;; 延迟展开 ${API_KEY}：每次尝试（含密钥轮换）使用本次 api-key。
             (extras
               (map
                 (lambda (h)
@@ -303,7 +298,6 @@
                    (status (or (%resp-field resp 'status-code) 0))
                    (body-str (or (%resp-field resp 'text) ""))
                   ) ;
-              ;; 异常请求（非 200）连同响应体原文落盘，便于事后排障
               (when (not (= status 200))
                 (pi-log-http-error! status
                   body-str
@@ -353,10 +347,6 @@
                   ) ;%make-retry-error
                 ) ;if
                ) ;
-               ;; 1404：oauth 凭据收到 401 后强制刷新重试一次（仅一次）。
-               ;; 服务端可能在本地 expires 之前判 access token 失效返回 401，
-               ;; 此时请求层回退强制 refresh 换取新 token 重试；refresh 失败
-               ;; （401/403/invalid_grant）凭据已清除，走 401 报错提示重 /login。
                ((and (= status 401) (pi-oauth-refresh-enabled? config) (not refreshed-once?))
                 (let ((next (pi-refresh-oauth-key! config api-key)))
                   (%log-oauth-401 provider attempt api-key next)

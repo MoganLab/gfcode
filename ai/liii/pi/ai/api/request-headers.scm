@@ -2,7 +2,6 @@
   (export pi-apply-provider-headers)
   (import (scheme base) (scheme char) (liii list) (liii uri))
   (begin
-    ;; 每次推理尝试从请求体的原始 ID 生成，不从已有头值推导。
     (define (pi-apply-provider-headers provider model-id headers)
       (cond ((not (equal? provider "gfcode-go-cn")) headers)
             ((not (and (string? model-id) (> (string-length model-id) 0)))

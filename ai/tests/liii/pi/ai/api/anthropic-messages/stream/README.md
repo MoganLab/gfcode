@@ -29,7 +29,12 @@ gf doc liii/pi/ai/api/anthropic-messages/stream "anthropic-request-stream"
 ## 函数分类索引
 
 ### 流式请求
+
 - `anthropic-request-stream` - 向 Anthropic Messages API 发起流式请求，并将响应转换为内部 assistant 消息
+  - 用户中止（ESC）：chunk 回调检测到 `pi-aborted?` 时先调用 `on-abort` 再返回 `#f`，令 C 层中止 HTTP 下载；结算保留已收到的部分内容，`stop-reason` 强制为 `"aborted"`。
+  - 空闲期中止探测：libcurl 无数据时也按节拍（≤1s）调用 `progress`，探测到用户中止即返回 `#f` 令 libcurl 中止传输（`CURLE_ABORTED_BY_CALLBACK`）；同时置位本地 `aborted?` 标志，结算时优先走 aborted 分支，不进重试/换 key。
+  - 流尾补探测一次中止信号：单 chunk 交付时 `on-event` 发出的 abort 可能没有后续 chunk 检查点，流结束处的补探测保证确定性结算为 aborted。
+  - 非 200 / 空闲超时的异常请求连同原始响应落盘，便于事后排障。
 
 ## 运行测试
 

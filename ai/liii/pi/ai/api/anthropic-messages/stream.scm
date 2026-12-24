@@ -68,25 +68,23 @@
              (decoder (make-anthropic-stream-decoder stream-state on-event))
             ) ;
         (lambda (chunk)
-          (cond
-            ;; 用户中止（ESC）：返回 #f 令 C 层中止 HTTP 下载
-            ((pi-aborted?) (on-abort) #f)
-            (else
-              (let ((now (pi-current-monotonic-seconds)))
-                (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
-                (if (and effective-idle (> (- now last-act) effective-idle))
-                  (begin
-                    (on-idle)
-                    #f
-                  ) ;begin
-                  (begin
-                    (set! last-act now)
-                    (decoder chunk)
-                    #t
-                  ) ;begin
-                ) ;if
-              ) ;let
-            ) ;else
+          (cond ((pi-aborted?) (on-abort) #f)
+                (else
+                  (let ((now (pi-current-monotonic-seconds)))
+                    (vector-set! err-acc 0 (string-append (vector-ref err-acc 0) chunk))
+                    (if (and effective-idle (> (- now last-act) effective-idle))
+                      (begin
+                        (on-idle)
+                        #f
+                      ) ;begin
+                      (begin
+                        (set! last-act now)
+                        (decoder chunk)
+                        #t
+                      ) ;begin
+                    ) ;if
+                  ) ;let
+                ) ;else
           ) ;cond
         ) ;lambda
       ) ;let*
@@ -112,7 +110,6 @@
       ) ;let*
     ) ;define
 
-    ;; 用户中止（ESC）：保留已收到的部分内容，stop-reason 强制为 aborted
     (define (%finalize-aborted-stream stream-state provider model-id)
       (when (anthropic-stream-state-current-thinking stream-state)
         (anthropic-finish-thinking-block stream-state #f)
@@ -268,9 +265,6 @@
                        err-acc
                      ) ;%build-stream-cb
                  ) ;cb
-                 ;; 空闲期中止探测：libcurl 无数据时也按节拍（≤1s）调用 progress，
-                 ;; 探测到用户中止即返回 #f 令 libcurl 中止传输（CURLE_ABORTED_BY_CALLBACK）；
-                 ;; 同时置位本地 aborted?，结算时优先走 aborted 分支，不进重试/换 key
                  (progress
                    (lambda (dlt dln ult uln) (if (pi-aborted?) (begin (set! aborted? #t) #f) #t))
                  ) ;progress
@@ -278,7 +272,6 @@
                  ) ;resp
                  (status (or (%resp-field resp 'status-code) 0))
                 ) ;
-            ;; 异常请求（非 200 / 空闲超时）连同原始响应落盘，便于事后排障
             (when
               (and (not aborted?)
                 (not (pi-aborted?))
@@ -297,8 +290,6 @@
                 ) ;list
               ) ;pi-log-http-error!
             ) ;when
-            ;; 流尾补探测一次中止信号：单 chunk 交付时 on-event 发出的 abort
-            ;; 无后续 chunk 检查点，此处探测保证确定性结算为 aborted
             (cond ((or aborted? (pi-aborted?))
                    (%finalize-aborted-stream stream-state provider model-id)
                   ) ;
