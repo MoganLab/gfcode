@@ -23,7 +23,6 @@
   ) ;export
   (begin
 
-    ;; 解析 #rrggbb 或 #aarrggbb 颜色串为 '(r g b) 整数列表
     (define (hex->rgb hex-str)
       (if (not (string? hex-str))
         #f
@@ -40,7 +39,6 @@
             ) ;let
            ) ;
            ((= len 8)
-            ;; #aarrggbb 忽略 alpha，取后 6 位 rgb
             (let ((r (string->number (substring s 2 4) 16))
                   (g (string->number (substring s 4 6) 16))
                   (b (string->number (substring s 6 8) 16))
@@ -54,12 +52,6 @@
       ) ;if
     ) ;define
 
-    ;; 样式属性 record
-    ;; text-color: '(r g b) 或 #f
-    ;; background-color: '(r g b) 或 #f
-    ;; bold: #t / #f
-    ;; italic: #t / #f
-    ;; underline: #t / #f
     (define*-record-type <style-entry>
       (make-style-entry (text-color #f)
         (background-color #f)
@@ -75,9 +67,6 @@
       (underline style-entry-underline?)
     ) ;define*-record-type
 
-    ;; 主题 record
-    ;; styles: alist 形式 (("Keyword" . <style-entry>) ...)
-    ;; editor-colors: alist (("BackgroundColor" . '(r g b)) ...)
     (define*-record-type <theme>
       (make-theme (name "Default") (styles '()) (editor-colors '()) (revision 1))
       theme?
@@ -87,21 +76,18 @@
       (revision theme-revision)
     ) ;define*-record-type
 
-    ;; 查询指定 TextStyle 名（如 "Keyword"、"Normal"）的样式属性
     (define (theme-text-style th style-name)
       (let ((p (assoc style-name (theme-styles th))))
         (if p (cdr p) #f)
       ) ;let
     ) ;define
 
-    ;; 查询指定 editor-color 名（如 "BackgroundColor"）的 '(r g b)
     (define (theme-editor-color th color-name)
       (let ((p (assoc color-name (theme-editor-colors th))))
         (if p (cdr p) #f)
       ) ;let
     ) ;define
 
-    ;; 解析单个 text-style JSON 对象
     (define (parse-style-entry-json obj)
       (if (not (json-object? obj))
         (make-style-entry)
@@ -116,7 +102,6 @@
       ) ;if
     ) ;define
 
-    ;; 解析整个 theme JSON 对象（KSyntaxHighlighting .theme 规范）
     (define (parse-theme-json theme-obj)
       (let* ((meta (json-ref theme-obj "metadata"))
              (name (if (json-object? meta) (json-ref-string meta "name" "Unnamed") "Unnamed")
@@ -151,7 +136,6 @@
       ) ;let*
     ) ;define
 
-    ;; 内置 Breeze Dark 主题的精简版（开箱即用，无需从外部读文件）
     (define (default-breeze-dark-theme)
       (make-theme "Breeze Dark"
         (list (cons "Normal" (make-style-entry '(207 207 194) #f #f #f #f))

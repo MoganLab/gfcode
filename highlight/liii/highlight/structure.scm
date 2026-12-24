@@ -121,14 +121,6 @@
       ) ;cond
     ) ;define
 
-    ;; scope:
-    ;;   line      当前真实行尾正常闭合；on-eof 固定为 close。
-    ;;   delimited 由独立的开始/结束事件闭合，不声明结构子节点。
-    ;;   nested    可递归嵌套，children 是允许的结构名称列表。
-    ;; EOF:
-    ;;   close           按正常闭合处理，仅用于 line。
-    ;;   emit-unclosed   交付原文并标记 closed? = #f。
-    ;;   error-and-emit  先报告 unexpected-eof，再按未闭合结构交付。
     (define*-record-type <structure-definition>
       (make-structure-definition name
         role
@@ -156,7 +148,6 @@
       (on-eof structure-definition-on-eof)
     ) ;define*-record-type
 
-    ;; define*-record-type 不执行字段校验，包装构造器保持公开 API 不变。
     (define %make-structure-definition make-structure-definition)
 
     (set! make-structure-definition

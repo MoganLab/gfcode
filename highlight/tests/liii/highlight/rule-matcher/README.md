@@ -36,3 +36,12 @@ gf doc liii/highlight/rule-matcher "函数名"
 - `%match-json-escape-error` - 检测 JSON 非法转义序列
 - `%no-match` - 构造未命中的匹配结果
 - `%matched` - 构造命中的匹配结果
+
+
+## 补充说明（源码注释迁移）
+
+- `<match-result>`：匹配结果 record。
+- 默认 Scheme/Kate 单词分隔符。
+- 关键字规则：左边界必须在行首或前一字符是分隔符；比较内容；右边界必须在行尾或下一字符是分隔符。单词边界检查：若 offset > 0 且前一字符不是分隔符不能是关键字起始；扫描直到分隔符或行尾。
+- DetectSpaces：只匹配空格与 tab（与 Kate 一致）。不能用 `char-whitespace?`：它会把 UTF-8 多字节中文里的 `0x85`(NEL)、`0xA0`(NBSP) 等字节当空白切走，把汉字从中间打断导致终端无法解码。
+- charset-run：字符集连续扫描，只要属于 chars-bag 就一直往前吞，吞够 min-count 算成功。

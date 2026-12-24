@@ -30,26 +30,6 @@
   ) ;export
   (begin
 
-    ;; 统一规则 record
-    ;; type: 'detect-char | 'detect-2chars | 'any-char | 'string-detect
-    ;;       | 'word-detect | 'keyword | 'int | 'float | 'decimal | 'hex
-    ;;       | 'json-escape-char | 'json-escape-error | 'detect-spaces
-    ;;       | 'detect-identifier | 'charset-run
-    ;; attribute: 对应的 itemData 名称，例如 "Keyword"、"Normal"
-    ;; context-target: 解析后的上下文切换指令，例如 '(stay), '(pop 1), '(push "XMLTag"), '(pop 1 "comment")
-    ;; data: 规则专有负载
-    ;;   detect-char: char
-    ;;   detect-2chars: (cons char1 char2)
-    ;;   any-char: string (字符集合)
-    ;;   string-detect: string
-    ;;   word-detect: (cons word delimiters-string)
-    ;;   keyword: (cons keyword-set delimiters-string)  ; keyword-set 为 hash-table 或 list
-    ;;   int: delimiters-string
-    ;;   float: delimiters-string
-    ;;   detect-spaces: #t
-    ;;   detect-identifier: delimiters-string
-    ;;   charset-run: (cons predicate-or-chars-string min-count)
-    ;; event: 结构事件名称（string 或 #f），命中时通知结构流，不影响高亮。
     (define*-record-type <rule>
       (make-rule type
         attribute
@@ -88,13 +68,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析 Kate context 字符串为结构化指令
-    ;; "#stay" -> '(stay)
-    ;; "#pop" -> '(pop 1)
-    ;; "#pop#pop" -> '(pop 2)
-    ;; "#pop!Target" -> '(pop 1 "Target")
-    ;; "#pop#pop!Target" -> '(pop 2 "Target")
-    ;; "Target" -> '(push "Target")
     (define (parse-context-switch str)
       (cond
        ((or (not (string? str)) (string-null? str) (string=? str "#stay")) '(stay))
@@ -106,7 +79,6 @@
              (let ((after (substring s 4)))
                (if (string-starts? after "(")
                  (parse-pop-parens after pop-count loop)
-                 ;; 普通 #pop
                  (if (string-starts? after "!")
                    (list 'pop (+ pop-count 1) (substring after 1))
                    (loop after (+ pop-count 1))
@@ -152,16 +124,12 @@
       ) ;let
     ) ;define
 
-    ;; 对单条规则进行匹配，返回 match-result
     (define (match-rule r text offset text-len first-non-space)
-      ;; 约束1: 指定列
       (if
         (and (>= (rule-column r) 0) (not (= (rule-column r) offset)))
         (%no-match offset)
-        ;; 约束2: first-non-space 限制
         (if (and (rule-first-non-space? r) (> offset first-non-space))
           (%no-match offset)
-          ;; 核心匹配分发
           (case (rule-type r)
                 ((detect-char) (%match-detect-char (rule-data r) text offset text-len))
                 ((detect-2chars) (%match-detect-2chars (rule-data r) text offset text-len))
@@ -197,11 +165,7 @@
                    text-len
                  ) ;%match-charset-run
                 ) ;
-                ((include-rules)
-                 ;; 始终零宽匹配：IncludeRules 不消耗文本，
-                 ;; 只触发上下文切换（切换到子语言）
-                 (%matched offset)
-                ) ;
+                ((include-rules) (%matched offset))
                 (else (%no-match offset))
           ) ;case
         ) ;if

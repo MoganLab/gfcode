@@ -26,8 +26,6 @@
   ) ;import
   (export %parse-kw-lists %parse-context-rules)
   (begin
-    ;; 解析规则上的结构事件：字符串简写，或 {"type": ..., "structure": ...}。
-    ;; 返回事件名称字符串；未声明时返回 #f。
     (define (parse-rule-event obj)
       (let ((raw (json-ref obj "event")))
         (cond ((string? raw)
@@ -54,7 +52,6 @@
       ) ;let
     ) ;define
 
-    ;; 附加结构事件：重建规则以携带 event 字段，不改变其余字段。
     (define (%rule-with-event rule event)
       (if (and rule event)
         (make-rule (rule-type rule)
@@ -70,7 +67,6 @@
       ) ;if
     ) ;define
 
-    ;; 按类型构造规则（不含事件）
     (define (%make-rule-by-type type-str obj attr ctx look-ahead first-non-space
               col kw-lists
             ) ;%make-rule-by-type
@@ -218,7 +214,6 @@
       ) ;cond
     ) ;define
 
-    ;; 从单个 JSON rule 对象解析为 <rule>
     (define (parse-rule-json obj kw-lists)
       (let* ((type-str (json-ref-string obj "type" "unknown"))
              (attr (json-ref-string obj "attribute" "Normal"))

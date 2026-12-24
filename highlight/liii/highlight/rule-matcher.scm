@@ -28,7 +28,6 @@
   ) ;export
   (begin
 
-    ;; 匹配结果 record
     (define*-record-type <match-result>
       (make-match-result (matched? #f) (new-offset 0))
       match-result?
@@ -44,7 +43,6 @@
       (make-match-result #t new-offset)
     ) ;define
 
-    ;; 默认 Scheme/Kate 单词分隔符
     (define *default-delimiters* " \t\r\n()[]{}\",'`;\\")
 
     (define (delimiter? ch delims)
@@ -52,8 +50,6 @@
         (not (not (string-index ds ch)))
       ) ;let
     ) ;define
-
-    ;; =================== 各规则 do-match 实现 ===================
 
     (define (%match-detect-char ch text offset text-len)
       (if (and (< offset text-len) (char=? (string-ref text offset) ch))
@@ -96,15 +92,12 @@
       (let ((wlen (string-length word)))
         (if (< text-len (+ offset wlen))
           (%no-match offset)
-          ;; 左边界：必须在行首或前一个字符是分隔符
           (if
             (and (> offset 0) (not (delimiter? (string-ref text (- offset 1)) delims)))
             (%no-match offset)
-            ;; 比较内容
             (if
               (not (string=? (substring text offset (+ offset wlen)) word))
               (%no-match offset)
-              ;; 右边界：必须在行尾或下一个字符是分隔符
               (let ((after (+ offset wlen)))
                 (if (or (= after text-len) (delimiter? (string-ref text after) delims))
                   (%matched after)
@@ -118,11 +111,9 @@
     ) ;define
 
     (define (%match-keyword kw-set delims text offset text-len)
-      ;; 单词边界检查：若 offset > 0 且前一字符不是分隔符，不能是关键字起始
       (if
         (and (> offset 0) (not (delimiter? (string-ref text (- offset 1)) delims)))
         (%no-match offset)
-        ;; 扫描直到分隔符或行尾
         (let loop
           ((i offset))
           (if (or (= i text-len) (delimiter? (string-ref text i) delims))
@@ -144,7 +135,6 @@
     ) ;define
 
     (define (%match-int delims text offset text-len)
-      ;; 左边界检查
       (if
         (and (> offset 0) (not (delimiter? (string-ref text (- offset 1)) delims)))
         (%no-match offset)
@@ -153,7 +143,6 @@
           (if (and (< i text-len) (char-numeric? (string-ref text i)))
             (loop (+ i 1))
             (if (> i offset)
-              ;; 右边界检查
               (if (or (= i text-len) (delimiter? (string-ref text i) delims))
                 (%matched i)
                 (%no-match offset)
@@ -165,9 +154,6 @@
       ) ;if
     ) ;define
 
-    ;; DetectSpaces：只匹配空格与 tab（与 Kate 一致）。
-    ;; 不能用 char-whitespace?：它会把 UTF-8 多字节中文里的 0x85(NEL)、
-    ;; 0xA0(NBSP) 等字节当空白切走，把汉字从中间打断导致终端无法解码。
     (define (%ascii-space-or-tab? ch)
       (or (char=? ch #\space) (char=? ch #\tab))
     ) ;define
@@ -205,7 +191,6 @@
       ) ;if
     ) ;define
 
-    ;; 字符集连续扫描：只要属于 chars-bag 就一直往前吞，吞够 min-count 算成功
     (define (%match-charset-run bag-or-pred min-count text offset text-len)
       (let loop
         ((i offset))

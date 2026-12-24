@@ -24,21 +24,15 @@
   ) ;export
   (begin
 
-    ;; 执行上下文切换
-    ;; ctx-target: '(stay) | '(push "Name") | '(pop N) | '(pop N "Target")
-    ;; stack: 顶层可能是普通字符串上下文名，也可能是 include 帧
-    ;;   (include <sub-def> <inner-stack>)
     (define (apply-context-switch stack target def)
       (cond
        ((and (pair? stack) (pair? (car stack)) (eq? (caar stack) 'include))
-        ;; 顶层在 include 帧内：对 inner-stack 应用切换
         (let* ((frame (car stack))
                (sub-def (cadr frame))
                (inner (caddr frame))
                (new-inner (apply-context-switch-inner inner target sub-def))
               ) ;
           (if (null? new-inner)
-            ;; inner 栈弹空：丢弃 include 帧，回到外层
             (if (null? (cdr stack))
               (list (definition-initial-context-name def))
               (cdr stack)
@@ -53,7 +47,6 @@
       ) ;cond
     ) ;define
 
-    ;; 对普通（纯上下文名字符串）栈应用切换
     (define (apply-context-switch-simple stack target def)
       (case (car target)
             ((stay) stack)
@@ -61,7 +54,6 @@
             ((pop)
              (let* ((count (cadr target))
                     (target-name (if (> (length target) 2) (caddr target) #f))
-                    ;; 弹出 count 个，但保证至少保留底层的初始上下文
                     (popped
                       (let loop
                         ((s stack) (n count))
@@ -76,7 +68,6 @@
       ) ;case
     ) ;define
 
-    ;; 对 include 帧内部的 inner-stack 应用切换（inner-stack 全是字符串）
     (define (apply-context-switch-inner inner target sub-def)
       (case (car target)
             ((stay) inner)
@@ -98,8 +89,6 @@
       ) ;case
     ) ;define
 
-    ;; 宿主规则命中时使用：宿主规则在 include 帧内命中意味着要离开子语言，
-    ;; 因此始终丢弃 include 帧，对外层栈应用切换。
     (define (apply-context-switch-host stack target def)
       (let* ((frame? (and (pair? stack) (pair? (car stack)) (eq? (caar stack) 'include)))
              (outer (if frame? (cdr stack) stack))
@@ -113,8 +102,6 @@
       (and (pair? x) (eq? (car x) 'include))
     ) ;define
 
-    ;; 取栈顶上下文与对应 def（处理 include 帧）
-    ;; 返回 (values cur-ctx effective-def)
     (define (%top-context stack def)
       (let ((top (car stack)))
         (if (%include-frame? top)

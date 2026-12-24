@@ -113,7 +113,6 @@
       ) ;let
     ) ;define
 
-    ;; 返回 (definition captured)，没有命中返回 #f。
     (define (%line-block-definitions def)
       (let ((items (json-ref (definition-line-blocks def) "definitions")))
         (if (vector? items) (vector->list items) items)
@@ -165,6 +164,5 @@
       ) ;let*
     ) ;define
 
-    ;; 渲染一个叶子，跨调用延续宿主语言的高亮状态。
   ) ;begin
 ) ;define-library
