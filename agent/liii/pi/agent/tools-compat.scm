@@ -11,8 +11,6 @@
   ) ;export
   (begin
 
-    ;; s7 的 assoc 要求对象是「元素全为 pair 的真列表」：(1 2)、("a" "b")、
-    ;; 点对等形状会抛 type-error。供调用方在 assoc 前做形状校验
     (define (%alist? x)
       (and (list? x) (every pair? x))
     ) ;define
@@ -34,7 +32,6 @@
       ) ;and
     ) ;define
 
-    ;; 非 alist 的 pair（(1 2)、("a" "b")、点对）不能交给 assoc，直接原样返回
     (define (%maybe-json-block x)
       (if (%json-dict? x)
         (or (json->pi-block x) x)
@@ -56,8 +53,6 @@
       (if (%json-dict? x) (or (json->pi-message x) x) x)
     ) ;define
 
-    ;; 逐元素归一化：块原样保留，字符串转文本块，其余尝试 JSON/alist
-    ;; 转块，保证产出全是块对象而非裸字符串
     (define (%content-item->block x)
       (cond ((pi-block? x) x)
             ((string? x) (pi-text-block x))

@@ -71,7 +71,6 @@
             ) ;
         (when (procedure? emit)
           (emit 'message_start resp)
-          ;; 结算事件用回填后的副本；落盘历史（new-msgs）保留原始 usage
           (emit 'message_end (pi-agent-carry-last-usage resp effective-context))
         ) ;when
         (let* ((new-msgs (append effective-context (list resp)))
@@ -109,7 +108,6 @@
           (emit 'agent_settled aborted?)
         ) ;let*
       ) ;when
-      ;; 同步桥接到扩展事件系统：payload 携带 final-msgs 供扩展统计 usage
       (let ((ext-emit (%ext-emit config)))
         (when (and ext-emit (not (pi-cfg-ref config 'defer-agent-end?)))
           (ext-emit 'agent_end (list (cons 'messages final-msgs)))
@@ -141,7 +139,6 @@
         (when (procedure? emit)
           (emit 'turn_start)
           (emit 'message_start resp)
-          ;; 事件上报使用回填后的 resp；返回/落盘保留原始占位 usage
           (emit 'message_end (pi-agent-carry-last-usage resp msgs))
           (emit 'turn_end resp #())
         ) ;when
@@ -310,78 +307,70 @@
             ) ;
         (let loop
           ((msgs initial-messages) (turn 0) (last-tool-calls '()))
-          (cond
-            ;; 用户中止（ESC）：不再发起新一轮请求，直接以 aborted 结算；
-            ;; 已在途的流式请求由 stream 层检查点中止。
-            ;; 注意：pi-emit-agent-end 返回 emit 回调的结果（非消息列表），
-            ;; 必须显式返回 msgs，否则下游 persist-new-messages! 会把
-            ;; #t/#f 当消息列表处理而报 type-error
-            ((pi-aborted?) (pi-emit-agent-end emit msgs "aborted" config) msgs)
-            ((and (number? session-timeout) (< session-timeout 0))
-             (pi-emit-agent-error (%make-session-timeout-error) msgs emit config)
-            ) ;
-            ((and deadline-sec (> (pi-current-monotonic-seconds) deadline-sec))
-             (pi-emit-agent-error (%make-session-timeout-error) msgs emit config)
-            ) ;
-            ((and (> max-turns 0) (>= turn max-turns))
-             (pi-emit-agent-error (%make-max-turns-error) msgs emit config)
-            ) ;
-            (else
-              (let* ((recovered-context-box (vector #f))
-                     (cfg (pi-cfg-set (pi-cfg-set config 'turn-index turn)
-                            'overflow-context-box
-                            recovered-context-box
-                          ) ;pi-cfg-set
-                     ) ;cfg
-                     (decision (%run-agent-turn cfg
-                                 msgs
-                                 compaction
-                                 emit
-                                 timeout
-                                 (pi-request-with-overflow-recovery request-fn compaction recovered-context-box)
-                                 system-prompt
-                                 turn
-                                 max-turns
-                                 deadline-sec
-                                 session-timeout
-                                 last-tool-calls
-                               ) ;%run-agent-turn
-                     ) ;decision
-                     (d-msgs (cdr (assq 'msgs decision)))
-                     (d-stop (cdr (assq 'stop-reason decision)))
-                     (d-tc (cdr (assq 'tool-calls decision)))
-                     (d-resp (cdr (assq 'resp decision)))
-                    ) ;
-                (let ((ext (%ext-emit cfg)))
-                  (when ext
-                    (ext 'turn_end (list (cons 'turn turn) (cons 'message d-resp)))
-                  ) ;when
-                ) ;let
-                (cond
-                 ((eq? (cdr (assq 'action decision)) 'continue)
-                  (when (procedure? emit)
-                    (emit 'turn_start)
-                  ) ;when
-                  (loop d-msgs (+ turn 1) d-tc)
-                 ) ;
-                 ((eq? (cdr (assq 'action decision)) 'hard-stop)
-                  (pi-finish-agent-turn d-msgs d-stop d-tc emit config d-resp)
-                 ) ;
-                 (else
-                   ;; 自然停止前轮询点：steering 优先，其次 follow-up
-                   ;; （含工具批次 terminate 后的场景，对齐上游不阻断排队消息）
-                   (%stop-or-continue d-msgs
-                     d-stop
-                     d-tc
-                     emit
-                     config
-                     d-resp
-                     (lambda (next) (loop next (+ turn 1) d-tc))
-                   ) ;%stop-or-continue
-                 ) ;else
-                ) ;cond
-              ) ;let*
-            ) ;else
+          (cond ((pi-aborted?) (pi-emit-agent-end emit msgs "aborted" config) msgs)
+                ((and (number? session-timeout) (< session-timeout 0))
+                 (pi-emit-agent-error (%make-session-timeout-error) msgs emit config)
+                ) ;
+                ((and deadline-sec (> (pi-current-monotonic-seconds) deadline-sec))
+                 (pi-emit-agent-error (%make-session-timeout-error) msgs emit config)
+                ) ;
+                ((and (> max-turns 0) (>= turn max-turns))
+                 (pi-emit-agent-error (%make-max-turns-error) msgs emit config)
+                ) ;
+                (else
+                  (let* ((recovered-context-box (vector #f))
+                         (cfg (pi-cfg-set (pi-cfg-set config 'turn-index turn)
+                                'overflow-context-box
+                                recovered-context-box
+                              ) ;pi-cfg-set
+                         ) ;cfg
+                         (decision (%run-agent-turn cfg
+                                     msgs
+                                     compaction
+                                     emit
+                                     timeout
+                                     (pi-request-with-overflow-recovery request-fn compaction recovered-context-box)
+                                     system-prompt
+                                     turn
+                                     max-turns
+                                     deadline-sec
+                                     session-timeout
+                                     last-tool-calls
+                                   ) ;%run-agent-turn
+                         ) ;decision
+                         (d-msgs (cdr (assq 'msgs decision)))
+                         (d-stop (cdr (assq 'stop-reason decision)))
+                         (d-tc (cdr (assq 'tool-calls decision)))
+                         (d-resp (cdr (assq 'resp decision)))
+                        ) ;
+                    (let ((ext (%ext-emit cfg)))
+                      (when ext
+                        (ext 'turn_end (list (cons 'turn turn) (cons 'message d-resp)))
+                      ) ;when
+                    ) ;let
+                    (cond
+                     ((eq? (cdr (assq 'action decision)) 'continue)
+                      (when (procedure? emit)
+                        (emit 'turn_start)
+                      ) ;when
+                      (loop d-msgs (+ turn 1) d-tc)
+                     ) ;
+                     ((eq? (cdr (assq 'action decision)) 'hard-stop)
+                      (pi-finish-agent-turn d-msgs d-stop d-tc emit config d-resp)
+                     ) ;
+                     (else
+                       (%stop-or-continue d-msgs
+                         d-stop
+                         d-tc
+                         emit
+                         config
+                         d-resp
+                         (lambda (next) (loop next (+ turn 1) d-tc))
+                       ) ;%stop-or-continue
+                     ) ;else
+                    ) ;cond
+                  ) ;let*
+                ) ;else
           ) ;cond
         ) ;let
       ) ;let*

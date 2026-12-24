@@ -28,14 +28,6 @@
   ) ;export
   (begin
 
-    ;; ---- 单个调用的生命周期拆为四段：preflight（串行）→ 执行 →
-    ;; 落定（end 事件，按完成顺序）→ 提交（toolResult 消息，按源顺序）。
-    ;; 串行与并行分发共用同一套段函数（执行/落定/提交见 tools-exec），
-    ;; 保证事件协议一致
-
-    ;; preflight 结果记录：state 为 ready / blocked / skipped；
-    ;; settled 为已落定的 (tool-msg . term?)（blocked/skipped 在 preflight
-    ;; 阶段立即落定）；ready 携带扩展改写后的 effective-args
     (define (%preflight-entry call state args settled)
       (list (cons 'call call)
         (cons 'state state)
@@ -50,8 +42,6 @@
       ) ;let-values
     ) ;define
 
-    ;; preflight：按源顺序发 tool_execution_start、跑扩展 tool_call 钩子与
-    ;; active-tools 检查；拦截/中止立即落定结果，通过者进入执行阶段
     (define (%preflight-one-call call emit opt-config batch-term?)
       (let-values (((id name args) (%tool-call-fields call)))
         (cond (batch-term? (%settle-skipped call
@@ -200,8 +190,6 @@
       ) ;let-values
     ) ;define*
 
-    ;; 批次是否整批串行：全局 tool-execution 为 sequential，或批次内
-    ;; 任一工具定义声明 execution-mode 'sequential（如 questionnaire）
     (define (pi-batch-sequential? tool-calls opt-config)
       (or (eq? (pi-cfg-ref opt-config 'tool-execution 'parallel) 'sequential)
         (let ((resolver (pi-cfg-ref opt-config 'tool-resolver)))
@@ -221,8 +209,6 @@
       ) ;let
     ) ;define
 
-    ;; 串行分发：preflight → 执行 → 落定 → 提交逐个交替，
-    ;; 与引入并行前的单 let loop 语义一致
     (define (%run-batch-sequential tool-calls emit timeout opt-config)
       (let loop
         ((rest tool-calls) (acc '()) (batch-term? #f))
@@ -238,10 +224,6 @@
       ) ;let
     ) ;define
 
-    ;; 并行执行段由 tools-parallel 编排；未注入 runner 时保留第一阶段的
-    ;; 父进程内顺序回退，供不依赖 code 域的 agent 单元测试使用。
-    ;; preflight 按源顺序串行；执行中触发 abort 时未启动的调用落定为跳过；
-    ;; end 事件按完成顺序即时发出，toolResult 消息整批落定后按源顺序提交
     (define (%run-batch-parallel tool-calls emit timeout opt-config)
       (let* ((entries (%preflight-batch tool-calls emit opt-config))
              (settled (pi-run-entries-parallel entries emit timeout opt-config))
