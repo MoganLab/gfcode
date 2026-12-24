@@ -20,7 +20,10 @@
     (gfcode app interactive state)
     (gfcode app interactive render)
     (gfcode app interactive views)
-    (only (gfcode app interactive views tool-card) %tool-card-set-on-complete! %tool-card-abort!)
+    (only (gfcode app interactive views tool-card)
+      %tool-card-set-on-complete!
+      %tool-card-abort!
+    ) ;only
   ) ;import
   (begin
 

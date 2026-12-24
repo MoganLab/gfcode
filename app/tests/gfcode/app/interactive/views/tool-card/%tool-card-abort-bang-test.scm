@@ -24,9 +24,7 @@
 
 (check-set-mode! 'report-failed)
 
-(let ((card (make-tool-card "bash" '(("command" . "sleep 5")) 'pending))
-      (calls 0)
-     ) ;
+(let ((card (make-tool-card "bash" '(("command" . "sleep 5")) 'pending)) (calls 0))
   (tool-card-set-output! card "partial output")
   (%tool-card-set-on-complete! card (lambda (c) (set! calls (+ calls 1))))
   (%tool-card-abort! card)
