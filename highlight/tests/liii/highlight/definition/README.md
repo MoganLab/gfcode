@@ -40,3 +40,16 @@ gf doc liii/highlight/definition "函数名"
 - `parse-definition-json` - 从 JSON 对象解析整套语法定义
 - `load-syntax-definition` - 根据语言名称从 highlight/resources/syntax/\*.json 文件加载语法定义
 - `load-definition-for-file` - 根据文件名自动查找并加载匹配的语法定义
+
+
+## 补充说明（源码注释迁移）
+
+- `<context-def>`：单个上下文 record。
+- `<definition>`：完整语法定义 record。`contexts` 为 `(("ContextName" . <context-def>) ...)`；
+  `item-datas` 为 `(("ItemName" . defStyleName) ...)`；`structures` 为 `<structure-set>` 语义切分声明，缺省为空、高亮行为不变。
+- 解析单个结构声明对象为 `<structure-definition>`。JSON 数组/列表 → 字符串列表，其他值 → 空列表。
+- 解析顶层 segments 对象，返回 `(structure-set . engine-events)`。汇总所有规则声明的事件名（去重）。
+- 结构引用的 begin/end 事件列表。
+- 交叉校验：结构引用的 begin/end 事件必须由规则或引擎声明；声明的事件必须被某个结构使用；children 引用存在的结构名。`engine-events` 为引擎特殊结构（如 fenced code）发出的事件名列表。
+- 资源目录定位：本文件位于 `<domain>/liii/highlight/definition.scm`，资源目录为 `<domain>/resources/syntax`。库加载时用 `(liii sys)` 的 `library-file` 捕获自身源文件的绝对路径并缓存，运行期不受 cwd 变化影响；不直接依赖 goldfish 私有 glue。候选资源目录优先用加载期缓存的绝对路径，未命中时退回 cwd 相对探测。
+- 定位 `highlight/resources/syntax/<name>.json` 路径；列出该目录下所有语法定义文件；按语言标识或文件名自动查找并加载匹配的语法定义。

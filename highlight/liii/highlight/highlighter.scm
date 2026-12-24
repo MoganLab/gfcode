@@ -36,8 +36,6 @@
   ) ;export
   (begin
 
-    ;; 高亮引擎跨行状态 record
-    ;; stack: 上下文名称列表（栈顶在 car），例如 '("string" "Level0")
     (define*-record-type <highlight-state>
       (make-highlight-state (stack '("Level0")))
       highlight-state?
@@ -71,20 +69,16 @@
             ) ;
         (cond
          ((eq? (rule-type r) 'include-rules)
-          ;; IncludeRules：零宽匹配，不消耗文本，切换到子语言
           (let* ((lang-name (rule-data r)) (sub-def (%resolve-sub-definition lang-name)))
             (if (not sub-def)
-              ;; 找不到子定义：当作不匹配，前进 1 字符避免死循环
               (loop (+ offset 1)
                 stack
                 (cons (list offset 1 (rule-attribute r) cur-def) spans)
               ) ;loop
               (let* ((init-ctx (definition-initial-context-name sub-def))
-                     ;; 帧：(include sub-def inner-stack host-ctx host-def)
                      (frame (list 'include sub-def (list init-ctx) (context-def-name cur-ctx) cur-def)
                      ) ;frame
                     ) ;
-                ;; 不前进 offset，不产生 span，仅压入 include 帧
                 (loop offset (cons frame stack) spans)
               ) ;let*
             ) ;if
@@ -93,9 +87,7 @@
          (else
            (let ((next-stack (apply-context-switch stack target cur-def)))
              (if (rule-look-ahead? r)
-               ;; lookAhead 规则：不前进 offset，只切换上下文
                (loop offset next-stack spans)
-               ;; 正常规则：前进 offset 并记录 span（及可选结构事件）
                (begin
                  (%record-rule-event r offset new-offset)
                  (loop new-offset
@@ -111,14 +103,12 @@
     ) ;define
 
     (define (handle-no-rule-match cur-ctx offset stack spans cur-def loop)
-      ;; 没有规则匹配：检查是否有 fallthrough-context
       (if (context-def-fallthrough-context cur-ctx)
         (let ((next-stack (apply-context-switch stack (context-def-fallthrough-context cur-ctx) cur-def)
               ) ;next-stack
              ) ;
           (loop offset next-stack spans)
         ) ;let
-        ;; 消耗 1 个字符作为当前上下文的默认 attribute
         (loop (+ offset 1)
           stack
           (cons (list offset 1 (context-def-attribute cur-ctx) cur-def) spans)
@@ -134,7 +124,6 @@
         (let* ((r (car rules)) (res (match-rule r text offset text-len first-non-space)))
           (if (match-result-matched? res)
             (handle-rule-match r res text offset stack spans cur-ctx cur-def loop)
-            ;; 未匹配，试下一条
             (scan-rules (cdr rules)
               cur-ctx
               text
@@ -195,9 +184,6 @@
       ) ;let*
     ) ;define
 
-    ;; 合并扫描：在 include 帧内，先试宿主上下文规则（用于检测闭合标签），
-    ;; 不中再试子定义当前上下文规则。这样宿主的 </style> 等规则可随时跳出嵌入。
-    ;; frame: (include sub-def inner-stack host-ctx-name host-def)
     (define (scan-include text offset text-len first-non-space frame stack spans loop)
       (let* ((sub-def (cadr frame))
              (inner (caddr frame))
@@ -209,15 +195,12 @@
              (host-rules (if host-ctx (context-def-rules host-ctx) '()))
              (sub-rules (if sub-ctx (context-def-rules sub-ctx) '()))
             ) ;
-        ;; 先试宿主规则
         (let try-host
           ((rs host-rules))
           (if (null? rs)
-            ;; 宿主规则不匹配，试子规则
             (let try-sub
               ((rs2 sub-rules))
               (if (null? rs2)
-                ;; 都不匹配：按子上下文默认 attribute 消耗 1 字符
                 (loop (+ offset 1)
                   stack
                   (cons (list offset 1 (if sub-ctx (context-def-attribute sub-ctx) "Normal") sub-def)
@@ -240,7 +223,6 @@
                    ) ;res
                   ) ;
               (if (and res (match-result-matched? res))
-                ;; 宿主规则命中：用宿主 def 处理切换（作用于 include 帧之外）
                 (let* ((new-offset (match-result-new-offset res))
                        (len (- new-offset offset))
                        (target (rule-context-target r))
@@ -269,7 +251,6 @@
       (let loop
         ((offset 0) (stack stack) (spans '()))
         (if (>= offset text-len)
-          ;; 行尾：对栈顶上下文应用 line-end-context
           (let*-values (((cur-ctx cur-def) (%top-context stack def)))
             (let ((line-end-switch (if cur-ctx (context-def-line-end-context cur-ctx) '(stay))))
               (let ((final-stack (apply-context-switch stack line-end-switch def)))
@@ -345,11 +326,8 @@
       ) ;let*
     ) ;define
 
-    ;; 事件收集器：#f 表示不收集（默认，零开销）；
-    ;; 否则为可变盒 (list)，命中带 event 的规则时追加 (event-name start end meta)。
     (define *rule-event-collector* #f)
 
-    ;; 引擎特殊结构（如 fenced code）的事件：非规则驱动，携带动态元数据。
     (define (%record-special-event name start end meta)
       (if *rule-event-collector*
         (set-car! *rule-event-collector*
@@ -366,10 +344,6 @@
       ) ;if
     ) ;define
 
-    ;; 高亮单行并收集结构事件。
-    ;; 返回：(values spans next-state events)
-    ;; events 形式：'((event-name start-offset end-offset metadata) ...)，按发生顺序。
-    ;; metadata 为 alist（如 fenced code 的 language），规则事件为空列表。
     (define (highlight-line-events text state def)
       (let ((box (list '())))
         (let-values (((spans next-state)
@@ -384,10 +358,6 @@
       ) ;let
     ) ;define
 
-    ;; 高亮单行
-    ;; 输入：text (string), state (<highlight-state>), def (<definition>)
-    ;; 返回：(values spans next-state)
-    ;; spans 形式：'((offset length item-data-name) ...)
     (define (highlight-line text state def)
       (let ((stack (highlight-state-stack state)))
         (cond
@@ -410,7 +380,6 @@
       ) ;if
     ) ;define
 
-    ;; 拆分文本为行列表（保留换行前的内容，行尾不含 \r 或 \n）
     (define (split-text-lines text)
       (let ((len (string-length text)))
         (let loop
@@ -428,8 +397,6 @@
       ) ;let
     ) ;define
 
-    ;; 高亮整段多行文本
-    ;; 返回：'(((span ...) . "line-text") ...)
     (define (highlight-text text def)
       (let ((lines (split-text-lines text)) (init-state (initial-highlight-state def)))
         (let loop

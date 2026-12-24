@@ -39,7 +39,6 @@
   ) ;export
   (begin
 
-    ;; 单个上下文 record
     (define*-record-type <context-def>
       (make-context-def name
         (attribute "Normal")
@@ -55,10 +54,6 @@
       (rules context-def-rules)
     ) ;define*-record-type
 
-    ;; 完整语法定义 record
-    ;; contexts: alist (("ContextName" . <context-def>) ...)
-    ;; item-datas: alist (("ItemName" . defStyleName) ...)
-    ;; structures: <structure-set>，语义切分声明；缺省为空，高亮行为不变。
     (define*-record-type <definition>
       (make-definition name
         (extensions '())
@@ -103,7 +98,6 @@
       ) ;let*
     ) ;define
 
-    ;; 解析单个结构声明对象为 <structure-definition>。
     (define (parse-structure-json obj)
       (let* ((name (json-ref-string obj "name" ""))
              (role-str (json-ref-string obj "role" ""))
@@ -153,7 +147,6 @@
       ) ;let*
     ) ;define
 
-    ;; JSON 数组/列表 → 字符串列表；其他值→空列表。
     (define (%json-string-list raw)
       (cond ((vector? raw) (vector->list raw))
             ((list? raw) raw)
@@ -170,7 +163,6 @@
       ) ;let
     ) ;define
 
-    ;; 解析顶层 segments 对象；返回 (structure-set . engine-events)。
     (define (parse-segments-json root)
       (let ((raw (json-ref root "segments")))
         (cond ((null? raw) (cons (make-structure-set) '()))
@@ -199,7 +191,6 @@
       ) ;let
     ) ;define
 
-    ;; 汇总所有规则声明的事件名（去重）。
     (define (%collect-rule-events contexts)
       (let loop
         ((rules
@@ -216,7 +207,6 @@
       ) ;let
     ) ;define
 
-    ;; 结构引用的 begin/end 事件列表。
     (define (%structure-referenced-events d)
       (if (structure-definition-end d)
         (list (structure-definition-begin d) (structure-definition-end d))
@@ -231,9 +221,6 @@
       ) ;if
     ) ;define
 
-    ;; 交叉校验：结构引用的 begin/end 事件必须由规则或引擎声明；
-    ;; 声明的事件必须被某个结构使用；children 引用存在的结构名。
-    ;; engine-events：引擎特殊结构（如 fenced code）发出的事件名列表。
     (define (validate-structure-references contexts structures engine-events)
       (let* ((rule-events (append (%collect-rule-events contexts) engine-events))
              (defs (structure-set-structures structures))
@@ -262,7 +249,6 @@
       ) ;let*
     ) ;define
 
-    ;; 从 JSON 对象解析整套语法定义
     (define (parse-definition-json root)
       (let* ((name (json-ref-string root "name" "Unnamed"))
              (raw-exts (json-ref root "extensions"))
@@ -273,7 +259,6 @@
              ) ;exts
              (init-ctx (json-ref-string root "initial-context" "Level0"))
              (kw-lists (%parse-kw-lists (json-ref root "lists")))
-             ;; 解析 item-datas: {"Normal": "Normal", "Keyword": "Keyword"}
              (raw-items (json-ref root "item-datas"))
              (item-datas
                (if (json-object? raw-items)
@@ -283,7 +268,6 @@
                  '()
                ) ;if
              ) ;item-datas
-             ;; 解析 contexts
              (raw-contexts (json-ref root "contexts"))
              (contexts
                (if (json-object? raw-contexts)
@@ -308,10 +292,6 @@
       ) ;let*
     ) ;define
 
-    ;; 资源目录定位：本文件位于 <domain>/liii/highlight/definition.scm，
-    ;; 资源目录为 <domain>/resources/syntax。库加载时用 (liii sys) 的
-    ;; library-file 捕获自身源文件的绝对路径并缓存，运行期不受 cwd
-    ;; 变化影响；不直接依赖 goldfish 私有 glue。
     (define %syntax-resource-dir
       (let ((self (library-file)))
         (and self
@@ -326,8 +306,6 @@
       ) ;let
     ) ;define
 
-    ;; 候选资源目录：优先用加载期缓存的绝对路径，
-    ;; 未命中时退回 cwd 相对探测。
     (define (syntax-dir-candidates)
       (append (if %syntax-resource-dir (list %syntax-resource-dir) '())
         (list "highlight/resources/syntax" "../highlight/resources/syntax"
@@ -336,7 +314,6 @@
       ) ;append
     ) ;define
 
-    ;; 定位 highlight/resources/syntax/<name>.json 路径
     (define (find-syntax-file name)
       (let ((name-lower (string-downcase name)))
         (let loop
@@ -353,7 +330,6 @@
         ) ;let
       ) ;let
     ) ;define
-    ;; 列出 highlight/resources/syntax 目录下的所有语法定义文件
     (define (glob-syntax-dir)
       (let loop
         ((dirs (syntax-dir-candidates)))
@@ -364,7 +340,6 @@
       ) ;let
     ) ;define
 
-    ;; 根据语言标识（如 "c", "cpp", "json", "scheme"）从 JSON 文件加载语法定义
     (define (load-syntax-definition name)
       (let ((filepath (find-syntax-file name)))
         (if filepath
@@ -397,7 +372,6 @@
       ) ;let
     ) ;define
 
-    ;; 根据文件名（如 "main.c", "foo.cpp", "test.json"）自动查找并加载匹配的语法定义
     (define (load-definition-for-file filename)
       (let loop
         ((files (glob-syntax-dir)))

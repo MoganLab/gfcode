@@ -22,14 +22,7 @@
   ) ;export
   (begin
 
-    ;; 运行时可调速的输出 sink：token bucket 限流。
-    ;; rate：每秒输出的字符单元数；#f 表示不限速。
-    ;; burst：桶容量（瞬时允许的输出量）。
-    ;; clock / sleep 可注入，测试用虚拟时间，不实际等待。
-    ;; 只控制时间节奏，不改变文本内容、不切断 UTF-8 字符与 ANSI 转义序列。
-
     (define (%default-clock)
-      ;; current-second 来自 (liii time)，系统时钟精度秒级浮点。
       (current-second)
     ) ;define
 
@@ -56,12 +49,9 @@
       (last-time sink-last-time set-sink-last-time!)
     ) ;define*-record-type
 
-    ;; 当前令牌数：按经过时间补充，通常封顶 burst。
-    ;; 等待一个大于 burst 的语义单元时允许累加到该单元大小，否则永远无法写出。
     (define (%refill! sink now cap)
       (let ((last (sink-last-time sink)) (rate (sink-rate sink)))
         (if (not last)
-          ;; 首次只初始化计时；令牌由构造器或 set-rate! 设定，不重置。
           (set-sink-last-time! sink now)
           (let* ((elapsed (max 0 (- now last)))
                  (current (min cap (+ (sink-tokens sink) (* elapsed rate))))
@@ -73,7 +63,6 @@
       ) ;let
     ) ;define
 
-    ;; 取当前令牌（不修改）；可选 target 用于大语义单元的等待。
     (define (%available sink . target)
       (let ((now ((sink-clock sink)))
             (cap (if (null? target) (sink-burst sink) (max (sink-burst sink) (car target))))
@@ -83,21 +72,16 @@
       ) ;let
     ) ;define
 
-    ;; 动态调速：新速率立即生效。
     (define (rate-limited-sink-set-rate! sink rate)
       (if
         (and rate (or (not (number? rate)) (<= rate 0)))
         (error 'output-rate-error "Rate must be a positive number or #f" rate)
       ) ;if
       (set-sink-rate! sink rate)
-      ;; 重置令牌与计时：新 burst 额度立即生效；
-      ;; 从有限速率切到 #f 立即排空，反向切换重新计额度。
       (set-sink-last-time! sink #f)
       (set-sink-tokens! sink (sink-burst sink))
     ) ;define
 
-    ;; 若批次末尾落在 CSI/SGR 转义序列中间，扩展到完整序列。
-    ;; Scheme 按字符索引字符串，因此按字符批次写出也不会切断 UTF-8 字符。
     (define (%ansi-safe-length text n)
       (let ((len (string-length text)))
         (let loop
@@ -123,8 +107,6 @@
       ) ;let
     ) ;define
 
-    ;; 输出一段文本：按当前速率分小批写出，每批之间检查最新速率。
-    ;; 写出当前可用的一批，返回剩余文本。
     (define (%write-batch sink rest avail)
       (let* ((requested
                (min (string-length rest) (max 1 (exact (floor avail))))
@@ -144,7 +126,6 @@
         (cond ((string-null? rest) #t)
               ((not (sink-rate sink)) (display rest (sink-out sink)) #t)
               ((< (%available sink) 1)
-               ;; 等待到至少 1 个字符的时间；期间速率可能被外部修改。
                ((sink-sleep-fn sink) (/ (- 1 (%available sink)) (sink-rate sink)))
                (loop rest)
               ) ;
@@ -153,7 +134,6 @@
       ) ;let
     ) ;define
 
-    ;; 按计费单元等待：units 为本次输出的计费数量（字符数或 1 个结构）。
     (define (%wait-units! sink units)
       (let loop
         ()
@@ -168,8 +148,6 @@
       ) ;let
     ) ;define
 
-    ;; 按语义单元计费写出：units 为计费数量（字符数或 1 个结构片段）。
-    ;; 不限速时立即写出；限速时先按 units 等待额度，再一次写出整段。
     (define (rate-limited-sink-write-units! sink text units)
       (if (not (sink-rate sink))
         (display text (sink-out sink))

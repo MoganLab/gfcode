@@ -22,3 +22,8 @@ gf doc liii/highlight/code-block "函数名"
 - `%resolve-sub-definition` - 按语言名解析并缓存子语法定义
 - `%extract-first-word` - 提取字符串首个空白分隔词
 - `%rest-all-spaces?` - 判断从指定位置到行尾是否全为空格/Tab
+
+
+## 补充说明（源码注释迁移）
+
+- Fence info 不可信：只有已安装的语言标识符才可进入 loader 及其长生命周期的定义缓存。

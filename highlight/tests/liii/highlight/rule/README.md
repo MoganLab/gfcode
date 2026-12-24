@@ -34,3 +34,15 @@ gf doc liii/highlight/rule "函数名"
 - `match-rule` - 对文本在指定偏移处执行单条规则匹配
 
 > 匹配结果对象（`make-match-result`、`match-result?`、`match-result-matched?`、`match-result-new-offset`）由 `(liii highlight rule-matcher)` 提供，详见该模块导览。
+
+
+## 补充说明（源码注释迁移）
+
+- `<rule>`：统一规则 record。
+  - `type`: `'detect-char` | `'detect-2chars` | `'any-char` | `'string-detect` | `'word-detect` | `'keyword` | `'int` | `'float` | `'decimal` | `'hex` | `'json-escape-char` | `'json-escape-error` | `'detect-spaces` | `'detect-identifier` | `'charset-run`。
+  - `attribute`: 对应的 itemData 名称（如 "Keyword"、"Normal"）。
+  - `context-target`: 解析后的上下文切换指令（如 `'(stay)`, `'(pop 1)`, `'(push "XMLTag")`, `'(pop 1 "comment")`）。
+  - `data`: 规则专有负载——detect-char 为 char；detect-2chars 为 `(cons char1 char2)`；any-char 为字符集合 string；string-detect 为 string；word-detect 为 `(cons word delimiters-string)`；keyword 为 `(cons keyword-set delimiters-string)`（keyword-set 为 hash-table 或 list）；int/float/detect-identifier 为 delimiters-string；detect-spaces 为 `#t`；charset-run 为 `(cons predicate-or-chars-string min-count)`。
+  - `event`: 结构事件名称（string 或 `#f`），命中时通知结构流，不影响高亮。
+- 解析 Kate context 字符串为结构化指令：`"#stay"` -> `'(stay)`；`"#pop"` -> `'(pop 1)`；`"#pop#pop"` -> `'(pop 2)`；`"#pop!Target"` -> `'(pop 1 "Target")`；`"#pop#pop!Target"` -> `'(pop 2 "Target")`；`"Target"` -> `'(push "Target")`。
+- `do-match` 对单条规则匹配返回 match-result；约束1 为指定列、约束2 为 first-non-space 限制、核心匹配分发。IncludeRules 始终零宽匹配，只触发上下文切换。

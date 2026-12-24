@@ -118,8 +118,6 @@
       ) ;if
     ) ;define
 
-    ;; children 声明嵌入语言时，父 fence 不整体计费；开始/结束 fence
-    ;; 是叶子，内容递归交给子语言的 block 规则。
     (define (%close-line-block-child text close-start closed? state def th emit-block)
       (if closed?
         (%render-block-line (substring text close-start) state def th emit-block)
@@ -196,8 +194,6 @@
       ) ;let
     ) ;define
 
-    ;; The same state machine drives cat's port and pi's provider deltas.
-    ;; With no theme, deliver raw leaves instead of encoding them as ANSI.
     (define (%make-markdown-block-feed def th emit-block chunk-size . skipped)
       (let ((pending "") (lines '()) (frame #f) (state (initial-highlight-state def)))
         (define (flush-block! . opts)
@@ -272,7 +268,6 @@
       ) ;let
     ) ;define
 
-    ;; block 模式：声明了 line-blocks 时按配置切分，否则使用配对结构流。
     (define (%highlight-port-to-ansi-block in out def th emit-block chunk-size)
       (cond
        ((pair? (%line-block-definitions def))
@@ -394,11 +389,7 @@
                ) ;lambda
              ) ;emit-delta
              (stream
-               (make-structure-stream def
-                 ;; 每个事件后检查账本增量：合并进上一条 content 的文本
-                 ;; 不再产生新事件，也必须在此时交付。
-                 (lambda (ev) (emit-delta (car stream-box) ev))
-               ) ;make-structure-stream
+               (make-structure-stream def (lambda (ev) (emit-delta (car stream-box) ev)))
              ) ;stream
             ) ;
         (set-car! stream-box stream)
@@ -408,7 +399,6 @@
             (if (or (eof-object? chunk) (string-null? chunk))
               (begin
                 (structure-stream-finish! stream)
-                ;; EOF 收尾：交付最后一次 content 合并产生的增量。
                 (emit-delta stream '(content))
                 (flush-close)
               ) ;begin
