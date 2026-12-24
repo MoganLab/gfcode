@@ -30,8 +30,6 @@
   ) ;export
   (begin
 
-    ;; 全部 provider 注册表：id -> 配置（api/baseUrl/envKeys）。
-    ;; "zai" 为 "zai-coding-cn" 的路由别名，共享同一配置。
     (define PI_PROVIDERS
       (list (cons "all-in-one" PI_ALL_IN_ONE_PROVIDER)
         (cons "anthropic" PI_ANTHROPIC_PROVIDER)
@@ -54,14 +52,11 @@
       ) ;list
     ) ;define
 
-    ;; 实际可用的 provider。anthropic 为官方 API；glm 已移除（智谱由
-    ;; zai-coding-cn 覆盖）；需要其它端点时用自定义 provider：models/<id>.json
     (define PI_SUPPORTED_PROVIDERS
       '("google" "anthropic" "kimi-coding" "deepseek" "minimax-cn"
         "zai-coding-cn" "ollama" "opencode" "qwen-token-plan-cn" "gfcode-go-cn")
     ) ;define
 
-    ;; 与 code 层的同步策略对应，不依赖当前是否已有凭据或模型文件。
     (define (pi-provider-catalog-kinds provider)
       (alist-ref/default (or (pi-provider-record provider) '()) 'catalog-kinds '())
     ) ;define
@@ -69,7 +64,6 @@
       (pair? (pi-provider-catalog-kinds provider))
     ) ;define
 
-    ;; 只有不从登录流程同步模型的供应商才能提供内置清单。
     (define PI_PROVIDER_BUILTIN_MODELS
       (list (cons "all-in-one" PI_ALL_IN_ONE_BUILTIN_MODELS)
         (cons "anthropic" PI_ANTHROPIC_BUILTIN_MODELS)
@@ -84,13 +78,10 @@
       (if (symbol? provider) (symbol->string provider) provider)
     ) ;define
 
-    ;; 按 id 查 provider 配置，未注册返回 #f
     (define (pi-provider-record provider)
       (alist-ref/default PI_PROVIDERS (%p-str provider) #f equal?)
     ) ;define
 
-    ;; provider 使用的协议实现标识：anthropic-messages / google-generative-ai /
-    ;; openai-completions；未注册 provider 默认走 google-generative-ai
     (define (pi-provider-api provider)
       (alist-ref/default (or (pi-provider-record provider) '())
         'api
@@ -116,14 +107,10 @@
       ) ;let
     ) ;define
 
-    ;; provider 登记的订阅 OAuth 登录方式标识（如 "kimi-code"）；
-    ;; 未登记返回 #f，/login 选择器据此展示二级选择
     (define (pi-provider-oauth provider)
       (alist-ref/default (or (pi-provider-record provider) '()) 'oauth #f)
     ) ;define
 
-    ;; 各 provider 注册的「额度耗尽」识别函数（解析错误码与响应 JSON）
-    ;; 函数签名：(handler status-code body-str) -> 结果 alist 或 #f
     (define PI_PROVIDER_QUOTA_ERROR_HANDLERS
       (list (cons "zai-coding-cn" PI_ZAI_CODING_CN_QUOTA_ERROR)
         (cons "zai" PI_ZAI_CODING_CN_QUOTA_ERROR)
@@ -135,7 +122,6 @@
       ) ;list
     ) ;define
 
-    ;; 取某个 provider 注册的额度耗尽识别函数；未注册返回 #f
     (define (pi-provider-quota-error-handler provider)
       (let* ((key
                (cond ((string? provider) (string-downcase (string-trim-both provider)))
@@ -149,7 +135,6 @@
       ) ;let*
     ) ;define
 
-    ;; 调用某个 provider 的额度耗尽识别函数；未注册或出错时返回 #f
     (define* (pi-provider-quota-error status-code body-str (provider #f))
       (let ((handler (pi-provider-quota-error-handler provider)))
         (if (procedure? handler)

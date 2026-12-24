@@ -9,20 +9,12 @@
   (export PI_GOOGLE_PROVIDER PI_GOOGLE_BUILTIN_MODELS PI_GOOGLE_QUOTA_ERROR)
   (begin
 
-    ;; Provider 配置：api 为协议实现标识（对应 api/ 目录），baseUrl 为默认端点，
-    ;; envKeys 为依次尝试的 API key 环境变量（对应上游 pi providers/<id>.ts 的角色）
     (define PI_GOOGLE_PROVIDER
       '((api . "google-generative-ai")
         (baseUrl . "https://generativelanguage.googleapis.com/v1beta")
         (envKeys "GEMINI_API_KEY"))
     ) ;define
 
-    ;; 「额度耗尽」识别：Google Gemini（generativelanguage.googleapis.com）
-    ;;
-    ;; 只认实测遇到过的形态（2026-10-31 实测 gemini-3.8-flash）：429 且
-    ;; error.message 含 "spending cap"（月消费上限）时判定 monthly 额度
-    ;; 耗尽。其余 429（瞬时限流、文案不认识、无法解析）一律返回 #f 交回
-    ;; 原有重试逻辑。未实测过的错误形态不加入判定，避免误杀瞬时限流。
     (define (PI_GOOGLE_QUOTA_ERROR status-code body-str)
       (let ((msg (pi-quota-error-message body-str)))
         (if (and (= status-code 429)
@@ -35,7 +27,6 @@
       ) ;let
     ) ;define
 
-    ;; Gemini 4 Argon：该供应商的内置模型共用同一档位表。
     (define %thinking-map
       '("thinkingLevelMap"
         ("low" . "LOW")

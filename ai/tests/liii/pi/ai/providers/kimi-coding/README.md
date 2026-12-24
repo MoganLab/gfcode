@@ -21,7 +21,9 @@ gf doc PI_KIMI_CODING_QUOTA_ERROR
 ### 服务商配置与模型定义
 
 - `PI_KIMI_CODING_PROVIDER` - Kimi Coding 服务商基础配置
+  - `oauth` 字段登记订阅 OAuth 登录方式标识（`"kimi-code"`，RFC 8628 设备码流程），供 `/login` 选择器识别。
 
 ### 额度错误识别
 
 - `PI_KIMI_CODING_QUOTA_ERROR` - 识别 Kimi Coding 额度耗尽错误
+  - HTTP 403/429 时按 `error.type`（经 `pi-quota-json-fields` 候选标识提取）为 `exceeded_current_quota_error` 识别订阅额度耗尽（`kind = "quota"`），普通限流不命中返回 `#f`。

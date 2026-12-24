@@ -9,17 +9,12 @@
   (export PI_ANTHROPIC_PROVIDER PI_ANTHROPIC_BUILTIN_MODELS)
   (begin
 
-    ;; Provider 配置：Anthropic 官方 Messages API（x-api-key 认证）。
-    ;; 思考参数按模型选择格式，见 (liii pi ai api anthropic-messages thinking)。
     (define PI_ANTHROPIC_PROVIDER
       '((api . "anthropic-messages")
         (baseUrl . "https://api.anthropic.com")
         (envKeys "ANTHROPIC_API_KEY"))
     ) ;define
 
-    ;; 当前在售的 Claude 模型（2026-11，以 GET /v1/models 为准）：
-    ;; 上下文 1M、单次输出上限 128K，均支持图片输入与自适应思考。
-    ;; Claude Opus 5.5：该供应商的内置模型共用同一档位表。
     (define %thinking-map
       '("thinkingLevelMap"
         ("low" . "low")
