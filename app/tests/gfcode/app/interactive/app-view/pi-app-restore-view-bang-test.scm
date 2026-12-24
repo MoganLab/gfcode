@@ -29,6 +29,7 @@
   (gfcode app interactive app-submit)
   (gfcode app interactive app-view)
   (gfcode app interactive extension-ui)
+  (gfcode view preview)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -54,6 +55,11 @@
       (pi-app-handle-input! app 'enter)
       (check-true (pi-app-view-active? app))
       (check-false (pi-app-view-suspended? app))
+      ;; 恢复后预览全屏元数据仍在：整帧渲染仍可隐藏应用页脚
+      (let ((sel (pi-app-active-selector app)))
+        (check-true (read-only-preview? sel))
+        (check-true (preview-fullscreen? sel 80))
+      ) ;let
       (pi-app-handle-input! app 'escape)
     ) ;let*
   ) ;lambda

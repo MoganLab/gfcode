@@ -261,7 +261,12 @@
           ) ;cond
           #t
         ) ;define
-        (make-component :render render :handle-input input)
+        (let ((comp (make-component :render render :handle-input input)))
+          (component-data-set! comp
+            (list 'read-only-preview (cons 'preview-mode (lambda (w) 'full)))
+          ) ;component-data-set!
+          comp
+        ) ;let
       ) ;let*
     ) ;define*
   ) ;begin

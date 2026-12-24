@@ -16,6 +16,7 @@
     pi-app-handle-view-escape!
   ) ;export
   (import (scheme base)
+    (liii list)
     (liii string)
     (liii tui)
     (liii tui component)
@@ -41,8 +42,10 @@
       (if (string-null? (string-trim-both args-text)) '() (string-tokenize args-text))
     ) ;define
 
-    (define (view-selector-data content)
-      (list 'view content)
+    (define (view-selector-data reader)
+      (let ((data (component-data reader)))
+        (if (and (pair? data) (list? data)) (cons 'view data) (list 'view))
+      ) ;let
     ) ;define
 
     (define (pi-app-view-active? app)
@@ -108,7 +111,7 @@
         (set! %pi-app-view-cache #f)
       ) ;define
       (let ((reader (make-view-reader (pi-app-term app) content finish)))
-        (component-data-set! reader (view-selector-data content))
+        (component-data-set! reader (view-selector-data reader))
         (set! %pi-app-view-cache #f)
         (%pi-app-active-selector-set! app reader)
       ) ;let

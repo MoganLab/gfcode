@@ -4,7 +4,7 @@
 ;;
 ;; 语法
 ;; ----
-;; (make-file-preview term filename lines on-finish [:height mode] [:standalone? flag] [:cancellable? flag])
+;; (make-file-preview term filename lines on-finish [:height mode] [:standalone? flag] [:cancellable? flag] [:reclaim-full? flag])
 ;;
 ;; 参数
 ;; ----
@@ -12,6 +12,7 @@
 ;; on-finish：按 Enter 收到 #t；cancellable? 为 #t（默认）时 Esc 或 Ctrl+C 收到 #f。
 ;; height：默认 full；standalone?：默认 #t，q 也可退出（仅可取消时）。
 ;; cancellable?：默认 #t；为 #f 时忽略 Esc、Ctrl+C 与 q。
+;; reclaim-full?：默认 #f；为 #t 时全屏模式回收应用页脚，供整帧渲染隐藏应用页脚。
 ;;
 ;; 返回值
 ;; ----
@@ -20,6 +21,7 @@
 
 (import (scheme base)
   (liii check)
+  (liii list)
   (liii string)
   (liii tui component)
   (liii tui terminal)
@@ -221,6 +223,23 @@
       ) ;
   (check (list-ref (plain comp 80) 1) => "(define x 1)")
   (check-false (string-contains? (list-ref raw 1) "\x1b;[2J"))
+) ;let*
+
+;; reclaim-full? 默认 #f：不声明全屏回收，preview-fullscreen? 返回 #f。
+;; 为 #t 时声明 preview-mode 槽，全屏时 preview-fullscreen? 返回 #t，
+;; 半屏（Tab 切换）后返回 #f。
+(let* ((term (make-virtual-terminal 80 24))
+       (lines (map (lambda (n) (format #f "Line ~D" n)) (iota 40 1)))
+       (default (make-file-preview term "plan.md" lines (lambda (v) #t)))
+       (reclaim (make-file-preview term "plan.md" lines (lambda (v) #t) :reclaim-full? #t)
+       ) ;reclaim
+      ) ;
+  (check-false (preview-fullscreen? default 80))
+  (check-true (preview-fullscreen? reclaim 80))
+  (component-handle-input reclaim 'tab)
+  (check-false (preview-fullscreen? reclaim 80))
+  (component-handle-input reclaim 'tab)
+  (check-true (preview-fullscreen? reclaim 80))
 ) ;let*
 
 (check-report)
