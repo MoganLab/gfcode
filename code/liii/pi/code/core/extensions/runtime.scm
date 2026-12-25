@@ -93,7 +93,7 @@
                 (catch #t
                   (lambda ()
                     (let ((st (path-stat p-str)))
-                      (list (path-stat-size st) (path-stat-mtime st))
+                      (list (path-stat-size st) (path-stat-mtime st) (path-stat-ctime st))
                     ) ;let
                   ) ;lambda
                   (lambda args #f)
