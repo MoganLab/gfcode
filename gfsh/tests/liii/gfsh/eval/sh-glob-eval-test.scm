@@ -109,6 +109,20 @@
   (check out => "")
 ) ;let
 
+;; 赋值命令替换中的 glob 也须在前序命令执行前拒绝
+(let ((out
+        (with-output-to-string
+          (lambda ()
+            (guard (e (#t #f))
+              (sh-stem-eval (bash->sh-stem "echo should-not-run\nX=$(echo *.log)"))
+            ) ;guard
+          ) ;lambda
+        ) ;with-output-to-string
+      ) ;out
+     ) ;
+  (check out => "")
+) ;let
+
 ;; 引号保护的字面通配符（普通字符串，非 sh-glob）正常执行，不被拒绝
 (check (sh-stem-eval '(echo "*.log")) => 0)
 (check (sh-stem-eval '(echo "[Yy]")) => 0)

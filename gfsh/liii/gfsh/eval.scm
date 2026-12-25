@@ -280,7 +280,8 @@
                  (and (glob-free? (cadr x)) (glob-free? (caddr x)))
                 ) ;
                 ((sh-for) (and (glob-free? (caddr x)) (glob-free? (cadddr x))))
-                ((sh-set sh-bg) (glob-free? (cadr x)))
+                ((sh-set) (glob-free? (caddr x)))
+                ((sh-bg) (glob-free? (cadr x)))
                 ((sh-not) (glob-free? (cadr x)))
                 ((sh-if)
                  (and (glob-free? (cadr x)) (glob-free? (caddr x)) (glob-free? (cadddr x)))
