@@ -42,6 +42,13 @@
 (check-false (sh-guard-has-glob? (bash->sh-stem "case $f in *.scm) echo x ;; esac"))
 ) ;check-false
 
+(check-true (sh-guard-has-glob? (bash->sh-stem "*.sh arg")))
+(check-true (sh-guard-has-glob? (bash->sh-stem "$DIR/*.sh arg")))
+(check-true (sh-guard-has-glob? (bash->sh-stem "case $x in $(echo *.txt)) echo ok ;; esac"))
+) ;check-true
+(check-true (sh-guard-has-glob? (bash->sh-stem "case $x in *) echo *.txt ;; esac"))
+) ;check-true
+
 ;; 无 glob 的普通命令
 (check-false (sh-guard-has-glob? (bash->sh-stem "echo hello")))
 (check-false (sh-guard-has-glob? (bash->sh-stem "git status")))

@@ -571,6 +571,7 @@
     (define (sh-guard-has-glob? x)
       (cond ((sh-glob? x) #t)
             ((or (string? x) (symbol? x)) #f)
+            ((and (pair? x) (pair? (car x))) (any sh-guard-has-glob? x))
             ((pair? x)
              (let ((op (car x)))
                (case op

@@ -54,6 +54,19 @@
   'block
 ) ;check
 
+(for-each
+  (lambda (src)
+    (let ((decision (sh-guard-check-ast (bash->sh-stem src) "/ws" policy)))
+      (check (sh-guard-decision-effect decision) => 'block)
+      (check (map sh-guard-violation-rule-id (sh-guard-decision-violations decision))
+        =>
+        '("block.globbing")
+      ) ;check
+    ) ;let
+  ) ;lambda
+  '("case $x in $(echo *.txt)) echo ok ;; esac" "*.sh arg" "$DIR/*.sh arg")
+) ;for-each
+
 ;; 拒绝消息明确提示不支持 globbing
 (let ((decision (sh-guard-check-ast (bash->sh-stem "rm *.log") "/ws" policy)))
   (check (sh-guard-decision-effect decision) => 'block)
