@@ -43,6 +43,8 @@
 (check-catch 'value-error
   (sh-stem-eval (bash->sh-stem "echo pre$(printf x)*.log"))
 ) ;check-catch
+(check-catch 'value-error (sh-stem-eval (bash->sh-stem "echo [$x]")))
+(check-catch 'value-error (sh-stem-eval (bash->sh-stem "echo [$(printf x)]")))
 
 ;; sh-glob 在重定向目标中被拒绝
 (check-catch 'value-error

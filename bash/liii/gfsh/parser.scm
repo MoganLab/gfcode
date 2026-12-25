@@ -328,6 +328,23 @@
       (and (string? str) (not (string=? (restore-glob-sentinel str) str)))
     ) ;define
 
+    (define (glob-fragment-text elem)
+      (cond ((sh-path? elem) (glob-fragment-text (sh-path-value elem)))
+            ((string? elem)
+             (let loop
+               ((i 0) (acc '()))
+               (if (= i (string-length elem))
+                 (apply string-append (reverse acc))
+                 (let ((c (string-ref elem i)))
+                   (loop (+ i 1) (cons (if (sentinel-char? c) "x" (string c)) acc))
+                 ) ;let
+               ) ;if
+             ) ;let
+            ) ;
+            (else "x")
+      ) ;cond
+    ) ;define
+
     (define (glob-mark-element? elem)
       (or (and (string? elem)
             (not (literal-glob-fragment? elem))
@@ -344,10 +361,7 @@
     (define (mixed-glob? arg)
       (and (pair? arg)
         (eq? (car arg) 'sh-concat)
-        (let loop
-          ((elems (cdr arg)))
-          (and (pair? elems) (or (glob-mark-element? (car elems)) (loop (cdr elems))))
-        ) ;let
+        (word-has-active-glob? (apply string-append (map glob-fragment-text (cdr arg))))
       ) ;and
     ) ;define
 
@@ -389,12 +403,48 @@
       ) ;let
     ) ;define
 
+    (define (fragment-has-bare-glob? text start end)
+      (let loop
+        ((i start))
+        (cond ((= i end) #f)
+              ((memv (string-ref text i) '(#\* #\? #\[ #\])) #t)
+              (else (loop (+ i 1)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (mark-mixed-elems elems text pos)
+      (if (null? elems)
+        '()
+        (let* ((elem (car elems))
+               (len
+                 (cond ((sh-path? elem) (string-length (sh-path-value elem)))
+                       ((string? elem) (string-length elem))
+                       (else 1)
+                 ) ;cond
+               ) ;len
+               (end (+ pos len))
+               (mark?
+                 (and (or (string? elem) (sh-path? elem))
+                   (or (sh-path? elem) (not (literal-glob-fragment? elem)))
+                   (fragment-has-bare-glob? text pos end)
+                 ) ;and
+               ) ;mark?
+              ) ;
+          (cons (if mark? (glob-mark-element elem) elem)
+            (mark-mixed-elems (cdr elems) text end)
+          ) ;cons
+        ) ;let*
+      ) ;if
+    ) ;define
+
     (define (mark-mixed-glob arg)
       (if (mixed-glob? arg)
         (cons 'sh-concat
-          (map (lambda (elem) (if (glob-mark-element? elem) (glob-mark-element elem) elem))
-            (merge-glob-literals (cdr arg))
-          ) ;map
+          (mark-mixed-elems (merge-glob-literals (cdr arg))
+            (apply string-append (map glob-fragment-text (merge-glob-literals (cdr arg))))
+            0
+          ) ;mark-mixed-elems
         ) ;cons
         arg
       ) ;if

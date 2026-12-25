@@ -53,6 +53,33 @@
   "echo pre$(printf x)*.log"
 ) ;check
 
+;; 活动括号表达式可以跨动态展开片段，整词仍需标记并安全往返
+(check (bash->sh-stem "echo [$x]")
+  =>
+  '(echo (sh-concat (sh-glob "[") (sh-ref "x") (sh-glob "]")))
+) ;check
+(check (bash->sh-stem "echo pre[$x]post")
+  =>
+  '(echo (sh-concat (sh-glob "pre[") (sh-ref "x") (sh-glob "]post")))
+) ;check
+(check (bash->sh-stem "echo [$(printf x)]")
+  =>
+  '(echo (sh-concat (sh-glob "[") (sh-cmd (printf "x")) (sh-glob "]")))
+) ;check
+(check (sh-stem->bash (bash->sh-stem "echo pre[$x]post")) => "echo pre[$x]post")
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("echo [$x]" "echo pre[$x]post" "echo [$(printf x)]")
+) ;for-each
+(check (bash->sh-stem "echo \"[$x]\"")
+  =>
+  '(echo (sh-concat "[" (sh-ref "x") "]"))
+) ;check
+
 ;; 引号和反斜杠来源必须保留：只激活裸元字符，字面元字符安全还原
 (check (bash->sh-stem "echo \"*\"?") => '(echo (sh-concat "*" (sh-glob "?"))))
 (check (sh-stem->bash (bash->sh-stem "echo \"*\"?")) => "echo \\*?")
