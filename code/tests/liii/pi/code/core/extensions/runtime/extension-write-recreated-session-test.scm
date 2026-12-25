@@ -34,9 +34,8 @@
 (check-set-mode! 'report-failed)
 
 (let* ((dir
-         (path->string
-           (path-join (path-temp-dir) (string-append "ext-recreate-leaf-" (uuid4)))
-         ) ;path-join
+         (path->string (path-join (path-temp-dir) (string-append "ext-recreate-leaf-" (uuid4)))
+         ) ;path->string
        ) ;dir
        (file (path->string (path-join (path dir) "session.jsonl")))
       ) ;
@@ -46,11 +45,11 @@
       (save-session-header! file "s1" "2026-01-01T00:00:00.000Z" "/project")
       (let* ((cfg (bind-extension-runtime '((tools "bash")) file))
              (write (pi-cfg-ref cfg 'extension-write))
-             (id1 (write
-                    (lambda (id parent ts)
-                      (pi-session-message-entry id parent ts (pi-user-message "first"))
-                    ) ;lambda
-                  ) ;write
+             (id1
+               (write (lambda (id parent ts)
+                        (pi-session-message-entry id parent ts (pi-user-message "first"))
+                      ) ;lambda
+               ) ;write
              ) ;id1
             ) ;
         (check (string? id1) => #t)
@@ -58,10 +57,9 @@
         (delete-file file)
         (save-session-header! file "s2" "2026-01-01T00:00:01.000Z" "/project")
         (check-catch 'value-error
-          (write
-            (lambda (id parent ts)
-              (pi-session-message-entry id parent ts (pi-user-message "second"))
-            ) ;lambda
+          (write (lambda (id parent ts)
+                   (pi-session-message-entry id parent ts (pi-user-message "second"))
+                 ) ;lambda
           ) ;write
         ) ;check-catch
         (check (length (path-read-lines file)) => 1)
