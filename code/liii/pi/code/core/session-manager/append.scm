@@ -100,16 +100,52 @@
       ) ;and
     ) ;define
 
+    (define (%file-terminated? p-str)
+      (let ((lines (path-read-lines p-str #t)))
+        (let loop
+          ((rest lines))
+          (cond ((null? rest) #t)
+                ((null? (cdr rest))
+                 (let ((last (car rest)))
+                   (and (string? last)
+                     (> (string-length last) 0)
+                     (char=? (string-ref last (- (string-length last) 1)) #\newline)
+                   ) ;and
+                 ) ;let
+                ) ;
+                (else (loop (cdr rest)))
+          ) ;cond
+        ) ;let
+      ) ;let
+    ) ;define
+
+    (define (%line-terminated? p-str row)
+      (let ((lines (path-read-lines p-str #t row 1)))
+        (and (pair? lines)
+          (let ((line (car lines)) (after (path-read-lines p-str #f (+ row 1) 1)))
+            ;; 仅当该行是文件最后一行时检查其是否以换行结尾；
+            ;; 其后还有外部内容时不在此处修复，避免破坏外部记录边界。
+            (and (null? after)
+              (string? line)
+              (> (string-length line) 0)
+              (char=? (string-ref line (- (string-length line) 1)) #\newline)
+            ) ;and
+          ) ;let
+        ) ;and
+      ) ;let
+    ) ;define
+
     (define* (append-session-entry-at-leaf! file
                leaf
                make-entry
                (verified-leaf? #f)
                (row-receiver #f)
+               (verified-row #f)
              ) ;append-session-entry-at-leaf!
       (and file
-        (let ((id (uuid4)))
+        (let* ((p-str (if (string? file) file (path->string file))) (id (uuid4)))
           (unless verified-leaf?
-            (let ((lines (path-read-lines file #t)))
+            (let ((lines (path-read-lines p-str #t)))
               (when (and (procedure? row-receiver) (pair? lines))
                 (row-receiver (length lines))
               ) ;when
@@ -121,20 +157,18 @@
                 ) ;and
                 (error 'value-error "invalid session leaf" leaf)
               ) ;unless
-              ;; 保证追加从有效 JSONL 记录边界开始：若已有内容不以换行结尾，
-              ;; 先补一个换行，避免新条目与上一行拼成不可读的单行。
-              (let* ((last (and (pair? lines) (car (reverse lines))))
-                     (last-idx (and (string? last) (> (string-length last) 0) (- (string-length last) 1))
-                     ) ;last-idx
-                    ) ;
-                (when
-                  (and last-idx (not (char=? (string-ref last last-idx) #\newline)))
-                  (let ((port (open-output-file file "a")))
-                    (display #\newline port)
-                    (close-output-port port)
-                  ) ;let
-                ) ;when
-              ) ;let*
+            ) ;let
+          ) ;unless
+          ;; 保证追加从有效 JSONL 记录边界开始：无论是否校验父条目，
+          ;; 若已校验叶所在行是文件末行且不以换行结尾都先补一个换行，
+          ;; 避免新条目与上一行拼成不可读的单行。
+          (unless (if (and verified-leaf? (integer? verified-row) (>= verified-row 0))
+                    (%line-terminated? p-str verified-row)
+                    (%file-terminated? p-str)
+                  ) ;if
+            (let ((port (open-output-file p-str "a")))
+              (display #\newline port)
+              (close-output-port port)
             ) ;let
           ) ;unless
           (let* ((entry (make-entry id leaf (pi-iso-8601-utc-now)))
@@ -145,10 +179,10 @@
                     ) ;and
               (error 'value-error "constructor changed entry linkage")
             ) ;unless
-            (append-session-entry! file (json->string obj))
+            (append-session-entry! p-str (json->string obj))
             id
           ) ;let*
-        ) ;let
+        ) ;let*
       ) ;and
     ) ;define*
 

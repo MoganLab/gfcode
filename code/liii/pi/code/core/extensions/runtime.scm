@@ -142,7 +142,7 @@
                  ) ;parent
                  (before-count #f)
                  (row-receiver (lambda (count) (set! before-count count)))
-                 (id (append-session-entry-at-leaf! file parent build cached-valid? row-receiver)
+                 (id (append-session-entry-at-leaf! file parent build cached-valid? row-receiver verified-leaf-row)
                  ) ;id
                 ) ;
             (when id
