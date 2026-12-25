@@ -138,7 +138,12 @@
           (cond ((>= pos len) (reverse acc))
                 ((sentinel-char? (string-ref str pos))
                  ;; 转义产生的 $ / ~：还原为字面片段，不触发展开
-                 (let ((end-p (escaped-expansion-end str pos len)))
+                 (let ((end-p (if (char=? (string-ref str pos) (string-ref escaped-dollar 0))
+                                (escaped-expansion-end str pos len)
+                                (+ pos 1)
+                              ) ;if
+                       ) ;end-p
+                      ) ;
                    (loop end-p (cons (restore-literal (substring str pos end-p)) acc))
                  ) ;let
                 ) ;
