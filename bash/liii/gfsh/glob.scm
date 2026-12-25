@@ -35,6 +35,34 @@
       (and (memv c '(#\* #\? #\[)) #t)
     ) ;define
 
+    (define (bracket-class-end s start)
+      (let ((len (string-length s)))
+        (let ((first
+                (if (and (< start len) (memv (string-ref s start) '(#\! #\^)))
+                  (+ start 1)
+                  start
+                ) ;if
+              ) ;first
+             ) ;
+          (if (>= first len)
+            #f
+            (let ((content (if (char=? (string-ref s first) #\]) (+ first 1) first)))
+              (if (>= content len)
+                #f
+                (let loop
+                  ((i content))
+                  (cond ((>= i len) #f)
+                        ((char=? (string-ref s i) #\]) (+ i 1))
+                        (else (loop (+ i 1)))
+                  ) ;cond
+                ) ;let
+              ) ;if
+            ) ;let
+          ) ;if
+        ) ;let
+      ) ;let
+    ) ;define
+
     ;; 判断字面字符串是否含活动 glob 元字符：* ? 与有效 [...] 视为活动。
     ;; 残缺的 [（其后无匹配 ]）按字面处理，不触发 glob。
     (define (word-has-active-glob? s)
@@ -44,13 +72,7 @@
           (cond ((>= i len) #f)
                 ((or (char=? (string-ref s i) #\*) (char=? (string-ref s i) #\?)) #t)
                 ((char=? (string-ref s i) #\[)
-                 (let find-close
-                   ((j (+ i 1)))
-                   (cond ((>= j len) (loop (+ i 1)))
-                         ((char=? (string-ref s j) #\]) #t)
-                         (else (find-close (+ j 1)))
-                   ) ;cond
-                 ) ;let
+                 (if (bracket-class-end s (+ i 1)) #t (loop (+ i 1)))
                 ) ;
                 (else (loop (+ i 1)))
           ) ;cond

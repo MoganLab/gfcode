@@ -61,6 +61,9 @@
   =>
   'block
 ) ;check
+(check (effect (sh-guard-check-bash "echo [] [!]" ws default-policy)) => 'allow)
+(check (effect (sh-guard-check-bash "echo []]" ws default-policy)) => 'block)
+(check (effect (sh-guard-check-bash "echo [!]]" ws default-policy)) => 'block)
 (check (effect (sh-guard-check-bash "echo $DIR/*.log" ws default-policy))
   =>
   'block

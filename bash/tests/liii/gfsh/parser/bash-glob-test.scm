@@ -29,6 +29,11 @@
 ;; 残缺的 [（无匹配 ]）按字面处理，不产生 glob
 (check (bash->sh-stem "echo [unfinished") => '(echo "[unfinished"))
 
+;; 空括号与空否定括号类按字面处理；初始 ] 是类成员而非结束符
+(check (bash->sh-stem "echo [] [!]") => '(echo "[]" "[!]"))
+(check (bash->sh-stem "echo []]") => '(echo (sh-glob "[]]")))
+(check (bash->sh-stem "echo [!]]") => '(echo (sh-glob "[!]]")))
+
 ;; 引号内通配符是字面量，不标记 glob
 (check (bash->sh-stem "echo '*.log'") => '(echo "*.log"))
 (check (bash->sh-stem "echo \"[Yy]\"") => '(echo "[Yy]"))
