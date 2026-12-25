@@ -60,6 +60,21 @@
 (check (sh-stem->bash (bash->sh-stem "rm a*.txt")) => "rm a*.txt")
 (check (sh-stem->bash (bash->sh-stem "cat [abc].scm")) => "cat [abc].scm")
 
+;; 活动 glob 中的引号字面片段不得变成命令替换或命令分隔符
+(check (sh-stem->bash (bash->sh-stem "echo *'$(id)'")) => "echo *\\$\\(id\\)")
+(check (sh-stem->bash (bash->sh-stem "echo *'; touch owned'"))
+  =>
+  "echo *\\;\\ touch\\ owned"
+) ;check
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("echo *'$(id)'" "echo *'; touch owned'")
+) ;for-each
+
 ;; 整体往返：字面通配符保持字面（引号保护）
 (check (sh-stem->bash (bash->sh-stem "echo '*.log'")) => "echo \"*.log\"")
 

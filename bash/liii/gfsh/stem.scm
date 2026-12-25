@@ -57,7 +57,7 @@
     (define (format-arg-string arg)
       (cond ((string? arg) (if (needs-quote? arg) (quote-bash-string arg) arg))
             ((sh-path? arg) (format-arg-string (sh-path-value arg)))
-            ((sh-glob? arg) (sh-glob-pattern arg))
+            ((sh-glob? arg) (format-glob-pattern (sh-glob-pattern arg)))
             ((pair? arg) (format-arg-node arg))
             (else (error 'value-error "gfsh: 未知参数类型" arg))
       ) ;cond
@@ -87,6 +87,10 @@
           ) ;let
         ) ;if
       ) ;let
+    ) ;define
+
+    (define (format-glob-pattern pattern)
+      (escape-concat-literal pattern)
     ) ;define
 
     (define (needs-brace? name)
@@ -161,7 +165,7 @@
          ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
          ((sh-path) (format-arg-string (car args)))
-         ((sh-glob) (car args))
+         ((sh-glob) (format-glob-pattern (car args)))
          (else (error 'value-error "gfsh: 未知参数节点" node))
         ) ;case
       ) ;let
