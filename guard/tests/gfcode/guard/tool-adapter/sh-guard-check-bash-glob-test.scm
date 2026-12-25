@@ -83,6 +83,16 @@
 ;; 重定向目标含 glob 被拒绝。
 (check (effect (sh-guard-check-bash "cat > *.out" ws default-policy)) => 'block)
 
+;; 赋值值命令替换中的 glob 同样被拒绝。
+(check (effect (sh-guard-check-bash "X=$(echo *.log)" ws default-policy))
+  =>
+  'block
+) ;check
+(check (ids (sh-guard-check-bash "X=$(echo *.log)" ws default-policy))
+  =>
+  '("block.globbing")
+) ;check
+
 ;; 未引号 heredoc 正文命令替换中的 glob 同样被全树扫描拒绝。
 
 (define heredoc-glob "cat <<EOF\n$(echo *.log)\nEOF")

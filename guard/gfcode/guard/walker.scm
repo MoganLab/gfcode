@@ -580,7 +580,8 @@
                 ((sh-concat sh-list sh-and sh-or sh-seq sh-pipe sh-group gfsh sh-while sh-case)
                  (any sh-guard-has-glob? (cdr x))
                 ) ;
-                ((sh-cmd sh-proc-in sh-not sh-bg sh-set) (sh-guard-has-glob? (cadr x)))
+                ((sh-cmd sh-proc-in sh-not sh-bg) (sh-guard-has-glob? (cadr x)))
+                ((sh-set) (sh-guard-has-glob? (caddr x)))
                 ((sh-out sh-append sh-err sh-in)
                  (or (sh-guard-has-glob? (cadr x)) (sh-guard-has-glob? (caddr x)))
                 ) ;
