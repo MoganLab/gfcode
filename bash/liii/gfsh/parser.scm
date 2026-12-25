@@ -868,7 +868,7 @@
             (error "expected 'in' after case word" t1)
           ) ;unless
           (let-values (((clauses rem) (collect-case-clauses (cdr t1))))
-            (values (cons 'sh-case (cons (parse-word-or-string word-tok) clauses)) rem)
+            (values (cons 'sh-case (cons (parse-word-or-string* word-tok #f) clauses)) rem)
           ) ;let-values
         ) ;let
       ) ;let
