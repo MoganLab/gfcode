@@ -4,6 +4,7 @@
     (only (srfi srfi-1) delete-duplicates)
     (liii list)
     (liii path)
+    (liii path stat)
     (liii pi ai config runtime)
     (liii pi ai message)
     (liii pi code config request-model)
@@ -43,6 +44,7 @@
              (model-override #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
              (leaf-verified? #f)
+             (verified-file-state #f)
              (pending '())
              (delivered '())
              (busy? #f)
@@ -84,19 +86,38 @@
             '()
           ) ;if
         ) ;define
+        (define (session-file-state)
+          (and file
+            (let ((p-str (if (string? file) file (path->string file))))
+              (and (file-exists? p-str)
+                (catch #t
+                  (lambda ()
+                    (let ((st (path-stat p-str)))
+                      (list (path-stat-size st) (path-stat-mtime st))
+                    ) ;let
+                  ) ;lambda
+                  (lambda args #f)
+                ) ;catch
+              ) ;and
+            ) ;let
+          ) ;and
+        ) ;define
         (define (append-entry build)
           (when (procedure? before-write)
             (before-write)
           ) ;when
-          (let* ((path (and file (not leaf) (entries)))
+          (let* ((state (session-file-state))
+                 (verified? (and leaf-verified? state (equal? state verified-file-state)))
+                 (path (and file (not leaf) (entries)))
                  (parent
                    (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
                  ) ;parent
-                 (id (append-session-entry-at-leaf! file parent build leaf-verified?))
+                 (id (append-session-entry-at-leaf! file parent build verified?))
                 ) ;
             (when id
               (set! leaf id)
               (set! leaf-verified? #t)
+              (set! verified-file-state (session-file-state))
             ) ;when
             id
           ) ;let*
