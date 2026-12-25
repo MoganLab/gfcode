@@ -161,47 +161,65 @@
       ) ;if
     ) ;define
 
-    (define (word-result acc parts escaped? p)
+    ;; 裸字符是否为活动 glob 元字符（未引号、未转义）。
+    (define (bare-glob-char? c)
+      (memv c '(#\* #\? #\[))
+    ) ;define
+
+    (define (word-result acc parts escaped? bare-glob? p)
       (cond
        ((null? parts)
         (values
-          (and (pair? acc) (classify-word (apply string-append (reverse acc)) escaped?))
+          (let ((w
+                  (and (pair? acc) (classify-word (apply string-append (reverse acc)) escaped?))
+                ) ;w
+               ) ;
+            (if (and w (eq? (car w) 'WORD) bare-glob?) (list 'WORD (cadr w) #t) w)
+          ) ;let
           p
         ) ;values
        ) ;
        ((and (null? acc) (null? (cdr parts))) (values (car parts) p))
        (else
-         (values (list 'WORD_PARTS (reverse (add-bare-part acc parts))) p)
+         (if bare-glob?
+           (values (list 'WORD_PARTS (reverse (add-bare-part acc parts)) #t) p)
+           (values (list 'WORD_PARTS (reverse (add-bare-part acc parts))) p)
+         ) ;if
        ) ;else
       ) ;cond
     ) ;define
 
     (define (read-word text pos len)
       (let loop
-        ((p pos) (acc '()) (parts '()) (escaped? #f))
+        ((p pos) (acc '()) (parts '()) (escaped? #f) (bare-glob? #f))
         (cond
          ((or (>= p len) (word-boundary? (string-ref text p)))
-          (word-result acc parts escaped? p)
+          (word-result acc parts escaped? bare-glob? p)
          ) ;
          ((memv (string-ref text p) '(#\" #\' #\`))
           (let-values (((part end) (read-quoted-part text p len)))
-            (loop end '() (cons part (add-bare-part acc parts)) escaped?)
+            (loop end '() (cons part (add-bare-part acc parts)) escaped? bare-glob?)
           ) ;let-values
          ) ;
          ((char=? (string-ref text p) #\\)
-          (cond ((>= (+ p 1) len) (word-result acc parts escaped? len))
+          (cond ((>= (+ p 1) len) (word-result acc parts escaped? bare-glob? len))
                 ((char=? (string-ref text (+ p 1)) #\newline)
-                 (if (= p pos) (values #f (+ p 2)) (loop (+ p 2) acc parts escaped?))
+                 (if (= p pos) (values #f (+ p 2)) (loop (+ p 2) acc parts escaped? bare-glob?))
                 ) ;
                 ;; \$ 需哨兵保护；\$(cmd)、\${x} 的展开文本整体
                 ;; 留在词内（issue #242）。
                 ((char=? (string-ref text (+ p 1)) #\$)
                  (let ((piece (escape-dollar-piece text p len)))
-                   (loop (cdr piece) (cons (car piece) acc) parts #t)
+                   (loop (cdr piece) (cons (car piece) acc) parts #t bare-glob?)
                  ) ;let
                 ) ;
                 (else
-                  (loop (+ p 2) (cons (escape-literal (string-ref text (+ p 1))) acc) parts #t)
+                  (loop (+ p 2)
+                    (cons (escape-literal (string-ref text (+ p 1))) acc)
+                    parts
+                    #t
+                    bare-glob?
+                  ) ;loop
                 ) ;else
           ) ;cond
          ) ;
@@ -218,10 +236,17 @@
                  ) ;skip
                  (end-p (skip text p len))
                 ) ;
-            (loop end-p (cons (substring text p end-p) acc) parts escaped?)
+            (loop end-p (cons (substring text p end-p) acc) parts escaped? bare-glob?)
           ) ;let*
          ) ;
-         (else (loop (+ p 1) (cons (raw-control-piece text p) acc) parts escaped?))
+         (else
+           (loop (+ p 1)
+             (cons (raw-control-piece text p) acc)
+             parts
+             escaped?
+             (or bare-glob? (bare-glob-char? (string-ref text p)))
+           ) ;loop
+         ) ;else
         ) ;cond
       ) ;let
     ) ;define

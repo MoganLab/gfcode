@@ -21,6 +21,7 @@
     (liii gfsh lexer)
     (liii gfsh escape)
     (liii gfsh path)
+    (liii gfsh glob)
   ) ;import
   (export bash->sh-stem)
   (begin
@@ -209,6 +210,17 @@
       (if (null? tok) #f (cadr tok))
     ) ;define
 
+    ;; WORD/WORD_PARTS 携带的 bare-glob? 标记：裸词中出现未引号/未转义
+    ;; 的 glob 元字符时为真，供 parser 包成 (sh-glob ...) 活动模式节点。
+    (define (token-bare-glob? tok)
+      (and (pair? tok)
+        (memq (car tok) '(WORD WORD_PARTS))
+        (pair? (cdr tok))
+        (pair? (cddr tok))
+        (caddr tok)
+      ) ;and
+    ) ;define
+
     ;; 相邻字面串合并：转义哨兵还原出的 "$" 与后续 "TMP" 必须合为
     ;; "$TMP"，否则展开层只展开节点、字面串原样保留，$ 会丢失。
     (define (merge-lit-elems elems)
@@ -276,14 +288,34 @@
     ) ;define
 
     (define (parse-word-or-string tok)
+      (parse-word-or-string* tok #t)
+    ) ;define
+
+    ;; glob? 控制是否把含裸 glob 元字符的整词包成 (sh-glob ...)。
+    ;; case 分支模式中的 * ? [...] 是模式匹配语义而非 pathname
+    ;; expansion，传 #f 以保持普通字面字符串。
+    (define (parse-word-or-string* tok glob?)
       (let ((arg (parts->arg (word-parts tok))))
-        (if (and (memq (token-type tok) '(STRING WORD_PARTS))
-              (pair? arg)
-              (eq? (car arg) 'sh-cmd)
-            ) ;and
-          (list 'sh-concat arg)
-          arg
-        ) ;if
+        (let ((marked
+                (if (and glob? (token-bare-glob? tok))
+                  (cond ((and (string? arg) (word-has-active-glob? arg)) (sh-glob arg))
+                        ((and (sh-path? arg) (word-has-active-glob? (sh-path-value arg)))
+                         (sh-glob (sh-path-value arg))
+                        ) ;
+                        (else arg)
+                  ) ;cond
+                  arg
+                ) ;if
+              ) ;marked
+             ) ;
+          (if (and (memq (token-type tok) '(STRING WORD_PARTS))
+                (pair? marked)
+                (eq? (car marked) 'sh-cmd)
+              ) ;and
+            (list 'sh-concat marked)
+            marked
+          ) ;if
+        ) ;let
       ) ;let
     ) ;define
 
@@ -600,7 +632,7 @@
         ((cur toks) (pats '()))
         (cond ((null? cur) (error "expected ')' after case pattern"))
               ((case-pattern-word? (token-type (car cur)))
-               (let ((pat (parse-word-or-string (car cur))) (rest (cdr cur)))
+               (let ((pat (parse-word-or-string* (car cur) #f)) (rest (cdr cur)))
                  (cond ((null? rest) (error "expected ')' after case pattern"))
                        ((eq? (token-type (car rest)) 'PIPE) (loop (cdr rest) (cons pat pats)))
                        ((eq? (token-type (car rest)) 'RPAREN)

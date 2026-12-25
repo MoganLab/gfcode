@@ -1,0 +1,70 @@
+;; sh-glob 解析与往返：区分未引用的活动 glob 模式与引号/转义保护的字面通配符。
+;;
+;; 语法
+;; ----
+;; (bash->sh-stem text)
+;;
+;; 参数
+;; ----
+;; text : string?
+;; bash 命令行源码字符串。
+;;
+;; 返回值
+;; -----
+;; pair?
+;; 含未引用 glob 元字符的词标记为 (sh-glob <pattern>)；引号内或反斜杠
+;; 转义的 * ? [...] 仍为普通字面字符串。
+
+(import (scheme base) (liii check) (liii gfsh parser) (liii gfsh stem))
+(check-set-mode! 'report-failed)
+
+;; 活动模式：裸 * ? [...] 标记为 sh-glob
+(check (bash->sh-stem "echo *.log") => '(echo (sh-glob "*.log")))
+(check (bash->sh-stem "rm a*.txt") => '(rm (sh-glob "a*.txt")))
+(check (bash->sh-stem "ls ?") => '(ls (sh-glob "?")))
+(check (bash->sh-stem "cat [abc].scm") => '(cat (sh-glob "[abc].scm")))
+
+;; 残缺的 [（无匹配 ]）按字面处理，不产生 glob
+(check (bash->sh-stem "echo [unfinished") => '(echo "[unfinished"))
+
+;; 引号内通配符是字面量，不标记 glob
+(check (bash->sh-stem "echo '*.log'") => '(echo "*.log"))
+(check (bash->sh-stem "echo \"[Yy]\"") => '(echo "[Yy]"))
+
+;; 反斜杠转义的通配符是字面量，不标记 glob
+(check (bash->sh-stem "echo \\*.log") => '(echo "*.log"))
+(check (bash->sh-stem "echo a\\?b") => '(echo "a?b"))
+
+;; 混合词：活动 glob 段 + 字面段拼接为 sh-concat，glob 段保留 sh-glob 标记
+(check (bash->sh-stem "echo pre*.log") => '(echo (sh-glob "pre*.log")))
+
+;; 重定向目标含 glob 同样标记
+(check (bash->sh-stem "cat > *.out") => '(sh-out (sh-glob "*.out") (cat)))
+
+;; 路径形态与 glob 并存时，glob 标记优先（不降级为 sh-path）
+(check (bash->sh-stem "cat /*.scm") => '(cat (sh-glob "/*.scm")))
+
+;; 往返：活动 glob 还原为裸模式（不加引号，保持 glob 语义）
+(check (sh-stem->bash '(echo (sh-glob "*.log"))) => "echo *.log")
+(check (sh-stem->bash '(rm (sh-glob "a*.txt"))) => "rm a*.txt")
+(check (sh-stem->bash '(cat (sh-glob "[abc].scm"))) => "cat [abc].scm")
+
+;; 往返：字面通配符按安全引号还原，不恢复为活动 glob
+(check (sh-stem->bash '(echo "*.log")) => "echo \"*.log\"")
+(check (sh-stem->bash '(echo "[Yy]")) => "echo \"[Yy]\"")
+
+;; 整体往返：bash -> stem -> bash，活动 glob 保持活动
+(check (sh-stem->bash (bash->sh-stem "echo *.log")) => "echo *.log")
+(check (sh-stem->bash (bash->sh-stem "rm a*.txt")) => "rm a*.txt")
+(check (sh-stem->bash (bash->sh-stem "cat [abc].scm")) => "cat [abc].scm")
+
+;; 整体往返：字面通配符保持字面（引号保护）
+(check (sh-stem->bash (bash->sh-stem "echo '*.log'")) => "echo \"*.log\"")
+
+;; case 模式中的 glob 元字符是模式匹配语义，不标记为 sh-glob
+(check (bash->sh-stem "case $f in *.scm) echo x ;; esac")
+  =>
+  '(sh-case (sh-ref "f") ((sh-list "*.scm") (echo "x")))
+) ;check
+
+(check-report)

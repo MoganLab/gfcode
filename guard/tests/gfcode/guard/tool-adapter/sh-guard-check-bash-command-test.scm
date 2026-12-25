@@ -434,4 +434,18 @@
   ) ;let*
 ) ;unless
 
+;; ---- globbing ----
+
+;; 含活动 glob 模式的命令被明确拒绝，rule-id 为 block.globbing。
+(check (effect (check-bash "rm *.log" ws default-policy)) => 'block)
+(check (ids (check-bash "rm *.log" ws default-policy)) => '("block.globbing"))
+(check (effect (check-bash "cat a*.txt" ws default-policy)) => 'block)
+(check (effect (check-bash "ls ?" ws default-policy)) => 'block)
+(check (effect (check-bash "cat [abc].scm" ws default-policy)) => 'block)
+;; 命令组合中的 glob 成员被拒绝。
+(check (effect (check-bash "echo a && rm *.tmp" ws default-policy)) => 'block)
+;; 引号/转义保护的字面通配符不被拒绝。
+(check (effect (check-bash "echo '*.log'" ws default-policy)) => 'allow)
+(check (effect (check-bash "echo \\*.log" ws default-policy)) => 'allow)
+
 (check-report)

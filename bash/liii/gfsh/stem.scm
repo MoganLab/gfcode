@@ -1,5 +1,10 @@
 (define-library (liii gfsh stem)
-  (import (scheme base) (scheme char) (liii string) (liii gfsh path))
+  (import (scheme base)
+    (scheme char)
+    (liii string)
+    (liii gfsh path)
+    (liii gfsh glob)
+  ) ;import
   (export sh-stem->bash)
   (begin
 
@@ -52,6 +57,7 @@
     (define (format-arg-string arg)
       (cond ((string? arg) (if (needs-quote? arg) (quote-bash-string arg) arg))
             ((sh-path? arg) (format-arg-string (sh-path-value arg)))
+            ((sh-glob? arg) (sh-glob-pattern arg))
             ((pair? arg) (format-arg-node arg))
             (else (error 'value-error "gfsh: 未知参数类型" arg))
       ) ;cond
@@ -155,6 +161,7 @@
          ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
          ((sh-path) (format-arg-string (car args)))
+         ((sh-glob) (car args))
          (else (error 'value-error "gfsh: 未知参数节点" node))
         ) ;case
       ) ;let
