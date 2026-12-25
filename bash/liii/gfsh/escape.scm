@@ -21,7 +21,7 @@
 (define-library (liii gfsh escape)
   (import (scheme base) (scheme char) (liii gfsh heredoc))
   (export escaped-dollar escaped-tilde sentinel-char? escape-literal
-    restore-literal raw-control-piece skip-subshell-span
+    restore-literal restore-literal-all raw-control-piece skip-subshell-span
   ) ;export
   (begin
 
@@ -49,6 +49,16 @@
       ) ;cond
     ) ;define
 
+    (define (sentinel-literal c)
+      (cond ((char=? c #\x0001) #\$)
+            ((char=? c #\x0002) #\~)
+            ((char=? c #\x0003) #\*)
+            ((char=? c #\x0004) #\?)
+            ((char=? c #\x0005) #\[)
+            (else #\])
+      ) ;cond
+    ) ;define
+
     ;; 哨兵还原为字面字符（parser 侧使用，含单引号内的原生控制字符）
     (define (restore-literal str)
       (let loop
@@ -65,6 +75,20 @@
                 ) ;string
                 acc
               ) ;cons
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
+    (define (restore-literal-all str)
+      (let loop
+        ((i 0) (acc '()))
+        (if (= i (string-length str))
+          (apply string-append (reverse acc))
+          (let ((c (string-ref str i)))
+            (loop (+ i 1)
+              (cons (string (if (sentinel-char? c) (sentinel-literal c) c)) acc)
             ) ;loop
           ) ;let
         ) ;if

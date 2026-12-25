@@ -271,7 +271,7 @@
             (error 'value-error "gfsh: '<<<' 后缺少内容")
           ) ;unless
           (let* ((parts (if (eq? (car tok) 'WORD_PARTS) (cadr tok) (list tok)))
-                 (body (restore-literal (apply string-append (map cadr parts))))
+                 (body (restore-literal-all (apply string-append (map cadr parts))))
                 ) ;
             (values (list 'HEREDOC (string-append body "\n")) next-p)
           ) ;let*

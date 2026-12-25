@@ -123,6 +123,18 @@
 ;; here-string <<<：内容来自随后的引号串/词（附尾换行），不得静默丢成空串
 (check (bash->sh-stem "cat <<< \"s\"") => '(sh-in (sh-heredoc "s\n") (cat)))
 (check (bash->sh-stem "cat <<< hello") => '(sh-in (sh-heredoc "hello\n") (cat)))
+(check (bash->sh-stem "cat <<< \\*.log")
+  =>
+  '(sh-in (sh-heredoc "*.log\n") (cat))
+) ;check
+(check (bash->sh-stem "cat <<< \"?.log\"")
+  =>
+  '(sh-in (sh-heredoc "?.log\n") (cat))
+) ;check
+(check (bash->sh-stem "cat <<< '[abc]'")
+  =>
+  '(sh-in (sh-heredoc "[abc]\n") (cat))
+) ;check
 (check-catch 'value-error (bash->sh-stem "cat <<<"))
 
 ;; 重定向缺目标/目标非法：可读 value-error 而非 cadr/cddr 原生崩溃
