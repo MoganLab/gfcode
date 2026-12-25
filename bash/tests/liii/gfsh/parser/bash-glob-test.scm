@@ -53,6 +53,20 @@
   "echo pre$(printf x)*.log"
 ) ;check
 
+;; 引号和反斜杠来源必须保留：只激活裸元字符，字面元字符安全还原
+(check (bash->sh-stem "echo \"*\"?") => '(echo (sh-concat "*" (sh-glob "?"))))
+(check (sh-stem->bash (bash->sh-stem "echo \"*\"?")) => "echo \\*?")
+(check (bash->sh-stem "echo [abc\\]") => '(echo "[abc]"))
+(check (sh-stem->bash (bash->sh-stem "echo [abc\\]")) => "echo \"[abc]\"")
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("echo \"*\"?" "echo [abc\\]" "echo a\\?b*")
+) ;for-each
+
 ;; 重定向目标含 glob 同样标记
 (check (bash->sh-stem "cat > *.out") => '(sh-out (sh-glob "*.out") (cat)))
 

@@ -63,9 +63,25 @@
       ) ;cond
     ) ;define
 
-    ;; 拼接片段里的字面串必须逐字符转义元字符（不能用双引号包裹：
+    (define (escape-glob-literal str)
+      (let loop
+        ((i 0) (acc '()))
+        (if (= i (string-length str))
+          (apply string-append (reverse acc))
+          (let ((c (string-ref str i)))
+            (loop (+ i 1)
+              (cons (if (memv c '(#\* #\? #\[ #\])) (string-append "\\" (string c)) (string c))
+                acc
+              ) ;cons
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 拼接片段里的字面串必须逐字符转义 Shell 控制字符（不能用双引号包裹：
     ;; 引号边界会丢失，往返时 \$A-$B 的片段边界不可恢复，issue #242）。
-    ;; 非元字符原样保留，不抑制 glob（* ? 等）语义。
+    ;; 字面 glob 元字符在 format-concat-literal 中另行转义。
     (define (escape-concat-literal str)
       (let loop
         ((i 0) (acc '()))
@@ -91,6 +107,10 @@
 
     (define (format-glob-pattern pattern)
       (escape-concat-literal pattern)
+    ) ;define
+
+    (define (format-concat-literal str)
+      (escape-glob-literal (escape-concat-literal str))
     ) ;define
 
     (define (needs-brace? name)
@@ -136,7 +156,7 @@
                 (let* ((item (car rem))
                        (rest (cdr rem))
                        (next (and (pair? rest) (string? (car rest)) (car rest)))
-                       (part (cond ((string? item) (escape-concat-literal item))
+                       (part (cond ((string? item) (format-concat-literal item))
                                    ((pair? item) (format-arg-node item prev next))
                                    (else (error 'value-error "gfsh: 未知拼接片段" item))
                              ) ;cond

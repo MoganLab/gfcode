@@ -227,7 +227,12 @@
       (let loop
         ((rem elems) (acc '()))
         (cond ((null? rem) (reverse acc))
-              ((and (string? (car rem)) (pair? acc) (string? (car acc)))
+              ((and (string? (car rem))
+                 (pair? acc)
+                 (string? (car acc))
+                 (not (literal-glob-fragment? (car rem)))
+                 (not (literal-glob-fragment? (car acc)))
+               ) ;and
                (loop (cdr rem) (cons (string-append (car acc) (car rem)) (cdr acc)))
               ) ;
               (else (loop (cdr rem) (cons (car rem) acc)))
@@ -243,7 +248,10 @@
         (cond ((null? merged) "")
               ((null? (cdr merged))
                (let ((s (car merged)))
-                 (if (and (string? s) (sh-path-like-string? s)) (sh-path s) s)
+                 (if (and (string? s) (not (literal-glob-fragment? s)) (sh-path-like-string? s))
+                   (sh-path s)
+                   s
+                 ) ;if
                ) ;let
               ) ;
               (else (cons 'sh-concat merged))
@@ -255,11 +263,29 @@
       (if (eq? (token-type tok) 'WORD_PARTS) (token-val tok) (list tok))
     ) ;define
 
+    (define (protect-glob-literals str)
+      (let loop
+        ((i 0) (acc '()))
+        (if (= i (string-length str))
+          (apply string-append (reverse acc))
+          (let ((c (string-ref str i)))
+            (loop (+ i 1)
+              (cons (if (memv c '(#\* #\? #\[ #\])) (escape-literal c) (string c)) acc)
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (part-elements tok tilde?)
       (let ((val (token-val tok)))
         (case (token-type tok)
               ((WORD) (parse-word-elements val tilde?))
-              ((STRING) (parse-word-elements val #f))
+              ((STRING)
+               (map (lambda (elem) (if (string? elem) (protect-glob-literals elem) elem))
+                 (parse-word-elements val #f)
+               ) ;map
+              ) ;
               ((SQUOTE) (list (restore-literal val)))
               ((BACKTICK) (list (list 'sh-cmd (bash->sh-stem val))))
               ((PROCSUB_IN) (list (list 'sh-proc-in (bash->sh-stem val))))
@@ -287,8 +313,26 @@
       ) ;let*
     ) ;define
 
+    (define (restore-glob-sentinel str)
+      (string-replace
+        (string-replace (string-replace (string-replace str (string #\x0003) "*") (string #\x0004) "?")
+          (string #\x0005)
+          "["
+        ) ;string-replace
+        (string #\x0006)
+        "]"
+      ) ;string-replace
+    ) ;define
+
+    (define (literal-glob-fragment? str)
+      (and (string? str) (not (string=? (restore-glob-sentinel str) str)))
+    ) ;define
+
     (define (glob-mark-element? elem)
-      (or (and (string? elem) (word-has-active-glob? elem))
+      (or (and (string? elem)
+            (not (literal-glob-fragment? elem))
+            (word-has-active-glob? elem)
+          ) ;and
         (and (sh-path? elem) (word-has-active-glob? (sh-path-value elem)))
       ) ;or
     ) ;define
@@ -318,6 +362,26 @@
       ) ;if
     ) ;define
 
+    (define (collapse-literal-concat arg)
+      (if (and (pair? arg)
+            (eq? (car arg) 'sh-concat)
+            (not (mixed-glob? arg))
+            (every string? (cdr arg))
+          ) ;and
+        (elems->arg (list (apply string-append (cdr arg))))
+        arg
+      ) ;if
+    ) ;define
+
+    (define (restore-glob-arg arg)
+      (cond ((string? arg) (restore-glob-sentinel arg))
+            ((and (pair? arg) (eq? (car arg) 'sh-concat))
+             (cons 'sh-concat (map restore-glob-arg (cdr arg)))
+            ) ;
+            (else arg)
+      ) ;cond
+    ) ;define
+
     (define (parse-word-or-string tok)
       (parse-word-or-string* tok #t)
     ) ;define
@@ -329,23 +393,31 @@
       (let ((arg (parts->arg (word-parts tok))))
         (let ((marked
                 (if (and glob? (token-bare-glob? tok))
-                  (cond ((and (string? arg) (word-has-active-glob? arg)) (sh-glob arg))
-                        ((and (sh-path? arg) (word-has-active-glob? (sh-path-value arg)))
-                         (sh-glob (sh-path-value arg))
-                        ) ;
-                        (else (mark-mixed-glob arg))
+                  (cond
+                   ((and (string? arg)
+                      (not (literal-glob-fragment? arg))
+                      (word-has-active-glob? arg)
+                    ) ;and
+                    (sh-glob arg)
+                   ) ;
+                   ((and (sh-path? arg) (word-has-active-glob? (sh-path-value arg)))
+                    (sh-glob (sh-path-value arg))
+                   ) ;
+                   (else (mark-mixed-glob arg))
                   ) ;cond
                   arg
                 ) ;if
               ) ;marked
              ) ;
-          (if (and (memq (token-type tok) '(STRING WORD_PARTS))
-                (pair? marked)
-                (eq? (car marked) 'sh-cmd)
-              ) ;and
-            (list 'sh-concat marked)
-            marked
-          ) ;if
+          (restore-glob-arg
+            (if (and (memq (token-type tok) '(STRING WORD_PARTS))
+                  (pair? marked)
+                  (eq? (car marked) 'sh-cmd)
+                ) ;and
+              (list 'sh-concat marked)
+              (collapse-literal-concat marked)
+            ) ;if
+          ) ;restore-glob-arg
         ) ;let
       ) ;let
     ) ;define

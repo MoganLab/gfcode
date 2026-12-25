@@ -16,7 +16,8 @@
 ;; 转义哨兵（issue #242）：反斜杠转义产生的 $ / ~ 若直接以裸字符
 ;; 合入词文本，展开层无法区分它来自 \$ 还是裸 $，会照常展开。
 ;; lexer 用 U+0001/U+0002 哨兵标记「此字符来自转义」，parser 据此
-;; 还原为字面片段。哨兵是词文本的内部表示，不得泄漏到 AST/输出。
+;; 还原为字面片段；glob 元字符的 U+0003..U+0006 哨兵保留至词级归一化。
+;; 哨兵是词文本的内部表示，不得泄漏到 AST/输出。
 (define-library (liii gfsh escape)
   (import (scheme base) (scheme char) (liii gfsh heredoc))
   (export escaped-dollar escaped-tilde sentinel-char? escape-literal
@@ -26,16 +27,24 @@
 
     (define escaped-dollar (string #\x0001))
     (define escaped-tilde (string #\x0002))
+    (define escaped-star (string #\x0003))
+    (define escaped-question (string #\x0004))
+    (define escaped-open-bracket (string #\x0005))
+    (define escaped-close-bracket (string #\x0006))
 
     (define (sentinel-char? c)
-      (or (char=? c #\x0001) (char=? c #\x0002))
+      (and (memv c '(#\x0001 #\x0002 #\x0003 #\x0004 #\x0005 #\x0006)) #t)
     ) ;define
 
-    ;; 转义产生的字符：$ 与 ~ 需要哨兵保护（会触发展开），其余字符
-    ;; 在展开层本就是字面量，直接合入词文本。
+    ;; 转义产生的字符：$、~ 与 glob 元字符需要哨兵保护，避免展开层
+    ;; 丢失其字面来源；其余字符在展开层本就是字面量。
     (define (escape-literal c)
       (cond ((char=? c #\$) escaped-dollar)
             ((char=? c #\~) escaped-tilde)
+            ((char=? c #\*) escaped-star)
+            ((char=? c #\?) escaped-question)
+            ((char=? c #\[) escaped-open-bracket)
+            ((char=? c #\]) escaped-close-bracket)
             (else (string c))
       ) ;cond
     ) ;define
@@ -49,7 +58,11 @@
           (let ((c (string-ref str i)))
             (loop (+ i 1)
               (cons
-                (string (if (sentinel-char? c) (if (char=? c #\x0001) #\$ #\~) c))
+                (string (if (or (char=? c #\x0001) (char=? c #\x0002))
+                          (if (char=? c #\x0001) #\$ #\~)
+                          c
+                        ) ;if
+                ) ;string
                 acc
               ) ;cons
             ) ;loop
