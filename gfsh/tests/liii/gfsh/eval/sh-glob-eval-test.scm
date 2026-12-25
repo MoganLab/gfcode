@@ -16,24 +16,21 @@
 ;; -----
 ;; 不返回：抛 'value-error，消息提示 gfsh 不支持 globbing，建议引号或转义。
 
-(import (scheme base) (scheme read) (liii check) (liii gfsh eval) (liii gfsh glob))
+(import (scheme base)
+  (scheme read)
+  (liii check)
+  (liii gfsh eval)
+  (liii gfsh glob)
+) ;import
 (check-set-mode! 'report-failed)
 
 ;; 直接构造的 sh-glob 节点在执行前被拒绝
-(check-catch 'value-error
-  (sh-stem-eval '(echo (sh-glob "*.log")))
-) ;check-catch
-(check-catch 'value-error
-  (sh-stem-eval '(rm (sh-glob "a*.txt")))
-) ;check-catch
-(check-catch 'value-error
-  (sh-stem-eval '(cat (sh-glob "[abc].scm")))
-) ;check-catch
+(check-catch 'value-error (sh-stem-eval '(echo (sh-glob "*.log"))))
+(check-catch 'value-error (sh-stem-eval '(rm (sh-glob "a*.txt"))))
+(check-catch 'value-error (sh-stem-eval '(cat (sh-glob "[abc].scm"))))
 
 ;; sh-glob 作为命令头同样被拒绝
-(check-catch 'value-error
-  (sh-stem-eval '((sh-glob "ls") "-l"))
-) ;check-catch
+(check-catch 'value-error (sh-stem-eval '((sh-glob "ls") "-l")))
 
 ;; sh-glob 在 sh-concat 拼接片段中被拒绝
 (check-catch 'value-error
@@ -44,9 +41,7 @@
 (check-catch 'value-error
   (sh-stem-eval '(sh-out (sh-glob "*.out") (echo "hi")))
 ) ;check-catch
-(check-catch 'value-error
-  (sh-stem-eval '(sh-in (sh-glob "*.in") (cat)))
-) ;check-catch
+(check-catch 'value-error (sh-stem-eval '(sh-in (sh-glob "*.in") (cat))))
 
 ;; sh-glob 在 for 循环列表中被拒绝
 (check-catch 'value-error
@@ -70,15 +65,25 @@
         ) ;guard
       ) ;msg
      ) ;
-  (check msg => "gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally")
+  (check msg
+    =>
+    "gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally"
+  ) ;check
 ) ;let
 
 ;; 拒绝发生在任何命令执行之前：序列中前序命令不应产生副作用
 ;; （以 echo 输出可观察：若先执行 echo 再报错，输出会泄漏到端口）
-(let ((out (with-output-to-string
-             (lambda ()
-               (guard (e (#t #f))
-                 (sh-stem-eval '(sh-seq (echo "should-not-run") (rm (sh-glob "*.tmp")))))))))
+(let ((out
+        (with-output-to-string
+          (lambda ()
+            (guard (e (#t #f))
+              (sh-stem-eval '(sh-seq (echo "should-not-run")
+                               (rm (sh-glob "*.tmp"))))
+            ) ;guard
+          ) ;lambda
+        ) ;with-output-to-string
+      ) ;out
+     ) ;
   (check out => "")
 ) ;let
 
