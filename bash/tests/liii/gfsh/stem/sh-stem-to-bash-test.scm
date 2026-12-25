@@ -311,6 +311,20 @@
      ((sh-list "*") (echo "other")))
 ) ;check
 
+;; case 拼接模式：控制符仍为字面量，变量边界与裸通配符不变
+(for-each
+  (lambda (src)
+    (let* ((ast (bash->sh-stem src)) (text (sh-stem->bash ast)))
+      (check text => src)
+      (check (bash->sh-stem text) => ast)
+    ) ;let*
+  ) ;lambda
+  '("case $x in $p\\|xyz) echo ok ;; esac"
+    "case $x in $p\\$suffix*) echo ok ;; esac"
+    "case $x in ${var}suffix?) echo ok ;; esac"
+    "case $x in $p\\;x\\&y) echo ok ;; esac")
+) ;for-each
+
 ;; 混合模式中的裸通配符保持模式语义，不被通用参数字面量转义
 (for-each
   (lambda (src)

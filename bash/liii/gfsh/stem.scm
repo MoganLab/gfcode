@@ -137,6 +137,27 @@
       ) ;let*
     ) ;define
 
+    (define (format-concat args format-literal)
+      (let loop
+        ((rem args) (acc '()) (prev #f))
+        (if (null? rem)
+          (apply string-append (reverse acc))
+          (let* ((item (car rem))
+                 (rest (cdr rem))
+                 (next (and (pair? rest) (car rest)))
+                 (suffix (if (sh-glob? next) (sh-glob-pattern next) next))
+                 (part (cond ((string? item) (format-literal item))
+                             ((pair? item) (format-arg-node item prev suffix))
+                             (else (error 'value-error "gfsh: 未知拼接片段" item))
+                       ) ;cond
+                 ) ;part
+                ) ;
+            (loop rest (cons part acc) (if (string? item) item prev))
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (format-arg-node node . ctx)
       (let ((op (car node)) (args (cdr node)))
         (case op
@@ -149,24 +170,7 @@
                 (eq? (caar args) 'sh-cmd)
               ) ;and
             (string-append "\"" (format-arg-node (car args)) "\"")
-            (let loop
-              ((rem args) (acc '()) (prev #f))
-              (if (null? rem)
-                (apply string-append (reverse acc))
-                (let* ((item (car rem))
-                       (rest (cdr rem))
-                       (next (and (pair? rest) (car rest)))
-                       (suffix (if (sh-glob? next) (sh-glob-pattern next) next))
-                       (part (cond ((string? item) (format-concat-literal item))
-                                   ((pair? item) (format-arg-node item prev suffix))
-                                   (else (error 'value-error "gfsh: 未知拼接片段" item))
-                             ) ;cond
-                       ) ;part
-                      ) ;
-                  (loop rest (cons part acc) (if (string? item) item prev))
-                ) ;let*
-              ) ;if
-            ) ;let
+            (format-concat args format-concat-literal)
           ) ;if
          ) ;
          ((sh-cmd)
@@ -356,17 +360,10 @@
       ) ;let
     ) ;define
 
-    (define (format-case-pattern-item item)
-      (cond ((string? item) (quote-pattern-literal item))
-            ((pair? item) (format-arg-node item))
-            (else (error 'value-error "gfsh: 未知 case 模式片段" item))
-      ) ;cond
-    ) ;define
-
     (define (format-case-pattern pat)
       (cond ((string? pat) (quote-pattern-literal pat))
             ((and (pair? pat) (eq? (car pat) 'sh-concat))
-             (apply string-append (map format-case-pattern-item (cdr pat)))
+             (format-concat (cdr pat) escape-concat-literal)
             ) ;
             ((pair? pat) (format-arg-node pat))
             (else (error 'value-error "gfsh: 未知 case 模式" pat))
