@@ -311,6 +311,25 @@
      ((sh-list "*") (echo "other")))
 ) ;check
 
+;; 混合模式中的裸通配符保持模式语义，不被通用参数字面量转义
+(for-each
+  (lambda (src)
+    (let ((ast (bash->sh-stem src)))
+      (check (sh-stem->bash ast) => "case $x in $v*) echo hit ;; esac")
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("case $x in \"$v\"*) echo hit ;; esac" "case $x in $v*) echo hit ;; esac")
+) ;for-each
+(check (bash->sh-stem "case $x in \"$v\"*) echo hit ;; esac")
+  =>
+  '(sh-case (sh-ref "x") ((sh-list (sh-concat (sh-ref "v") "*")) (echo "hit")))
+) ;check
+(check (sh-stem->bash (bash->sh-stem "case $x in \"$v\"'[a]'*) echo hit ;; esac"))
+  =>
+  "case $x in $v[a]*) echo hit ;; esac"
+) ;check
+
 (for-each
   (lambda (src) (check (sh-stem->bash (bash->sh-stem src)) => src))
   '("echo \"$(cat <<EOF\n$X\nEOF\n)\"" "echo \"$(cat <<'EOF'\n$X\nEOF\n)\"")

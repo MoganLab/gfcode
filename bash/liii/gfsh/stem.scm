@@ -355,8 +355,18 @@
       ) ;let
     ) ;define
 
+    (define (format-case-pattern-item item)
+      (cond ((string? item) (quote-pattern-literal item))
+            ((pair? item) (format-arg-node item))
+            (else (error 'value-error "gfsh: 未知 case 模式片段" item))
+      ) ;cond
+    ) ;define
+
     (define (format-case-pattern pat)
       (cond ((string? pat) (quote-pattern-literal pat))
+            ((and (pair? pat) (eq? (car pat) 'sh-concat))
+             (apply string-append (map format-case-pattern-item (cdr pat)))
+            ) ;
             ((pair? pat) (format-arg-node pat))
             (else (error 'value-error "gfsh: 未知 case 模式" pat))
       ) ;cond
