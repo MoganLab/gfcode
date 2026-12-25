@@ -155,9 +155,10 @@
                 (apply string-append (reverse acc))
                 (let* ((item (car rem))
                        (rest (cdr rem))
-                       (next (and (pair? rest) (string? (car rest)) (car rest)))
+                       (next (and (pair? rest) (car rest)))
+                       (suffix (if (sh-glob? next) (sh-glob-pattern next) next))
                        (part (cond ((string? item) (format-concat-literal item))
-                                   ((pair? item) (format-arg-node item prev next))
+                                   ((pair? item) (format-arg-node item prev suffix))
                                    (else (error 'value-error "gfsh: 未知拼接片段" item))
                              ) ;cond
                        ) ;part

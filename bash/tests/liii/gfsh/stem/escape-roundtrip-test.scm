@@ -71,6 +71,16 @@
   =>
   "export B=pre${X}end"
 ) ;check
+(for-each
+  (lambda (src)
+    (let* ((ast (bash->sh-stem src)) (text (sh-stem->bash ast)))
+      (check text => src)
+      (check (bash->sh-stem text) => ast)
+    ) ;let*
+  ) ;lambda
+  '("echo ${prefix}file*.txt" "echo ${prefix}_?.log" "echo $prefix*.txt")
+) ;for-each
+
 ;; 相邻均为变量引用（$X$Y）不加花括号，往返不变
 (check
   (sh-stem->bash '(echo (sh-concat (sh-ref "X") (sh-ref "Y"))))
