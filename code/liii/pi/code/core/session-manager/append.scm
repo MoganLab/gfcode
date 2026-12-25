@@ -176,27 +176,31 @@
               ) ;unless
             ) ;let
           ) ;unless
-          ;; 保证追加从有效 JSONL 记录边界开始：无论是否校验父条目，
-          ;; 若已校验叶所在行是文件末行且不以换行结尾都先补一个换行，
-          ;; 避免新条目与上一行拼成不可读的单行。
-          (unless (if (and verified-leaf? (integer? verified-row) (>= verified-row 0))
-                    (%line-terminated? p-str verified-row)
-                    (%file-terminated? p-str)
-                  ) ;if
-            (let ((port (open-output-file p-str "a")))
-              (display #\newline port)
-              (close-output-port port)
-            ) ;let
-          ) ;unless
+          ;; 先构造、校验并序列化条目，再修改文件：避免构造函数抛异常或
+          ;; 返回错误链接时已改动文件（此前补换行发生在 make-entry 之前）。
           (let* ((entry (make-entry id leaf (pi-iso-8601-utc-now)))
                  (obj (pi-session-entry->json entry))
+                 (entry-json (json->string obj))
                 ) ;
             (unless (and (equal? (json-ref obj "id") id)
                       (equal? (json-ref obj "parentId") (or leaf 'null))
                     ) ;and
               (error 'value-error "constructor changed entry linkage")
             ) ;unless
-            (append-session-entry! p-str (json->string obj))
+            ;; 若需要补换行，将其与条目在同一受保护的 append 中一次性写入，
+            ;; 复用 append-session-entry! 的退避重试，避免额外端口与异常风险。
+            (let ((needs-newline?
+                    (not (if (and verified-leaf? (integer? verified-row) (>= verified-row 0))
+                           (%line-terminated? p-str verified-row)
+                           (%file-terminated? p-str)
+                         ) ;if
+                    ) ;not
+                  ) ;needs-newline?
+                 ) ;
+              (append-session-entry! p-str
+                (if needs-newline? (string-append "\n" entry-json) entry-json)
+              ) ;append-session-entry!
+            ) ;let
             id
           ) ;let*
         ) ;let*
