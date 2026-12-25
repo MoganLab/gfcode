@@ -32,6 +32,32 @@
 
 ;; sh-glob 作为命令头同样被拒绝
 (check-catch 'value-error (sh-stem-eval '((sh-glob "ls") "-l")))
+(for-each
+  (lambda (text)
+    (let* ((ast (bash->sh-stem text))
+           (msg #f)
+           (out
+             (with-output-to-string
+               (lambda ()
+                 (guard
+                   (e
+                    (#t (set! msg (if (error-object? e) (error-object-message e) e)))
+                   ) ;e
+                   (sh-stem-eval ast)
+                 ) ;guard
+               ) ;lambda
+             ) ;with-output-to-string
+           ) ;out
+          ) ;
+      (check out => "")
+      (check msg
+        =>
+        "gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally"
+      ) ;check
+    ) ;let*
+  ) ;lambda
+  '("echo before; *.sh" "echo before; $DIR/*.sh arg")
+) ;for-each
 
 ;; sh-glob 在 sh-concat 拼接片段中被拒绝
 (check-catch 'value-error

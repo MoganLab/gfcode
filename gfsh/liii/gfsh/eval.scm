@@ -268,6 +268,7 @@
       (cond ((sh-glob? x) #f)
             ((string? x) #t)
             ((symbol? x) #t)
+            ((and (pair? x) (pair? (car x))) (every glob-free? x))
             ((pair? x)
              (let ((op (car x)))
                (case op
