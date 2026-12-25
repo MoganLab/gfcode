@@ -32,7 +32,7 @@
     ) ;define
 
     (define (glob-metachar? c)
-      (memv c '(#\* #\? #\[))
+      (and (memv c '(#\* #\? #\[)) #t)
     ) ;define
 
     ;; 判断字面字符串是否含活动 glob 元字符：* ? 与有效 [...] 视为活动。

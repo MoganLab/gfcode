@@ -1,4 +1,4 @@
-;; Guard 对 sh-glob 的明确拒绝
+;; sh-guard-check-ast
 ;; 含活动 glob 模式的命令在 Guard 审批阶段即被拒绝：sh-guard-check-ast
 ;; 检测到 sh-glob 节点时返回 block 决策，reason 明确提示不支持 globbing，
 ;; 不得把它当作静态路径审批或降级为未知动态参数。

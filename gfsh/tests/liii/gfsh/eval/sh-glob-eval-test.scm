@@ -1,4 +1,4 @@
-;; sh-glob 执行层拒绝
+;; sh-stem-eval
 ;; 含活动 glob 模式的命令在执行前被全树预检拦截：sh-stem-eval 遇到
 ;; sh-glob 节点立即抛 value-error，提示 gfsh 不支持 pathname expansion，
 ;; 不得在任何命令产生副作用后才报错。
