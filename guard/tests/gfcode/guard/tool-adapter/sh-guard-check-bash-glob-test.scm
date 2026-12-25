@@ -52,22 +52,37 @@
 ;; 含活动 glob 模式的命令被明确拒绝，rule-id 为 block.globbing。
 (check (effect (sh-guard-check-bash "rm *.log" ws default-policy)) => 'block)
 (check (ids (sh-guard-check-bash "rm *.log" ws default-policy))
-  => '("block.globbing"))
+  =>
+  '("block.globbing")
+) ;check
 (check (effect (sh-guard-check-bash "cat a*.txt" ws default-policy)) => 'block)
 (check (effect (sh-guard-check-bash "ls ?" ws default-policy)) => 'block)
-(check (effect (sh-guard-check-bash "cat [abc].scm" ws default-policy)) => 'block)
+(check (effect (sh-guard-check-bash "cat [abc].scm" ws default-policy))
+  =>
+  'block
+) ;check
 
 ;; 命令组合中的 glob 成员被拒绝。
 (check (effect (sh-guard-check-bash "echo a && rm *.tmp" ws default-policy))
-  => 'block)
+  =>
+  'block
+) ;check
 (check (effect (sh-guard-check-bash "cat *.log | grep x" ws default-policy))
-  => 'block)
+  =>
+  'block
+) ;check
 
 ;; 重定向目标含 glob 被拒绝。
 (check (effect (sh-guard-check-bash "cat > *.out" ws default-policy)) => 'block)
 
 ;; 引号/转义保护的字面通配符不被拒绝。
-(check (effect (sh-guard-check-bash "echo '*.log'" ws default-policy)) => 'allow)
-(check (effect (sh-guard-check-bash "echo \\*.log" ws default-policy)) => 'allow)
+(check (effect (sh-guard-check-bash "echo '*.log'" ws default-policy))
+  =>
+  'allow
+) ;check
+(check (effect (sh-guard-check-bash "echo \\*.log" ws default-policy))
+  =>
+  'allow
+) ;check
 
 (check-report)
