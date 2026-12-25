@@ -122,7 +122,7 @@
 ;; 小历史 (n=100) 与大历史 (n=500) 各追加 m=40 条消息，big 是 small 的 5 倍历史。
 ;; O(N+M) 下 big 耗时与 small 接近；O(N*M) 下 big 耗时约为 small 的 5 倍以上。
 ;; 宽松阈值：big 耗时不超过 small 的 3 倍即判定为线性关系。
-(let* ((dir (path-join (path-temp-dir) "perf-batch-append"))
+(let* ((dir (path-join (path-temp-dir) (string-append "perf-batch-append-" (uuid4))))
        (small-file
          (path->string (path-join dir (string-append (uuid4) ".jsonl")))
        ) ;small-file
