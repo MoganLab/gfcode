@@ -109,6 +109,10 @@
             (string? verified-leaf-id)
             (let ((p-str (if (string? file) file (path->string file))))
               (and (file-exists? p-str)
+                ;; 已校验叶必须仍是文件末行：其后出现任何记录都视为
+                ;; 外部写入导致的缓存失效，回退全量校验，避免在已被
+                ;; 正确终止的外部记录后再补换行而拼出空行。
+                (null? (session-file-lines p-str (+ verified-leaf-row 1)))
                 (equal? (line-id-at p-str verified-leaf-row) verified-leaf-id)
               ) ;and
             ) ;let
@@ -142,7 +146,9 @@
                  ) ;parent
                  (before-count #f)
                  (row-receiver (lambda (count) (set! before-count count)))
-                 (id (append-session-entry-at-leaf! file parent build cached-valid? row-receiver verified-leaf-row)
+                 (id (append-session-entry-at-leaf! file parent build
+                       cached-valid? row-receiver verified-leaf-row
+                     ) ;append-session-entry-at-leaf!
                  ) ;id
                 ) ;
             (when id
