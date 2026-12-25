@@ -94,6 +94,21 @@
   (check out => "")
 ) ;let
 
+;; 未引号 heredoc 的命令替换也在任何前序命令执行前完成全树预检
+(let ((out
+        (with-output-to-string
+          (lambda ()
+            (guard (e (#t #f))
+              (sh-stem-eval (bash->sh-stem "echo should-not-run\ncat <<EOF\n$(echo *.log)\nEOF")
+              ) ;sh-stem-eval
+            ) ;guard
+          ) ;lambda
+        ) ;with-output-to-string
+      ) ;out
+     ) ;
+  (check out => "")
+) ;let
+
 ;; 引号保护的字面通配符（普通字符串，非 sh-glob）正常执行，不被拒绝
 (check (sh-stem-eval '(echo "*.log")) => 0)
 (check (sh-stem-eval '(echo "[Yy]")) => 0)

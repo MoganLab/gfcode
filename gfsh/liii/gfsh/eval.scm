@@ -271,7 +271,8 @@
             ((pair? x)
              (let ((op (car x)))
                (case op
-                ((sh-ref sh-tilde sh-path sh-heredoc) #t)
+                ((sh-ref sh-tilde sh-path) #t)
+                ((sh-heredoc) (glob-free? (cadr x)))
                 ((sh-glob) #f)
                 ((sh-concat sh-list) (every glob-free? (cdr x)))
                 ((sh-cmd sh-proc-in) (glob-free? (cadr x)))
