@@ -16,11 +16,7 @@
 ;; 含 sh-glob 节点时返回 #t，否则 #f。引号/转义保护的字面通配符
 ;; （普通字符串）返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii gfsh parser)
-  (gfcode guard walker)
-) ;import
+(import (scheme base) (liii check) (liii gfsh parser) (gfcode guard walker))
 (check-set-mode! 'report-failed)
 
 ;; 活动 glob 参数
@@ -43,7 +39,8 @@
 (check-true (sh-guard-has-glob? (bash->sh-stem "cat < *.in")))
 
 ;; case 模式中的 glob 是模式匹配语义，不产生 sh-glob
-(check-false (sh-guard-has-glob? (bash->sh-stem "case $f in *.scm) echo x ;; esac")))
+(check-false (sh-guard-has-glob? (bash->sh-stem "case $f in *.scm) echo x ;; esac"))
+) ;check-false
 
 ;; 无 glob 的普通命令
 (check-false (sh-guard-has-glob? (bash->sh-stem "echo hello")))
