@@ -38,6 +38,28 @@
 (check (bash->sh-stem "echo '*.log'") => '(echo "*.log"))
 (check (bash->sh-stem "echo \"[Yy]\"") => '(echo "[Yy]"))
 
+;; 跨片段的裸括号仍是活动模式，类内被保护的元字符仍为字面量。
+(check (bash->sh-stem "echo [a\\*]")
+  =>
+  '(echo (sh-concat (sh-glob "[a") "*" (sh-glob "]")))
+) ;check
+(check (bash->sh-stem "echo [\\]]")
+  =>
+  '(echo (sh-concat (sh-glob "[") "]" (sh-glob "]")))
+) ;check
+(check (bash->sh-stem "echo [a\"?\"]")
+  =>
+  '(echo (sh-concat (sh-glob "[a") "?" (sh-glob "]")))
+) ;check
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("echo [a\\*]" "echo [\\]]" "echo [a\"?\"]")
+) ;for-each
+
 ;; 反斜杠转义的通配符是字面量，不标记 glob
 (check (bash->sh-stem "echo \\*.log") => '(echo "*.log"))
 (check (bash->sh-stem "echo a\\?b") => '(echo "a?b"))

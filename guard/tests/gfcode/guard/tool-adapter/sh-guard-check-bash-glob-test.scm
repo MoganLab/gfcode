@@ -78,6 +78,16 @@
   'block
 ) ;check
 
+(for-each
+  (lambda (text)
+    (let ((decision (sh-guard-check-bash text ws default-policy)))
+      (check (effect decision) => 'block)
+      (check (ids decision) => '("block.globbing"))
+    ) ;let
+  ) ;lambda
+  '("echo [a\\*]" "echo [\\]]" "echo [a\"?\"]")
+) ;for-each
+
 ;; 命令组合中的 glob 成员被拒绝。
 (check (effect (sh-guard-check-bash "echo a && rm *.tmp" ws default-policy))
   =>

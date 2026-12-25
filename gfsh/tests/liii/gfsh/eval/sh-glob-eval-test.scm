@@ -46,6 +46,11 @@
 (check-catch 'value-error (sh-stem-eval (bash->sh-stem "echo [$x]")))
 (check-catch 'value-error (sh-stem-eval (bash->sh-stem "echo [$(printf x)]")))
 
+(for-each
+  (lambda (text) (check-catch 'value-error (sh-stem-eval (bash->sh-stem text))))
+  '("echo [a\\*]" "echo [\\]]" "echo [a\"?\"]")
+) ;for-each
+
 ;; sh-glob 在重定向目标中被拒绝
 (check-catch 'value-error
   (sh-stem-eval '(sh-out (sh-glob "*.out") (echo "hi")))

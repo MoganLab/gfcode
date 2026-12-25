@@ -441,10 +441,12 @@
     (define (mark-mixed-glob arg)
       (if (mixed-glob? arg)
         (cons 'sh-concat
-          (mark-mixed-elems (merge-glob-literals (cdr arg))
-            (apply string-append (map glob-fragment-text (merge-glob-literals (cdr arg))))
-            0
-          ) ;mark-mixed-elems
+          (merge-glob-literals
+            (mark-mixed-elems (cdr arg)
+              (apply string-append (map glob-fragment-text (cdr arg)))
+              0
+            ) ;mark-mixed-elems
+          ) ;merge-glob-literals
         ) ;cons
         arg
       ) ;if
