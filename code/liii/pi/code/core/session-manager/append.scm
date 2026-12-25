@@ -144,6 +144,17 @@
              ) ;append-session-entry-at-leaf!
       (and file
         (let* ((p-str (if (string? file) file (path->string file))) (id (uuid4)))
+          ;; verified-leaf? 必须为布尔：传入 0 或 "false" 等非布尔真值会
+          ;; 静默跳过校验，故显式报 type-error。
+          (unless (boolean? verified-leaf?)
+            (error 'type-error "verified-leaf? must be a boolean" verified-leaf?)
+          ) ;unless
+          ;; leaf 必须为 #f 或非空字符串：无论是否校验父条目存在性都不允许
+          ;; 42 或 "" 等非法 parentId 落盘，只跳过昂贵的文件存在性查找。
+          (unless
+            (or (not leaf) (and (string? leaf) (not (string-null? leaf))))
+            (error 'value-error "invalid session leaf" leaf)
+          ) ;unless
           (unless verified-leaf?
             (let ((lines (path-read-lines p-str #t)))
               (when (and (procedure? row-receiver) (pair? lines))
