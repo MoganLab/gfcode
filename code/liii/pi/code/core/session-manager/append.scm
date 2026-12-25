@@ -100,11 +100,16 @@
       ) ;and
     ) ;define
 
-    (define* (append-session-entry-at-leaf! file leaf make-entry (verified-leaf? #f) (row-receiver #f))
+    (define* (append-session-entry-at-leaf! file
+               leaf
+               make-entry
+               (verified-leaf? #f)
+               (row-receiver #f)
+             ) ;append-session-entry-at-leaf!
       (and file
         (let ((id (uuid4)))
           (unless verified-leaf?
-            (let ((lines (path-read-lines file)))
+            (let ((lines (path-read-lines file #t)))
               (when (and (procedure? row-receiver) (pair? lines))
                 (row-receiver (length lines))
               ) ;when
@@ -116,6 +121,20 @@
                 ) ;and
                 (error 'value-error "invalid session leaf" leaf)
               ) ;unless
+              ;; 保证追加从有效 JSONL 记录边界开始：若已有内容不以换行结尾，
+              ;; 先补一个换行，避免新条目与上一行拼成不可读的单行。
+              (let* ((last (and (pair? lines) (car (reverse lines))))
+                     (last-idx (and (string? last) (> (string-length last) 0) (- (string-length last) 1))
+                     ) ;last-idx
+                    ) ;
+                (when
+                  (and last-idx (not (char=? (string-ref last last-idx) #\newline)))
+                  (let ((port (open-output-file file "a")))
+                    (display #\newline port)
+                    (close-output-port port)
+                  ) ;let
+                ) ;when
+              ) ;let*
             ) ;let
           ) ;unless
           (let* ((entry (make-entry id leaf (pi-iso-8601-utc-now)))
