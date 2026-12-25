@@ -574,7 +574,8 @@
             ((pair? x)
              (let ((op (car x)))
                (case op
-                ((sh-ref sh-tilde sh-path sh-heredoc) #f)
+                ((sh-ref sh-tilde sh-path) #f)
+                ((sh-heredoc) (sh-guard-has-glob? (cadr x)))
                 ((sh-glob) #t)
                 ((sh-concat sh-list sh-and sh-or sh-seq sh-pipe sh-group gfsh sh-while sh-case)
                  (any sh-guard-has-glob? (cdr x))

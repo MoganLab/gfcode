@@ -83,6 +83,20 @@
 ;; 重定向目标含 glob 被拒绝。
 (check (effect (sh-guard-check-bash "cat > *.out" ws default-policy)) => 'block)
 
+;; 未引号 heredoc 正文命令替换中的 glob 同样被全树扫描拒绝。
+
+(define heredoc-glob "cat <<EOF\n$(echo *.log)\nEOF")
+(check (effect (sh-guard-check-bash heredoc-glob ws default-policy)) => 'block)
+(check (ids (sh-guard-check-bash heredoc-glob ws default-policy))
+  =>
+  '("block.globbing")
+) ;check
+(check (effect (sh-guard-check-bash "cat <<'EOF'\n$(echo *.log)\nEOF" ws default-policy)
+       ) ;effect
+  =>
+  'allow
+) ;check
+
 ;; 引号/转义保护的字面通配符不被拒绝。
 (check (effect (sh-guard-check-bash "echo '*.log'" ws default-policy))
   =>
