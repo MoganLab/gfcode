@@ -56,6 +56,9 @@
 ;; 引号和反斜杠来源必须保留：只激活裸元字符，字面元字符安全还原
 (check (bash->sh-stem "echo \"*\"?") => '(echo (sh-concat "*" (sh-glob "?"))))
 (check (sh-stem->bash (bash->sh-stem "echo \"*\"?")) => "echo \\*?")
+(check (bash->sh-stem "echo '*'*") => '(echo (sh-concat "*" (sh-glob "*"))))
+(check (sh-stem->bash (bash->sh-stem "echo '*'*")) => "echo \\**")
+(check (bash->sh-stem "echo '[a]'?") => '(echo (sh-concat "[a]" (sh-glob "?"))))
 (check (bash->sh-stem "echo [abc\\]") => '(echo "[abc]"))
 (check (sh-stem->bash (bash->sh-stem "echo [abc\\]")) => "echo \"[abc]\"")
 (for-each
@@ -64,7 +67,7 @@
       (check (bash->sh-stem (sh-stem->bash ast)) => ast)
     ) ;let
   ) ;lambda
-  '("echo \"*\"?" "echo [abc\\]" "echo a\\?b*")
+  '("echo \"*\"?" "echo '*'*" "echo '[a]'?" "echo [abc\\]" "echo a\\?b*")
 ) ;for-each
 
 ;; 重定向目标含 glob 同样标记

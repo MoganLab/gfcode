@@ -286,7 +286,7 @@
                  (parse-word-elements val #f)
                ) ;map
               ) ;
-              ((SQUOTE) (list (restore-literal val)))
+              ((SQUOTE) (list (protect-glob-literals (restore-literal val))))
               ((BACKTICK) (list (list 'sh-cmd (bash->sh-stem val))))
               ((PROCSUB_IN) (list (list 'sh-proc-in (bash->sh-stem val))))
               ((WHILE IF THEN ELIF ELSE FI FOR IN DO DONE EXPORT CASE ESAC) (list val))
@@ -351,11 +351,30 @@
       ) ;and
     ) ;define
 
+    (define (merge-glob-literals elems)
+      (let loop
+        ((rem elems) (acc '()))
+        (cond ((null? rem) (reverse acc))
+              ((and (string? (car rem))
+                 (pair? acc)
+                 (string? (car acc))
+                 (or
+                   (and (literal-glob-fragment? (car acc)) (not (glob-mark-element? (car rem))))
+                   (and (literal-glob-fragment? (car rem)) (not (glob-mark-element? (car acc))))
+                 ) ;or
+               ) ;and
+               (loop (cdr rem) (cons (string-append (car acc) (car rem)) (cdr acc)))
+              ) ;
+              (else (loop (cdr rem) (cons (car rem) acc)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (mark-mixed-glob arg)
       (if (mixed-glob? arg)
         (cons 'sh-concat
           (map (lambda (elem) (if (glob-mark-element? elem) (glob-mark-element elem) elem))
-            (cdr arg)
+            (merge-glob-literals (cdr arg))
           ) ;map
         ) ;cons
         arg
