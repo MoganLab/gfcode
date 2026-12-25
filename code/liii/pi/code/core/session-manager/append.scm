@@ -100,11 +100,14 @@
       ) ;and
     ) ;define
 
-    (define* (append-session-entry-at-leaf! file leaf make-entry (verified-leaf? #f))
+    (define* (append-session-entry-at-leaf! file leaf make-entry (verified-leaf? #f) (row-receiver #f))
       (and file
         (let ((id (uuid4)))
           (unless verified-leaf?
             (let ((lines (path-read-lines file)))
+              (when (and (procedure? row-receiver) (pair? lines))
+                (row-receiver (length lines))
+              ) ;when
               (unless
                 (and (pair? lines)
                   (or (not leaf)

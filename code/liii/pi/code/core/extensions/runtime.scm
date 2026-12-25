@@ -4,7 +4,7 @@
     (only (srfi srfi-1) delete-duplicates)
     (liii list)
     (liii path)
-    (liii path stat)
+    (liii json)
     (liii pi ai config runtime)
     (liii pi ai message)
     (liii pi code config request-model)
@@ -44,7 +44,8 @@
              (model-override #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
              (leaf-verified? #f)
-             (verified-file-state #f)
+             (verified-leaf-id #f)
+             (verified-leaf-row #f)
              (pending '())
              (delivered '())
              (busy? #f)
@@ -86,18 +87,46 @@
             '()
           ) ;if
         ) ;define
-        (define (session-file-state)
+        (define (session-file-lines p-str offset)
+          (catch #t (lambda () (path-read-lines p-str #f offset 1)) (lambda args #f))
+        ) ;define
+        (define (line-id-at p-str row)
+          (let ((lines (session-file-lines p-str row)))
+            (and (pair? lines)
+              (let ((obj (catch #t (lambda () (string->json (car lines))) (lambda _ #f))))
+                (and (json-object? obj)
+                  (not (equal? (json-ref-string obj "type" "") "session"))
+                  (json-ref-string obj "id" "")
+                ) ;and
+              ) ;let
+            ) ;and
+          ) ;let
+        ) ;define
+        (define (verified-leaf-present?)
+          (and file
+            (integer? verified-leaf-row)
+            (>= verified-leaf-row 0)
+            (string? verified-leaf-id)
+            (let ((p-str (if (string? file) file (path->string file))))
+              (and (file-exists? p-str)
+                (equal? (line-id-at p-str verified-leaf-row) verified-leaf-id)
+              ) ;and
+            ) ;let
+          ) ;and
+        ) ;define
+        (define (cached-leaf-valid?)
+          (and leaf-verified?
+            (string? leaf)
+            (string? verified-leaf-id)
+            (equal? leaf verified-leaf-id)
+            (verified-leaf-present?)
+          ) ;and
+        ) ;define
+        (define (session-entry-count)
           (and file
             (let ((p-str (if (string? file) file (path->string file))))
               (and (file-exists? p-str)
-                (catch #t
-                  (lambda ()
-                    (let ((st (path-stat p-str)))
-                      (list (path-stat-size st) (path-stat-mtime st) (path-stat-ctime st))
-                    ) ;let
-                  ) ;lambda
-                  (lambda args #f)
-                ) ;catch
+                (catch #t (lambda () (length (path-read-lines p-str))) (lambda args #f))
               ) ;and
             ) ;let
           ) ;and
@@ -106,18 +135,31 @@
           (when (procedure? before-write)
             (before-write)
           ) ;when
-          (let* ((state (session-file-state))
-                 (verified? (and leaf-verified? state (equal? state verified-file-state)))
-                 (path (and file (not leaf) (entries)))
+          (let* ((cached-valid? (cached-leaf-valid?))
+                 (branch (and file (not cached-valid?) (not leaf) (entries)))
                  (parent
-                   (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
+                   (or leaf (and (pair? branch) (cdr (assoc "id" (car (reverse branch))))))
                  ) ;parent
-                 (id (append-session-entry-at-leaf! file parent build verified?))
+                 (before-count #f)
+                 (row-receiver (lambda (count) (set! before-count count)))
+                 (id (append-session-entry-at-leaf! file parent build cached-valid? row-receiver)
+                 ) ;id
                 ) ;
             (when id
               (set! leaf id)
               (set! leaf-verified? #t)
-              (set! verified-file-state (session-file-state))
+              (set! verified-leaf-id (string-copy id))
+              (set! verified-leaf-row
+                (if (and cached-valid? (integer? verified-leaf-row))
+                  (+ verified-leaf-row 1)
+                  (if (and (integer? before-count) (>= before-count 0))
+                    before-count
+                    (let ((count (session-entry-count)))
+                      (if (and (integer? count) (> count 0)) (- count 1) 0)
+                    ) ;let
+                  ) ;if
+                ) ;if
+              ) ;set!
             ) ;when
             id
           ) ;let*
