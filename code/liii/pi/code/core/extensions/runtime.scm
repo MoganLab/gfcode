@@ -42,6 +42,7 @@
              (active original)
              (model-override #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
+             (leaf-verified? #f)
              (pending '())
              (delivered '())
              (busy? #f)
@@ -91,10 +92,11 @@
                  (parent
                    (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
                  ) ;parent
-                 (id (append-session-entry-at-leaf! file parent build))
+                 (id (append-session-entry-at-leaf! file parent build leaf-verified?))
                 ) ;
             (when id
               (set! leaf id)
+              (set! leaf-verified? #t)
             ) ;when
             id
           ) ;let*

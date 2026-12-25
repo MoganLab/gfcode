@@ -100,16 +100,20 @@
       ) ;and
     ) ;define
 
-    (define (append-session-entry-at-leaf! file leaf make-entry)
+    (define* (append-session-entry-at-leaf! file leaf make-entry (verified-leaf? #f))
       (and file
-        (let* ((lines (path-read-lines file)) (id (uuid4)))
-          (unless
-            (and (pair? lines)
-              (or (not leaf)
-                (and (string? leaf) (not (string-null? leaf)) (%leaf-in-session? lines leaf))
-              ) ;or
-            ) ;and
-            (error 'value-error "invalid session leaf" leaf)
+        (let ((id (uuid4)))
+          (unless verified-leaf?
+            (let ((lines (path-read-lines file)))
+              (unless
+                (and (pair? lines)
+                  (or (not leaf)
+                    (and (string? leaf) (not (string-null? leaf)) (%leaf-in-session? lines leaf))
+                  ) ;or
+                ) ;and
+                (error 'value-error "invalid session leaf" leaf)
+              ) ;unless
+            ) ;let
           ) ;unless
           (let* ((entry (make-entry id leaf (pi-iso-8601-utc-now)))
                  (obj (pi-session-entry->json entry))
@@ -122,9 +126,9 @@
             (append-session-entry! file (json->string obj))
             id
           ) ;let*
-        ) ;let*
+        ) ;let
       ) ;and
-    ) ;define
+    ) ;define*
 
     (define (%append-state-entry-once! sfile type fields)
       (let* ((sid (uuid4))
