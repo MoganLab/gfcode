@@ -155,6 +155,12 @@
             (or (not leaf) (and (string? leaf) (not (string-null? leaf))))
             (error 'value-error "invalid session leaf" leaf)
           ) ;unless
+          ;; 会话文件必须非空（首行为会话头）：verified 路径此前跳过非空检查，
+          ;; 在空文件上追加会使首条记录不是会话头，read-session-id 无法读取。
+          ;; 无论是否校验父条目都拒绝空文件。
+          (unless (and (file-exists? p-str) (pair? (path-read-lines p-str #f 0 1)))
+            (error 'value-error "session file is empty or missing" p-str)
+          ) ;unless
           (unless verified-leaf?
             (let ((lines (path-read-lines p-str #t)))
               (when (and (procedure? row-receiver) (pair? lines))
