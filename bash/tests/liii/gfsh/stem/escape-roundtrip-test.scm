@@ -85,6 +85,28 @@
   "echo code=$?"
 ) ;check
 
+;; 赋值值中的字面 glob 哨兵也必须归一化为普通字符
+(check (bash->sh-stem "X=\\*.log") => '(sh-set "X" "*.log"))
+(check (bash->sh-stem "X=\"*.log\"") => '(sh-set "X" "*.log"))
+(check (bash->sh-stem "X=\"$Y*.log\" cmd")
+  =>
+  '(env (sh-concat "X" "=" (sh-concat (sh-ref "Y") "*.log")) "cmd")
+) ;check
+(let* ((ast (bash->sh-stem "X=\"$Y*.log\" cmd"))
+       (assignment (cadr ast))
+       (value (cadddr assignment))
+      ) ;
+  (check value => (list 'sh-concat (list 'sh-ref "Y") "*.log"))
+) ;let*
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("X=\\*.log" "X=\"*.log\"")
+) ;for-each
+
 ;; 复合词往返：bash->sh-stem -> sh-stem->bash -> bash->sh-stem 语义不变
 (for-each
   (lambda (text)

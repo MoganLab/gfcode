@@ -370,6 +370,25 @@
       ) ;let
     ) ;define
 
+    (define (merge-glob-literals elems)
+      (let loop
+        ((rem elems) (acc '()))
+        (cond ((null? rem) (reverse acc))
+              ((and (string? (car rem))
+                 (pair? acc)
+                 (string? (car acc))
+                 (or
+                   (and (literal-glob-fragment? (car acc)) (not (glob-mark-element? (car rem))))
+                   (and (literal-glob-fragment? (car rem)) (not (glob-mark-element? (car acc))))
+                 ) ;or
+               ) ;and
+               (loop (cdr rem) (cons (string-append (car acc) (car rem)) (cdr acc)))
+              ) ;
+              (else (loop (cdr rem) (cons (car rem) acc)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (mark-mixed-glob arg)
       (if (mixed-glob? arg)
         (cons 'sh-concat
@@ -1116,7 +1135,11 @@
         (and idx
           (assignment-str? text)
           (let ((value (substring text (+ idx 1) (string-length text))))
-            (cons (substring text 0 idx) (parts->arg (cons (list 'WORD value) (cdr parts))))
+            (cons (substring text 0 idx)
+              (restore-glob-arg
+                (collapse-literal-concat (parts->arg (cons (list 'WORD value) (cdr parts))))
+              ) ;restore-glob-arg
+            ) ;cons
           ) ;let
         ) ;and
       ) ;let*
