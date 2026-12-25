@@ -287,6 +287,37 @@
       ) ;let*
     ) ;define
 
+    (define (glob-mark-element? elem)
+      (or (and (string? elem) (word-has-active-glob? elem))
+        (and (sh-path? elem) (word-has-active-glob? (sh-path-value elem)))
+      ) ;or
+    ) ;define
+
+    (define (glob-mark-element elem)
+      (if (sh-path? elem) (sh-glob (sh-path-value elem)) (sh-glob elem))
+    ) ;define
+
+    (define (mixed-glob? arg)
+      (and (pair? arg)
+        (eq? (car arg) 'sh-concat)
+        (let loop
+          ((elems (cdr arg)))
+          (and (pair? elems) (or (glob-mark-element? (car elems)) (loop (cdr elems))))
+        ) ;let
+      ) ;and
+    ) ;define
+
+    (define (mark-mixed-glob arg)
+      (if (mixed-glob? arg)
+        (cons 'sh-concat
+          (map (lambda (elem) (if (glob-mark-element? elem) (glob-mark-element elem) elem))
+            (cdr arg)
+          ) ;map
+        ) ;cons
+        arg
+      ) ;if
+    ) ;define
+
     (define (parse-word-or-string tok)
       (parse-word-or-string* tok #t)
     ) ;define
@@ -302,7 +333,7 @@
                         ((and (sh-path? arg) (word-has-active-glob? (sh-path-value arg)))
                          (sh-glob (sh-path-value arg))
                         ) ;
-                        (else arg)
+                        (else (mark-mixed-glob arg))
                   ) ;cond
                   arg
                 ) ;if

@@ -21,6 +21,7 @@
   (liii check)
   (liii gfsh eval)
   (liii gfsh glob)
+  (liii gfsh parser)
 ) ;import
 (check-set-mode! 'report-failed)
 
@@ -35,6 +36,12 @@
 ;; sh-glob 在 sh-concat 拼接片段中被拒绝
 (check-catch 'value-error
   (sh-stem-eval '(echo (sh-concat "pre" (sh-glob "*.log"))))
+) ;check-catch
+
+;; 动态展开与活动 glob 相邻的混合词同样在执行前被拒绝
+(check-catch 'value-error (sh-stem-eval (bash->sh-stem "echo $DIR/*.log")))
+(check-catch 'value-error
+  (sh-stem-eval (bash->sh-stem "echo pre$(printf x)*.log"))
 ) ;check-catch
 
 ;; sh-glob 在重定向目标中被拒绝

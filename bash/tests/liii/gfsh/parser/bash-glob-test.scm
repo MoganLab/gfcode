@@ -39,6 +39,19 @@
 
 ;; 混合词：活动 glob 段 + 字面段拼接为 sh-concat，glob 段保留 sh-glob 标记
 (check (bash->sh-stem "echo pre*.log") => '(echo (sh-glob "pre*.log")))
+(check (bash->sh-stem "echo $DIR/*.log")
+  =>
+  '(echo (sh-concat (sh-ref "DIR") (sh-glob "/*.log")))
+) ;check
+(check (bash->sh-stem "echo pre$(printf x)*.log")
+  =>
+  '(echo (sh-concat "pre" (sh-cmd (printf "x")) (sh-glob "*.log")))
+) ;check
+(check (sh-stem->bash (bash->sh-stem "echo $DIR/*.log")) => "echo $DIR/*.log")
+(check (sh-stem->bash (bash->sh-stem "echo pre$(printf x)*.log"))
+  =>
+  "echo pre$(printf x)*.log"
+) ;check
 
 ;; 重定向目标含 glob 同样标记
 (check (bash->sh-stem "cat > *.out") => '(sh-out (sh-glob "*.out") (cat)))

@@ -61,6 +61,14 @@
   =>
   'block
 ) ;check
+(check (effect (sh-guard-check-bash "echo $DIR/*.log" ws default-policy))
+  =>
+  'block
+) ;check
+(check (effect (sh-guard-check-bash "echo pre$(printf x)*.log" ws default-policy))
+  =>
+  'block
+) ;check
 
 ;; 命令组合中的 glob 成员被拒绝。
 (check (effect (sh-guard-check-bash "echo a && rm *.tmp" ws default-policy))
