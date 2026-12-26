@@ -1,11 +1,11 @@
 # (gfcode orca-titlebar) extension 单元测试
 
-验证 `.gf/gfcode/orca-titlebar.scm` 导出的 `extension` 工厂与标题文本构建。
+验证 `orca/gfcode/orca-titlebar.scm` 导出的 `extension` 工厂与标题文本构建。
 
 从仓库根目录运行：
 
 ```bash
-gf test .gf/tests/gfcode/orca-titlebar
+gf test orca/tests/gfcode/orca-titlebar
 ```
 
 - `extension-test.scm` - 标题文本构建、状态映射、无副作用加载、hook 失败容错

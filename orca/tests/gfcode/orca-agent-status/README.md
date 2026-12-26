@@ -1,12 +1,12 @@
 # (gfcode orca-agent-status) extension 单元测试
 
-验证 `.gf/gfcode/orca-agent-status.scm` 导出的 `extension` 工厂与 Orca hook
+验证 `orca/gfcode/orca-agent-status.scm` 导出的 `extension` 工厂与 Orca hook
 坐标/请求体构建逻辑。
 
 从仓库根目录运行：
 
 ```bash
-gf test .gf/tests/gfcode/orca-agent-status
+gf test orca/tests/gfcode/orca-agent-status
 ```
 
 - `extension-test.scm` - 扩展加载、坐标解析、请求体构建、事件名映射、hook 失败容错

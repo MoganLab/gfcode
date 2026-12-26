@@ -1,11 +1,11 @@
 # (gfcode orca-prefill) extension 单元测试
 
-验证 `.gf/gfcode/orca-prefill.scm` 导出的 `extension` 工厂与预填注入逻辑。
+验证 `orca/gfcode/orca-prefill.scm` 导出的 `extension` 工厂与预填注入逻辑。
 
 从仓库根目录运行：
 
 ```bash
-gf test .gf/tests/gfcode/orca-prefill
+gf test orca/tests/gfcode/orca-prefill
 ```
 
 - `extension-test.scm` - 预填文本读取、注入回调、一次性注入语义、hook 失败容错
