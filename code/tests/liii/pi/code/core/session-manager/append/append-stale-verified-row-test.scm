@@ -63,17 +63,14 @@
 ) ;define
 
 ;; 去掉文件结尾换行，模拟被外部写入者截断的 JSONL 尾部。
+
 (define (strip-final-newline! p-str)
   (let ((lines (path-read-lines p-str)) (port (open-output-file p-str)))
     (let loop
       ((rest lines))
       (cond ((null? rest) #t)
             ((null? (cdr rest)) (display (car rest) port))
-            (else
-              (display (car rest) port)
-              (newline port)
-              (loop (cdr rest))
-            ) ;else
+            (else (display (car rest) port) (newline port) (loop (cdr rest)))
       ) ;cond
     ) ;let
     (close-output-port port)
@@ -129,7 +126,10 @@
 ) ;let*
 
 ;; 4. verified-row 是末行且该行缺换行：补换行，保持记录边界。
-(let* ((sess (make-session "stale-row-unterminated-")) (file (car sess)) (a (caddr sess)))
+(let* ((sess (make-session "stale-row-unterminated-"))
+       (file (car sess))
+       (a (caddr sess))
+      ) ;
   (dynamic-wind (lambda () #t)
     (lambda ()
       (strip-final-newline! file)
