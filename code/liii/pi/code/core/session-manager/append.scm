@@ -121,17 +121,21 @@
 
     (define (%line-terminated? p-str row)
       (let ((lines (path-read-lines p-str #t row 1)))
-        (and (pair? lines)
-          (let ((line (car lines)) (after (path-read-lines p-str #f (+ row 1) 1)))
-            ;; 仅当该行是文件最后一行时检查其是否以换行结尾；
-            ;; 其后还有外部内容时不在此处修复，避免破坏外部记录边界。
-            (and (null? after)
-              (string? line)
-              (> (string-length line) 0)
-              (char=? (string-ref line (- (string-length line) 1)) #\newline)
-            ) ;and
-          ) ;let
-        ) ;and
+        (cond ((null? lines) 'unknown)
+              ((not (null? (path-read-lines p-str #f (+ row 1) 1))) 'unknown)
+              (else
+                (let ((line (car lines)))
+                  (if
+                    (and (string? line)
+                      (> (string-length line) 0)
+                      (char=? (string-ref line (- (string-length line) 1)) #\newline)
+                    ) ;and
+                    'terminated
+                    'unterminated
+                  ) ;if
+                ) ;let
+              ) ;else
+        ) ;cond
       ) ;let
     ) ;define
 
@@ -190,11 +194,14 @@
             ;; 若需要补换行，将其与条目在同一受保护的 append 中一次性写入，
             ;; 复用 append-session-entry! 的退避重试，避免额外端口与异常风险。
             (let ((needs-newline?
-                    (not (if (and verified-leaf? (integer? verified-row) (>= verified-row 0))
-                           (%line-terminated? p-str verified-row)
-                           (%file-terminated? p-str)
-                         ) ;if
-                    ) ;not
+                    (case (if (and verified-leaf? (integer? verified-row) (>= verified-row 0))
+                            (%line-terminated? p-str verified-row)
+                            'unknown
+                          ) ;if
+                          ((unterminated) #t)
+                          ((terminated) #f)
+                          (else (not (%file-terminated? p-str)))
+                    ) ;case
                   ) ;needs-newline?
                  ) ;
               (append-session-entry! p-str
