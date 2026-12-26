@@ -31,10 +31,12 @@
 (check-set-mode! 'report-failed)
 
 ;; 以 path 对象或字符串构造一个缺少结尾换行的会话文件，返回其内容字节。
+
 (define (make-unterminated file)
   (save-session-header! file "header" "ts" "/project")
   (let* ((first-id (uuid4))
-         (first-entry (pi-session-custom-message-entry first-id 'null "ts" "plan" "first" #f))
+         (first-entry (pi-session-custom-message-entry first-id 'null "ts" "plan" "first" #f)
+         ) ;first-entry
          (first-line (json->string (pi-session-entry->json first-entry)))
          (port (open-output-file (path->string file) "a"))
         ) ;
@@ -45,32 +47,31 @@
 ) ;define
 
 ;; 断言调用抛异常且文件内容不变。
+
 (define (bad-make-entry-throws)
-  (lambda (id parent ts)
-    (error 'test-error "constructor intentionally fails")
-  ) ;lambda
+  (lambda (id parent ts) (error 'test-error "constructor intentionally fails"))
 ) ;define
 
 ;; 构造函数抛异常：verified 与非 verified 两种路径都不得改动文件。
+
 (define (check-unmodified-on-throw file verified?)
   (let* ((before (make-unterminated file))
          (result
            (catch #t
              (lambda ()
-               (append-session-entry-at-leaf! file
-                 (uuid4)
-                 (bad-make-entry-throws)
-                 verified?)
+               (append-session-entry-at-leaf! file (uuid4) (bad-make-entry-throws) verified?)
              ) ;lambda
              (lambda args 'caught)
-           )) ;catch
-        ) ;let*
+           ) ;catch
+         ) ;result
+        ) ;
     (check result => 'caught)
     (check (path-read-bytes (path->string file)) => before)
   ) ;let*
 ) ;define
 
 ;; 链接校验失败（make-entry 返回错误的 parentId）也不改动文件。
+
 (define (bad-linkage-make-entry expected-leaf)
   (lambda (id parent ts)
     ;; 故意用错误的 id 构造，使 parentId 与传入 leaf 不符。
@@ -86,17 +87,23 @@
                (append-session-entry-at-leaf! file
                  (uuid4)
                  (bad-linkage-make-entry (uuid4))
-                 verified?)
+                 verified?
+               ) ;append-session-entry-at-leaf!
              ) ;lambda
              (lambda args 'caught)
-           )) ;catch
-        ) ;let*
+           ) ;catch
+         ) ;result
+        ) ;
     (check result => 'caught)
     (check (path-read-bytes (path->string file)) => before)
   ) ;let*
 ) ;define
 
-(let ((file (path->string (path-join (path-temp-dir) (string-append "ext-bad-ctor-" (uuid4))))))
+(let ((file
+        (path->string (path-join (path-temp-dir) (string-append "ext-bad-ctor-" (uuid4)))
+        ) ;path->string
+      ) ;file
+     ) ;
   (dynamic-wind (lambda () #t)
     (lambda ()
       (check-unmodified-on-throw file #t)
@@ -104,11 +111,7 @@
       (check-unmodified-on-bad-linkage file #t)
       (check-unmodified-on-bad-linkage file #f)
     ) ;lambda
-    (lambda ()
-      (when (file-exists? file)
-        (delete-file file)
-      ) ;when
-    ) ;lambda
+    (lambda () (when (file-exists? file) (delete-file file)))
   ) ;dynamic-wind
 ) ;let
 
