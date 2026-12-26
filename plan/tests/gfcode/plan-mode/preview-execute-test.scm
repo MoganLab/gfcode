@@ -101,7 +101,7 @@
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (finished (make-chan 1))
       ) ;
-  (go-call run-plan-session events answers finished)
+  (go (run-plan-session events answers finished))
   (check (wait-for app (lambda () (selector-has? app "Enter continue"))) => #t)
   (pi-app-handle-input! app 'enter)
   (check (wait-for app (lambda () (selector-has? app "Plan mode - what next?")))

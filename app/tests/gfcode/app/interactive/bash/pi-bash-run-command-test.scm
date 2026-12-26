@@ -52,12 +52,14 @@
   (check-true (string-contains? text "no-abort"))
 ) ;let-values
 
+(define (delay-abort ch seconds)
+  (sleep seconds)
+  (chan-send! ch 'abort 0)
+) ;define
+
 ;; :check-abort 探测到中止：echo 先完成再 sleep 30，0.5s 后信号到达，
 ;; 轮询点探测即杀进程树返回退出码 -2，已产生输出保留且总耗时不等自然退出
-(let* ((sig (make-chan 1))
-       (t (go-call (lambda (ch) (sleep 0.5) (chan-send! ch 'abort 0)) sig))
-       (t0 (current-second))
-      ) ;
+(let* ((sig (make-chan 1)) (_ (go (delay-abort sig 0.5))) (t0 (current-second)))
   (let-values (((text code)
                 (pi-bash-run-command "echo 'partial'; sleep 30"
                   :check-abort (lambda () (chan-try-recv! sig #f))
