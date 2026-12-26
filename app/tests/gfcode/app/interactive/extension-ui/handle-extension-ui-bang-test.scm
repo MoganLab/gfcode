@@ -76,6 +76,10 @@
   (check (extension-ui-state-ref state 'widget "todos-snapshot") => #f)
   (handle-extension-ui! app 'widget "todos-snapshot" #f)
   (check (%pi-app-todos-snapshot app) => #f)
+  (handle-extension-ui! app 'set-editor-text "prefilled text" #f)
+  (check (editor-text (pi-app-editor app)) => "prefilled text")
+  (handle-extension-ui! app 'set-editor-text "" #f)
+  (check (editor-text (pi-app-editor app)) => "")
 ) ;let*
 
 (check-report)

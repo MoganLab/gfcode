@@ -49,6 +49,13 @@
       ],
       "mode": "r7rs"
     },
+    "orca": {
+      "root": "orca/",
+      "depends-on": [
+        "agent", "code"
+      ],
+      "mode": "r7rs"
+    },
     "review": {
       "root": "review/",
       "depends-on": [

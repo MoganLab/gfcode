@@ -87,6 +87,7 @@
         (cons 'preview (dispatch 'preview #t))
         (cons 'model-override (dispatch 'model-override #f))
         (cons 'status (dispatch 'status #f))
+        (cons 'set-editor-text (dispatch 'set-editor-text #f))
         (cons 'widget widget-dispatch)
         (cons 'custom custom-dispatch)
       ) ;list
@@ -234,6 +235,11 @@
              ) ;options
             ) ;
         (cond
+         ((eq? key 'set-editor-text)
+          (when (string? title)
+            (editor-set-text! (pi-app-editor app) title)
+          ) ;when
+         ) ;
          ((eq? key 'model-override)
           (let* ((model
                    (and value
