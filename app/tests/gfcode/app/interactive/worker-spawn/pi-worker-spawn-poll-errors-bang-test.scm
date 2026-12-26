@@ -1,6 +1,7 @@
 ;; pi-worker-spawn-poll-errors!
-;; 轮询后台 worker 的启动结果，把普通 go 只能写 stderr 的前导 import 错误
-;; 写入 pi 日志。worker 函数尚未执行，因此其函数体内的 catch 无法处理此类错误。
+;; 轮询后台 worker 的启动结果，把 spawn-task/source 前导 import 失败回传的
+;; (error tag args) 结果信封写入 pi 日志。worker 函数尚未执行，因此其函数体内的
+;; catch 无法处理此类错误。
 ;;
 ;; 语法
 ;; ----
