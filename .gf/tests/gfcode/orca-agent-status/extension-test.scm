@@ -23,6 +23,7 @@
 (import (scheme base)
   (scheme process-context)
   (liii check)
+  (liii list)
   (liii path)
   (liii string)
   (liii json)
@@ -119,6 +120,11 @@
        (_ (mkdir tmp-dir))
       ) ;
   (write-endpoint-file endpoint-file)
+  (let ((entries (filter pair? (orca-read-endpoint-file endpoint-file))))
+    (check (cdr (assoc "ORCA_AGENT_HOOK_PORT" entries)) => "7070")
+    (check (cdr (assoc "ORCA_AGENT_HOOK_TOKEN" entries)) => "tok-from-file")
+    (check (cdr (assoc "ORCA_AGENT_HOOK_ENV" entries)) => "prod")
+  ) ;let
   (let ((coords (orca-coords endpoint-file
                   (list (cons "ORCA_AGENT_HOOK_PORT" "1111")
                     (cons "ORCA_AGENT_HOOK_TOKEN" "envtok")
