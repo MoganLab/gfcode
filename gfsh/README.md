@@ -211,6 +211,20 @@ guard 对含它们的命令整条拦截，无法分析内部命令），但执�
 - `sh-stem-eval` 遇到 `sh-case` 报
   `gfsh: 'case' syntax is not supported, please use 'if' syntax`。
 
+### 3\.8 不支持 pathname expansion（globbing）
+
+Bash 的 globbing 会把未引用的 `*` `?` `[...]` 展开为匹配的文件名，执行结果
+依赖文件系统当前状态，与 gfsh「静态安全审查、不接触 FS」的设计冲突。
+解析阶段把含未引用 glob 元字符的词标记为 `(sh-glob <pattern>)`，执行层
+在执行任何命令前全树预检，发现 `sh-glob` 立即报错：
+
+`gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally`
+
+- 预检发生在 `sh-stem-eval` 公开入口，整棵树扫描后才求值，前序命令不会
+  先产生副作用；
+- 引号或反斜杠保护的通配符是字面字符，不受影响；
+- 需要批量操作时改用显式列出文件、`for f in a b c` 或 `find ... -exec`。
+
 ---
 
 ## 4\. `gf sh` 执行形态与子shell 语义

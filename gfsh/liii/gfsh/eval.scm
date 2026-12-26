@@ -38,6 +38,7 @@
     (liii gfsh eval redirect)
     (liii gfsh eval pipe)
     (liii gfsh eval job)
+    (liii gfsh glob)
   ) ;import
   (export sh-stem-eval sh-stem-eval-file sh-stem-read-all)
   (begin
@@ -261,7 +262,52 @@
       ) ;if
     ) ;define
 
+    ;; 全树预检：发现 sh-glob 活动模式节点立即报错，避免任何命令在 glob
+    ;; 被展开前先行执行产生副作用。遍历命令参数与所有组合子/重定向/分支/循环节点。
+    (define (glob-free? x)
+      (cond ((sh-glob? x) #f)
+            ((string? x) #t)
+            ((symbol? x) #t)
+            ((and (pair? x) (pair? (car x))) (every glob-free? x))
+            ((pair? x)
+             (let ((op (car x)))
+               (case op
+                ((sh-ref sh-tilde sh-path) #t)
+                ((sh-heredoc) (glob-free? (cadr x)))
+                ((sh-glob) #f)
+                ((sh-concat sh-list) (every glob-free? (cdr x)))
+                ((sh-cmd sh-proc-in) (glob-free? (cadr x)))
+                ((sh-out sh-append sh-err sh-in)
+                 (and (glob-free? (cadr x)) (glob-free? (caddr x)))
+                ) ;
+                ((sh-for) (and (glob-free? (caddr x)) (glob-free? (cadddr x))))
+                ((sh-set) (glob-free? (caddr x)))
+                ((sh-bg) (glob-free? (cadr x)))
+                ((sh-not) (glob-free? (cadr x)))
+                ((sh-if)
+                 (and (glob-free? (cadr x)) (glob-free? (caddr x)) (glob-free? (cadddr x)))
+                ) ;
+                ((sh-and sh-or sh-seq sh-pipe sh-group gfsh) (every glob-free? (cdr x)))
+                ((sh-while sh-case) (every glob-free? (cdr x)))
+                (else (every glob-free? (cdr x)))
+               ) ;case
+             ) ;let
+            ) ;
+            (else #t)
+      ) ;cond
+    ) ;define
+
+    (define (assert-glob-free stem)
+      (unless (glob-free? stem)
+        (error 'value-error
+          "gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally"
+        ) ;error
+      ) ;unless
+    ) ;define
+
     (define (sh-stem-eval stem)
+      ;; 执行前预检整棵树，发现 glob 活动模式立即拒绝。
+      (assert-glob-free stem)
       ;; 顶层 shell 边界：捕获 exit 内建抛出的 gfsh-exit 异常，
       ;; 取其携带的退出码作为本次求值的最终退出码。
       (call-with-exit-boundary (lambda () (sh-stem-eval-with-opts stem '())))

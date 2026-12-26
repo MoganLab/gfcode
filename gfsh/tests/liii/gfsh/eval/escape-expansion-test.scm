@@ -68,6 +68,23 @@
 (check (sh-stem-eval (bash->sh-stem "export GFSH_ESC_C=\\$x")) => 0)
 (check (sh-var-ref "GFSH_ESC_C") => "$x")
 
+;; 字面 glob 元字符存入赋值时不得泄漏内部哨兵
+(sh-var-set! "GFSH_ESC_GLOB_SUFFIX" "suffix")
+(check (sh-stem-eval (bash->sh-stem "GFSH_ESC_GLOB_A=\\*.log")) => 0)
+(check (sh-var-ref "GFSH_ESC_GLOB_A") => "*.log")
+(check (sh-stem-eval (bash->sh-stem "export GFSH_ESC_GLOB_B=\"*.log\"")) => 0)
+(check (sh-var-ref "GFSH_ESC_GLOB_B") => "*.log")
+(check (sh-stem-eval (bash->sh-stem "GFSH_ESC_GLOB_C=\"$GFSH_ESC_GLOB_SUFFIX*.log\""))
+  =>
+  0
+) ;check
+(check (sh-var-ref "GFSH_ESC_GLOB_C") => "suffix*.log")
+(check (echo-output "GFSH_ESC_GLOB_D=\"*.log\" echo ok") => "ok\n")
+(check (echo-output "GFSH_ESC_GLOB_E=\"$GFSH_ESC_GLOB_SUFFIX*.log\" echo ok")
+  =>
+  "ok\n"
+) ;check
+
 ;; 重定向目标中的 \$ 同样是字面字符（不展开）：落盘文件名含 $
 (with-temp-dir
   (lambda (dir)
