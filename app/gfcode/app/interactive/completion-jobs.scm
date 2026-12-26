@@ -21,7 +21,7 @@
     ) ;define
     (define (launch-worker id req)
       (let ((stop (make-chan 1)) (result (make-chan 1)) (done #f))
-        (go-apply/source (procedure-source worker) (rootlet) (list req stop) result)
+        (spawn-task/source (procedure-source worker) (rootlet) (list req stop) result)
         (lambda (op)
           (case op
            ((cancel) (chan-close! stop))
@@ -30,7 +30,7 @@
               (and r
                 (begin
                   (set! done #t)
-                  (if (and (pair? r) (eq? (car r) 'ok)) (cadr r) '(error))
+                  (if (task-result-ok? r) (task-result-value r) '(error))
                 ) ;begin
               ) ;and
             ) ;let

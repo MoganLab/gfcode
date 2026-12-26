@@ -35,12 +35,14 @@
   (check-true (string-contains? text "plain ok"))
 ) ;let-values
 
+(define (delay-abort ch seconds)
+  (sleep seconds)
+  (chan-send! ch 'abort 0)
+) ;define
+
 ;; 2. echo 先完成再 sleep 30，0.5s 后信号到达：轮询点探测杀树返回 -2，
 ;; 已产生输出保留且总耗时不等自然退出
-(let* ((sig (make-chan 1))
-       (t (go-call (lambda (ch) (sleep 0.5) (chan-send! ch 'abort 0)) sig))
-       (t0 (current-second))
-      ) ;
+(let* ((sig (make-chan 1)) (_ (go (delay-abort sig 0.5))) (t0 (current-second)))
   (let-values (((text code)
                 (%bash-run-abortable "echo 'partial'; sleep 30"
                   30
