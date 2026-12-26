@@ -12,6 +12,67 @@
   (export %pi-worker-spawn! pi-worker-spawn-poll-errors!)
   (begin
 
+    (define %min-goldfish-version% "18.11.87")
+
+    (define (%version-number text)
+      (let loop
+        ((chars (string->list text)) (acc '()))
+        (cond
+         ((null? chars) (or (string->number (list->string (reverse acc))) 0))
+         ((and (char<=? #\0 (car chars)) (char<=? (car chars) #\9))
+          (loop (cdr chars) (cons (car chars) acc))
+         ) ;
+         (else (loop (cdr chars) acc))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%version-segments text)
+      (let loop
+        ((chars (string->list text)) (acc '()) (cur '()))
+        (cond
+         ((null? chars) (reverse (cons (reverse cur) acc)))
+         ((char=? (car chars) #\.) (loop (cdr chars) (cons (reverse cur) acc) '()))
+         (else (loop (cdr chars) acc (cons (car chars) cur)))
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%version-at-least? current required)
+      (let loop
+        ((cs (%version-segments current)) (rs (%version-segments required)))
+        (cond ((null? rs) #t)
+              ((null? cs) #f)
+              (else
+                (let ((c (%version-number (list->string (car cs))))
+                      (r (%version-number (list->string (car rs))))
+                     ) ;
+                  (cond ((> c r) #t)
+                        ((< c r) #f)
+                        (else (loop (cdr cs) (cdr rs)))
+                  ) ;cond
+                ) ;let
+              ) ;else
+        ) ;cond
+      ) ;let
+    ) ;define
+
+    (define (%current-goldfish-version)
+      (catch #t (lambda () (version)) (lambda _ #f))
+    ) ;define
+
+    (when
+      (not (%version-at-least? (or (%current-goldfish-version) "") %min-goldfish-version%)
+      ) ;not
+      (error 'version-error
+        (string-append "worker-spawn 需要 Goldfish >= "
+          %min-goldfish-version%
+          "，当前版本为 "
+          (object->string (%current-goldfish-version))
+        ) ;string-append
+      ) ;error
+    ) ;when
+
     (define *worker-spawn-results* '())
 
     (define (%pi-worker-spawn! name fn . args)
