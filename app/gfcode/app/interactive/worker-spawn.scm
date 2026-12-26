@@ -30,17 +30,20 @@
       ) ;catch
     ) ;define
 
+    (define (%worker-spawn-error-envelope? result)
+      (catch #t
+        (lambda () (and (task-result-error? result) (= (length result) 3)))
+        (lambda _ #f)
+      ) ;catch
+    ) ;define
+
     (define (%log-worker-spawn-error! name result)
       (catch #t
         (lambda ()
-          (let ((tag (task-result-error-tag result))
-                (args
-                  (if (and (pair? result) (pair? (cddr result)))
-                    (task-result-error-args result)
-                    '()
-                  ) ;if
-                ) ;args
-               ) ;
+          (let* ((envelope? (%worker-spawn-error-envelope? result))
+                 (tag (if envelope? (task-result-error-tag result) 'unknown-error))
+                 (args (if envelope? (task-result-error-args result) '()))
+                ) ;
             (pi-log-error! (string-append "worker-error name="
                              name
                              " type="
@@ -49,7 +52,7 @@
                              (%worker-spawn-error-text tag args)
                            ) ;string-append
             ) ;pi-log-error!
-          ) ;let
+          ) ;let*
         ) ;lambda
         (lambda _ #f)
       ) ;catch
