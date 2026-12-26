@@ -4,6 +4,7 @@
     (only (srfi srfi-1) delete-duplicates)
     (liii list)
     (liii path)
+    (liii json)
     (liii pi ai config runtime)
     (liii pi ai message)
     (liii pi code config request-model)
@@ -42,6 +43,9 @@
              (active original)
              (model-override #f)
              (leaf (pi-cfg-ref cfg 'active-leaf))
+             (leaf-verified? #f)
+             (verified-leaf-id #f)
+             (verified-leaf-row #f)
              (pending '())
              (delivered '())
              (busy? #f)
@@ -83,18 +87,85 @@
             '()
           ) ;if
         ) ;define
+        (define (session-file-lines p-str offset)
+          (catch #t (lambda () (path-read-lines p-str #f offset 1)) (lambda args #f))
+        ) ;define
+        (define (line-id-at p-str row)
+          (let ((lines (session-file-lines p-str row)))
+            (and (pair? lines)
+              (let ((obj (catch #t (lambda () (string->json (car lines))) (lambda _ #f))))
+                (and (json-object? obj)
+                  (not (equal? (json-ref-string obj "type" "") "session"))
+                  (json-ref-string obj "id" "")
+                ) ;and
+              ) ;let
+            ) ;and
+          ) ;let
+        ) ;define
+        (define (verified-leaf-present?)
+          (and file
+            (integer? verified-leaf-row)
+            (>= verified-leaf-row 0)
+            (string? verified-leaf-id)
+            (let ((p-str (if (string? file) file (path->string file))))
+              (and (file-exists? p-str)
+                ;; 已校验叶必须仍是文件末行：其后出现任何记录都视为
+                ;; 外部写入导致的缓存失效，回退全量校验，避免在已被
+                ;; 正确终止的外部记录后再补换行而拼出空行。
+                (null? (session-file-lines p-str (+ verified-leaf-row 1)))
+                (equal? (line-id-at p-str verified-leaf-row) verified-leaf-id)
+              ) ;and
+            ) ;let
+          ) ;and
+        ) ;define
+        (define (cached-leaf-valid?)
+          (and leaf-verified?
+            (string? leaf)
+            (string? verified-leaf-id)
+            (equal? leaf verified-leaf-id)
+            (verified-leaf-present?)
+          ) ;and
+        ) ;define
+        (define (session-entry-count)
+          (and file
+            (let ((p-str (if (string? file) file (path->string file))))
+              (and (file-exists? p-str)
+                (catch #t (lambda () (length (path-read-lines p-str))) (lambda args #f))
+              ) ;and
+            ) ;let
+          ) ;and
+        ) ;define
         (define (append-entry build)
           (when (procedure? before-write)
             (before-write)
           ) ;when
-          (let* ((path (and file (not leaf) (entries)))
+          (let* ((cached-valid? (cached-leaf-valid?))
+                 (branch (and file (not cached-valid?) (not leaf) (entries)))
                  (parent
-                   (or leaf (and (pair? path) (cdr (assoc "id" (car (reverse path))))))
+                   (or leaf (and (pair? branch) (cdr (assoc "id" (car (reverse branch))))))
                  ) ;parent
-                 (id (append-session-entry-at-leaf! file parent build))
+                 (before-count #f)
+                 (row-receiver (lambda (count) (set! before-count count)))
+                 (id (append-session-entry-at-leaf! file parent build
+                       cached-valid? row-receiver verified-leaf-row
+                     ) ;append-session-entry-at-leaf!
+                 ) ;id
                 ) ;
             (when id
               (set! leaf id)
+              (set! leaf-verified? #t)
+              (set! verified-leaf-id (string-copy id))
+              (set! verified-leaf-row
+                (if (and cached-valid? (integer? verified-leaf-row))
+                  (+ verified-leaf-row 1)
+                  (if (and (integer? before-count) (>= before-count 0))
+                    before-count
+                    (let ((count (session-entry-count)))
+                      (if (and (integer? count) (> count 0)) (- count 1) 0)
+                    ) ;let
+                  ) ;if
+                ) ;if
+              ) ;set!
             ) ;when
             id
           ) ;let*
