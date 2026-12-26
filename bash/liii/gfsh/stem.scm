@@ -335,6 +335,13 @@
       ) ;let*
     ) ;define
 
+    (define (format-command-head op)
+      (cond ((symbol? op) (symbol->string op))
+            ((pair? op) (format-arg-string op))
+            (else (error 'value-error "gfsh: 未知命令名" op))
+      ) ;cond
+    ) ;define
+
     (define (format-simple-command cmd-name args)
       (if (null? args)
         cmd-name
@@ -513,7 +520,7 @@
          ) ;
          ((gf) (format-simple-command "gf" args))
          ((env) (format-env-args args))
-         (else (format-simple-command (symbol->string op) args))
+         (else (format-simple-command (format-command-head op) args))
         ) ;case
       ) ;let
     ) ;define

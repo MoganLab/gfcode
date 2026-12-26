@@ -168,4 +168,19 @@
   '(sh-case (sh-ref "f") ((sh-list "*.scm") (echo "x")))
 ) ;check
 
+;; 命令名本身含裸 glob 元字符：命令头是 (sh-glob ...) 节点而非符号，
+;; 逆向生成必须按参数节点还原，不得对 pair 调用 symbol->string
+(check (bash->sh-stem "*.sh --help") => '((sh-glob "*.sh") "--help"))
+(check (sh-stem->bash '((sh-glob "*.sh") "--help")) => "*.sh --help")
+(check (sh-stem->bash (bash->sh-stem "*.sh --help")) => "*.sh --help")
+(check (sh-stem->bash (bash->sh-stem "*.sh | cat")) => "*.sh | cat")
+(for-each
+  (lambda (text)
+    (let ((ast (bash->sh-stem text)))
+      (check (bash->sh-stem (sh-stem->bash ast)) => ast)
+    ) ;let
+  ) ;lambda
+  '("*.sh --help" "*.sh | cat" "*.sh" "./run*.sh x" "a?b.sh | wc -l")
+) ;for-each
+
 (check-report)
