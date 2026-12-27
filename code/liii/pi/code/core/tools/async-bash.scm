@@ -19,6 +19,14 @@
 
     (define %OUTPUT-CHUNKS-PER-POLL 16)
 
+    ;; 主进程退出后的 detached 排空每批配额：chunk 上限与时间上限。
+    ;; 持续输出的 detached writer 会让管道一直可读，无限排空会饿死
+    ;; deadline/abort 检查；故每批最多 64 块、1000ms，批间返回外层
+    ;; 重新检查 abort/deadline，未排完则回 'running 由下一轮 poll 继续。
+    (define %DRAIN-MAX-CHUNKS 64)
+
+    (define %DRAIN-MAX-MS 1000.0)
+
     (define %default-budget (list 'default))
 
     (define %OUTPUT-TAIL-CHARS (* 100 1024))
@@ -139,35 +147,66 @@
       ) ;let*
     ) ;define
 
+    ;; 读取并累积一轮子进程输出。返回 #t 表示仍有更多数据待排空
+    ;; （达到 chunk/时间配额或被 abort 中断），#f 表示已自然排空（无
+    ;; stdout 事件或 EOF）。detached?（budget=#f，主进程已退出后的
+    ;; 排空）下每块读取后检查 abort 与时间预算，避免持续输出的
+    ;; detached writer 让排空循环永不返回、饿死外层 deadline/abort。
     (define (%read-output! job on-update . budget-arg)
-      (let ((budget (if (null? budget-arg) %OUTPUT-CHUNKS-PER-POLL (car budget-arg)))
-            (proc (pi-async-bash-proc job))
-           ) ;
+      (let* ((arg (if (null? budget-arg) %OUTPUT-CHUNKS-PER-POLL (car budget-arg)))
+             (detached? (eq? arg #f))
+             (budget (if detached? %DRAIN-MAX-CHUNKS arg))
+             (proc (pi-async-bash-proc job))
+             (drain-deadline (and detached? (+ (%now-ms) %DRAIN-MAX-MS)))
+            ) ;
         (let loop
           ((remaining budget))
-          (when (or (not remaining) (> remaining 0))
-            (let ((event (process-poll-io proc 0)))
-              (when (memq event '(stdout both))
-                (let ((chunk (process-read proc)))
-                  (when (string? chunk)
-                    (%append-output! job chunk)
-                    (%send-update job on-update)
-                    (loop (and remaining (- remaining 1)))
-                  ) ;when
-                ) ;let
-              ) ;when
-            ) ;let
-          ) ;when
+          (cond
+            ((<= remaining 0) #t)
+            (else
+              (let ((event (process-poll-io proc 0)))
+                (if (not (memq event '(stdout both)))
+                  #f
+                  (let ((chunk (process-read proc)))
+                    (if (not (string? chunk))
+                      #f
+                      (begin
+                        (%append-output! job chunk)
+                        (%send-update job on-update)
+                        (cond
+                          ((and detached? (pi-aborted?)) #t)
+                          ((and detached? (>= (%now-ms) drain-deadline)) #t)
+                          (else (loop (- remaining 1)))
+                        ) ;cond
+                      ) ;begin
+                    ) ;if
+                  ) ;let
+                ) ;if
+              ) ;let
+            ) ;else
+          ) ;cond
         ) ;let
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define (pi-async-bash-poll job on-update)
       (%read-output! job on-update)
       (let ((code (process-poll (pi-async-bash-proc job))))
         (cond ((number? code)
-               (%read-output! job on-update #f)
-               (%make-outcome job code on-update)
+               ;; 主进程已退出：分批排空 detached 输出。已自然排空则
+               ;; 落定真实退出码（即使此后 abort 已 arm，也不追溯改写
+               ;; 已完成的结果）；仍有数据则交回外层重检 abort/deadline，
+               ;; 持续输出的 detached writer 最终由 deadline 超时落定。
+               (let ((more? (%read-output! job on-update #f)))
+                 (cond ((not more?) (%make-outcome job code on-update))
+                       ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
+                       ((>= (current-jiffy) (async-bash-deadline job))
+                        (%kill! job)
+                        (%make-outcome job -1 on-update)
+                       ) ;
+                       (else 'running)
+                 ) ;cond
+               ) ;let
               ) ;
               ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
               ((>= (current-jiffy) (async-bash-deadline job))
