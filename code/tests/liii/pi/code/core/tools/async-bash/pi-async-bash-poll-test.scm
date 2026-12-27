@@ -165,13 +165,15 @@
           (sleep 0.01)
           (if (< i 3000)
             (loop (+ i 1))
-            (check-true '(detached-drain-settled-within-deadline . #f)))
+            (check-true '(detached-drain-settled-within-deadline . #f))
+          ) ;if
         ) ;begin
         (begin
           (check (car result) => 'done)
           (check-true (string-contains? (cadr result) "Command timed out"))
           (check-true
-            (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3))
+            (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3)
+          ) ;check-true
           ;; 持续输出已进入尾窗，且总字节远超单批 64 块的配额。
           (check-true (string-contains? (cadddr result) "detached"))
         ) ;begin
