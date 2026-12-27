@@ -152,6 +152,30 @@
     ;; stdout 事件或 EOF）。detached?（budget=#f，主进程已退出后的
     ;; 排空）下每块读取后检查 abort 与时间预算，避免持续输出的
     ;; detached writer 让排空循环永不返回、饿死外层 deadline/abort。
+    ;; 读取单块并累积；返回 'eof（非 stdout 事件或 EOF）、
+    ;; 'abort（detached 且已 abort）、'budget（detached 且达时间预算）、
+    ;; 'continue（继续循环）。抽出以降低 %read-output! 嵌套深度。
+    (define (%drain-step! job on-update proc detached? drain-deadline)
+      (let ((event (process-poll-io proc 0)))
+        (if (not (memq event '(stdout both)))
+          'eof
+          (let ((chunk (process-read proc)))
+            (if (not (string? chunk))
+              'eof
+              (begin
+                (%append-output! job chunk)
+                (%send-update job on-update)
+                (cond ((and detached? (pi-aborted?)) 'abort)
+                      ((and detached? (>= (%now-ms) drain-deadline)) 'budget)
+                      (else 'continue)
+                ) ;cond
+              ) ;begin
+            ) ;if
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (%read-output! job on-update . budget-arg)
       (let* ((arg (if (null? budget-arg) %OUTPUT-CHUNKS-PER-POLL (car budget-arg)))
              (detached? (eq? arg #f))
@@ -161,28 +185,14 @@
             ) ;
         (let loop
           ((remaining budget))
-          (cond ((<= remaining 0) #t)
-                (else
-                  (let ((event (process-poll-io proc 0)))
-                    (if (not (memq event '(stdout both)))
-                      #f
-                      (let ((chunk (process-read proc)))
-                        (if (not (string? chunk))
-                          #f
-                          (begin
-                            (%append-output! job chunk)
-                            (%send-update job on-update)
-                            (cond ((and detached? (pi-aborted?)) #t)
-                                  ((and detached? (>= (%now-ms) drain-deadline)) #t)
-                                  (else (loop (- remaining 1)))
-                            ) ;cond
-                          ) ;begin
-                        ) ;if
-                      ) ;let
-                    ) ;if
-                  ) ;let
-                ) ;else
-          ) ;cond
+          (if (<= remaining 0)
+            #t
+            (case (%drain-step! job on-update proc detached? drain-deadline)
+                  ((continue) (loop (- remaining 1)))
+                  ((abort budget) #t)
+                  (else #f)
+            ) ;case
+          ) ;if
         ) ;let
       ) ;let*
     ) ;define
