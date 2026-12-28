@@ -195,6 +195,12 @@ gf pi --provider google --model deepseek-ai/deepseek-v4.1-flash-1017-maas
 
 如需新增供应商，创建包含 `baseUrl` 和 `api` 的 `models/<provider>.json`，再将其 ID 添加到 `models/providers.json`。支持 `openai`（OpenAI 兼容）、`anthropic` 和 `google` 协议。每个模型在 `models/<provider>/` 下使用独立的 JSON 文件配置；模型 ID 含 `/` 时使用对应的子目录。
 
+### 自动上下文压缩
+
+自动压缩在 `~/.gf/agent/settings.json` 的 `compaction` 字段中配置，可用 `--no-auto-compact` 临时禁用。未显式设置 `reserveTokens` 时，上下文窗口达到 `260 × 1024`（266,240）tokens 的模型默认在 **50% 水位**触发自动压缩（例如 272k 窗口在 136,000 tokens 触发）；更小的窗口（包括 256,000 和 262,144）沿用 `contextWindow - 16384` 的预留规则。
+
+显式设置 `"compaction": {"reserveTokens": N}` 时始终以配置为准，在用量严格超过 `contextWindow - N` 时触发（例如设为 `16384` 可让大窗口接近上限再压缩）；`keepRecentTokens` 默认保留最近 `20000` tokens 的消息。
+
 ### 模型白名单
 
 `~/.gf/agent/models/providers.json` 是供应商白名单：文件存在且非空时，只启用列出的供应商。`models/<provider>.json` 中的 `models` 数组是该供应商的模型白名单，仅启用列出的模型，并按数组顺序展示。

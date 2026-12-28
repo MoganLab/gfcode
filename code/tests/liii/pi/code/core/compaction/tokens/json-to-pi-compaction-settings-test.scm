@@ -13,7 +13,8 @@
 ;; 返回值
 ;; ----
 ;; pi-compaction-settings?
-;; 解析后的压缩配置 record；缺失字段使用 pi-compaction-default-settings 默认值。
+;; 解析后的压缩配置 record；缺失字段使用默认值。仅当 JSON 中显式给出合法的整数 reserveTokens 时，
+;; 才按显式 reserveTokens 阈值判定；否则使用动态默认阈值（窗口 >= 260 × 1024 时 50%）。
 
 (import (liii check) (liii json) (liii pi code core compaction tokens))
 
@@ -45,7 +46,7 @@
   (check (pi-compaction-settings-enabled s2) => #t)
 ) ;let
 
-;; 3. 非法字段回退默认值，非对象输入抛出 type-error
+;; 3. 非法字段回退默认值，非对象输入抛出 type-error；非法 reserveTokens 不算显式配置
 (let ((s (json->pi-compaction-settings (string->json "{\"enabled\":\"bad\",\"reserveTokens\":\"x\",\"keepRecentTokens\":null}"
                                        ) ;string->json
          ) ;json->pi-compaction-settings
@@ -55,6 +56,28 @@
   (check (pi-compaction-settings-enabled s) => #t)
   (check (pi-compaction-settings-reserve-tokens s) => 16384)
   (check (pi-compaction-settings-keep-recent-tokens s) => 20000)
+  (check-true (pi-should-compact? 136000 272000 s))
+) ;let
+
+;; 4. 仅配置 enabled 或 keepRecentTokens 不抑制 50% 默认水位；显式 reserveTokens 始终优先
+(let ((s (json->pi-compaction-settings (string->json "{\"enabled\":true,\"keepRecentTokens\":9000}")
+         ) ;json->pi-compaction-settings
+      ) ;s
+     ) ;
+  (check-true (pi-should-compact? 136000 272000 s))
+) ;let
+(let ((s (json->pi-compaction-settings (string->json "{\"reserveTokens\":16384}"))))
+  (check (pi-compaction-settings-reserve-tokens s) => 16384)
+  (check-false (pi-should-compact? 136000 272000 s))
+  (check-true (pi-should-compact? 255617 272000 s))
+) ;let
+(let ((s (json->pi-compaction-settings (string->json "{\"reserveTokens\":600000}"))))
+  (check (pi-compaction-settings-reserve-tokens s) => 600000)
+  (check-true (pi-should-compact? 400001 1000000 s))
+) ;let
+(let ((s (json->pi-compaction-settings '((reserveTokens . 16384)))))
+  (check (pi-compaction-settings-reserve-tokens s) => 16384)
+  (check-false (pi-should-compact? 136000 272000 s))
 ) ;let
 
 (check-catch 'type-error (json->pi-compaction-settings #f))
