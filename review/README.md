@@ -1,9 +1,73 @@
 # Code Review
 
-Use `/review` in interactive mode or `gf pi --review` from the command line (`--code-review` remains an alias). Without explicit file paths, review inspects the changes introduced by this diff (defaults to `git diff main`), reporting only issues introduced by these changes rather than pre-existing issues in unchanged code; when you name file paths explicitly, review inspects those files themselves. Choose the comparison range with `--ref main` (the default), `--ref HEAD`, or `--ref HEAD~3`; use `--staged` to review only staged changes. Interactive `/review` defaults to `all-in-one/best` when that chain is configured with nodes (otherwise it keeps your current model). You can switch models during review (including `/review --auto`) with `/model`; the footer updates immediately, and subsequent requests use your selection (even if you switch back to the entry model or issue switches in quick succession), without breaking review rounds' read-only guard or fix rounds' writable sessions. Your model is restored once when the review command finishes (or is aborted or fails). If a switch is confirmed at the very end of the last review request before it can take effect, review shows a notice that it restored your original model. The CLI `--review` flag keeps using the current model. The reviewer can use Bash to inspect changes and context. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
+[中文](README_ZH.md)
 
-The `write` and `edit` tools cannot target the original workspace during review. On Windows, both tools are disabled during review. Bash is not sandboxed: the instruction not to modify the original workspace is not a filesystem permission restriction.
+Review is built into gfcode. Use it to check what you’re about to commit or review a branch before merging.
 
-For a small diff, `/review` inlines the full unified diff in the prompt; when the diff is too large it instead lists every changed file with the exact comparison range and asks the model to read the remaining diff in chunks over Bash, covering every changed file before reporting rather than presenting a partial review as complete. When there are no changes, `/review` reports that and does not start a model review.
+## Check your next commit
 
-Use `/review --auto` or `gf pi --review --auto` to fix review findings automatically. Only `CRITICAL` and `HIGH` findings are auto-fixed; `MEDIUM` and `INFO` findings are reported only. Each round runs a read-only review, then exits the read-only guard overlay and sends the selected findings to a normal writable session using the standard per-finding verify-and-commit fix prompt. After each fix round, code re-collects the latest diff for the same comparison range and starts the next review (auto re-review keeps the original review mode and does not fall back to file review). There are at most 5 fix rounds and 6 reviews in total: the fifth fix is always followed by a final review, and any remaining `CRITICAL`/`HIGH` findings at that point are reported without further fixes. The loop also stops early when no `CRITICAL`/`HIGH` findings remain, when a review or fix request fails, when review output is not structured JSON, or on user abort. Auto-fix also supports `--staged` and `--ref` (`/review --auto --ref HEAD~3`), which override the default `main` comparison.
+Enter this in `gf pi`:
+
+```text
+/review --staged
+```
+
+Review checks only the changes you’ve staged with `git add`. If it finds issues, you’ll see a numbered report. Press `Enter` to open the fix menu:
+
+- **Read the report only:** cancel the menu without applying fixes.
+- **Pick specific findings:** choose the custom option and enter `1,3,5-7` to select items 1, 3, 5, 6, and 7.
+- **Choose by severity:** fix `CRITICAL` findings only, both `CRITICAL` and `HIGH`, or all findings.
+
+To print the report in your terminal without opening the interactive interface, run:
+
+```bash
+gf pi --review --staged
+```
+
+## Choose what to review
+
+| What you want to check                                 | Enter in `gf pi`            |
+| ------------------------------------------------------ | --------------------------- |
+| All branch and working tree changes relative to `main` | `/review`                   |
+| Changes relative to another branch, such as `develop`  | `/review --ref develop`     |
+| All uncommitted changes, staged and unstaged           | `/review --ref HEAD`        |
+| Staged changes only                                    | `/review --staged`          |
+| The last 3 commits plus uncommitted changes            | `/review --ref HEAD~3`      |
+| Specific files                                         | `/review src/a.ts src/b.py` |
+
+In your terminal, replace `/review` with `gf pi --review`. For example, `gf pi --review --ref HEAD` checks uncommitted changes.
+
+**What’s the difference between reviewing changes and reviewing files?**
+
+- Without file paths, Review reports only issues introduced by the changes. The default scope matches `git diff main` and excludes untracked files. If there’s no diff, Review tells you and skips the model request.
+- When you name files, Review checks the files themselves and may flag pre-existing issues. It ignores `--ref` in this case.
+
+## Fix issues and review again automatically
+
+Add `--auto` to let Review handle high-priority findings. For example, to review changes relative to `main` and automatically fix issues:
+
+```text
+/review --auto
+```
+
+> **Automatic fixes modify your working tree and may create Git commits.** If you want to approve fixes first, use `/review` without `--auto`.
+
+Review automatically fixes only `CRITICAL` and `HIGH` findings. It reports `MEDIUM` and `INFO` findings without fixing them. For each fix, Review asks the model to confirm the issue, verify the change, and commit it separately.
+
+After each round of fixes, Review checks the same scope again until no high-priority findings remain. After **5 fix rounds**, it runs one final review and reports any remaining issues. Errors or a manual abort stop the process early.
+
+**Changed your mind?** In `gf pi`, enter `/review` to choose fixes manually or `/review --auto` to switch to automatic fixes. If fixes are already underway, the switch takes effect next round. It won’t undo changes already made.
+
+## Common questions
+
+### Can reading a report change my files?
+
+Review doesn’t apply fixes during the review step. The `write` and `edit` tools can’t modify your original workspace and are disabled entirely on Windows during review. For builds or tests that write files, Review asks the model to work in a temporary copy.
+
+However, **Bash is not sandboxed**. If you need to keep the original workspace untouched, run the review in an isolated copy.
+
+### Can I switch models?
+
+Yes. In `gf pi`, reviews use `all-in-one/best` when configured and nonempty. Otherwise, they use your current model. Automatic fixes default to the model you were using before the review. The terminal command `gf pi --review` uses your current model.
+
+Use `/model` during an interactive review to switch models for subsequent reviews and fixes. When the command ends or you abort it, gfcode restores your original model.
