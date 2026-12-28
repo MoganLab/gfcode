@@ -206,3 +206,5 @@ Use `gf pi config` to enable or disable providers and models interactively, or e
 See [plan/README.md](plan/README.md) for plan mode usage.
 
 See [review/README.md](review/README.md) for code review usage.
+
+See [question/README.md](question/README.md) for how to answer interactive questionnaires.
