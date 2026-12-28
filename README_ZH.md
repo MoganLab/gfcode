@@ -203,4 +203,6 @@ gf pi --provider google --model deepseek-ai/deepseek-v4.1-flash-1017-maas
 
 ## 插件
 
-详见 [review/README_ZH.md](review/README_ZH.md)。
+规划模式详见 [plan/README\_ZH.md](plan/README_ZH.md)。
+
+代码审阅详见 [review/README\_ZH.md](review/README_ZH.md)。
