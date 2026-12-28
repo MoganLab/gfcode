@@ -26,11 +26,14 @@
   (begin
 
     (define-record-type <pi-compaction-settings>
-      (make-pi-compaction-settings enabled reserve-tokens keep-recent-tokens)
+      (%make-pi-compaction-settings enabled reserve-tokens keep-recent-tokens
+        explicit-reserve-tokens?
+      ) ;%make-pi-compaction-settings
       pi-compaction-settings?
       (enabled pi-compaction-settings-enabled)
       (reserve-tokens pi-compaction-settings-reserve-tokens)
       (keep-recent-tokens pi-compaction-settings-keep-recent-tokens)
+      (explicit-reserve-tokens? %pi-compaction-settings-explicit-reserve-tokens?)
     ) ;define-record-type
 
     (define-record-type <pi-context-token-estimate>
@@ -41,8 +44,18 @@
       (trailing-tokens pi-context-token-estimate-trailing-tokens)
     ) ;define-record-type
 
+    (define (make-pi-compaction-settings enabled reserve-tokens keep-recent-tokens)
+      (%make-pi-compaction-settings enabled reserve-tokens keep-recent-tokens #t)
+    ) ;define
+
     (define (pi-compaction-default-settings)
-      (make-pi-compaction-settings #t 16384 20000)
+      (%make-pi-compaction-settings #t 16384 20000 #f)
+    ) ;define
+
+    (define (%explicit-reserve-tokens? obj)
+      (or (integer? (json-ref-integer obj "reserveTokens" #f))
+        (integer? (json-ref-integer obj 'reserveTokens #f))
+      ) ;or
     ) ;define
 
     (define (json->pi-compaction-settings obj)
@@ -52,16 +65,23 @@
       (let ((defaults (pi-compaction-default-settings)))
         (if (null? obj)
           defaults
-          (make-pi-compaction-settings (json-ref-boolean obj "enabled" (pi-compaction-settings-enabled defaults))
+          (%make-pi-compaction-settings (json-ref-boolean obj "enabled" (pi-compaction-settings-enabled defaults))
             (json-ref-integer obj
               "reserveTokens"
-              (pi-compaction-settings-reserve-tokens defaults)
+              (json-ref-integer obj
+                'reserveTokens
+                (pi-compaction-settings-reserve-tokens defaults)
+              ) ;json-ref-integer
             ) ;json-ref-integer
             (json-ref-integer obj
               "keepRecentTokens"
-              (pi-compaction-settings-keep-recent-tokens defaults)
+              (json-ref-integer obj
+                'keepRecentTokens
+                (pi-compaction-settings-keep-recent-tokens defaults)
+              ) ;json-ref-integer
             ) ;json-ref-integer
-          ) ;make-pi-compaction-settings
+            (%explicit-reserve-tokens? obj)
+          ) ;%make-pi-compaction-settings
         ) ;if
       ) ;let
     ) ;define
@@ -70,10 +90,14 @@
       (unless (pi-compaction-settings? s)
         (type-error "pi-compaction-settings->json: expected pi-compaction-settings" s)
       ) ;unless
-      (list (cons "enabled" (if (pi-compaction-settings-enabled s) 'true 'false))
-        (cons "reserveTokens" (pi-compaction-settings-reserve-tokens s))
-        (cons "keepRecentTokens" (pi-compaction-settings-keep-recent-tokens s))
-      ) ;list
+      (append
+        (list (cons "enabled" (if (pi-compaction-settings-enabled s) 'true 'false)))
+        (if (%pi-compaction-settings-explicit-reserve-tokens? s)
+          (list (cons "reserveTokens" (pi-compaction-settings-reserve-tokens s)))
+          '()
+        ) ;if
+        (list (cons "keepRecentTokens" (pi-compaction-settings-keep-recent-tokens s)))
+      ) ;append
     ) ;define
 
     (define (%ref obj key)
@@ -213,9 +237,18 @@
       (and (number? context-window)
         (> context-window 0)
         (eq? #t (pi-compaction-settings-enabled settings))
-        (> context-tokens
-          (- context-window (pi-compaction-settings-reserve-tokens settings))
-        ) ;>
+        (cond
+         ((%pi-compaction-settings-explicit-reserve-tokens? settings)
+          (> context-tokens
+            (- context-window (pi-compaction-settings-reserve-tokens settings))
+          ) ;>
+         ) ;
+         ((>= context-window (* 260 1024)) (>= (* context-tokens 2) context-window))
+         (else (> context-tokens
+                 (- context-window (pi-compaction-settings-reserve-tokens settings))
+               ) ;>
+         ) ;else
+        ) ;cond
       ) ;and
     ) ;define
 

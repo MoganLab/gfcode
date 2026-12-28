@@ -315,4 +315,87 @@
 ) ;for-each
 (run-overflow-tool-projection-case)
 
+(define (run-default-window-case window usage-tokens settings-json compact?)
+  (let* ((dir (path-join (path-temp-dir) (uuid4)))
+         (file (path->string (path-join dir "test.jsonl")))
+         (calls 0)
+         (summaries 0)
+         (events '())
+        ) ;
+    (define (request p c msgs sp tools emit timeout)
+      (if (equal? sp PI_SUMMARIZATION_SYSTEM_PROMPT)
+        (begin
+          (set! summaries (+ summaries 1))
+          (pi-assistant-message (list (pi-text-block "default-window-digest")))
+        ) ;begin
+        (begin
+          (set! calls (+ calls 1))
+          (pi-assistant-message (list (pi-text-block "ok"))
+            :stop-reason "stop"
+            :usage       '((totalTokens . 100))
+          ) ;pi-assistant-message
+        ) ;begin
+      ) ;if
+    ) ;define
+    (dynamic-wind
+      (lambda ()
+        (path-mkdir dir :parents #t :exist-ok #t)
+        (path-write-text (path-join dir "settings.json") settings-json)
+        (save-session-header! file "test" "2026-12-17T00:00:00.000Z" ".")
+        (persist-new-messages! file
+          '()
+          (list (pi-user-message (make-string 400 #\a))
+            (pi-assistant-message (list (pi-text-block "old reply"))
+              :stop-reason "stop"
+              :usage       (list (cons 'totalTokens usage-tokens))
+            ) ;pi-assistant-message
+          ) ;list
+        ) ;persist-new-messages!
+      ) ;lambda
+      (lambda ()
+        (let ((finished #f))
+          (run-session-flow '((no-skills . #t))
+            (list '(tools)
+              (cons 'registry (make-extension-registry))
+              (cons 'request-fn request)
+              (cons 'provider-api "openai-responses")
+              (cons 'config-dir dir)
+              (cons 'model-meta
+                (pi-model-metadata "test-model" "test-model" "openai-responses" #f window 100)
+              ) ;cons
+            ) ;list
+            "next"
+            (lambda (ev . args) (set! events (cons ev events)))
+            (lambda (msgs) (set! finished msgs))
+            file
+          ) ;run-session-flow
+          (check calls => 1)
+          (check summaries => (if compact? 1 0))
+          (if compact?
+            (begin
+              (check-true (pair? (memq 'compaction_done events)))
+              (check-true (string-contains? (pi-user-message-content (car finished))
+                            "default-window-digest"
+                          ) ;string-contains?
+              ) ;check-true
+            ) ;begin
+            (check-false (memq 'compaction_start events))
+          ) ;if
+        ) ;let
+      ) ;lambda
+      (lambda () (path-rmdir dir))
+    ) ;dynamic-wind
+  ) ;let*
+) ;define
+
+(run-default-window-case 262144 131072 "{}" #f)
+(run-default-window-case 272000 135998 "{}" #f)
+(run-default-window-case 272000 136000 "{}" #t)
+(run-default-window-case 272000 136000
+  "{\"compaction\":{\"reserveTokens\":16384}}" #f
+) ;run-default-window-case
+(run-default-window-case 1000000 400000
+  "{\"compaction\":{\"reserveTokens\":600000}}" #t
+) ;run-default-window-case
+
 (check-report)

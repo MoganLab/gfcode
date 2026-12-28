@@ -195,6 +195,12 @@ gf pi --provider google --model deepseek-ai/deepseek-v4.1-flash-1017-maas
 
 For a completely new provider, create `models/<provider>.json` with `baseUrl` and `api`, then add its ID to `models/providers.json`. Supported protocols are `openai` (OpenAI-compatible), `anthropic`, and `google`. Each model is defined in its own JSON file under `models/<provider>/`; use subdirectories when the model ID contains `/`.
 
+### Automatic context compaction
+
+Configure auto-compaction under `compaction` in `~/.gf/agent/settings.json` (or pass `--no-auto-compact` to disable it). Unless `reserveTokens` is explicitly set, models with a context window of at least `260 × 1024` (266,240) tokens compact at **50%** context usage (for example, at 136,000 tokens for a 272k window). Smaller windows, including 256,000 and 262,144, keep the `contextWindow - 16384` reserve rule.
+
+An explicit `"compaction": {"reserveTokens": N}` always takes precedence, triggering when usage strictly exceeds `contextWindow - N` (for example, `16384` lets large windows fill close to capacity). `keepRecentTokens` defaults to `20000`.
+
 ### Model Whitelist
 
 `~/.gf/agent/models/providers.json` is the provider whitelist. If it exists and is non-empty, only listed providers are enabled. The `models` array in `models/<provider>.json` is the model whitelist for that provider; only listed models are enabled and shown in that order.
