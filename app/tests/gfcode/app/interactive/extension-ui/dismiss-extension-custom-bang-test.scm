@@ -4,10 +4,11 @@
 ;; 语法
 ;; ----
 ;; (dismiss-extension-custom! app)
+;; (dismiss-extension-custom! app result)
 ;;
 ;; 参数
 ;; ----
-;; app : pi-app 交互应用实例。
+;; app : pi-app 交互应用实例；result : 可选结算值，缺省为 %ui-shutdown。
 ;;
 ;; 返回值
 ;; ----
@@ -31,7 +32,7 @@
   (check (dismiss-extension-custom! app) => #f)
 ) ;let
 
-;; 挂载扩展自定义组件：触发 done 结算并清除活动选择器
+;; 挂载扩展自定义组件：缺省触发 %ui-shutdown 结算并清除活动选择器
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
       ) ;
@@ -50,10 +51,19 @@
   (check-true (not (eq? (pi-app-active-selector app) #f)))
   (check (dismiss-extension-custom! app) => #t)
   (check (pi-app-active-selector app) => #f)
+  (check (chan-recv! answers 100 'no-msg) => 'extension-ui-shutdown-dismiss)
+) ;let*
+
+;; 传入可选结算值：自定义结果传回 answers
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
+      ) ;
+  (handle-extension-custom! app "d2" "dismiss-test-factory" '())
+  (check (dismiss-extension-custom! app #f) => #t)
   (check (chan-recv! answers 100 'no-msg) => #f)
 ) ;let*
 
-;; 退出时必须先清空排队请求，不能在释放自定义组件后重新安装下一项。
+;; 退出时活动与排队的自定义组件均收到 %ui-shutdown 哨兵
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (active (make-chan 1))
        (queued (make-chan 1))
@@ -62,6 +72,7 @@
   (handle-extension-custom! app "queued" "dismiss-test-factory" '() queued)
   (%pi-app-exit-requested-set! app #t)
   (check (pi-app-run app "" '() (lambda () #f)) => #t)
+  (check (chan-try-recv! active 'missing) => 'extension-ui-shutdown-dismiss)
   (check (chan-try-recv! queued 'missing) => 'extension-ui-shutdown-dismiss)
   (check (pi-app-active-selector app) => #f)
 ) ;let*

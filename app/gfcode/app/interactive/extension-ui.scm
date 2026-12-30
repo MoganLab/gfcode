@@ -368,17 +368,17 @@
       ) ;let
     ) ;define
 
-    (define (dismiss-extension-custom! app)
+    (define* (dismiss-extension-custom! app (result %ui-shutdown))
       (let* ((sel (pi-app-active-selector app)) (d (and sel (component-data sel))))
         (if (and (pair? d) (eq? (car d) 'extension-custom))
           (begin
-           ((caddr d) #f)
+           ((caddr d) result)
            #t
           ) ;begin
           #f
         ) ;if
       ) ;let*
-    ) ;define
+    ) ;define*
 
   ) ;begin
 ) ;define-library
