@@ -134,6 +134,16 @@
       ) ;list
     ) ;define*
 
+    (define (%log-ui-error tag args)
+      (let ((err-p (if (defined? '*stderr*) *stderr* (current-error-port))))
+        (display "[WARN] extension UI error: " err-p)
+        (display tag err-p)
+        (display " " err-p)
+        (display args err-p)
+        (newline err-p)
+      ) ;let
+    ) ;define
+
     (define (handle-extension-ui! app key title value . rest)
       (let* ((state (%pi-app-extension-ui app))
              (reply
@@ -202,10 +212,20 @@
          (else
            (extension-ui-queue-install! app
              (lambda ()
-               (catch #t
-                 (lambda () (extension-ui-install-selector! app key title value answers options))
-                 (lambda (tag . args) (extension-ui-reply! answers #f))
-               ) ;catch
+               (let ((replied? #f))
+                 (define (safe-reply! ch val)
+                   (unless replied?
+                     (set! replied? #t)
+                     (extension-ui-reply! ch val)
+                   ) ;unless
+                 ) ;define
+                 (catch #t
+                   (lambda ()
+                     (extension-ui-install-selector! app key title value answers options safe-reply!)
+                   ) ;lambda
+                   (lambda (tag . args) (%log-ui-error tag args) (safe-reply! answers #f))
+                 ) ;catch
+               ) ;let
              ) ;lambda
              answers
            ) ;extension-ui-queue-install!

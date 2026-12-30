@@ -28,6 +28,7 @@
   (gfcode app interactive state)
   (gfcode app interactive extension-ui)
   (gfcode app interactive extension-ui-state)
+  (gfcode app interactive extension-ui-queue)
 ) ;import
 (check-set-mode! 'report-failed)
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
@@ -119,6 +120,40 @@
   (check (editor-text (pi-app-editor app)) => "prefilled text")
   (handle-extension-ui! app 'set-editor-text "" #f)
   (check (editor-text (pi-app-editor app)) => "")
+  (let* ((reply (make-chan 1))
+         (err-buf (open-output-string))
+         (orig-err *stderr*)
+        ) ;
+    (dynamic-wind
+      (lambda () (set! *stderr* err-buf))
+      (lambda ()
+        (handle-extension-ui! app 'select "bad-hint" '("a") '((escape-hint . 123)) reply)
+        (check (chan-recv! reply 1000 'missing) => #f)
+        (check (chan-try-recv! reply 'empty) => 'empty)
+        (check-true (string-contains? (get-output-string err-buf) "[WARN] extension UI error:"))
+      ) ;lambda
+      (lambda () (set! *stderr* orig-err))
+    ) ;dynamic-wind
+  ) ;let*
+  (let* ((reply (make-chan 1))
+         (err-buf (open-output-string))
+         (orig-err *stderr*)
+        ) ;
+    (extension-ui-queue-add! app
+      (lambda () (error 'simulated-drain-error "boom"))
+      (make-chan 1)
+    ) ;extension-ui-queue-add!
+    (dynamic-wind
+      (lambda () (set! *stderr* err-buf))
+      (lambda ()
+        (handle-extension-ui! app 'preview "broken" 12345 reply)
+        (check (chan-recv! reply 1000 'missing) => #f)
+        (check (chan-try-recv! reply 'empty) => 'empty)
+        (check-true (string-contains? (get-output-string err-buf) "[WARN] extension UI error:"))
+      ) ;lambda
+      (lambda () (set! *stderr* orig-err))
+    ) ;dynamic-wind
+  ) ;let*
 ) ;let*
 
 (check-report)

@@ -107,7 +107,7 @@
       ) ;let
     ) ;define
 
-    (define (extension-ui-install-selector! app key title value answers options)
+    (define* (extension-ui-install-selector! app key title value answers options (reply-proc extension-ui-reply!))
       (let* ((escape-enabled?
                (not
                  (eq? (cdr (or (assq 'escape options) '(#f . #t))) #f)
@@ -127,7 +127,7 @@
           (unless done?
             (set! done? #t)
             (%pi-app-active-selector-set! app #f #f)
-            (extension-ui-reply! answers result)
+            (reply-proc answers result)
             (extension-ui-queue-drain! app)
           ) ;unless
           #t
