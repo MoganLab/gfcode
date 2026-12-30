@@ -149,4 +149,58 @@
   ) ;let
 ) ;let*
 
+;; 重新审阅超出最大重试次数上限时报错终止
+(let* ((chan (make-chan 64))
+       (request-fn
+         (lambda (provider config messages system-prompt tools on-event timeout)
+           (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
+         ) ;lambda
+       ) ;request-fn
+       (calls 0)
+      ) ;
+  (pi-tui-run-extension-command!
+    (make-extension-command-def "/review"
+      "review"
+      (lambda (args ctx)
+        (set! calls (+ calls 1))
+        (make-review-session-request '((no-session . #t) (no-skills . #t))
+          (list (cons 'tools '())
+            (cons 'provider "google")
+            (cons 'config-dir (path->string (path-temp-dir)))
+            (cons 'request-fn request-fn)
+          ) ;list
+          "review"
+          (lambda (msgs)
+            (make-review-ok '(finding) (lambda (fs) 'rerun-review))
+          ) ;lambda
+          #f
+          #f
+          '()
+          '()
+        ) ;make-review-session-request
+      ) ;lambda
+    ) ;make-extension-command-def
+    ""
+    '()
+    '()
+    #f
+    chan
+  ) ;pi-tui-run-extension-command!
+  (let ((events (drain chan)))
+    (check calls => 51)
+    (check
+      (any (lambda (ev)
+             (and (pair? ev)
+               (eq? (car ev) 'extension_command_error)
+               (equal? (cadr ev) "Review exceeded maximum rerun limit.")
+             ) ;and
+           ) ;lambda
+        events
+      ) ;any
+      =>
+      #t
+    ) ;check
+  ) ;let
+) ;let*
+
 (check-report)
