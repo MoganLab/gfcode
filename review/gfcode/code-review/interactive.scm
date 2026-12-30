@@ -211,10 +211,11 @@
       (let* ((chan (%review-control-chan host)) (target (%drain-review-control chan)))
         (cond
          ((eq? target 'manual)
-          (let ((ctx (list (cons 'extension-context host))))
-            (%present ctx findings target)
-          ) ;let
-          'manual
+          (let* ((ctx (list (cons 'extension-context host)))
+                 (res (%present ctx findings target))
+                ) ;
+            (if (eq? res 'rerun-review) 'rerun-review 'manual)
+          ) ;let*
          ) ;
          (else #f)
         ) ;cond

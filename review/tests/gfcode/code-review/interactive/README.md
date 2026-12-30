@@ -52,5 +52,5 @@ gf doc pi-code-review-command
 - target 可选：调用方已排空控制通道时传入该快照，避免重复排空吞掉在切换处理期间入队的 `/review --auto` 等后续指令。
 - 独立审查会话在抑制窗口内执行：首轮 injector 不消费历史编辑快照；同时开启 guard 只读叠加层（工作区内禁止 edit/write）。`dynamic-wind` 保证异常/中止后两者都恢复。
 - 从扩展上下文取 Review 控制通道（前台 `/review` 与 `/review --auto` 写入）。排空 Review 控制通道返回最新请求的目标模式：`'auto` = 切到 `--auto`，`'manual` = 切到手动，`'none` = 无切换；连续切换以最后为准。
-- 运行期切到手动模式：排空控制通道一次，若最终为 `(switch . #f)` 则把该快照 target 传入 `%present` 展示预览，避免 `%present` 重复排空吞掉切换处理期间入队的 `/review --auto` 等后续指令；返回 `'manual` 停止自动循环。无切换或切到 auto 返回 `#f` 继续。
+- 运行期切到手动模式：排空控制通道一次，若最终为 `(switch . #f)` 则把该快照 target 传入 `%present` 展示预览，避免 `%present` 重复排空吞掉切换处理期间入队的 `/review --auto` 等后续指令；返回 `'manual` 停止自动循环。无切换或切到 auto 返回 `#f` 继续。若人工预览选择「重新审阅」（`%present` 返回 `rerun-review`），则返回 `'rerun-review` 沿自动循环透传给 worker，worker 移除原始参数中的 `--auto` 后按原审查范围（文件、ref、staged）调用 handler 重跑手动审阅。
 - 仅把 worker CLI 设置的执行限额透传进 parsed；`#f` 表示未设置保持 `run-session-flow` 的缺省回退。worker `--no-session` 透传：auto-review 的修复轮次同样禁用持久化。

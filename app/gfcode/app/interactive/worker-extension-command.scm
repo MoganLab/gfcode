@@ -12,6 +12,7 @@
   ) ;export
   (import (scheme base)
     (scheme write)
+    (liii list)
     (liii path)
     (liii string)
     (liii pi ai config runtime)
@@ -43,7 +44,6 @@
         ) ;list
       ) ;pi-cfg-merge
     ) ;define
-
     (define (%drain-and-restorer-channel req-sel-chan provider model-id tl)
       (let ((dropped-select? #f))
         (let ((sent?
@@ -70,7 +70,6 @@
         ) ;let
       ) ;let
     ) ;define
-
     (define (make-worker-model-restorer eff-box req-sel-chan parsed event-chan base-cfg)
       (lambda (provider model-id)
         (when eff-box
@@ -157,22 +156,13 @@
                      (list 'extension_command_error (review-error-message result))
                    ) ;pi-tui-send-event!
                   ) ;
-                  ((review-no-files? result)
-                   (pi-tui-send-event! event-chan
-                     (list 'extension_command_notice
-                       (or (and (string? (review-no-files-message result))
-                             (review-no-files-message result)
-                           ) ;and
-                         (and (string? (review-no-files-notice result)) (review-no-files-notice result))
-                         "No changed files found to review."
-                       ) ;or
-                     ) ;list
-                   ) ;pi-tui-send-event!
-                  ) ;
+                  ((review-no-files? result) (%run-manual-notice result event-chan))
                   ((review-session-request? result)
                    (%run-review-session-loop result handler args ctx sfile event-chan)
                   ) ;
-                  ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
+                  ((review-auto-request? result)
+                   (%run-auto-with-rerun result handler args ctx cfg sfile event-chan)
+                  ) ;
                   (else
                     (pi-tui-send-event! event-chan
                       (list 'extension_command_error
@@ -201,6 +191,44 @@
       ) ;when
     ) ;define*
 
+    (define (%run-manual-notice next event-chan)
+      (cond
+       ((review-error? next)
+        (pi-tui-send-event! event-chan
+          (list 'extension_command_error (review-error-message next))
+        ) ;pi-tui-send-event!
+       ) ;
+       ((review-no-files? next)
+        (pi-tui-send-event! event-chan
+          (list 'extension_command_notice
+            (or (and (string? (review-no-files-message next)) (review-no-files-message next))
+              (and (string? (review-no-files-notice next)) (review-no-files-notice next))
+              "No changed files found to review."
+            ) ;or
+          ) ;list
+        ) ;pi-tui-send-event!
+       ) ;
+      ) ;cond
+    ) ;define
+
+    (define (%run-auto-with-rerun result handler args ctx cfg sfile event-chan)
+      (if (eq? (%run-auto-review result cfg sfile event-chan) 'rerun-review)
+        (let* ((margs
+                 (string-join
+                   (filter (lambda (t) (not (string=? t "--auto"))) (string-tokenize args))
+                   " "
+                 ) ;string-join
+               ) ;margs
+               (next (handler margs ctx))
+              ) ;
+          (if (review-session-request? next)
+            (%run-review-session-loop next handler margs ctx sfile event-chan)
+            (%run-manual-notice next event-chan)
+          ) ;if
+        ) ;let*
+        #f
+      ) ;if
+    ) ;define
     (define (%run-review-session-loop result handler args ctx sfile event-chan)
       (let ((outcome (%run-extension-session result ctx sfile event-chan)))
         (if (eq? outcome 'rerun-review)
@@ -208,27 +236,12 @@
             (cond ((review-session-request? next)
                    (%run-review-session-loop next handler args ctx sfile event-chan)
                   ) ;
-                  ((review-error? next)
-                   (pi-tui-send-event! event-chan
-                     (list 'extension_command_error (review-error-message next))
-                   ) ;pi-tui-send-event!
-                  ) ;
-                  ((review-no-files? next)
-                   (pi-tui-send-event! event-chan
-                     (list 'extension_command_notice
-                       (or (review-no-files-message next)
-                         (review-no-files-notice next)
-                         "No changed files found to review."
-                       ) ;or
-                     ) ;list
-                   ) ;pi-tui-send-event!
-                  ) ;
+                  (else (%run-manual-notice next event-chan))
             ) ;cond
           ) ;let
         ) ;if
       ) ;let
     ) ;define
-
     (define (%run-extension-session result ctx sfile event-chan)
       (let ((notice (review-session-request-notice result)))
         (when notice
@@ -277,7 +290,6 @@
         ) ;cond
       ) ;let
     ) ;define
-
     (define (%persist-review-report! cfg sfile messages)
       (let ((write (pi-cfg-ref cfg 'extension-write #f)))
         (if (procedure? write)
@@ -286,7 +298,6 @@
         ) ;if
       ) ;let
     ) ;define
-
     (define (%run-auto-review result cfg sfile event-chan)
       (define (%report-error text)
         (pi-tui-send-event! event-chan (list 'extension_command_error text))
@@ -340,14 +351,15 @@
             (emit (make-tui-emit event-chan #f #t #t))
            ) ;
         (if (procedure? runner)
-          (runner sfile emit emit-report)
+          (let ((rc (runner sfile emit emit-report)))
+            (if (eq? rc 'rerun-review) 'rerun-review #f)
+          ) ;let
           (pi-tui-send-event! event-chan
             (list 'extension_command_error "Auto review runner is unavailable.")
           ) ;pi-tui-send-event!
         ) ;if
       ) ;let
     ) ;define
-
     (define (%deliver-review! result ctx sfile event-chan)
       (let ((cfg (cdr (or (assoc 'config ctx) '(#f . #f))))
             (present (review-ok-present result))
@@ -379,14 +391,12 @@
         ) ;cond
       ) ;let
     ) ;define
-
     (define (%session-isolate result ctx)
       (or (review-session-request-run-isolated result)
         (and (assoc 'run-isolated ctx) (cdr (assoc 'run-isolated ctx)))
         (lambda (thunk) (thunk))
       ) ;or
     ) ;define
-
     (define (%run-one-session result prompt on-finish event-chan)
       (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
         (pi-cfg-set (review-session-request-config result) 'extension-context #f)
@@ -398,7 +408,6 @@
         #f
       ) ;run-session-flow
     ) ;define
-
     (define (pi-worker-run-extension-command-job! job parsed cfg sfile-box
              event-chan ensure-session-file . opt-eff-req
             ) ;

@@ -200,31 +200,37 @@
       ) ;cond
     ) ;define
 
+    (define (%auto-next-selection report round result)
+      (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
+            ) ;selection
+           ) ;
+        (cond
+         ((not selection)
+          (report 'info
+            (string-append "Auto-fix complete: no CRITICAL or HIGH findings remaining (reviews: "
+              (number->string round)
+              ")."
+            ) ;string-append
+          ) ;report
+          #f
+         ) ;
+         ((> round PI_REVIEW_MAX_AUTO_FIXES)
+          (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
+          #f
+         ) ;
+         (else selection)
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (%report-review-and-check report round result decide)
       (report 'review result)
-      (if (and (procedure? decide) (eq? (decide round result) 'manual))
-        'switch-manual
-        (let ((selection (and (review-ok? result) (pi-review-auto-selection (review-ok-findings result)))
-              ) ;selection
-             ) ;
-          (cond
-           ((not selection)
-            (report 'info
-              (string-append "Auto-fix complete: no CRITICAL or HIGH findings remaining (reviews: "
-                (number->string round)
-                ")."
-              ) ;string-append
-            ) ;report
-            #f
-           ) ;
-           ((> round PI_REVIEW_MAX_AUTO_FIXES)
-            (report 'info (pi-review-auto-limit-notice PI_REVIEW_MAX_AUTO_FIXES))
-            #f
-           ) ;
-           (else selection)
-          ) ;cond
-        ) ;let
-      ) ;if
+      (let ((decision (and (procedure? decide) (decide round result))))
+        (cond ((eq? decision 'rerun-review) 'rerun-review)
+              ((eq? decision 'manual) 'switch-manual)
+              (else (%auto-next-selection report round result))
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (%handle-auto-step report isolate run-review parsed review-cfg round
@@ -250,6 +256,7 @@
       (let ((selection (run-one round request)))
         (cond ((eq? selection 'stop-error) 1)
               ((eq? selection 'switch-manual) 0)
+              ((eq? selection 'rerun-review) 'rerun-review)
               ((not (pair? selection)) 0)
               (else
                 (if (not (fix-iteration-fn round selection))
