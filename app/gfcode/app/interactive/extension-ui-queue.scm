@@ -51,10 +51,25 @@
       (set-queue! app (append (queue app) (list (make-pending-ui install answers))))
     ) ;define
 
+    (define (%install-with-view-suspend! app install)
+      (pi-app-suspend-view! app)
+      (let ((res (catch #t
+                   (lambda () (install))
+                   (lambda args (extension-ui-queue-drain! app) (apply error args))
+                 ) ;catch
+            ) ;res
+           ) ;
+        (unless (pi-app-active-selector app)
+          (extension-ui-queue-drain! app)
+        ) ;unless
+        res
+      ) ;let
+    ) ;define
+
     (define (extension-ui-queue-install! app install answers)
       (cond ((chan-closed? answers) #f)
             ((not (pi-app-active-selector app)) (install))
-            ((pi-app-view-active? app) (pi-app-suspend-view! app) (install))
+            ((pi-app-view-active? app) (%install-with-view-suspend! app install))
             (else (extension-ui-queue-add! app install answers))
       ) ;cond
     ) ;define
