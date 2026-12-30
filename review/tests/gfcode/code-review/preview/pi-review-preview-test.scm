@@ -16,6 +16,8 @@
 ;; 无问题或解析失败时菜单只含「结束审阅」「重新审阅」；选择「重新审阅」返回符号 rerun-review。
 ;; 非法自定义编号重试；选择菜单通过 ui 的额外 options 参数传入
 ;; ((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))。
+;; preview、select、editor 通过共享 arity 适配器支持旧版固定 3 参数回调
+;; (ui key title value) 与新版 4 参数/变参回调。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -304,5 +306,24 @@
   (check (pi-app-active-selector app) => #f)
   (pi-abort-reset!)
 ) ;let*
+
+(let* ((keys '()) (answers '("自定义修复" "1")))
+  (define (legacy-ui key title value)
+    (set! keys (append keys (list key)))
+    (cond ((eq? key 'preview) #t)
+          ((eq? key 'select) (let ((c (car answers))) (set! answers (cdr answers)) c))
+          ((eq? key 'editor) "1")
+          (else #f)
+    ) ;cond
+  ) ;define
+  (let ((res (pi-review-preview fs legacy-ui)))
+    (check (map car res) => '(1))
+    (check keys => '(preview select editor))
+  ) ;let
+) ;let*
+
+(let ((ar-ui (lambda (key title value) #t)))
+  (check (procedure? ar-ui) => #t)
+) ;let
 
 (check-report)

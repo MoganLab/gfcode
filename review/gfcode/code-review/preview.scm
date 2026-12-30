@@ -15,6 +15,15 @@
       '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
     ) ;define
 
+    (define (%call-ui-optional ui key title value options)
+      (let ((ar (catch #t (lambda () (arity ui)) (lambda args #f))))
+        (if (and (pair? ar) (> (cdr ar) 3))
+          (ui key title value options)
+          (ui key title value)
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (%scope items label levels)
       (let ((matches
               (filter
@@ -110,29 +119,16 @@
       (let retry
         ((prefix ""))
         (let ((text
-                (catch #t
-                  (lambda ()
-                    (ui 'editor
-                      (string-append prefix
-                        "输入问题编号 (1-"
-                        (number->string (length items))
-                        ")，例如 1,3,5-7"
-                      ) ;string-append
-                      ""
-                      %editor-options
-                    ) ;ui
-                  ) ;lambda
-                  (lambda args
-                    (ui 'editor
-                      (string-append prefix
-                        "输入问题编号 (1-"
-                        (number->string (length items))
-                        ")，例如 1,3,5-7"
-                      ) ;string-append
-                      ""
-                    ) ;ui
-                  ) ;lambda
-                ) ;catch
+                (%call-ui-optional ui
+                  'editor
+                  (string-append prefix
+                    "输入问题编号 (1-"
+                    (number->string (length items))
+                    ")，例如 1,3,5-7"
+                  ) ;string-append
+                  ""
+                  %editor-options
+                ) ;%call-ui-optional
               ) ;text
              ) ;
           (if (string? text)
@@ -147,7 +143,12 @@
       (let ((options (%options items parse-error?)))
         (let menu
           ()
-          (let* ((choice (ui 'select "选择如何处理审阅结果" (map car options) %menu-options)
+          (let* ((choice (%call-ui-optional ui
+                           'select
+                           "选择如何处理审阅结果"
+                           (map car options)
+                           %menu-options
+                         ) ;%call-ui-optional
                  ) ;choice
                  (entry (and choice (assoc choice options)))
                 ) ;
@@ -188,11 +189,7 @@
             ) ;
         (let preview
           ()
-          (and
-            (catch #t
-              (lambda () (ui 'preview title lines '((timeout . #f))))
-              (lambda args (ui 'preview title lines))
-            ) ;catch
+          (and (%call-ui-optional ui 'preview title lines '((timeout . #f)))
             (let ((picked (%select items ui parse-error?)))
               (cond ((eq? picked 'skip) #f)
                     ((eq? picked 'back) (preview))
