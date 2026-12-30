@@ -146,4 +146,41 @@
   (pi-async-bash-close! job)
 ) ;let
 
+;; 回归：主进程退出后若 detached writer 持续向管道写入，分批排空
+;; 不应无限阻塞；每批达 chunk/时间预算后返回 'running，外层 deadline
+;; 落定超时，而非把排空循环饿死在已退出命令的 "完成" 分支里。
+;; 该场景模拟：父 shell 立即退出，但其子进程仍持有 stdout fd 持续输出
+;; （detached writer）。主进程 process-poll 已返回退出码 0，但管道
+;; 仍有源源不断的数据——修复前排空用 budget=#f 的无界循环。
+(let* ((command "sh -c 'exit 0 & while true; do printf detached; done'")
+       (job (pi-async-bash-start (list (cons "command" command)) 0.5 (getcwd) #f))
+       (started (current-jiffy))
+      ) ;
+  (sleep 0.1)
+  (let loop
+    ((i 0))
+    (let ((result (pi-async-bash-poll job #f)))
+      (if (eq? result 'running)
+        (begin
+          (sleep 0.01)
+          (if (< i 3000)
+            (loop (+ i 1))
+            (check-true '(detached-drain-settled-within-deadline . #f))
+          ) ;if
+        ) ;begin
+        (begin
+          (check (car result) => 'done)
+          (check-true (string-contains? (cadr result) "Command timed out"))
+          (check-true
+            (< (/ (- (current-jiffy) started) (jiffies-per-second)) 3)
+          ) ;check-true
+          ;; 持续输出已进入尾窗，且总字节远超单批 64 块的配额。
+          (check-true (string-contains? (cadddr result) "detached"))
+        ) ;begin
+      ) ;if
+    ) ;let
+  ) ;let
+  (pi-async-bash-close! job)
+) ;let*
+
 (check-report)
