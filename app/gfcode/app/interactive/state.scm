@@ -116,7 +116,10 @@
         (%pi-app-completion-set! app #f)
         (set-selector! app selector)
         (when (and drain-queue? old (not selector) (not (eq? old selector)))
-          (for-each (lambda (hook) (hook app)) %extension-ui-slot-release-hooks)
+          (for-each
+            (lambda (hook) (catch #t (lambda () (hook app)) (lambda args #f)))
+            %extension-ui-slot-release-hooks
+          ) ;for-each
         ) ;when
       ) ;let
     ) ;define*
