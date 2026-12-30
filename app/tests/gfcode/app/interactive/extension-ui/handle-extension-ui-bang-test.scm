@@ -130,7 +130,8 @@
         (handle-extension-ui! app 'select "bad-hint" '("a") '((escape-hint . 123)) reply)
         (check (chan-recv! reply 1000 'missing) => #f)
         (check (chan-try-recv! reply 'empty) => 'empty)
-        (check-true (string-contains? (get-output-string err-buf) "[WARN] extension UI error:"))
+        (check (get-output-string err-buf) => "")
+        (check-true (string-contains? (pi-app-flash-message app) "Extension UI error:"))
       ) ;lambda
       (lambda () (set! *stderr* orig-err))
     ) ;dynamic-wind
@@ -149,7 +150,7 @@
         (handle-extension-ui! app 'preview "broken" 12345 reply)
         (check (chan-recv! reply 1000 'missing) => #f)
         (check (chan-try-recv! reply 'empty) => 'empty)
-        (check-true (string-contains? (get-output-string err-buf) "[WARN] extension UI error:"))
+        (check (get-output-string err-buf) => "")
       ) ;lambda
       (lambda () (set! *stderr* orig-err))
     ) ;dynamic-wind

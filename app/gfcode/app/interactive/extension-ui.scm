@@ -133,13 +133,9 @@
       ) ;list
     ) ;define*
 
-    (define (%log-ui-error tag args)
-      (let ((err-p (if (defined? '*stderr*) *stderr* (current-error-port))))
-        (display "[WARN] extension UI error: " err-p)
-        (display tag err-p)
-        (display " " err-p)
-        (display args err-p)
-        (newline err-p)
+    (define (%flash-ui-error! app tag args)
+      (let ((msg (string-append "Extension UI error: " (object->string (cons tag args)))))
+        (pi-app-flash! app msg 5000)
       ) ;let
     ) ;define
 
@@ -222,7 +218,11 @@
                    (lambda ()
                      (extension-ui-install-selector! app key title value answers options safe-reply!)
                    ) ;lambda
-                   (lambda (tag . args) (%log-ui-error tag args) (safe-reply! answers #f))
+                   (lambda (tag . args)
+                     (%flash-ui-error! app tag args)
+                     (safe-reply! answers #f)
+                     (extension-ui-queue-drain! app)
+                   ) ;lambda
                  ) ;catch
                ) ;let
              ) ;lambda
