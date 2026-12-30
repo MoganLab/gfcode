@@ -18,7 +18,6 @@
     (gfcode view preview)
     (gfcode app interactive views theme)
     (gfcode app interactive footer)
-    (gfcode app interactive app-view)
     (gfcode app interactive app-todos)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
@@ -75,7 +74,7 @@
       (let ((deadline (and timeout-ms (+ (current-monotonic-millis) timeout-ms))))
         (let loop
           ()
-          (cond ((pi-aborted?) (cancel-ui-request!))
+          (cond ((pi-aborted?) (chan-close! answers) (cancel-ui-request!))
                 ((and deadline (<= (- deadline (current-monotonic-millis)) 0)) #f)
                 (else
                   (let* ((remaining (and deadline (- deadline (current-monotonic-millis))))
@@ -83,8 +82,8 @@
                          (v (chan-recv! answers wait-ms %ui-timeout))
                         ) ;
                     (cond ((or (eq? v %ui-shutdown) (eof-object? v)) (cancel-ui-request!))
-                          ((eq? v %ui-timeout) (if (and remaining (<= remaining wait-ms)) #f (loop)))
-                          ((pi-aborted?) (cancel-ui-request!))
+                          ((pi-aborted?) (chan-close! answers) (cancel-ui-request!))
+                          ((eq? v %ui-timeout) (loop))
                           (else v)
                     ) ;cond
                   ) ;let*
@@ -95,22 +94,24 @@
     ) ;define
 
     (define* (make-extension-ui events answers (custom-timeout-ms 300000))
+      (define (request event timeout-ms)
+        (when (pi-aborted?)
+          (cancel-ui-request!)
+        ) ;when
+        (let ((reply (make-chan 1)))
+          (and (chan-send! events (append event (list reply)) 2000)
+            (%await-ui-reply! reply timeout-ms)
+          ) ;and
+        ) ;let
+      ) ;define
       (define (dispatch key wait?)
         (lambda args
-          (if wait?
-            (let ((reply (make-chan 1))
-                  (timeout-ms (%request-timeout-ms args custom-timeout-ms))
-                 ) ;
-              (and
-                (chan-send! events
-                  (cons 'extension_ui (cons key (append args (list reply))))
-                  2000
-                ) ;chan-send!
-                (%await-ui-reply! reply timeout-ms)
-              ) ;and
-            ) ;let
-            (chan-send! events (cons 'extension_ui (cons key args)) 2000)
-          ) ;if
+          (let ((event (cons 'extension_ui (cons key args))))
+            (if wait?
+              (request event (%request-timeout-ms args custom-timeout-ms))
+              (chan-send! events event 2000)
+            ) ;if
+          ) ;let
         ) ;lambda
       ) ;define
       (define (widget-dispatch title value . options)
@@ -123,11 +124,7 @@
         ) ;and
       ) ;define
       (define (custom-dispatch factory-name args)
-        (let ((id (uuid4)) (reply (make-chan 1)))
-          (and (chan-send! events (list 'extension_custom id factory-name args reply) 2000)
-            (%await-ui-reply! reply custom-timeout-ms)
-          ) ;and
-        ) ;let
+        (request (list 'extension_custom (uuid4) factory-name args) custom-timeout-ms)
       ) ;define
       (list (cons 'select (dispatch 'select #t))
         (cons 'editor (dispatch 'editor #t))
@@ -205,31 +202,16 @@
             (extension-ui-state-set! state key title v options)
           ) ;let
          ) ;
-         ((pi-app-active-selector app)
-          (extension-ui-queue-install! app
-            (lambda ()
-              (catch #t
-                (lambda () (extension-ui-install-selector! app key title value answers options))
-                (lambda (tag . args) (chan-send! answers #f 1000))
-              ) ;catch
-            ) ;lambda
-            answers
-          ) ;extension-ui-queue-install!
-         ) ;
          (else
-           (let ((ok (catch #t
-                       (lambda ()
-                         (extension-ui-install-selector! app key title value answers options)
-                         #t
-                       ) ;lambda
-                       (lambda (tag . args) #f)
-                     ) ;catch
-                 ) ;ok
-                ) ;
-             (unless ok
-               (chan-send! answers #f 1000)
-             ) ;unless
-           ) ;let
+           (extension-ui-queue-install! app
+             (lambda ()
+               (catch #t
+                 (lambda () (extension-ui-install-selector! app key title value answers options))
+                 (lambda (tag . args) (extension-ui-reply! answers #f))
+               ) ;catch
+             ) ;lambda
+             answers
+           ) ;extension-ui-queue-install!
          ) ;else
         ) ;cond
       ) ;let*
@@ -292,7 +274,8 @@
              ) ;answers
              (mk (%lookup-extension-component-factory factory-name))
             ) ;
-        (cond ((not mk) (chan-send! answers #f 1000))
+        (cond ((chan-closed? answers) #f)
+              ((not mk) (extension-ui-reply! answers #f))
               ((pi-app-active-selector app)
                (extension-ui-queue-install! app
                  (lambda () (%install-extension-custom! app mk args answers))
@@ -306,12 +289,15 @@
       ) ;let*
     ) ;define
     (define (%install-extension-custom! app mk args answers)
+      (define finished? #f)
       (define (done value)
-        (pi-app-selection-clear! app)
-        (%pi-app-active-selector-set! app #f)
-        (chan-send! answers value 1000)
-        (pi-app-restore-view! app)
-        (extension-ui-queue-drain! app)
+        (unless finished?
+          (set! finished? #t)
+          (pi-app-selection-clear! app)
+          (%pi-app-active-selector-set! app #f #f)
+          (extension-ui-reply! answers value)
+          (extension-ui-queue-drain! app)
+        ) ;unless
         #t
       ) ;define
       (let ((result
@@ -328,7 +314,15 @@
               ) ;catch
             ) ;result
            ) ;
-        (cond ((eq? (car result) 'ok) (%pi-app-active-selector-set! app (cadr result)))
+        (cond (finished? #t)
+              ((eq? (car result) 'ok)
+               (let ((comp (cadr result)))
+                 (component-data-set! comp
+                   (append (component-data comp) (list (cons 'extension-ui-reply answers)))
+                 ) ;component-data-set!
+                 (%pi-app-active-selector-set! app comp)
+               ) ;let
+              ) ;
               ((eq? (car result) 'error)
                (pi-app-flash! app
                  (string-append "Extension custom UI factory error: "

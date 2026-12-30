@@ -6,7 +6,6 @@
   (import (scheme base)
     (liii string)
     (liii list)
-    (liii go)
     (liii tui)
     (liii tui component)
     (liii unicode)
@@ -14,7 +13,6 @@
     (gfcode view preview)
     (gfcode app interactive views theme)
     (gfcode app interactive state)
-    (gfcode app interactive app-view)
     (gfcode app interactive extension-ui-queue)
   ) ;import
   (begin
@@ -99,11 +97,12 @@
 
     (define (%escape-hint-value hint-entry)
       (let ((raw (and hint-entry (cdr hint-entry))))
-        (cond ((and hint-entry (not (or (string? raw) (eq? raw #f))))
-               (error 'type-error "escape-hint must be a string or #f")
-              ) ;
-              ((string? raw) raw)
-              (else "Esc cancel")
+        (cond
+         ((and hint-entry (not (or (string? raw) (eq? raw #f))))
+          (error 'type-error "escape-hint must be a string or #f")
+         ) ;
+         ((string? raw) raw)
+         (else "Esc cancel")
         ) ;cond
       ) ;let
     ) ;define
@@ -116,8 +115,7 @@
              ) ;escape-enabled?
              (hint-entry (assq 'escape-hint options))
              (validated-hint (%escape-hint-value hint-entry))
-             (escape-hint (if escape-enabled? validated-hint #f)
-             ) ;escape-hint
+             (escape-hint (if escape-enabled? validated-hint #f))
              (escape-no-abort?
                (and (assq 'escape-no-abort options)
                  (eq? (cdr (assq 'escape-no-abort options)) #t)
@@ -128,9 +126,8 @@
         (define (finish result)
           (unless done?
             (set! done? #t)
-            (%pi-app-active-selector-set! app #f)
-            (chan-send! answers result 1000)
-            (pi-app-restore-view! app)
+            (%pi-app-active-selector-set! app #f #f)
+            (extension-ui-reply! answers result)
             (extension-ui-queue-drain! app)
           ) ;unless
           #t
@@ -160,20 +157,18 @@
           (if comp
             (begin
               (component-data-set! comp
-                (cons (cons 'extension-ui-request finish)
-                  (cons (cons 'extension-ui-escape-enabled? escape-enabled?)
-                    (cons (cons 'extension-ui-escape-no-abort? escape-no-abort?)
-                      (if (list? (component-data comp)) (component-data comp) '())
-                    ) ;cons
-                  ) ;cons
-                ) ;cons
+                (append (list (cons 'extension-ui-request finish)
+                          (cons 'extension-ui-reply answers)
+                          (cons 'extension-ui-escape-enabled? escape-enabled?)
+                          (cons 'extension-ui-escape-no-abort? escape-no-abort?)
+                        ) ;list
+                  (if (list? (component-data comp)) (component-data comp) '())
+                ) ;append
               ) ;component-data-set!
               (%pi-app-active-selector-set! app comp)
+              comp
             ) ;begin
-            (begin
-              (%pi-app-active-selector-set! app #f)
-              (finish #f)
-            ) ;begin
+            (finish #f)
           ) ;if
         ) ;let
       ) ;let*

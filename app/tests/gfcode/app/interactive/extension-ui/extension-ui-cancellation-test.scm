@@ -11,7 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 全部断言通过。
+;; 请求派发前已中止则不产生事件。派发后中止关闭本次回答通道，前台不再展示该请求。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -56,7 +56,8 @@
     (catch #t
       (lambda ()
         (chan-send! results
-          (list 'ok ((cdr (assq 'select ui)) "c" '("a") '((timeout . #f))))
+          (list 'ok ((cdr (assq 'preview ui)) "Code Review" '("body") '((timeout
+                                                                          . #f))))
           1000
         ) ;chan-send!
       ) ;lambda
@@ -106,12 +107,54 @@
   (check (chan-recv! results 1000 'missing) => '(ok #f))
 ) ;let
 
-;; pi-abort 后无限等待在轮询周期内感知并终止
-(let* ((abort-ch (make-chan 4)) (events (make-chan 4)) (results (make-chan 4)))
-  (go (request-abort-ui events (make-chan 1) results abort-ch))
-  (check-true (pair? (chan-recv! events 1000 #f)))
-  (chan-send! abort-ch 'abort 1000)
-  (check (chan-recv! results 2000 'missing) => '(err extension-ui-cancelled))
-) ;let*
+(let ((events (make-chan 4)) (abort-ch (make-chan 1)))
+  (pi-abort-arm-chan! abort-ch)
+  (chan-send! abort-ch 'abort 0)
+  (let ((ui (make-extension-ui events (make-chan 1) 20)))
+    (check-catch 'extension-ui-cancelled
+     ((cdr (assq 'preview ui)) "Code Review" '("body"))
+    ) ;check-catch
+    (check-catch 'extension-ui-cancelled ((cdr (assq 'custom ui)) "dialog" '()))
+    (check (chan-try-recv! events 'empty) => 'empty)
+  ) ;let
+  (pi-abort-reset!)
+) ;let
+
+(define (check-abort stage)
+  (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+         (events (pi-app-event-chan app))
+         (abort-ch (make-chan 1))
+         (results (make-chan 1))
+         (other (make-chan 1))
+        ) ;
+    (when (eq? stage 'queued)
+      (handle-extension-ui! app 'select "other" '("x") other)
+    ) ;when
+    (go (request-abort-ui events (make-chan 1) results abort-ch))
+    (let ((ev (chan-recv! events 2000 #f)) (foreground (pi-app-active-selector app)))
+      (check (car ev) => 'extension_ui)
+      (unless (eq? stage 'late)
+        (apply handle-extension-ui! app (cdr ev))
+        (check-true (and (pi-app-active-selector app) #t))
+      ) ;unless
+      (chan-send! abort-ch 'abort 0)
+      (check (chan-recv! results 2000 'missing) => '(err extension-ui-cancelled))
+      (check-true (chan-closed? (list-ref ev 5)))
+      (when (eq? stage 'late)
+        (apply handle-extension-ui! app (cdr ev))
+        (check (pi-app-active-selector app) => #f)
+      ) ;when
+      (pi-app-poll-events! app)
+      (when (eq? stage 'queued)
+        (check-true (eq? foreground (pi-app-active-selector app)))
+        (pi-app-handle-input! app 'enter)
+        (check (chan-try-recv! other 'missing) => "x")
+      ) ;when
+      (check (pi-app-active-selector app) => #f)
+    ) ;let
+  ) ;let*
+) ;define
+
+(for-each check-abort '(late queued active))
 
 (check-report)
