@@ -172,7 +172,7 @@
     (save-session-header! file "worker" "2026-01-01T00:00:00Z" dir)
     h
   ) ;let*
-) ;define
+) ;define*
 
 (define (%ref h k)
   (cdr (assq k h))
