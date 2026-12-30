@@ -155,10 +155,18 @@
     ) ;define
 
     (define (extension-ui-escape-disabled? sel)
-      (let ((entry (and (component? sel)
-                     (assq 'extension-ui-escape-enabled?
-                       (let ((d (component-data sel))) (if (list? d) d '()))))))
-        (and (pair? entry) (not (cdr entry))))
+      (let ((entry
+              (and (component? sel)
+                (assq 'extension-ui-escape-enabled?
+                  (let ((d (component-data sel)))
+                    (if (list? d) d '())
+                  ) ;let
+                ) ;assq
+              ) ;and
+            ) ;entry
+           ) ;
+        (and (pair? entry) (not (cdr entry)))
+      ) ;let
     ) ;define
   ) ;begin
 ) ;define-library

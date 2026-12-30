@@ -29,7 +29,13 @@
   (handle-extension-ui! app 'select "普通" '("a") (make-chan 1))
   (check (extension-ui-escape-disabled? (pi-app-active-selector app)) => #f)
   (pi-app-handle-input! app 'escape)
-  (handle-extension-ui! app 'select "禁用 Esc" '("a") '((escape . #f)) (make-chan 1))
+  (handle-extension-ui! app
+    'select
+    "禁用 Esc"
+    '("a")
+    '((escape . #f))
+    (make-chan 1)
+  ) ;handle-extension-ui!
   (check-true (extension-ui-escape-disabled? (pi-app-active-selector app)))
   (pi-app-handle-input! app 'escape)
   (check-true (extension-ui-escape-disabled? (pi-app-active-selector app)))
