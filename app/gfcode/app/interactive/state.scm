@@ -9,7 +9,8 @@
     %pi-app-doc %pi-app-chat %pi-app-pending-box pi-app-editor
     %pi-app-extension-ui %pi-app-editor-set! %pi-app-footer pi-app-queue
     %pi-app-handler pi-app-active-selector %pi-app-active-selector-set!
-    register-extension-ui-slot-release-hook! pi-app-slash-command-menu
+    register-extension-ui-slot-release-hook!
+    unregister-extension-ui-slot-release-hook! pi-app-slash-command-menu
     pi-app-completion-menu %pi-app-completion %pi-app-completion-set!
     pi-app-completion-cwd pi-app-completion-query %pi-app-completion-jobs
     pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-working
@@ -64,6 +65,7 @@
     browser-login-state-on-url pi-completion-assoc-ref
   ) ;export
   (import (scheme base)
+    (only (liii list) remove)
     (liii tui component)
     (liii date-time)
     (gfcode app interactive selection)
@@ -78,10 +80,21 @@
       (on-url browser-login-state-on-url)
     ) ;define-record-type
 
-    (define %extension-ui-slot-release-hook #f)
+    (define %extension-ui-slot-release-hooks '())
 
     (define (register-extension-ui-slot-release-hook! proc)
-      (set! %extension-ui-slot-release-hook proc)
+      (unless (memq proc %extension-ui-slot-release-hooks)
+        (set! %extension-ui-slot-release-hooks
+          (append %extension-ui-slot-release-hooks (list proc))
+        ) ;set!
+      ) ;unless
+      #t
+    ) ;define
+
+    (define (unregister-extension-ui-slot-release-hook! proc)
+      (set! %extension-ui-slot-release-hooks
+        (remove (lambda (h) (eq? h proc)) %extension-ui-slot-release-hooks)
+      ) ;set!
       #t
     ) ;define
 
@@ -102,13 +115,8 @@
         ((%pi-app-completion-jobs app) 'cancel)
         (%pi-app-completion-set! app #f)
         (set-selector! app selector)
-        (when (and drain-queue?
-                old
-                (not selector)
-                (not (eq? old selector))
-                %extension-ui-slot-release-hook
-              ) ;and
-          (%extension-ui-slot-release-hook app)
+        (when (and drain-queue? old (not selector) (not (eq? old selector)))
+          (for-each (lambda (hook) (hook app)) %extension-ui-slot-release-hooks)
         ) ;when
       ) ;let
     ) ;define*

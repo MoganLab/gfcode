@@ -7,7 +7,7 @@
 ;;
 ;; 参数
 ;; ----
-;; proc : 接收 app 的过程；重复注册覆盖旧钩子。
+;; proc : 接收 app 的过程；支持追加多个钩子，重复注册同一过程不重复添加。
 ;;
 ;; 返回值
 ;; ----
@@ -50,12 +50,24 @@
             :handler (lambda (app msg) #t))))
   (%pi-app-active-selector-set! app (make-fg))
   (let ((called '()))
-    (register-extension-ui-slot-release-hook! (lambda (a) (set! called (cons a called))))
-    (check (register-extension-ui-slot-release-hook! (lambda (a) (set! called (list 'new)))) => #t)
-    (%pi-app-active-selector-set! app #f)
-    (check called => '(new))
-    (register-extension-ui-slot-release-hook! extension-ui-queue-drain!)
+    (define (h1 a) (set! called (cons 'h1 called)))
+    (define (h2 a) (set! called (cons 'h2 called)))
+    (dynamic-wind
+      (lambda ()
+        (register-extension-ui-slot-release-hook! h1)
+        (register-extension-ui-slot-release-hook! h2)
+        (check (register-extension-ui-slot-release-hook! h1) => #t)
+      ) ;lambda
+      (lambda ()
+        (%pi-app-active-selector-set! app #f)
+        (check called => '(h2 h1))
+      ) ;lambda
+      (lambda ()
+        (unregister-extension-ui-slot-release-hook! h1)
+        (unregister-extension-ui-slot-release-hook! h2)
+      ) ;lambda
+    ) ;dynamic-wind
   ) ;let
-) ;let*
+) ;let
 
 (check-report)

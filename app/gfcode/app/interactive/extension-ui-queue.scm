@@ -30,9 +30,6 @@
 
     (define extension-ui-queue-key "extension-ui-queue")
 
-    (register-extension-ui-slot-release-hook! (lambda (app) (extension-ui-queue-drain! app))
-    ) ;register-extension-ui-slot-release-hook!
-
     (define (queue app)
       (or (extension-ui-state-ref (%pi-app-extension-ui app)
             'queue
@@ -81,6 +78,8 @@
       ) ;let
       (pi-app-restore-view! app)
     ) ;define
+
+    (register-extension-ui-slot-release-hook! extension-ui-queue-drain!)
 
     (define (extension-ui-queue-prune! app)
       (let ((pending (queue app)))
