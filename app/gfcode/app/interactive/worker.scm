@@ -47,6 +47,7 @@
     (liii pi code modes flow)
     (liii pi code modes output)
     (liii pi code core extensions render)
+    (gfcode app version)
   ) ;import
   (begin
 
@@ -612,6 +613,7 @@
              ) ;cfg
              (cfg (if ui-answers (pi-cfg-set cfg 'extension-ui extension-ui) cfg))
              (cfg (pi-cfg-set cfg 'custom-ui custom-dispatch))
+             (cfg (pi-cfg-set cfg 'gfcode-version (pi-version)))
              (cfg (if plan-control-chan (pi-cfg-set cfg 'plan-control-chan plan-control-chan) cfg)
              ) ;cfg
              (cfg (if review-control-chan

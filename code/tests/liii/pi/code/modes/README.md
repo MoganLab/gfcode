@@ -17,7 +17,7 @@
 - `flow/` - Agent 会话流程编排
 - `interactive/` - 交互式 TUI 模式
 
-
 ## 补充说明（源码注释迁移）
 
+- `dispatch-pi` 保持原四参数接口 `(dispatch-pi parsed mode initial-msg rest-msgs)`，内部解析并增强配置后委托给五参数的 `dispatch-pi-with-config (parsed cfg mode initial-msg rest-msgs)`；调用方（如 app 域 CLI）已注入 `gfcode-version` 等配置时可直接复用后者，避免二次解析。
 - verbose 面向人类：不回放投影/历史消息，只展示本次会话的实时事件。独立扩展 flow（如 `--code-review`）即使默认模式为 interactive 也必须交给 dispatch-pi，不能在启动 TUI 后绕过 flow；默认用 verbose 实时展示事件，避免脚本/管道场景长时间无输出。
