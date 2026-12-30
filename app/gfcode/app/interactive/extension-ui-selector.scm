@@ -107,7 +107,23 @@
       ) ;let
     ) ;define
 
-    (define* (extension-ui-install-selector! app key title value answers options (reply-proc extension-ui-reply!))
+    (define (%preview-cancellable? title escape-enabled?)
+      (and escape-enabled?
+        (not (or (equal? title "plan.md")
+               (and (string? title) (string-contains? title "Code Review"))
+             ) ;or
+        ) ;not
+      ) ;and
+    ) ;define
+
+    (define* (extension-ui-install-selector! app
+               key
+               title
+               value
+               answers
+               options
+               (reply-proc extension-ui-reply!)
+             ) ;extension-ui-install-selector!
       (let* ((escape-enabled?
                (not
                  (eq? (cdr (or (assq 'escape options) '(#f . #t))) #f)
@@ -142,10 +158,7 @@
                         finish
                         :height (if (equal? title "plan.md") 'auto 'half)
                         :cancellable?
-                        (not (or (equal? title "plan.md")
-                               (and (string? title) (string-contains? title "Code Review"))
-                             ) ;or
-                        ) ;not
+                        (%preview-cancellable? title escape-enabled?)
                       ) ;make-markdown-preview
                       (make-selector key title value finish escape-enabled? escape-hint)
                     ) ;if
@@ -172,7 +185,7 @@
           ) ;if
         ) ;let
       ) ;let*
-    ) ;define
+    ) ;define*
 
     (define (extension-ui-escape-disabled? sel)
       (let ((entry
