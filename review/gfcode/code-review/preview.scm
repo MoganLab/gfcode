@@ -179,12 +179,9 @@
                  ) ;any
                ) ;or
              ) ;parse-error?
-             (title (if (null? items)
+             (title (if (or (null? items) parse-error?)
                       "Code Review · Enter 选择操作"
-                      (if parse-error?
-                        "Code Review · Enter 选择操作"
-                        "Code Review · Enter 选择修复"
-                      ) ;if
+                      "Code Review · Enter 选择修复"
                     ) ;if
              ) ;title
             ) ;
