@@ -91,4 +91,62 @@
   ) ;let
 ) ;let*
 
+;; 重新审阅时若 handler 返回意外值，回传 extension_command_error
+(let* ((chan (make-chan 16))
+       (request-fn
+         (lambda (provider config messages system-prompt tools on-event timeout)
+           (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
+         ) ;lambda
+       ) ;request-fn
+       (calls 0)
+      ) ;
+  (pi-tui-run-extension-command!
+    (make-extension-command-def "/review"
+      "review"
+      (lambda (args ctx)
+        (set! calls (+ calls 1))
+        (if (= calls 1)
+          (make-review-session-request '((no-session . #t) (no-skills . #t))
+            (list (cons 'tools '())
+              (cons 'provider "google")
+              (cons 'config-dir (path->string (path-temp-dir)))
+              (cons 'request-fn request-fn)
+            ) ;list
+            "review"
+            (lambda (msgs)
+              (make-review-ok '(finding)
+                (lambda (fs) 'rerun-review)
+              ) ;make-review-ok
+            ) ;lambda
+            #f
+            #f
+            '()
+            '()
+          ) ;make-review-session-request
+          #f
+        ) ;if
+      ) ;lambda
+    ) ;make-extension-command-def
+    ""
+    '()
+    '()
+    #f
+    chan
+  ) ;pi-tui-run-extension-command!
+  (let ((events (drain chan)))
+    (check
+      (any (lambda (ev)
+             (and (pair? ev)
+               (eq? (car ev) 'extension_command_error)
+               (equal? (cadr ev) "Review returned no session request.")
+             ) ;and
+           ) ;lambda
+        events
+      ) ;any
+      =>
+      #t
+    ) ;check
+  ) ;let
+) ;let*
+
 (check-report)

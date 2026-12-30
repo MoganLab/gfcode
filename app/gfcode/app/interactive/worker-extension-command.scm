@@ -138,15 +138,10 @@
                      (cons 'session-timeout (pi-args-ref parsed 'session-timeout #f))
                      (cons 'max-turns (pi-args-ref parsed 'max-turns #f))
                      (cons 'run-isolated (lambda (thunk) (thunk)))
+                     (cons 'fallback-runner
+                       (lambda (prompt on-finish) (make-review-retry prompt on-finish))
+                     ) ;cons
                    ) ;list
-                 ) ;ctx
-                 (ctx
-                   (append ctx
-                     (list (cons 'fallback-runner
-                             (lambda (prompt on-finish) (make-review-retry prompt on-finish))
-                           ) ;cons
-                     ) ;list
-                   ) ;append
                  ) ;ctx
                  (result (handler args ctx))
                 ) ;
@@ -210,6 +205,10 @@
           ) ;list
         ) ;pi-tui-send-event!
        ) ;
+       (else (pi-tui-send-event! event-chan
+               (list 'extension_command_error "Review returned no session request.")
+             ) ;pi-tui-send-event!
+       ) ;else
       ) ;cond
     ) ;define
 
