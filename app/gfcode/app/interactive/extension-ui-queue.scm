@@ -13,6 +13,10 @@
   (begin
     (define extension-ui-queue-key "extension-ui-queue")
 
+    (register-extension-ui-slot-release-hook!
+      (lambda (app) (extension-ui-queue-drain! app))
+    ) ;register-extension-ui-slot-release-hook!
+
     (define (queue app)
       (extension-ui-state-ref (%pi-app-extension-ui app)
         'queue
@@ -38,17 +42,21 @@
     ) ;define
 
     (define (extension-ui-queue-drain! app)
-      (let ((pending (queue app)))
-        (when (and (pair? pending) (not (pi-app-active-selector app)))
-          (extension-ui-state-set! (%pi-app-extension-ui app)
-            'queue
-            extension-ui-queue-key
-            (cdr pending)
-          ) ;extension-ui-state-set!
-          ((caar pending))
-          (extension-ui-queue-drain! app)
-        ) ;when
+      (let loop
+        ()
+        (let ((pending (queue app)))
+          (when (and (pair? pending) (not (pi-app-active-selector app)))
+            (extension-ui-state-set! (%pi-app-extension-ui app)
+              'queue
+              extension-ui-queue-key
+              (cdr pending)
+            ) ;extension-ui-state-set!
+            ((caar pending))
+            (loop)
+          ) ;when
+        ) ;let
       ) ;let
+      (pi-app-restore-view! app)
     ) ;define
 
     (define (extension-ui-queue-dismiss! app)

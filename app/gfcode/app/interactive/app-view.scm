@@ -106,12 +106,13 @@
     (define (pi-app-suspend-view! app)
       (when (pi-app-view-active? app)
         (set! %pi-app-view-cache (pi-app-active-selector app))
-        (%pi-app-active-selector-set! app #f)
+        (%pi-app-active-selector-set! app #f #f)
       ) ;when
     ) ;define
 
     (define (pi-app-restore-view! app)
-      (when (pi-app-view-suspended? app)
+      (when (and (pi-app-view-suspended? app)
+              (not (pi-app-active-selector app)))
         (%pi-app-active-selector-set! app %pi-app-view-cache)
         (set! %pi-app-view-cache #f)
         (pi-app-render! app)
