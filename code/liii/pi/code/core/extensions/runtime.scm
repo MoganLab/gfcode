@@ -235,9 +235,26 @@
           (set! scheduled? #f)
           (take user-prompt?)
         ) ;define*
+        (define (%first-n xs n)
+          (if (or (<= n 0) (not (pair? xs)))
+            '()
+            (cons (car xs) (%first-n (cdr xs) (- n 1)))
+          ) ;if
+        ) ;define
         (define (call-ui key . args)
           (let ((p (if (eq? key 'notify) notify (assq key ui))))
-            (and p (apply (cdr p) args))
+            (and p
+              (let ((cb (cdr p)) (n (length args)))
+                (and (procedure? cb)
+                  (let ((ar (catch #t (lambda () (arity cb)) (lambda a #f))))
+                    (if (or (not (pair? ar)) (>= (cdr ar) n))
+                      (apply cb args)
+                      (apply cb (%first-n args (cdr ar)))
+                    ) ;if
+                  ) ;let
+                ) ;and
+              ) ;let
+            ) ;and
           ) ;let
         ) ;define
         (define (request-model)

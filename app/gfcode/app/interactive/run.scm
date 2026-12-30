@@ -195,6 +195,15 @@
                        (loop)
                       ) ;
                       ((and (eq? k 'escape)
+                         (let ((sel (pi-app-active-selector app)))
+                           (or (extension-ui-escape-no-abort? sel) (extension-ui-escape-disabled? sel))
+                         ) ;let
+                       ) ;and
+                       (pi-app-handle-input! app k)
+                       (pi-app-render! app)
+                       (loop)
+                      ) ;
+                      ((and (eq? k 'escape)
                          (or (pi-queue-busy? q) (pi-app-bash-running? app))
                          (read-only-preview? (pi-app-active-selector app))
                        ) ;and
@@ -319,8 +328,8 @@
           ) ;lambda
           (lambda ()
            ((%pi-app-completion-jobs app) 'close)
-           (dismiss-extension-custom! app)
            (dismiss-extension-ui-requests! app)
+           (dismiss-extension-custom! app)
            (chan-close! (%pi-app-display-jobs app))
            (let ((settled (pi-app-abort-inflight! app)))
              (catch #t (lambda () (terminal-mouse-mode! term #f)) (lambda (tag . args) #f))

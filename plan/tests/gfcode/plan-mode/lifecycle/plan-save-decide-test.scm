@@ -12,7 +12,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 选择 Save 并另存成功后恢复全部工具、未发送执行消息并提示保存路径；取消保持规划态。
+;; 选择 Save 并另存成功后恢复全部工具、未发送执行消息并提示保存路径；取消或 extension-ui-cancelled 保持规划态。
 
 (set! *load-path* (append '("../code" "../agent" "../ai") *load-path*))
 (import (scheme base)
@@ -140,6 +140,41 @@
     ) ;list
   ) ;handler
   ;; 取消另存：仍在规划态，工具仍受限
+  (check-true (equal? active '("edit" "read")))
+  (check sends => '())
+) ;let*
+
+;; UI 请求抛出 extension-ui-cancelled 时静默结束，保持规划态
+(let* ((active '("edit" "read" "extra"))
+       (sends '())
+       (extra
+         (list (cons 'branch-entries (lambda () '()))
+           (cons 'get-active-tools (lambda () active))
+           (cons 'set-active-tools! (lambda (names) (set! active names)))
+           (cons 'append-state! (lambda args #t))
+           (cons 'send-message!
+             (lambda args (set! sends (append sends (list (car args)))))
+           ) ;cons
+           (cons 'send-user-message! (lambda args #t))
+           (cons 'ui
+             (lambda (key . args)
+               (case key
+                ((preview custom) (error 'extension-ui-cancelled "cancelled"))
+                (else #f)
+               ) ;case
+             ) ;lambda
+           ) ;cons
+         ) ;list
+       ) ;extra
+       (handler (make-plan-session (make-extension-context :extra extra) #t))
+      ) ;
+  (handler 'agent_end
+    (list
+      (cons 'messages
+        (list (pi-assistant-message (list (pi-text-block sample-plan))))
+      ) ;cons
+    ) ;list
+  ) ;handler
   (check-true (equal? active '("edit" "read")))
   (check sends => '())
 ) ;let*

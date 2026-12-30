@@ -132,6 +132,9 @@
     extension-flow-def-local?
     extension-flow-def-priority
 
+    %extension-ui-cancelled-error-tag
+    extension-ui-cancelled-error?
+
     target->registry
     default-extension-registry
     set-default-extension-registry!

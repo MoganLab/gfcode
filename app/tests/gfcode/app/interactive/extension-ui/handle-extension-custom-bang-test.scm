@@ -89,6 +89,20 @@
   (check (chan-recv! answers 1000 #f) => '(answered))
 ) ;let*
 
+;; worker 撤回已安装的自定义组件后，其迟到的完成回调不能关闭下一项。
+(let ((app (make-test-app)) (reply (make-chan 1)) (next (make-chan 1)))
+  (handle-extension-custom! app "cancel" "test-custom-factory" '() reply)
+  (let ((old (pi-app-active-selector app)))
+    (handle-extension-ui! app 'select "next" '("x") next)
+    (chan-close! reply)
+    (pi-app-poll-events! app)
+    (check-false (eq? old (pi-app-active-selector app)))
+    (component-handle-input old 'enter)
+    (pi-app-handle-input! app 'enter)
+    (check (chan-try-recv! next 'missing) => "x")
+  ) ;let
+) ;let
+
 ;; 未知工厂名：直接回传 #f，不挂载组件
 (let* ((app (make-test-app))
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))

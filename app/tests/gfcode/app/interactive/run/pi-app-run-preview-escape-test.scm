@@ -12,7 +12,8 @@
 ;; 返回值
 ;; ----
 ;; 退出时返回 #t。忙时在可取消预览按 Esc 只关闭预览、不发 abort 信号；
-;; 不可取消预览（Code Review）按 Esc 时预览保持打开、任务仍运行。
+;; 不可取消预览（Code Review）按 Esc 时预览保持打开、任务仍运行；
+;; Review 修复选择菜单禁用 Esc 后，主循环忽略 Esc 且不触发全局 abort，普通选择器不受影响。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -179,6 +180,55 @@
   (virtual-terminal-push-key! vt 'ctrl-d)
   (check (pi-app-run app "" '() (lambda () #f)) => #t)
   (check-false (pi-app-todos-active? app))
+  (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+) ;let*
+
+;; 忙时 Review 修复选择菜单：主循环拦截 Esc（含 busy 分支），不关闭菜单、不发 abort
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+       (q (pi-app-queue app))
+       (reply (make-chan 1))
+      ) ;
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app
+    'select
+    "选择如何处理审阅结果"
+    '("不修复，结束审阅" "修复所有问题")
+    '((escape . #f))
+    reply
+  ) ;handle-extension-ui!
+  (check-true (extension-ui-escape-disabled? (pi-app-active-selector app)))
+  (virtual-terminal-push-key! vt 'escape)
+  (virtual-terminal-push-key! vt 'escape)
+  (virtual-terminal-push-key! vt 'down)
+  (virtual-terminal-push-key! vt 'enter)
+  (chan-send! (pi-app-event-chan app) '(agent_settled #f) 1000)
+  (virtual-terminal-push-key! vt 'ctrl-d)
+  (check (pi-app-run app "" '() (lambda () #f)) => #t)
+  (check (chan-recv! reply 1000 'missing) => "修复所有问题")
+  (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+) ;let*
+
+;; 忙时 Review 修复菜单带 escape-no-abort：Esc 由菜单消费（返回 #f 给后台），不触发全局 abort
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+       (q (pi-app-queue app))
+       (reply (make-chan 1))
+      ) ;
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app
+    'select
+    "选择如何处理审阅结果"
+    '("不修复，结束审阅" "修复所有问题")
+    '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+    reply
+  ) ;handle-extension-ui!
+  (check-true (extension-ui-escape-no-abort? (pi-app-active-selector app)))
+  (check-false (extension-ui-escape-disabled? (pi-app-active-selector app)))
+  (virtual-terminal-push-key! vt 'escape)
+  (chan-send! (pi-app-event-chan app) '(agent_settled #f) 1000)
+  (virtual-terminal-push-key! vt 'ctrl-d)
+  (check (pi-app-run app "" '() (lambda () #f)) => #t)
   (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
 ) ;let*
 

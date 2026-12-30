@@ -38,14 +38,14 @@
   "{\"findings\":[{\"severity\":\"CRITICAL\",\"file\":\"a.scm\",\"line\":1,\"category\":\"c1\",\"message\":\"m1\"},{\"severity\":\"HIGH\",\"file\":\"b.scm\",\"line\":2,\"category\":\"c3\",\"message\":\"m3\"},{\"severity\":\"MEDIUM\",\"file\":\"c.scm\",\"line\":3,\"category\":\"c5\",\"message\":\"m5\"}]}"
 ) ;define
 
-(define (make-host sent-input? send-ret)
+(define (make-host sent-input? send-ret . select-override)
   (let ((events '()) (send-args #f))
     (define ui
       (lambda (key a . rest)
         (let ((b (and (pair? rest) (car rest))))
           (case key
            ((preview) #t)
-           ((select) "自定义修复")
+           ((select) (if (pair? select-override) (car select-override) "自定义修复"))
            ((editor) (or sent-input? "1,3"))
            (else
              (set! events (append events (list (list key a b))))
@@ -202,7 +202,25 @@
   ) ;let*
 ) ;let
 
-;; 4. 发送异常时清理 Todo 并把错误交给外层
+;; 4. 主动选择「不修复，结束审阅」不发送消息、不创建 Fix Todo
+(let* ((host (make-host "1" #t "不修复，结束审阅"))
+       (ctx (cdr (assq 'ctx host)))
+      ) ;
+  (extension (make-extension-api :registry (extension-context-registry ctx)))
+  (pi-emit! ctx 'session_start '())
+  (run-present host)
+  (check ((cdr (assq 'send-args host))) => #f)
+  (check-false
+    (any
+      (lambda (e)
+        (and (eq? (car e) 'widget) (equal? (cadr e) "review-fix") (pair? (caddr e)))
+      ) ;lambda
+      ((cdr (assq 'events host)))
+    ) ;any
+  ) ;check-false
+) ;let*
+
+;; 5. 发送异常时清理 Todo 并把错误交给外层
 (let* ((host (make-host "1" 'throw)) (ctx (cdr (assq 'ctx host))))
   (extension (make-extension-api :registry (extension-context-registry ctx)))
   (pi-emit! ctx 'session_start '())
