@@ -80,20 +80,23 @@
              (auto-picked? (or (eq? picked 'auto) (equal? picked '(auto))))
              (selected (if auto-picked? (pi-review-auto-selection findings) picked))
             ) ;
-        (when (and send (%valid-selection? selected) (not (pi-aborted?)))
-          (catch #t
-            (lambda ()
-              (let ((prompt (pi-review-fix-prompt selected :progress? #t)))
-                (send prompt 'follow-up #t)
-                (review-fix-todo 'start host selected)
-              ) ;let
-            ) ;lambda
-            (lambda (tag . args)
-              (review-fix-todo 'clear host #f)
-              (if (symbol? tag) (apply error tag args) (error 'review-fix-error tag args))
-            ) ;lambda
-          ) ;catch
-        ) ;when
+        (if (eq? picked 'rerun-review)
+          'rerun-review
+          (when (and send (%valid-selection? selected) (not (pi-aborted?)))
+            (catch #t
+              (lambda ()
+                (let ((prompt (pi-review-fix-prompt selected :progress? #t)))
+                  (send prompt 'follow-up #t)
+                  (review-fix-todo 'start host selected)
+                ) ;let
+              ) ;lambda
+              (lambda (tag . args)
+                (review-fix-todo 'clear host #f)
+                (if (symbol? tag) (apply error tag args) (error 'review-fix-error tag args))
+              ) ;lambda
+            ) ;catch
+          ) ;when
+        ) ;if
       ) ;let*
     ) ;define*
 

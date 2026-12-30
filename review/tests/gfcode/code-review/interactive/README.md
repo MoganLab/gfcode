@@ -27,7 +27,7 @@ gf doc pi-code-review-command
 
 `/review --auto` 返回 `review-auto-request`（见 `(liii pi code core extension-result)`），携带修复会话基础配置、带 best 模型钩子的审查配置、`run-isolated` 只读审查窗口以及 `runner` 执行过程。TUI worker 识别该类型后调用 `runner(session-file, emit, report)` 运行 `run-code-review-auto`：每轮审查在隔离只读窗口内完成并通过 `report 'review text` 投递报告（持久化到主会话但不弹预览）；若有 `CRITICAL`/`HIGH` 则退出窗口，在正常可写会话中执行 `pi-review-fix-prompt`，完成后自动复审；最多 5 次修复和 6 次审查，错误、非 JSON 结果或中止时提前停止。普通 `/review`（不带 `--auto`）保留原预览与人工选择流程。
 
-运行中切换模式（无需 Esc）：Review 任务活动期间且队列忙碌时，前台 `pi-app-try-review-control!` 把无参 `/review`、`/review --auto` 分别写为 `(switch . #f)`、`(switch . #t)` 到独立的 `review-control-chan`（经扩展上下文 `extra` 的 `review-control-chan` 传给命令），不派发新 worker job、不作为 steering/follow-up 注入、不发中止信号。写入成功后状态栏即时反映用户当前选择的模式（手动为 `🔍 review · /review --auto: switch to auto`，自动为 `🔍 review --auto · round N · /review: switch to manual`），并 flash `Switched to manual review.` / `Switched to auto review.`；模式名称保持原色，轮次与切换提示弱化；发送失败时保留原模式与原状态栏。前台独立保存用户选择与当前轮次：连续切换以最后一次成功选择为准，后台下发的旧模式文案不回退用户选择，同一轮内反复切换不重置轮次，初始手动切到自动时显示 round 1。修复期间（存在 `review-fix` 状态）隐藏 `review-mode`，仅保留 `🔧 Fix n/total`，切换通过 flash 反馈。窄屏优先隐藏反向切换提示，恢复宽屏后重新显示。修复策略仍在审查决策点执行：自动路径在每轮审查 `decide` 前排空控制通道，以最后一条为准；收到切手动指令时复用当前审查 findings 调用 `%present` 进入人工预览并停止自动修复，不重新审查、不重置轮次计数。手动路径的 `%present` 在打开预览前排空控制通道，收到 `(switch . #t)` 时跳过预览，直接按 `pi-review-auto-selection` 选择高优问题并发送修复提示词。此外，人工修复选择菜单新增了“切换到 /review --auto 自动修复高优问题”选项，以及明确的“不修复，结束审阅”入口（直接结束本次 Review，不重开报告预览），菜单默认高优修复项，并禁用 Esc 快捷键与全局 abort。任务结算（`agent_settled` 与 `error`）时前台清除 Review 活动标志、用户选择、轮次、`review-mode` 状态并排空 Review 控制通道，避免残留指令影响下一次 Review。
+运行中切换模式（无需 Esc）：Review 任务活动期间且队列忙碌时，前台 `pi-app-try-review-control!` 把无参 `/review`、`/review --auto` 分别写为 `(switch . #f)`、`(switch . #t)` 到独立的 `review-control-chan`（经扩展上下文 `extra` 的 `review-control-chan` 传给命令），不派发新 worker job、不作为 steering/follow-up 注入、不发中止信号。写入成功后状态栏即时反映用户当前选择的模式（手动为 `🔍 review · /review --auto: switch to auto`，自动为 `🔍 review --auto · round N · /review: switch to manual`），并 flash `Switched to manual review.` / `Switched to auto review.`；模式名称保持原色，轮次与切换提示弱化；发送失败时保留原模式与原状态栏。前台独立保存用户选择与当前轮次：连续切换以最后一次成功选择为准，后台下发的旧模式文案不回退用户选择，同一轮内反复切换不重置轮次，初始手动切到自动时显示 round 1。修复期间（存在 `review-fix` 状态）隐藏 `review-mode`，仅保留 `🔧 Fix n/total`，切换通过 flash 反馈。窄屏优先隐藏反向切换提示，恢复宽屏后重新显示。修复策略仍在审查决策点执行：自动路径在每轮审查 `decide` 前排空控制通道，以最后一条为准；收到切手动指令时复用当前审查 findings 调用 `%present` 进入人工预览并停止自动修复，不重新审查、不重置轮次计数。手动路径的 `%present` 在打开预览前排空控制通道，收到 `(switch . #t)` 时跳过预览，直接按 `pi-review-auto-selection` 选择高优问题并发送修复提示词。此外，人工修复选择菜单新增了“切换到 /review --auto 自动修复高优问题”选项，以及明确的“不修复，结束审阅”入口（直接结束本次 Review，不重开报告预览），菜单默认高优修复项；按 Esc 返回报告阅读器（显示 `Esc back`），不触发全局 abort，也不会因放置超时提前结束。任务结算（`agent_settled` 与 `error`）时前台清除 Review 活动标志、用户选择、轮次、`review-mode` 状态并排空 Review 控制通道，避免残留指令影响下一次 Review。
 
 手动选择修复后（`pi-review-preview` 返回合法的非空 `(原编号 . finding)` 列表且未中止）：
 
@@ -35,7 +35,7 @@ gf doc pi-code-review-command
 - 只有发送调用正常完成后才调用 `(review-fix-todo 'start host selected)` 发布初始 Todo；`send-user-message!` 返回 `#f`（如 `--no-session`）仍视为成功入队。
 - `present` 返回时不结算 Todo；后续由 `turn_end` 更新进度、`agent_end` 结算并清理。
 - 发送或状态构造异常时通过 `(review-fix-todo 'clear host #f)` 清理，并把异常交还给 worker 错误边界。
-- 未选择、取消预览或选择结构非法时不发送消息也不创建 Todo。CLI 不启用该 Todo。
+- 未选择、取消预览、选择结构非法或选择「重新审阅」（返回 `rerun-review`）时不发送消息也不创建 Todo。CLI 不启用该 Todo。
 
 交互式 `/review --auto` 在存在扩展 UI 时按轮接入 Fix Todo（无 UI 或 CLI 路径不启用）：
 

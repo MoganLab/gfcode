@@ -11,13 +11,30 @@
 ;;
 ;; 返回值
 ;; ----
-;; 带原编号的问题列表；选择「不修复，结束审阅」、取消预览、解析失败或无问题时为 #f。
-;; 选择「不修复，结束审阅」后不重新打开报告预览；选择菜单取消（ui 返回 #f）时重新预览。
-;; 非法自定义编号重试；选择菜单通过 ui 的额外 options 参数传入 ((escape . #f))。
+;; 带原编号的问题列表；选择「不修复，结束审阅」、取消预览时为 #f。
+;; 选择「不修复，结束审阅」后不重新打开报告预览；选择菜单按 Esc 返回 #f 时回到报告预览。
+;; 无问题或解析失败时菜单只含「结束审阅」「重新审阅」；选择「重新审阅」返回符号 rerun-review。
+;; 非法自定义编号重试；选择菜单通过 ui 的额外 options 参数传入
+;; ((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))。
+
+(set! *load-path*
+  (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
+            "../highlight" "../view" "../guard" "../question")
+    *load-path*
+  ) ;append
+) ;set!
 
 (import (scheme base)
   (liii check)
   (liii string)
+  (liii go)
+  (liii tui)
+  (liii tui component)
+  (gfcode view preview)
+  (gfcode app interactive app)
+  (gfcode app interactive state)
+  (gfcode app interactive extension-ui)
+  (liii pi ai abort)
   (gfcode code-review preview)
   (gfcode code-review parse)
 ) ;import
@@ -44,10 +61,13 @@
        ((select
         ) ;select
         (check title => "选择如何处理审阅结果")
-        (check rest => '(((escape . #f))))
+        (check rest
+          =>
+          '(((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f)))
+        ) ;check
         (check value => full-options)
        ) ;
-       ((editor) (check value => ""))
+       ((editor) (check value => "") (check (length rest) => 1))
       ) ;case
       (if (number? answer) (list-ref value answer) answer)
     ) ;let
@@ -130,12 +150,56 @@
   (check picked => #f)
 ) ;let-values
 
-(define (only-preview key title value)
-  (check key => 'preview)
-  #t
+;; 无问题或解析失败：按 Enter（预览返回 #t）也弹出「结束审阅」「重新审阅」菜单
+
+(define (non-fixable-answers answers)
+  (let ((seen '()))
+    (define (ui key title value . rest)
+      (case key
+       ((preview) #t)
+       ((select
+        ) ;select
+        (let ((answer (car answers)))
+          (set! answers (cdr answers))
+          (set! seen value)
+          (check rest
+            =>
+            '(((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f)))
+          ) ;check
+          answer
+        ) ;let
+       ) ;
+      ) ;case
+    ) ;define
+    (values (pi-review-preview '() ui) seen)
+  ) ;let
 ) ;define
-(check (pi-review-preview '() only-preview) => #f)
-(check (pi-review-preview (pi-parse-review-findings "bad") only-preview) => #f)
+
+(let-values (((res opts) (non-fixable-answers '("结束审阅"))))
+  (check res => #f)
+  (check opts => '("结束审阅" "重新审阅"))
+) ;let-values
+(let-values (((res opts) (non-fixable-answers '("重新审阅"))))
+  (check res => 'rerun-review)
+  (check opts => '("结束审阅" "重新审阅"))
+) ;let-values
+
+(let ((seen '()) (answers '(#f "重新审阅")))
+  (define (ui key title value . rest)
+    (if (eq? key 'select)
+      (let ((choice (car answers)))
+        (set! answers (cdr answers))
+        (set! seen value)
+        choice
+      ) ;let
+      #t
+    ) ;if
+  ) ;define
+  (let ((res (pi-review-preview (pi-parse-review-findings "bad") ui)))
+    (check res => 'rerun-review)
+    (check seen => '("结束审阅" "重新审阅"))
+  ) ;let
+) ;let
 
 (let ((res
         (let ((answers '(#t 5)))
@@ -151,5 +215,94 @@
      ) ;
   (check res => '(auto))
 ) ;let
+
+;; 自定义输入框按 Esc（返回 #f）回到选择菜单，而不是直接退出
+(let ((keys '()))
+  (define (ui key title value . rest)
+    (set! keys (append keys (list key)))
+    (case key
+     ((preview) #t)
+     ((select
+      ) ;select
+      (if (member 'editor keys) "不修复，结束审阅" "自定义修复")
+     ) ;
+     ((editor) #f)
+    ) ;case
+  ) ;define
+  (check (pi-review-preview fs ui) => #f)
+  (check keys => '(preview select editor select))
+) ;let
+
+;; 真实 UI 通道 + 极短后台超时：预览停留超过超时后按 Enter 仍出菜单，Esc 回报告，反复往返
+
+(define (run-review-ui-task events answers results)
+  (let ((ui (make-extension-ui events answers 30)))
+    (chan-send! results
+      (pi-review-preview (list (make-pi-review-finding "HIGH" "a.scm"))
+        (lambda (key . args) (apply (cdr (assq key ui)) args))
+      ) ;pi-review-preview
+      1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+(let* ((events (make-chan 16))
+       (answers (make-chan 1))
+       (results (make-chan 1))
+       (vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt))
+      ) ;
+  (pi-abort-reset!)
+  (go (run-review-ui-task events answers results))
+
+  (define (open-preview!)
+    (let ((ev (chan-recv! events 1000 #f)))
+      (check (caddr ev) => "Code Review · Enter 选择修复")
+      (apply handle-extension-ui! app (cdr ev))
+      (check-true (read-only-preview? (pi-app-active-selector app)))
+    ) ;let
+  ) ;define
+
+  (open-preview!)
+  ;; 超过 30ms 默认超时 10 倍后再按 Enter：后台仍在等待
+  (pi-abort-wait 0.4)
+  (check (chan-try-recv! results 'waiting) => 'waiting)
+
+  (let loop
+    ((n 0))
+    (when (< n 3)
+      (pi-app-handle-input! app 'enter)
+      (let ((ev (chan-recv! events 1000 #f)))
+        (check (cadr ev) => 'select)
+        (check (list-ref ev 4)
+          =>
+          '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+        ) ;check
+        (apply handle-extension-ui! app (cdr ev))
+      ) ;let
+      (let* ((sel (pi-app-active-selector app)) (lines (component-render sel 100)))
+        (check-true (extension-ui-escape-no-abort? sel))
+        (check-false (extension-ui-escape-disabled? sel))
+        (check-true (any (lambda (l) (string-contains? l "Esc back")) lines))
+      ) ;let*
+      ;; Esc 返回阅读器（菜单回传 #f，后台重新发 preview）
+      (pi-app-handle-input! app 'escape)
+      (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+      (open-preview!)
+      (loop (+ n 1))
+    ) ;when
+  ) ;let
+
+  ;; 最终选择「不修复，结束审阅」
+  (pi-app-handle-input! app 'enter)
+  (let ((ev (chan-recv! events 1000 #f)))
+    (apply handle-extension-ui! app (cdr ev))
+  ) ;let
+  (pi-app-handle-input! app 'down)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-recv! results 1000 'missing) => #f)
+  (check (pi-app-active-selector app) => #f)
+  (pi-abort-reset!)
+) ;let*
 
 (check-report)

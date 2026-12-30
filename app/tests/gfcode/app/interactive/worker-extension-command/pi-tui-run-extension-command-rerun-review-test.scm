@@ -1,0 +1,93 @@
+;; pi-tui-run-extension-command! 重新审阅
+;; 验证扩展会话请求重新审阅（present 返回 rerun-review）的执行与单次任务结算。
+;;
+;; 语法
+;; ----
+;; 运行本测试文件。
+;;
+;; 参数
+;; ----
+;; 无。
+;;
+;; 返回值
+;; ----
+;; 全部断言通过。
+
+(import (scheme base)
+  (liii check)
+  (liii go)
+  (liii list)
+  (liii path)
+  (liii pi ai message)
+  (liii pi code core extensions)
+  (liii pi code core extension-result)
+  (gfcode app interactive worker-extension-command)
+) ;import
+(check-set-mode! 'report-failed)
+
+(define (drain chan)
+  (let loop ((acc '()))
+    (let ((ev (chan-try-recv! chan #f)))
+      (if ev (loop (cons ev acc)) (reverse acc))
+    ) ;let
+  ) ;let
+) ;define
+
+;; 重新审阅：present 返回 rerun-review 时重新调用 handler 并重跑会话，仅结算一次
+(let* ((handler-calls 0)
+       (present-calls 0)
+       (chan (make-chan 16))
+       (request-fn
+         (lambda (provider config messages system-prompt tools on-event timeout)
+           (pi-assistant-message (list (pi-text-block "{\"findings\":[]}")))
+         ) ;lambda
+       ) ;request-fn
+      ) ;
+  (pi-tui-run-extension-command!
+    (make-extension-command-def "/review"
+      "review"
+      (lambda (args ctx)
+        (set! handler-calls (+ handler-calls 1))
+        (make-review-session-request '((no-session . #t) (no-skills . #t))
+          (list (cons 'tools '())
+            (cons 'provider "google")
+            (cons 'config-dir (path->string (path-temp-dir)))
+            (cons 'request-fn request-fn)
+          ) ;list
+          "review"
+          (lambda (msgs)
+            (make-review-ok '(finding)
+              (lambda (fs)
+                (set! present-calls (+ present-calls 1))
+                (and (= present-calls 1) 'rerun-review)
+              ) ;lambda
+            ) ;make-review-ok
+          ) ;lambda
+          #f
+          #f
+          '()
+          '()
+        ) ;make-review-session-request
+      ) ;lambda
+    ) ;make-extension-command-def
+    ""
+    '()
+    '()
+    #f
+    chan
+  ) ;pi-tui-run-extension-command!
+  (let ((events (drain chan)))
+    (check handler-calls => 2)
+    (check present-calls => 2)
+    (check
+      (length
+        (filter (lambda (ev) (eq? (car ev) 'agent_settled)) events)
+      ) ;length
+      =>
+      1
+    ) ;check
+    (check (car (last events)) => 'agent_settled)
+  ) ;let
+) ;let*
+
+(check-report)

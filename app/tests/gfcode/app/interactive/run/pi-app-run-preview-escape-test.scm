@@ -209,4 +209,27 @@
   (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
 ) ;let*
 
+;; 忙时 Review 修复菜单带 escape-no-abort：Esc 由菜单消费（返回 #f 给后台），不触发全局 abort
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+       (q (pi-app-queue app))
+       (reply (make-chan 1))
+      ) ;
+  (pi-queue-set-busy! q)
+  (handle-extension-ui! app
+    'select
+    "选择如何处理审阅结果"
+    '("不修复，结束审阅" "修复所有问题")
+    '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+    reply
+  ) ;handle-extension-ui!
+  (check-true (extension-ui-escape-no-abort? (pi-app-active-selector app)))
+  (check-false (extension-ui-escape-disabled? (pi-app-active-selector app)))
+  (virtual-terminal-push-key! vt 'escape)
+  (chan-send! (pi-app-event-chan app) '(agent_settled #f) 1000)
+  (virtual-terminal-push-key! vt 'ctrl-d)
+  (check (pi-app-run app "" '() (lambda () #f)) => #t)
+  (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+) ;let*
+
 (check-report)

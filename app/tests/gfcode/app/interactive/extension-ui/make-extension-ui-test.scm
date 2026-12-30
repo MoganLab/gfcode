@@ -9,7 +9,8 @@
 ;; 参数
 ;; ----
 ;; events：通往前台的事件通道；answers：兼容旧调用的默认回答通道；
-;; custom-timeout-ms：select/editor/preview/custom 等待回答的超时毫秒数。
+;; custom-timeout-ms：select/editor/preview/custom 等待回答的默认超时毫秒数；
+;; select/editor/preview 传入 ((timeout . #f)) 时忽略该超时持续等待。
 ;;
 ;; 返回值
 ;; ----
@@ -116,6 +117,30 @@
     ) ;check
     (check-true (chan? (list-ref ev 5)))
     (chan-send! (list-ref ev 5) "one" 1000)
+    (check (chan-recv! results 1000 'missing) => "one")
+  ) ;let
+) ;let
+
+(define (request-select-no-timeout events answers results)
+  (let ((ui (make-extension-ui events answers 20)))
+    (chan-send! results
+     ((cdr (assq 'select ui)) "choose" '("one") '((timeout . #f)))
+     1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+;; ((timeout . #f)) 时忽略自定义短超时，持续等待回复
+(let ((events (make-chan 4)) (answers (make-chan 1)) (results (make-chan 4)))
+  (go (request-select-no-timeout events answers results))
+  (let ((ev (chan-recv! events 1000 #f)))
+    (check-true (pair? ev))
+    (check (chan-try-recv! results 'waiting) => 'waiting)
+    (chan-send!
+      (list-ref ev (if (= (length ev) 5) 4 5))
+      "one"
+      1000
+    ) ;chan-send!
     (check (chan-recv! results 1000 'missing) => "one")
   ) ;let
 ) ;let

@@ -170,7 +170,7 @@
                    ) ;pi-tui-send-event!
                   ) ;
                   ((review-session-request? result)
-                   (%run-extension-session result ctx sfile event-chan)
+                   (%run-review-session-loop result handler args ctx sfile event-chan)
                   ) ;
                   ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
                   (else
@@ -200,6 +200,34 @@
         (pi-tui-send-event! event-chan (list 'agent_settled (pi-aborted?)))
       ) ;when
     ) ;define*
+
+    (define (%run-review-session-loop result handler args ctx sfile event-chan)
+      (let ((outcome (%run-extension-session result ctx sfile event-chan)))
+        (if (eq? outcome 'rerun-review)
+          (let ((next (handler args ctx)))
+            (cond ((review-session-request? next)
+                   (%run-review-session-loop next handler args ctx sfile event-chan)
+                  ) ;
+                  ((review-error? next)
+                   (pi-tui-send-event! event-chan
+                     (list 'extension_command_error (review-error-message next))
+                   ) ;pi-tui-send-event!
+                  ) ;
+                  ((review-no-files? next)
+                   (pi-tui-send-event! event-chan
+                     (list 'extension_command_notice
+                       (or (review-no-files-message next)
+                         (review-no-files-notice next)
+                         "No changed files found to review."
+                       ) ;or
+                     ) ;list
+                   ) ;pi-tui-send-event!
+                  ) ;
+            ) ;cond
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
 
     (define (%run-extension-session result ctx sfile event-chan)
       (let ((notice (review-session-request-notice result)))
@@ -241,7 +269,11 @@
                  (list 'extension_command_error (review-error-message final))
                ) ;pi-tui-send-event!
               ) ;
-              ((review-ok? final) (%deliver-review! final ctx sfile event-chan))
+              ((review-ok? final)
+               (and (eq? (%deliver-review! final ctx sfile event-chan) 'rerun-review)
+                 'rerun-review
+               ) ;and
+              ) ;
         ) ;cond
       ) ;let
     ) ;define
@@ -322,23 +354,28 @@
             (findings (review-ok-findings result))
             (report (review-ok-report result))
            ) ;
-        (cond (present (present (or findings report)))
-              (findings
-                (pi-tui-send-event! event-chan
-                  (list 'extension_command_notice
-                    (string-append "Review preview unavailable. Findings: "
-                      (number->string (length findings))
-                    ) ;string-append
-                  ) ;list
-                ) ;pi-tui-send-event!
-              ) ;findings
-              ((string? report)
-               (%persist-review-report! cfg
-                 sfile
-                 (list (pi-assistant-message (list (pi-text-block report))))
-               ) ;%persist-review-report!
-               (pi-tui-send-event! event-chan (list 'extension_command_report report))
-              ) ;
+        (cond
+          (present
+            (let ((res (present (or findings report))))
+              (if (eq? res 'rerun-review) 'rerun-review #f)
+            ) ;let
+          ) ;present
+          (findings
+            (pi-tui-send-event! event-chan
+              (list 'extension_command_notice
+                (string-append "Review preview unavailable. Findings: "
+                  (number->string (length findings))
+                ) ;string-append
+              ) ;list
+            ) ;pi-tui-send-event!
+          ) ;findings
+          ((string? report)
+           (%persist-review-report! cfg
+             sfile
+             (list (pi-assistant-message (list (pi-text-block report))))
+           ) ;%persist-review-report!
+           (pi-tui-send-event! event-chan (list 'extension_command_report report))
+          ) ;
         ) ;cond
       ) ;let
     ) ;define

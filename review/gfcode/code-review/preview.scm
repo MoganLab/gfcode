@@ -7,6 +7,14 @@
     (gfcode code-review format)
   ) ;import
   (begin
+    (define %menu-options
+      '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+    ) ;define
+
+    (define %editor-options
+      '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+    ) ;define
+
     (define (%scope items label levels)
       (let ((matches
               (filter
@@ -36,15 +44,26 @@
       ) ;let*
     ) ;define
 
-    (define (%options items)
-      (filter pair?
-        (append (%high-priority-options items)
-          (list (%scope items "修复所有问题" PI_REVIEW_SEVERITIES)
-            (cons "自定义修复" 'custom)
-            (cons "切换到 /review --auto 自动修复高优问题" 'auto)
-          ) ;list
-        ) ;append
-      ) ;filter
+    (define (%normal-options items)
+      (if (null? items)
+        (list (cons "结束审阅" 'skip) (cons "重新审阅" 'retry))
+        (filter pair?
+          (append (%high-priority-options items)
+            (list (%scope items "修复所有问题" PI_REVIEW_SEVERITIES)
+              (cons "自定义修复" 'custom)
+              (cons "切换到 /review --auto 自动修复高优问题" 'auto)
+            ) ;list
+          ) ;append
+        ) ;filter
+      ) ;if
+    ) ;define
+
+    (define (%error-options items)
+      (list (cons "结束审阅" 'skip) (cons "重新审阅" 'retry))
+    ) ;define
+
+    (define (%options items parse-error?)
+      (if parse-error? (%error-options items) (%normal-options items))
     ) ;define
 
     (define (%id text limit)
@@ -91,36 +110,56 @@
       (let retry
         ((prefix ""))
         (let ((text
-                (ui 'editor
-                  (string-append prefix
-                    "输入问题编号 (1-"
-                    (number->string (length items))
-                    ")，例如 1,3,5-7"
-                  ) ;string-append
-                  ""
-                ) ;ui
+                (catch #t
+                  (lambda ()
+                    (ui 'editor
+                      (string-append prefix
+                        "输入问题编号 (1-"
+                        (number->string (length items))
+                        ")，例如 1,3,5-7"
+                      ) ;string-append
+                      ""
+                      %editor-options
+                    ) ;ui
+                  ) ;lambda
+                  (lambda args
+                    (ui 'editor
+                      (string-append prefix
+                        "输入问题编号 (1-"
+                        (number->string (length items))
+                        ")，例如 1,3,5-7"
+                      ) ;string-append
+                      ""
+                    ) ;ui
+                  ) ;lambda
+                ) ;catch
               ) ;text
              ) ;
-          (and (string? text)
+          (if (string? text)
             (or (parse text) (retry "编号无效，请重新输入。"))
-          ) ;and
+            'back
+          ) ;if
         ) ;let
       ) ;let
     ) ;define
 
-    (define (%select items ui)
-      (let ((options (%options items)))
+    (define (%select items ui parse-error?)
+      (let ((options (%options items parse-error?)))
         (let menu
           ()
-          (let* ((choice (ui 'select "选择如何处理审阅结果" (map car options) '((escape
-                                                                                            . #f)))
+          (let* ((choice (ui 'select "选择如何处理审阅结果" (map car options) %menu-options)
                  ) ;choice
                  (entry (and choice (assoc choice options)))
                 ) ;
-            (cond ((not entry) #f)
-                  ((eq? (cdr entry) 'auto) (list 'auto))
+            (cond ((not entry) 'back)
+                  ((eq? (cdr entry) 'auto) 'auto)
+                  ((eq? (cdr entry) 'retry) 'retry)
                   ((eq? (cdr entry) 'skip) 'skip)
-                  ((eq? (cdr entry) 'custom) (or (%custom items ui) (menu)))
+                  ((eq? (cdr entry) 'custom)
+                   (let ((res (%custom items ui)))
+                     (if (eq? res 'back) (menu) (or res (menu)))
+                   ) ;let
+                  ) ;
                   (else (cdr entry))
             ) ;cond
           ) ;let*
@@ -131,24 +170,35 @@
     (define (pi-review-preview findings ui)
       (let* ((items (pi-review-numbered-findings findings))
              (lines (string-split (pi-review-markdown items) "\n"))
-             (fixable?
-               (and (pair? items)
-                 (not
-                   (any (lambda (f) (equal? (pi-review-finding-category f) "parse-error"))
-                     findings
-                   ) ;any
-                 ) ;not
-               ) ;and
-             ) ;fixable?
-             (title (if fixable? "Code Review · Enter 选择修复" "Code Review"))
+             (parse-error?
+               (or (null? items)
+                 (any (lambda (f) (equal? (pi-review-finding-category f) "parse-error"))
+                   findings
+                 ) ;any
+               ) ;or
+             ) ;parse-error?
+             (title (if (null? items)
+                      "Code Review · Enter 选择操作"
+                      (if parse-error?
+                        "Code Review · Enter 选择操作"
+                        "Code Review · Enter 选择修复"
+                      ) ;if
+                    ) ;if
+             ) ;title
             ) ;
         (let preview
           ()
-          (and (ui 'preview title lines)
-            fixable?
-            (let ((picked (%select items ui)))
+          (and
+            (catch #t
+              (lambda () (ui 'preview title lines '((timeout . #f))))
+              (lambda args (ui 'preview title lines))
+            ) ;catch
+            (let ((picked (%select items ui parse-error?)))
               (cond ((eq? picked 'skip) #f)
-                    (picked picked)
+                    ((eq? picked 'back) (preview))
+                    ((eq? picked 'retry) 'rerun-review)
+                    ((eq? picked 'auto) '(auto))
+                    ((and (list? picked) (pair? picked) (pair? (car picked))) picked)
                     (else (preview))
               ) ;cond
             ) ;let

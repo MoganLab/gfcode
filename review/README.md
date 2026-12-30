@@ -18,7 +18,7 @@ Review checks only the changes you’ve staged with `git add`. If it finds issue
 - **Pick specific findings:** choose the custom option and enter `1,3,5-7` to select items 1, 3, 5, 6, and 7.
 - **Choose by severity:** fix `CRITICAL` or `HIGH` findings, both `CRITICAL` and `HIGH`, or all findings.
 
-The default selection follows severity: `CRITICAL + HIGH` when both are present, the available high-priority group when only `CRITICAL` or only `HIGH` is present, and the no-fix option when only `MEDIUM` and `INFO` are found. This menu does not offer Esc to cancel, and pressing Esc never aborts the task; use the arrow keys and `Enter`.
+The default selection follows severity: `CRITICAL + HIGH` when both are present, the available high-priority group when only `CRITICAL` or only `HIGH` is present, and the no-fix option when only `MEDIUM` and `INFO` are found. Press `Esc` (`Esc back`) to return to the report reader without aborting the task. Reports and menus wait indefinitely for your input.
 
 To print the report in your terminal without opening the interactive interface, run:
 

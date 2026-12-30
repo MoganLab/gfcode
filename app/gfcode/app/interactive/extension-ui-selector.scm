@@ -1,5 +1,8 @@
 (define-library (gfcode app interactive extension-ui-selector)
-  (export extension-ui-install-selector! extension-ui-escape-disabled?)
+  (export extension-ui-install-selector!
+    extension-ui-escape-disabled?
+    extension-ui-escape-no-abort?
+  ) ;export
   (import (scheme base)
     (liii string)
     (liii list)
@@ -15,7 +18,7 @@
     (gfcode app interactive extension-ui-queue)
   ) ;import
   (begin
-    (define (choice-lines title options index width escape-enabled?)
+    (define (choice-lines title options index width escape-hint)
       (let* ((w (max 1 width))
              (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
              (start
@@ -44,8 +47,8 @@
           ) ;if
           '("")
           (styled %fg-output
-            (if escape-enabled?
-              " ↑↓ navigate  Enter select  Esc cancel"
+            (if escape-hint
+              (string-append " ↑↓ navigate  Enter select  " escape-hint)
               " ↑↓ navigate  Enter select"
             ) ;if
           ) ;styled
@@ -62,7 +65,7 @@
       ) ;case
     ) ;define
 
-    (define (make-selector key title value finish escape-enabled?)
+    (define (make-selector key title value finish escape-enabled? escape-hint)
       (let ((index 0)
             (ed (and (not (eq? key 'select)) (make-text-input value :multiline #t :focused #t))
             ) ;ed
@@ -70,7 +73,7 @@
         (define (render comp width)
           (if ed
             (cons title (component-render ed width))
-            (choice-lines title value index width escape-enabled?)
+            (choice-lines title value index width escape-hint)
           ) ;if
         ) ;define
         (define (input comp k)
@@ -100,6 +103,14 @@
                  (eq? (cdr (or (assq 'escape options) '(#f . #t))) #f)
                ) ;not
              ) ;escape-enabled?
+             (hint-entry (assq 'escape-hint options))
+             (escape-hint (if escape-enabled? (if hint-entry (cdr hint-entry) "Esc cancel") #f)
+             ) ;escape-hint
+             (escape-no-abort?
+               (and (assq 'escape-no-abort options)
+                 (eq? (cdr (assq 'escape-no-abort options)) #t)
+               ) ;and
+             ) ;escape-no-abort?
              (done? #f)
             ) ;
         (define (finish result)
@@ -127,7 +138,7 @@
                              ) ;or
                         ) ;not
                       ) ;make-markdown-preview
-                      (make-selector key title value finish escape-enabled?)
+                      (make-selector key title value finish escape-enabled? escape-hint)
                     ) ;if
                   ) ;lambda
                   (lambda (tag . args) #f)
@@ -139,7 +150,9 @@
               (component-data-set! comp
                 (cons (cons 'extension-ui-request finish)
                   (cons (cons 'extension-ui-escape-enabled? escape-enabled?)
-                    (if (list? (component-data comp)) (component-data comp) '())
+                    (cons (cons 'extension-ui-escape-no-abort? escape-no-abort?)
+                      (if (list? (component-data comp)) (component-data comp) '())
+                    ) ;cons
                   ) ;cons
                 ) ;cons
               ) ;component-data-set!
@@ -166,6 +179,21 @@
             ) ;entry
            ) ;
         (and (pair? entry) (not (cdr entry)))
+      ) ;let
+    ) ;define
+
+    (define (extension-ui-escape-no-abort? sel)
+      (let ((entry
+              (and (component? sel)
+                (assq 'extension-ui-escape-no-abort?
+                  (let ((d (component-data sel)))
+                    (if (list? d) d '())
+                  ) ;let
+                ) ;assq
+              ) ;and
+            ) ;entry
+           ) ;
+        (and (pair? entry) (eq? (cdr entry) #t))
       ) ;let
     ) ;define
   ) ;begin

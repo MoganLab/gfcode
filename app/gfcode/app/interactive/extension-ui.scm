@@ -1,8 +1,8 @@
 (define-library (gfcode app interactive extension-ui)
   (export make-extension-ui handle-extension-ui! handle-extension-custom!
-    extension-ui-escape-disabled? register-extension-component-factory!
-    extension-component->component dismiss-extension-custom!
-    dismiss-extension-ui-requests!
+    extension-ui-escape-disabled? extension-ui-escape-no-abort?
+    register-extension-component-factory! extension-component->component
+    dismiss-extension-custom! dismiss-extension-ui-requests!
   ) ;export
   (import (scheme base)
     (liii go)
@@ -40,11 +40,44 @@
       ) ;let
     ) ;define
 
+    (define (options-alist? value)
+      (and (pair? value)
+        (every
+          (lambda (item) (and (pair? item) (symbol? (car item))))
+          value
+        ) ;every
+      ) ;and
+    ) ;define
+
+    (define (%request-timeout-ms args default-timeout-ms)
+      (let ((opts (find options-alist? args)))
+        (if opts
+          (let ((entry (assq 'timeout opts)))
+            (if (and entry (not (cdr entry))) #f default-timeout-ms)
+          ) ;let
+          default-timeout-ms
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (%await-ui-reply! answers timeout-ms)
       (let ((tag (list 'ui-wait-token)))
-        (let ((v (catch #t (lambda () (chan-recv! answers timeout-ms tag)) (lambda args tag)))
-             ) ;
-          (if (or (eq? v tag) (eof-object? v)) #f v)
+        (let loop
+          ()
+          (let ((v
+                  (catch #t
+                    (lambda ()
+                      (if timeout-ms (chan-recv! answers timeout-ms tag) (chan-recv! answers 250 tag))
+                    ) ;lambda
+                    (lambda args tag)
+                  ) ;catch
+                ) ;v
+               ) ;
+            (cond ((eof-object? v) #f)
+                  ((eq? v tag) (if timeout-ms #f (loop)))
+                  (else v)
+            ) ;cond
+          ) ;let
         ) ;let
       ) ;let
     ) ;define
@@ -53,13 +86,15 @@
       (define (dispatch key wait?)
         (lambda args
           (if wait?
-            (let ((reply (make-chan 1)))
+            (let ((reply (make-chan 1))
+                  (timeout-ms (%request-timeout-ms args custom-timeout-ms))
+                 ) ;
               (and
                 (chan-send! events
                   (cons 'extension_ui (cons key (append args (list reply))))
                   2000
                 ) ;chan-send!
-                (%await-ui-reply! reply custom-timeout-ms)
+                (%await-ui-reply! reply timeout-ms)
               ) ;and
             ) ;let
             (chan-send! events (cons 'extension_ui (cons key args)) 2000)
