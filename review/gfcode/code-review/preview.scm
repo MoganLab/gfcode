@@ -12,9 +12,7 @@
       '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
     ) ;define
 
-    (define %editor-options
-      '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
-    ) ;define
+    (define %editor-options '((escape-no-abort . #t) (timeout . #f)))
 
     (define (%call-ui-optional ui key title value options)
       (let ((ar (catch #t (lambda () (arity ui)) (lambda args #f))))
