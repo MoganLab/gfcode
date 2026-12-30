@@ -66,12 +66,12 @@
       ) ;if
     ) ;define
 
-    (define (%error-options items)
+    (define (%error-options)
       (list (cons "结束审阅" 'skip) (cons "重新审阅" 'retry))
     ) ;define
 
     (define (%options items parse-error?)
-      (if parse-error? (%error-options items) (%normal-options items))
+      (if parse-error? (%error-options) (%normal-options items))
     ) ;define
 
     (define (%id text limit)
