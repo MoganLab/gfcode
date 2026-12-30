@@ -11,7 +11,7 @@
 ;;
 ;; 返回值
 ;; ----
-;; 始终返回 #t；扩展请求存在时回传 #f、关闭选择器并保证完成回调只执行一次。
+;; 始终返回 #t；扩展请求存在时回传关闭标记（区别于普通 Esc 的 #f）、关闭选择器并保证完成回调只执行一次。
 
 (import (scheme base)
   (liii check)
@@ -35,7 +35,10 @@
   (check-true (not (eq? (pi-app-active-selector app) #f)))
   (check (dismiss-extension-ui-requests! app) => #t)
   (check (pi-app-active-selector app) => #f)
-  (check (chan-recv! answers 1000 'missing) => #f)
+  (let ((reply (chan-recv! answers 1000 'missing)))
+    (check-false (eq? reply #f))
+    (check-false (eq? reply 'missing))
+  ) ;let
   (check (dismiss-extension-ui-requests! app) => #t)
   (check (chan-try-recv! answers 'missing) => 'missing)
 ) ;let*
@@ -48,7 +51,10 @@
   (handle-extension-ui! app 'select "choose" '("one" "two") answers)
   (%pi-app-exit-requested-set! app #t)
   (check (pi-app-run app "" '() (lambda () #f)) => #t)
-  (check (chan-recv! answers 1000 'missing) => #f)
+  (let ((reply (chan-recv! answers 1000 'missing)))
+    (check-false (eq? reply #f))
+    (check-false (eq? reply 'missing))
+  ) ;let
   (check (pi-app-active-selector app) => #f)
 ) ;let*
 

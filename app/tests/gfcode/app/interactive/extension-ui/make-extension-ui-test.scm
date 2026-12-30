@@ -10,12 +10,15 @@
 ;; ----
 ;; events：通往前台的事件通道；answers：兼容旧调用的默认回答通道；
 ;; custom-timeout-ms：select/editor/preview/custom 等待回答的默认超时毫秒数；
-;; select/editor/preview 传入 ((timeout . #f)) 时忽略该超时持续等待。
+;; select/editor/preview 传入 ((timeout . #f)) 时忽略该超时持续等待，
+;; 但等待期间周期性检查全局中止（pi-aborted?）。
 ;;
 ;; 返回值
 ;; ----
 ;; 过程关联表；状态更新不等待结果，编辑、选择与预览等待独立回答通道。
-;; 超时、通道关闭或前台取消均返回 #f，迟到回复不会进入后续请求。
+;; 超时或普通 Esc 返回 #f，迟到回复不会进入后续请求；
+;; 关闭 dismiss、回答通道关闭或全局中止抛出 extension-ui-cancelled 终止请求，
+;; 其他意外通道异常原样向上抛出而不重试。
 ;; widget 适配器接收 (title value [options])，旧调用发送 (extension_ui widget title value)，
 ;; 新调用追加 options 发送 (extension_ui widget title value options)。
 ;; select 可选附加 options alist（如 ((escape . #f))）时，事件形如

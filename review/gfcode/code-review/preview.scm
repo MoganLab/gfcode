@@ -3,6 +3,7 @@
   (import (scheme base)
     (liii list)
     (liii string)
+    (liii pi ai abort)
     (gfcode code-review parse)
     (gfcode code-review format)
   ) ;import
@@ -189,17 +190,24 @@
             ) ;
         (let preview
           ()
-          (and (%call-ui-optional ui 'preview title lines '((timeout . #f)))
-            (let ((picked (%select items ui parse-error?)))
-              (cond ((eq? picked 'skip) #f)
-                    ((eq? picked 'back) (preview))
-                    ((eq? picked 'retry) 'rerun-review)
-                    ((eq? picked 'auto) '(auto))
-                    ((and (list? picked) (pair? picked) (pair? (car picked))) picked)
-                    (else (preview))
-              ) ;cond
-            ) ;let
-          ) ;and
+          (catch #t
+            (lambda ()
+              (and (%call-ui-optional ui 'preview title lines '((timeout . #f)))
+                (let ((picked (%select items ui parse-error?)))
+                  (cond ((eq? picked 'skip) #f)
+                        ((eq? picked 'back) (if (pi-aborted?) #f (preview)))
+                        ((eq? picked 'retry) (if (pi-aborted?) #f 'rerun-review))
+                        ((eq? picked 'auto) '(auto))
+                        ((and (list? picked) (pair? picked) (pair? (car picked))) picked)
+                        (else (if (pi-aborted?) #f (preview)))
+                  ) ;cond
+                ) ;let
+              ) ;and
+            ) ;lambda
+            (lambda (tag . args)
+              (if (eq? tag 'extension-ui-cancelled) #f (apply error tag args))
+            ) ;lambda
+          ) ;catch
         ) ;let
       ) ;let*
     ) ;define

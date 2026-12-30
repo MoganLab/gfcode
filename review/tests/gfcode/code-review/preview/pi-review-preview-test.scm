@@ -17,7 +17,8 @@
 ;; 非法自定义编号重试；选择菜单通过 ui 的额外 options 参数传入
 ;; ((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))。
 ;; preview、select、editor 通过共享 arity 适配器支持旧版固定 3 参数回调
-;; (ui key title value) 与新版 4 参数/变参回调。
+;; (ui key title value) 与新版 4 参数/变参回调。UI 请求抛出 extension-ui-cancelled
+;; （退出关闭 dismiss）或在 pi-aborted? 时按 Esc 返回，预览直接返回 #f 而不重开。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -324,6 +325,21 @@
 
 (let ((ar-ui (lambda (key title value) #t)))
   (check (procedure? ar-ui) => #t)
+) ;let
+
+;; 关闭 dismiss/取消导致的 extension-ui-cancelled 不被当作 Esc 返回报告，直接结束预览
+(let ((calls 0))
+  (define (ui key title value . rest)
+    (if (eq? key 'preview)
+      (begin
+        (set! calls (+ calls 1))
+        (error 'extension-ui-cancelled "dismissed")
+      ) ;begin
+      #f
+    ) ;if
+  ) ;define
+  (check (pi-review-preview fs ui) => #f)
+  (check calls => 1)
 ) ;let
 
 (check-report)

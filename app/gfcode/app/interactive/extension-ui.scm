@@ -9,8 +9,11 @@
     (liii uuid)
     (liii list)
     (liii string)
+    (liii time)
+    (liii date-time)
     (liii tui)
     (liii tui component)
+    (liii pi ai abort)
     (liii pi code core extensions render)
     (gfcode view preview)
     (gfcode app interactive views theme)
@@ -60,24 +63,33 @@
       ) ;let
     ) ;define
 
+    (define %ui-timeout 'extension-ui-wait-timeout)
+
+    (define %ui-shutdown 'extension-ui-shutdown-dismiss)
+
+    (define (cancel-ui-request!)
+      (error 'extension-ui-cancelled "UI request cancelled")
+    ) ;define
+
     (define (%await-ui-reply! answers timeout-ms)
-      (let ((tag (list 'ui-wait-token)))
+      (let ((deadline (and timeout-ms (+ (current-monotonic-millis) timeout-ms))))
         (let loop
           ()
-          (let ((v
-                  (catch #t
-                    (lambda ()
-                      (if timeout-ms (chan-recv! answers timeout-ms tag) (chan-recv! answers 250 tag))
-                    ) ;lambda
-                    (lambda args tag)
-                  ) ;catch
-                ) ;v
-               ) ;
-            (cond ((eof-object? v) #f)
-                  ((eq? v tag) (if timeout-ms #f (loop)))
-                  (else v)
-            ) ;cond
-          ) ;let
+          (cond ((pi-aborted?) (cancel-ui-request!))
+                ((and deadline (<= (- deadline (current-monotonic-millis)) 0)) #f)
+                (else
+                  (let* ((remaining (and deadline (- deadline (current-monotonic-millis))))
+                         (wait-ms (if remaining (min 200 (max 1 remaining)) 200))
+                         (v (chan-recv! answers wait-ms %ui-timeout))
+                        ) ;
+                    (cond ((or (eq? v %ui-shutdown) (eof-object? v)) (cancel-ui-request!))
+                          ((eq? v %ui-timeout) (if (and remaining (<= remaining wait-ms)) #f (loop)))
+                          ((pi-aborted?) (cancel-ui-request!))
+                          (else v)
+                    ) ;cond
+                  ) ;let*
+                ) ;else
+          ) ;cond
         ) ;let
       ) ;let
     ) ;define
@@ -332,7 +344,7 @@
         (when (and (component? sel) (pair? (component-data sel)))
           (let ((entry (assq 'extension-ui-request (component-data sel))))
             (when (pair? entry)
-              ((cdr entry) #f)
+              ((cdr entry) %ui-shutdown)
             ) ;when
           ) ;let
         ) ;when

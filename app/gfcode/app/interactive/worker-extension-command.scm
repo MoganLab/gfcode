@@ -176,11 +176,13 @@
           ) ;let*
         ) ;lambda
         (lambda (tag . err)
-          (pi-tui-send-event! event-chan
-            (list 'extension_command_error
-              (string-append (object->string tag) ": " (object->string err))
-            ) ;list
-          ) ;pi-tui-send-event!
+          (unless (eq? tag 'extension-ui-cancelled)
+            (pi-tui-send-event! event-chan
+              (list 'extension_command_error
+                (string-append (object->string tag) ": " (object->string err))
+              ) ;list
+            ) ;pi-tui-send-event!
+          ) ;unless
         ) ;lambda
       ) ;catch
       (when
