@@ -333,8 +333,8 @@
           ) ;lambda
           (lambda ()
            ((%pi-app-completion-jobs app) 'close)
-           (dismiss-extension-custom! app)
            (dismiss-extension-ui-requests! app)
+           (dismiss-extension-custom! app)
            (chan-close! (%pi-app-display-jobs app))
            (let ((settled (pi-app-abort-inflight! app)))
              (catch #t (lambda () (terminal-mouse-mode! term #f)) (lambda (tag . args) #f))

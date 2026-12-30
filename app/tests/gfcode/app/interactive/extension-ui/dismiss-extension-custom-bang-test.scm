@@ -20,6 +20,7 @@
   (liii pi code core extensions render)
   (gfcode app interactive app)
   (gfcode app interactive state)
+  (gfcode app interactive run)
   (gfcode app interactive extension-ui)
   (gfcode app interactive extension-ui-state)
 ) ;import
@@ -50,6 +51,19 @@
   (check (dismiss-extension-custom! app) => #t)
   (check (pi-app-active-selector app) => #f)
   (check (chan-recv! answers 100 'no-msg) => #f)
+) ;let*
+
+;; 退出时必须先清空排队请求，不能在释放自定义组件后重新安装下一项。
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (active (make-chan 1))
+       (queued (make-chan 1))
+      ) ;
+  (handle-extension-custom! app "active" "dismiss-test-factory" '() active)
+  (handle-extension-custom! app "queued" "dismiss-test-factory" '() queued)
+  (%pi-app-exit-requested-set! app #t)
+  (check (pi-app-run app "" '() (lambda () #f)) => #t)
+  (check (chan-try-recv! queued 'missing) => 'extension-ui-shutdown-dismiss)
+  (check (pi-app-active-selector app) => #f)
 ) ;let*
 
 (check-report)

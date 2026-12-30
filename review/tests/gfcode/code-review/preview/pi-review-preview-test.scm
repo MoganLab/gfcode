@@ -308,6 +308,35 @@
   (pi-abort-reset!)
 ) ;let*
 
+;; 处理菜单排在另一个选择器之后时退出：不应把关闭当作 Esc 再发一次预览。
+(let* ((events (make-chan 4))
+       (results (make-chan 1))
+       (app (make-pi-app :terminal (make-virtual-terminal :width 100 :height 40)))
+       (other (make-chan 1))
+      ) ;
+  (go (run-review-ui-task events (make-chan 1) results))
+  (let ((preview (chan-recv! events 1000 #f)))
+    (check (cadr preview) => 'preview)
+    (apply handle-extension-ui! app (cdr preview))
+    (pi-app-handle-input! app 'enter)
+  ) ;let
+  (handle-extension-ui! app 'select "other" '("x") other)
+  (let ((menu (chan-recv! events 1000 #f)) (active (pi-app-active-selector app)))
+    (check (cadr menu) => 'select)
+    (apply handle-extension-ui! app (cdr menu))
+    (check-true (eq? active (pi-app-active-selector app)))
+  ) ;let
+  (dismiss-extension-ui-requests! app)
+  (check (chan-recv! results 1000 'missing) => #f)
+  (let ((extra (chan-try-recv! events #f)))
+    (check (and extra (cadr extra)) => #f)
+    (when extra
+      (chan-close! (car (reverse extra)))
+    ) ;when
+  ) ;let
+  (check (pi-app-active-selector app) => #f)
+) ;let*
+
 (let* ((keys '()) (answers '("自定义修复" "1")))
   (define (legacy-ui key title value)
     (set! keys (append keys (list key)))

@@ -1,5 +1,5 @@
 ;; dismiss-extension-ui-requests!
-;; 退出清理时结算仍挂载在屏幕上的 select/editor/preview 请求。
+;; 退出清理时结算挂载及排队中的 select/editor/preview 请求。
 ;;
 ;; 语法
 ;; ----
@@ -41,6 +41,23 @@
   ) ;let
   (check (dismiss-extension-ui-requests! app) => #t)
   (check (chan-try-recv! answers 'missing) => 'missing)
+) ;let*
+
+(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
+       (first (make-chan 1))
+       (second (make-chan 1))
+       (third (make-chan 1))
+      ) ;
+  (handle-extension-ui! app 'preview "Code Review" '("line") first)
+  (handle-extension-ui! app 'select "menu" '("a") second)
+  (handle-extension-ui! app 'editor "edit" "" third)
+  (dismiss-extension-ui-requests! app)
+  (check (pi-app-active-selector app) => #f)
+  (for-each (lambda (reply)
+              (check (chan-try-recv! reply 'missing) => 'extension-ui-shutdown-dismiss)
+            ) ;lambda
+    (list first second third)
+  ) ;for-each
 ) ;let*
 
 ;; 实际退出路径：退出标志使主循环进入 dynamic-wind 清理并结算挂起请求

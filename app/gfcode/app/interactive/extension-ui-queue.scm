@@ -108,13 +108,13 @@
       ) ;let*
     ) ;define
 
-    (define (extension-ui-queue-dismiss! app)
+    (define* (extension-ui-queue-dismiss! app (result #f))
       (let ((pending (queue app)))
         (set-queue! app '())
-        (for-each (lambda (request) (extension-ui-reply! (pending-ui-answers request) #f 0))
+        (for-each (lambda (request) (extension-ui-reply! (pending-ui-answers request) result 0))
           pending
         ) ;for-each
       ) ;let
-    ) ;define
+    ) ;define*
   ) ;begin
 ) ;define-library

@@ -5,4 +5,4 @@
 - `extension-ui-queue-add!` 将请求追加到队列末尾，不立即安装。
 - `extension-ui-queue-install!` 在前台无选择器时直接安装，视图激活时挂起视图后安装，其余情况入队等待。
 - `extension-ui-queue-drain!` 在前台选择器空闲时按 FIFO 顺序安装等待请求。
-- `extension-ui-queue-dismiss!` 清空队列并向所有等待请求的通道发送 `#f` 取消通知。
+- `extension-ui-queue-dismiss!` 清空队列并向等待请求发送指定结果，默认 `#f`。退出时传入 `extension-ui-shutdown-dismiss`，避免把关闭误判为 Esc。

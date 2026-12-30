@@ -339,7 +339,7 @@
 
     (define (dismiss-extension-ui-requests! app)
       (let ((sel (pi-app-active-selector app)))
-        (extension-ui-queue-dismiss! app)
+        (extension-ui-queue-dismiss! app %ui-shutdown)
         (when (and (component? sel) (pair? (component-data sel)))
           (let ((entry (assq 'extension-ui-request (component-data sel))))
             (when (pair? entry)
