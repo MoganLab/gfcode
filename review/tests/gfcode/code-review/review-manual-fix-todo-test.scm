@@ -62,7 +62,7 @@
   (strip-ansi s)
 ) ;define
 
-(define (make-harness)
+(define* (make-harness (options-aware? #f))
   (let* ((dir (path->string (path-join (path-temp-dir) (uuid4))))
          (file
            (path->string (path-join dir (string-append (uuid4) ".jsonl")))
@@ -110,13 +110,22 @@
            ) ;lambda
          ) ;ui
          (ui-alist
-           (list (cons 'notify notify)
-             (cons 'preview (lambda (title lines) #t))
-             (cons 'select (lambda (title choices . opts) "自定义修复"))
-             (cons 'editor (lambda (title text) editor-input))
-             (cons 'widget (lambda (title value . opts) (apply ui 'widget title value opts)))
-             (cons 'status (lambda (title value) (ui 'status title value)))
-           ) ;list
+           (if options-aware?
+             (list (cons 'notify notify)
+               (cons 'preview (lambda (title lines opts) #t))
+               (cons 'select (lambda (title choices opts) "自定义修复"))
+               (cons 'editor (lambda (title text opts) editor-input))
+               (cons 'widget (lambda (title value . opts) (apply ui 'widget title value opts)))
+               (cons 'status (lambda (title value) (ui 'status title value)))
+             ) ;list
+             (list (cons 'notify notify)
+               (cons 'preview (lambda (title lines) #t))
+               (cons 'select (lambda (title choices) "自定义修复"))
+               (cons 'editor (lambda (title text) editor-input))
+               (cons 'widget (lambda (title value . opts) (apply ui 'widget title value opts)))
+               (cons 'status (lambda (title value) (ui 'status title value)))
+             ) ;list
+           ) ;if
          ) ;ui-alist
          (base (list '(provider . "stub")
                  '(model-id . "A")
@@ -281,8 +290,8 @@
   ) ;dynamic-wind
 ) ;let
 
-;; 场景 2：用户中止 → 未确认结算并清理
-(let ((h (make-harness)))
+;; 场景 2：用户中止 → 未确认结算并清理（使用支持第 3 个 options 参数的回调）
+(let ((h (make-harness #t)))
   (dynamic-wind (lambda () #t)
     (lambda ()
      ((%ref h 'editor!) "1,3")
