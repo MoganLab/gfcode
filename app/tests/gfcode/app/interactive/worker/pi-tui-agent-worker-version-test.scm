@@ -23,7 +23,8 @@
   (liii tempfile)
   (liii pi ai config runtime)
   (liii pi code core extensions)
-  (gfcode app interactive worker))
+  (gfcode app interactive worker)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -36,38 +37,50 @@
         (if (path-file? file)
           (json-ref-string (json-ref (string->json (path-read-text file)) "package")
             "version"
-            #f)
-          (loop (path-parent p) (+ n 1)))))))
+            #f
+          ) ;json-ref-string
+          (loop (path-parent p) (+ n 1))
+        ) ;if
+      ) ;let
+    ) ;if
+  ) ;let
+) ;define
 
 (with-temp-dir
   (lambda (dir)
     (let ((previous (default-extension-registry))
           (api (make-extension-api))
           (saved (getenv "PI_CODING_AGENT_DIR"))
-          (captured (vector #f)))
+          (captured (vector #f))
+         ) ;
       (let ((reg (extension-api-registry api)))
         (register-command! reg
-          (make-extension-command-def "ua-capture" "Capture config"
-            (lambda (args ctx)
-              (vector-set! captured 0 (cdr (assq 'config ctx)))
-              #t)))
-        (let ((jobs (make-chan 4))
-              (events (make-chan 16)))
+          (make-extension-command-def "ua-capture"
+            "Capture config"
+            (lambda (args ctx) (vector-set! captured 0 (cdr (assq 'config ctx))) #t)
+          ) ;make-extension-command-def
+        ) ;register-command!
+        (let ((jobs (make-chan 4)) (events (make-chan 16)))
           (chan-send! jobs '(extension_command "ua-capture" ""))
           (chan-close! jobs)
-          (dynamic-wind
-            (lambda ()
-              (putenv "PI_CODING_AGENT_DIR" dir)
-              (set-default-extension-registry! reg))
-            (lambda ()
-              (pi-tui-agent-worker jobs events (make-chan 4)))
+          (dynamic-wind (lambda ()
+                          (putenv "PI_CODING_AGENT_DIR" dir)
+                          (set-default-extension-registry! reg)
+                        ) ;lambda
+            (lambda () (pi-tui-agent-worker jobs events (make-chan 4)))
             (lambda ()
               (set-default-extension-registry! previous)
-              (if saved
-                (putenv "PI_CODING_AGENT_DIR" saved)
-                (unsetenv "PI_CODING_AGENT_DIR"))))))
+              (if saved (putenv "PI_CODING_AGENT_DIR" saved) (unsetenv "PI_CODING_AGENT_DIR"))
+            ) ;lambda
+          ) ;dynamic-wind
+        ) ;let
+      ) ;let
       (let ((cfg (vector-ref captured 0)))
         (check-true (or (pair? cfg) (pi-config? cfg)))
-        (check (pi-cfg-ref cfg 'gfcode-version) => %expected-version)))))
+        (check (pi-cfg-ref cfg 'gfcode-version) => %expected-version)
+      ) ;let
+    ) ;let
+  ) ;lambda
+) ;with-temp-dir
 
 (check-report)

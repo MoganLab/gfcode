@@ -26,7 +26,8 @@
 (import (liii check)
   (liii pi code cli args)
   (liii pi code modes)
-  (liii pi code core extensions))
+  (liii pi code core extensions)
+) ;import
 
 (check-set-mode! 'report-failed)
 
@@ -38,18 +39,28 @@
                (lambda (parsed cfg mode initial-msg)
                  (set! seen-cfg cfg)
                  (set! seen-mode mode)
-                 789)
-               :local? #t)))
+                 789
+               ) ;lambda
+               :local? #t
+             ) ;make-extension-flow-def
+       ) ;flow
+      ) ;
   (register-flag! reg
-    (make-extension-flag-def "--config-probe" "Config probe" :key 'config-probe))
+    (make-extension-flag-def "--config-probe" "Config probe" :key 'config-probe)
+  ) ;register-flag!
   (register-flow! reg flow)
   (with-extension-registry reg
     (lambda ()
       (let ((cfg '((gfcode-version . "2026.12.28")))
-            (parsed (parse-pi-args '("--config-probe"))))
+            (parsed (parse-pi-args '("--config-probe")))
+           ) ;
         (check (dispatch-pi-with-config parsed cfg 'print "hello" '()) => 789)
         (check seen-cfg => cfg)
-        (check seen-mode => 'print)))))
+        (check seen-mode => 'print)
+      ) ;let
+    ) ;lambda
+  ) ;with-extension-registry
+) ;let*
 
 (check (arity dispatch-pi-with-config) => '(5 . 5))
 
