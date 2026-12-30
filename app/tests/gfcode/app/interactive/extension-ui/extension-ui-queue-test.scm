@@ -95,12 +95,17 @@
               :terminal (make-virtual-terminal :width 80 :height 24)
               :handler  (lambda (app msg) #t)
             ) ;make-pi-app
-         ) ;app
+       ) ;app
        (model-reply (make-chan 1))
        (preview-reply (make-chan 1))
       ) ;
   (handle-extension-ui! app 'select "模型" '("model-a" "model-b") model-reply)
-  (handle-extension-ui! app 'preview "Code Review · Enter 选择修复" '("问题详情") preview-reply)
+  (handle-extension-ui! app
+    'preview
+    "Code Review · Enter 选择修复"
+    '("问题详情")
+    preview-reply
+  ) ;handle-extension-ui!
   (check (chan-try-recv! preview-reply 'missing) => 'missing)
   (pi-app-close-selector! app)
   (check-true (component? (pi-app-active-selector app)))

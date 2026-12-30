@@ -49,7 +49,8 @@
 (let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
        (answers (make-chan 1))
        (custom-replies '())
-       (custom-reply! (lambda (ch val) (set! custom-replies (cons val custom-replies))))
+       (custom-reply! (lambda (ch val) (set! custom-replies (cons val custom-replies)))
+       ) ;custom-reply!
       ) ;
   (extension-ui-install-selector! app
     'select

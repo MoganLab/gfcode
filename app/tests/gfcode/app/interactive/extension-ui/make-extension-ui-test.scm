@@ -152,8 +152,8 @@
 (define (request-select-custom-timeout events answers results timeout-opt)
   (let ((ui (make-extension-ui events answers 2000)))
     (chan-send! results
-      ((cdr (assq 'select ui)) "choose" '("one") (list (cons 'timeout timeout-opt)))
-      1000
+     ((cdr (assq 'select ui)) "choose" '("one") (list (cons 'timeout timeout-opt)))
+     1000
     ) ;chan-send!
   ) ;let
 ) ;define
@@ -161,8 +161,8 @@
 (define (request-select-symbol-items events answers results)
   (let ((ui (make-extension-ui events answers 20)))
     (chan-send! results
-      ((cdr (assq 'select ui)) "choose" '((timeout . #f) (key . val)))
-      1000
+     ((cdr (assq 'select ui)) "choose" '((timeout . #f) (key . val)))
+     1000
     ) ;chan-send!
   ) ;let
 ) ;define
@@ -189,13 +189,13 @@
 (let ((events (make-chan 2)) (answers (make-chan 1)))
   (let ((ui (make-extension-ui events answers 1000)))
     (check-catch 'type-error
-      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . 0)))
+     ((cdr (assq 'select ui)) "choose" '("one") '((timeout . 0)))
     ) ;check-catch
     (check-catch 'type-error
-      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . -10)))
+     ((cdr (assq 'select ui)) "choose" '("one") '((timeout . -10)))
     ) ;check-catch
     (check-catch 'type-error
-      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . "bad")))
+     ((cdr (assq 'select ui)) "choose" '("one") '((timeout . "bad")))
     ) ;check-catch
   ) ;let
 ) ;let

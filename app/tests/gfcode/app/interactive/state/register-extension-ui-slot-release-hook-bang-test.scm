@@ -27,17 +27,27 @@
 (check-set-mode! 'report-failed)
 
 (define (make-fg)
-  (make-component :render (lambda (comp w) '("foreground"))
+  (make-component
+    :render       (lambda (comp w) '("foreground"))
     :handle-input (lambda (comp k) #t)
   ) ;make-component
 ) ;define
 
-(let* ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-              :handler (lambda (app msg) #t)))
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (app msg) #t)
+            ) ;make-pi-app
+       ) ;app
        (model-reply (make-chan 1))
-       (preview-reply (make-chan 1)))
+       (preview-reply (make-chan 1))
+      ) ;
   (%pi-app-active-selector-set! app (make-fg))
-  (handle-extension-ui! app 'preview "Code Review · Enter 选择修复" '("detail") preview-reply)
+  (handle-extension-ui! app
+    'preview
+    "Code Review · Enter 选择修复"
+    '("detail")
+    preview-reply
+  ) ;handle-extension-ui!
   (check (chan-try-recv! preview-reply 'missing) => 'missing)
   (check-true (component? (pi-app-active-selector app)))
   (%pi-app-active-selector-set! app #f)
@@ -46,22 +56,26 @@
   (check (chan-recv! preview-reply 1000 'missing) => #t)
 ) ;let*
 
-(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-            :handler (lambda (app msg) #t))))
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :handler  (lambda (app msg) #t)
+           ) ;make-pi-app
+      ) ;app
+     ) ;
   (%pi-app-active-selector-set! app (make-fg))
   (let ((called '()))
-    (define (h1 a) (set! called (cons 'h1 called)))
-    (define (h2 a) (set! called (cons 'h2 called)))
-    (dynamic-wind
-      (lambda ()
-        (register-extension-ui-slot-release-hook! h1)
-        (register-extension-ui-slot-release-hook! h2)
-        (check (register-extension-ui-slot-release-hook! h1) => #t)
-      ) ;lambda
-      (lambda ()
-        (%pi-app-active-selector-set! app #f)
-        (check called => '(h2 h1))
-      ) ;lambda
+    (define (h1 a)
+      (set! called (cons 'h1 called))
+    ) ;define
+    (define (h2 a)
+      (set! called (cons 'h2 called))
+    ) ;define
+    (dynamic-wind (lambda ()
+                    (register-extension-ui-slot-release-hook! h1)
+                    (register-extension-ui-slot-release-hook! h2)
+                    (check (register-extension-ui-slot-release-hook! h1) => #t)
+                  ) ;lambda
+      (lambda () (%pi-app-active-selector-set! app #f) (check called => '(h2 h1)))
       (lambda ()
         (unregister-extension-ui-slot-release-hook! h1)
         (unregister-extension-ui-slot-release-hook! h2)
@@ -70,17 +84,24 @@
   ) ;let
 ) ;let
 
-(let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)
-            :handler (lambda (app msg) #t))))
+(let ((app (make-pi-app
+             :terminal (make-virtual-terminal :width 80 :height 24)
+             :handler  (lambda (app msg) #t)
+           ) ;make-pi-app
+      ) ;app
+     ) ;
   (%pi-app-active-selector-set! app (make-fg))
   (let ((called '()))
-    (define (bad a) (error 'hook-error "boom"))
-    (define (good a) (set! called (cons 'good called)))
-    (dynamic-wind
-      (lambda ()
-        (register-extension-ui-slot-release-hook! bad)
-        (register-extension-ui-slot-release-hook! good)
-      ) ;lambda
+    (define (bad a)
+      (error 'hook-error "boom")
+    ) ;define
+    (define (good a)
+      (set! called (cons 'good called))
+    ) ;define
+    (dynamic-wind (lambda ()
+                    (register-extension-ui-slot-release-hook! bad)
+                    (register-extension-ui-slot-release-hook! good)
+                  ) ;lambda
       (lambda ()
         (%pi-app-active-selector-set! app #f)
         (check called => '(good))

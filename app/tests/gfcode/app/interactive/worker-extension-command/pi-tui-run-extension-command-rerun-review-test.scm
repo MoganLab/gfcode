@@ -113,11 +113,7 @@
               (cons 'request-fn request-fn)
             ) ;list
             "review"
-            (lambda (msgs)
-              (make-review-ok '(finding)
-                (lambda (fs) 'rerun-review)
-              ) ;make-review-ok
-            ) ;lambda
+            (lambda (msgs) (make-review-ok '(finding) (lambda (fs) 'rerun-review)))
             #f
             #f
             '()
@@ -135,12 +131,13 @@
   ) ;pi-tui-run-extension-command!
   (let ((events (drain chan)))
     (check
-      (any (lambda (ev)
-             (and (pair? ev)
-               (eq? (car ev) 'extension_command_error)
-               (equal? (cadr ev) "Review returned no session request.")
-             ) ;and
-           ) ;lambda
+      (any
+        (lambda (ev)
+          (and (pair? ev)
+            (eq? (car ev) 'extension_command_error)
+            (equal? (cadr ev) "Review returned no session request.")
+          ) ;and
+        ) ;lambda
         events
       ) ;any
       =>
@@ -170,9 +167,7 @@
             (cons 'request-fn request-fn)
           ) ;list
           "review"
-          (lambda (msgs)
-            (make-review-ok '(finding) (lambda (fs) 'rerun-review))
-          ) ;lambda
+          (lambda (msgs) (make-review-ok '(finding) (lambda (fs) 'rerun-review)))
           #f
           #f
           '()
@@ -189,12 +184,13 @@
   (let ((events (drain chan)))
     (check calls => 51)
     (check
-      (any (lambda (ev)
-             (and (pair? ev)
-               (eq? (car ev) 'extension_command_error)
-               (equal? (cadr ev) "Review exceeded maximum rerun limit.")
-             ) ;and
-           ) ;lambda
+      (any
+        (lambda (ev)
+          (and (pair? ev)
+            (eq? (car ev) 'extension_command_error)
+            (equal? (cadr ev) "Review exceeded maximum rerun limit.")
+          ) ;and
+        ) ;lambda
         events
       ) ;any
       =>

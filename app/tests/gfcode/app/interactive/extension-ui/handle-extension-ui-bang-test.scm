@@ -120,14 +120,16 @@
   (check (editor-text (pi-app-editor app)) => "prefilled text")
   (handle-extension-ui! app 'set-editor-text "" #f)
   (check (editor-text (pi-app-editor app)) => "")
-  (let* ((reply (make-chan 1))
-         (err-buf (open-output-string))
-         (orig-err *stderr*)
-        ) ;
-    (dynamic-wind
-      (lambda () (set! *stderr* err-buf))
+  (let* ((reply (make-chan 1)) (err-buf (open-output-string)) (orig-err *stderr*))
+    (dynamic-wind (lambda () (set! *stderr* err-buf))
       (lambda ()
-        (handle-extension-ui! app 'select "bad-hint" '("a") '((escape-hint . 123)) reply)
+        (handle-extension-ui! app
+          'select
+          "bad-hint"
+          '("a")
+          '((escape-hint . 123))
+          reply
+        ) ;handle-extension-ui!
         (check (chan-recv! reply 1000 'missing) => #f)
         (check (chan-try-recv! reply 'empty) => 'empty)
         (check (get-output-string err-buf) => "")
@@ -136,16 +138,12 @@
       (lambda () (set! *stderr* orig-err))
     ) ;dynamic-wind
   ) ;let*
-  (let* ((reply (make-chan 1))
-         (err-buf (open-output-string))
-         (orig-err *stderr*)
-        ) ;
+  (let* ((reply (make-chan 1)) (err-buf (open-output-string)) (orig-err *stderr*))
     (extension-ui-queue-add! app
       (lambda () (error 'simulated-drain-error "boom"))
       (make-chan 1)
     ) ;extension-ui-queue-add!
-    (dynamic-wind
-      (lambda () (set! *stderr* err-buf))
+    (dynamic-wind (lambda () (set! *stderr* err-buf))
       (lambda ()
         (handle-extension-ui! app 'preview "broken" 12345 reply)
         (check (chan-recv! reply 1000 'missing) => #f)

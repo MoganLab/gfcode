@@ -48,14 +48,15 @@
       (err-buf (open-output-string))
       (orig-err *stderr*)
      ) ;
-  (pi-on! api 'cancel-event
+  (pi-on! api
+    'cancel-event
     (lambda (payload ctx) (error %extension-ui-cancelled-error-tag "cancelled"))
   ) ;pi-on!
-  (pi-on! api 'cancel-event
+  (pi-on! api
+    'cancel-event
     (lambda (payload ctx) (set! executed #t) (cons 'override "ok"))
   ) ;pi-on!
-  (dynamic-wind
-    (lambda () (set! *stderr* err-buf))
+  (dynamic-wind (lambda () (set! *stderr* err-buf))
     (lambda ()
       (check (pi-emit! api "cancel-event" '((input . "old")))
         =>

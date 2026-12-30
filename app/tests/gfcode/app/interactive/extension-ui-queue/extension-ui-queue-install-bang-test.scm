@@ -86,10 +86,7 @@
       (path-write-text f "content\n")
       (pi-app-submit! app (string-append "/view " f))
       (check-true (pi-app-view-active? app))
-      (extension-ui-queue-install! app
-        (lambda () #f)
-        answers
-      ) ;extension-ui-queue-install!
+      (extension-ui-queue-install! app (lambda () #f) answers)
       (check-true (pi-app-view-active? app))
       (check-false (pi-app-view-suspended? app))
     ) ;let*

@@ -15,10 +15,7 @@
 ;; boolean?
 ;; 当 err 为 %extension-ui-cancelled-error-tag 时返回 #t，否则返回 #f。
 
-(import (scheme base)
-  (liii check)
-  (liii pi code core extensions cancel)
-) ;import
+(import (scheme base) (liii check) (liii pi code core extensions cancel))
 (check-set-mode! 'report-failed)
 
 (check-true (extension-ui-cancelled-error? %extension-ui-cancelled-error-tag))
