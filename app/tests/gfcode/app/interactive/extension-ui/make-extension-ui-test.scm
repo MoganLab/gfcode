@@ -10,8 +10,9 @@
 ;; ----
 ;; events：通往前台的事件通道；answers：兼容旧调用的默认回答通道；
 ;; custom-timeout-ms：select/editor/preview/custom 等待回答的默认超时毫秒数；
-;; select/editor/preview 传入 ((timeout . #f)) 时忽略该超时持续等待，
-;; 但等待期间周期性检查全局中止（pi-aborted?）。
+;; select/editor/preview 可选 options 传入 ((timeout . ms)) 时覆盖默认超时，
+;; 传入 ((timeout . #f)) 时忽略超时持续等待，非法 timeout 抛出 type-error，
+;; 等待期间周期性检查全局中止（pi-aborted?）。
 ;;
 ;; 返回值
 ;; ----
@@ -145,6 +146,57 @@
       1000
     ) ;chan-send!
     (check (chan-recv! results 1000 'missing) => "one")
+  ) ;let
+) ;let
+
+(define (request-select-custom-timeout events answers results timeout-opt)
+  (let ((ui (make-extension-ui events answers 2000)))
+    (chan-send! results
+      ((cdr (assq 'select ui)) "choose" '("one") (list (cons 'timeout timeout-opt)))
+      1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+(define (request-select-symbol-items events answers results)
+  (let ((ui (make-extension-ui events answers 20)))
+    (chan-send! results
+      ((cdr (assq 'select ui)) "choose" '((timeout . #f) (key . val)))
+      1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+;; ((timeout . 20)) 自定义正整数超时覆盖默认超时并按时超时返回 #f
+(let ((events (make-chan 2)) (answers (make-chan 1)) (results (make-chan 1)))
+  (go (request-select-custom-timeout events answers results 20))
+  (let ((ev (chan-recv! events 1000 #f)))
+    (check-true (pair? ev))
+    (check (chan-recv! results 1000 'missing) => #f)
+  ) ;let
+) ;let
+
+;; value 自身为 symbol 键 alist 且未传 options 时，不被误判为 options
+(let ((events (make-chan 2)) (answers (make-chan 1)) (results (make-chan 1)))
+  (go (request-select-symbol-items events answers results))
+  (let ((ev (chan-recv! events 1000 #f)))
+    (check-true (pair? ev))
+    (check (chan-recv! results 1000 'missing) => #f)
+  ) ;let
+) ;let
+
+;; timeout 为非正整数且非 #f 时抛出 type-error
+(let ((events (make-chan 2)) (answers (make-chan 1)))
+  (let ((ui (make-extension-ui events answers 1000)))
+    (check-catch 'type-error
+      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . 0)))
+    ) ;check-catch
+    (check-catch 'type-error
+      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . -10)))
+    ) ;check-catch
+    (check-catch 'type-error
+      ((cdr (assq 'select ui)) "choose" '("one") '((timeout . "bad")))
+    ) ;check-catch
   ) ;let
 ) ;let
 

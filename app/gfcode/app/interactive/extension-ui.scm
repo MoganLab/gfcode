@@ -42,24 +42,21 @@
       ) ;let
     ) ;define
 
-    (define (options-alist? value)
-      (and (pair? value)
-        (every
-          (lambda (item) (and (pair? item) (symbol? (car item))))
-          value
-        ) ;every
-      ) ;and
-    ) ;define
-
     (define (%request-timeout-ms args default-timeout-ms)
-      (let ((opts (find options-alist? args)))
-        (if opts
-          (let ((entry (assq 'timeout opts)))
-            (if (and entry (not (cdr entry))) #f default-timeout-ms)
+      (let* ((non-chan (remove chan? args))
+             (opts (and (> (length non-chan) 2) (last non-chan)))
+             (entry (and (pair? opts) (assq 'timeout opts)))
+            ) ;
+        (if entry
+          (let ((v (cdr entry)))
+            (cond ((not v) #f)
+                  ((and (exact-integer? v) (positive? v)) v)
+                  (else (error 'type-error "timeout must be a positive integer or #f"))
+            ) ;cond
           ) ;let
           default-timeout-ms
         ) ;if
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define %ui-timeout 'extension-ui-wait-timeout)
