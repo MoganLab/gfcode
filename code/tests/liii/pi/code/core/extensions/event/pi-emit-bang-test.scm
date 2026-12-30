@@ -49,7 +49,7 @@
       (orig-err *stderr*)
      ) ;
   (pi-on! api 'cancel-event
-    (lambda (payload ctx) (error 'extension-ui-cancelled "cancelled"))
+    (lambda (payload ctx) (error %extension-ui-cancelled-error-tag "cancelled"))
   ) ;pi-on!
   (pi-on! api 'cancel-event
     (lambda (payload ctx) (set! executed #t) (cons 'override "ok"))

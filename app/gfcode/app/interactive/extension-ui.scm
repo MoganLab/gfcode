@@ -15,6 +15,7 @@
     (liii tui component)
     (liii pi ai abort)
     (liii pi code core extensions render)
+    (liii pi code core extensions cancel)
     (gfcode app interactive views theme)
     (gfcode app interactive footer)
     (gfcode app interactive app-todos)
@@ -63,7 +64,7 @@
     (define %ui-shutdown 'extension-ui-shutdown-dismiss)
 
     (define (cancel-ui-request!)
-      (error 'extension-ui-cancelled "UI request cancelled")
+      (error %extension-ui-cancelled-error-tag "UI request cancelled")
     ) ;define
 
     (define (%await-ui-reply! answers timeout-ms)

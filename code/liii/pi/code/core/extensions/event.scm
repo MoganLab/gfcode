@@ -217,7 +217,7 @@
                 (lambda () (set! invoked-val (call-listener-handler h current-payload ctx)))
                 (lambda (key . args)
                   (set! invoked-ok #f)
-                  (unless (eq? key 'extension-ui-cancelled)
+                  (unless (extension-ui-cancelled-error? key)
                     (%log-listener-error evt-sym key args)
                   ) ;unless
                 ) ;lambda
