@@ -12,6 +12,7 @@
 (import (scheme base)
   (liii check)
   (liii json)
+  (liii string)
   (liii path)
   (liii subprocess)
   (liii tempfile)
@@ -27,6 +28,19 @@
 (check-set-mode! 'report-failed)
 
 (define provider "gfcode-go-cn")
+
+(define expected-version
+  (json-ref-string
+    (json-ref
+      (string->json (path-read-text (if (file-exists? "gfproject.json") "gfproject.json" "../gfproject.json")
+                    ) ;path-read-text
+      ) ;string->json
+      "package"
+    ) ;json-ref
+    "version"
+    #f
+  ) ;json-ref-string
+) ;define
 
 (define stub
   (if (file-exists? "tests/stub_gfcode_endpoint_server.py")
@@ -79,21 +93,29 @@
   ) ;let
 ) ;define
 
-(define (verify-requests cfg target id encoded log)
+(define expected-ua (string-append "gfcode/" expected-version))
+
+(define* (verify-requests cfg target id encoded log (ua "gfcode"))
   (for-each
     (lambda (stream?)
       (let ((resp (request cfg stream?)))
         (check (pi-assistant-message-stop-reason resp) => "stop")
         (check (pi-text-block-text (car (pi-assistant-message-content resp))) => "PONG")
-        (check (string->json (path-read-text log))
-          =>
-          (vector target id (if stream? 'true 'false) 'true (vector encoded) "preserved")
-        ) ;check
+        (let ((record (string->json (path-read-text log))))
+          (check (vector-ref record 0) => target)
+          (check (vector-ref record 1) => id)
+          (check (vector-ref record 2) => (if stream? 'true 'false))
+          (check (vector-ref record 3) => 'true)
+          (check (vector-ref record 4) => (vector encoded))
+          (check (vector-ref record 5) => "preserved")
+          (check (vector-ref record 6) => ua)
+          (check (vector-ref record 7) => (vector ua))
+        ) ;let
       ) ;let
     ) ;lambda
     '(#f #t)
   ) ;for-each
-) ;define
+) ;define*
 
 (define (verify-model dir site id stem encoded route log)
   (let* ((file (path-join dir (string-append "models/gfcode-go-cn/" stem ".json")))
@@ -119,7 +141,20 @@
     (check-false (json-contains-key? model "baseUrl"))
     (check (json-ref model "id") => id)
     (verify-requests cfg target id encoded log)
-    (verify-requests with-query (string-append target "?lane=test") id encoded log)
+    (verify-requests (pi-cfg-set cfg 'gfcode-version expected-version)
+      target
+      id
+      encoded
+      log
+      expected-ua
+    ) ;verify-requests
+    (verify-requests (pi-cfg-set with-query 'gfcode-version expected-version)
+      (string-append target "?lane=test")
+      id
+      encoded
+      log
+      expected-ua
+    ) ;verify-requests
   ) ;let*
 ) ;define
 
@@ -155,19 +190,20 @@
             "gateway/v2/model%3Afast" "gateway%2Fv2%2Fmodel%3Afast"
             "chat/completions" log
           ) ;verify-model
-          (check (string->json (path-read-text (string-append log ".retry")))
-            =>
-            #("/team/gfcode/v1/chat/completions?lane=test"
-              "gateway/v2/model:fast"
-              false
-              true
-              #("gateway%2Fv2%2Fmodel%3Afast")
-              "preserved"
-            ) ;#
-          ) ;check
+          (let ((retry-rec (string->json (path-read-text (string-append log ".retry")))))
+            (check (vector-ref retry-rec 0) => "/team/gfcode/v1/chat/completions?lane=test")
+            (check (vector-ref retry-rec 1) => "gateway/v2/model:fast")
+            (check (vector-ref retry-rec 4) => #("gateway%2Fv2%2Fmodel%3Afast"))
+            (check (vector-ref retry-rec 6) => expected-ua)
+          ) ;let
           (verify-model dir site "team%2Fmodel-v2" "team%252Fmodel-v2"
             "team%252Fmodel-v2" "responses" log
           ) ;verify-model
+          (let ((all-lines (path-read-text (string-append log ".all"))))
+            (check-false (string-contains? all-lines "Goldfish-Pi/1.0"))
+            (check-true (string-contains? all-lines (string-append "gfcode/" expected-version))
+            ) ;check-true
+          ) ;let
           (with-server other (lambda (new-site) (verify-switch dir new-site other)))
         ) ;lambda
       ) ;with-server

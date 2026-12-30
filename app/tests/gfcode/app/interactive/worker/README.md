@@ -49,6 +49,7 @@ gf doc <函数名>
 - 用可换行的消息卡片提示恢复方式，不结算任务，继续接收同步和切换操作。
 - arm 扩展通知：worker 会话内生效（go 起独立 s7 会话），扩展经 ctx.ui.notify
 - 输出提示行由此投递回主线程渲染为聊天区状态行（同属会话级注入模式）
+- `pi-tui-agent-worker` 初始化基础 cfg 时通过 `pi-cfg-set` 写入 `'gfcode-version`（取自 `(gfcode app version)` 的 `pi-version`），供后续 OpenAI 协议请求构造 `gfcode/<版本号>` User-Agent；派生 cfg（模型切换、eff-box）均保留该键。
 - job 级异常边界：cfg 派生、会话文件创建、扩展运行时绑定都在
 - pi-tui-run-worker 的 catch 之外执行，抛错会直接终止 worker
 - goroutine，TUI 收不到 error / agent\_settled 而永久卡在运行态。

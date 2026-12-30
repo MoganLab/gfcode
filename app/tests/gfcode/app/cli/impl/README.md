@@ -28,6 +28,7 @@ gf test app/tests/liii/pi/app/cli/impl/
 - 显式 session-file（--resume 的选择结果）已在 make-pi-app 内重建过，不重复重建
 - 扩展通知的 arm 在 worker 会话内进行（pi-tui-agent-worker 体内）：
 - go 起的 worker 是独立 s7 会话，主线程 arm 的全局槽位对 worker 不可见
+- 非交互主流程在 `dispatch-pi` 前复用 `%resolved-cfg` 解析并增强配置，注入 `gfcode-version`（`pi-version`）后调用 `dispatch-pi-with-config`，保证非流式、流式及重试请求与交互 worker 使用一致的 User-Agent。
 - 全部扩展层（内置 + gf 配置 + agent + 项目）由 default-extension-registry
 - 的 initializer（ensure-extensions-loaded!）按 discovery 仲裁一次性加载，
 - 同名只加载胜出副本；此处不可再补加载用户层，否则 append 型注册

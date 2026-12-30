@@ -73,6 +73,7 @@
                (session-id #f)
                (provider #f)
                (url "")
+               (config #f)
              ) ;responses-build-headers
       (unless (or (string? api-key) (not api-key))
         (type-error "responses-build-headers: api-key must be a string or #f" api-key)
@@ -80,7 +81,7 @@
       (let ((base
               (list (cons "Content-Type" "application/json")
                 (cons "Authorization" (string-append "Bearer " (or api-key "")))
-                (cons "User-Agent" "Goldfish-Pi/1.0")
+                (cons "User-Agent" (pi-openai-user-agent config))
               ) ;list
             ) ;base
             (extras
@@ -276,6 +277,7 @@
                                    (pi-cfg-ref config 'session-id)
                                    provider
                                    url
+                                   config
                                  ) ;responses-build-headers
                    ) ;base-headers
                    (headers (pi-apply-provider-headers provider model-id base-headers))

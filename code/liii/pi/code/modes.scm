@@ -20,9 +20,10 @@
     (liii pi code modes verbose)
   ) ;import
   (export display-stderr handle-print-result emit-json-event dispatch-pi
-    prepare-system-prompt persist-initial-user-msg! run-agent-loop-with-timeout
-    run-session-flow run-compact-flow resolve-app-mode make-verbose-emitter
-    handle-verbose-result display-verbose-event display-agent-event
+    dispatch-pi-with-config prepare-system-prompt persist-initial-user-msg!
+    run-agent-loop-with-timeout run-session-flow run-compact-flow
+    resolve-app-mode make-verbose-emitter handle-verbose-result
+    display-verbose-event display-agent-event
   ) ;export
   (begin
 
@@ -41,9 +42,18 @@
     ) ;define
 
     (define (dispatch-pi parsed mode initial-msg rest-msgs)
+      (dispatch-pi-with-config parsed
+        (augment-pi-config (resolve-pi-config parsed (get-environment-variables))
+          parsed
+        ) ;augment-pi-config
+        mode
+        initial-msg
+        rest-msgs
+      ) ;dispatch-pi-with-config
+    ) ;define
+
+    (define (dispatch-pi-with-config parsed cfg mode initial-msg rest-msgs)
       (let* ((reg (or (current-extension-registry) (default-extension-registry)))
-             (env (get-environment-variables))
-             (cfg (augment-pi-config (resolve-pi-config parsed env) parsed))
              (flows (extension-registry-flows reg))
              (matched-local (%find-matching-flow flows parsed #t))
             ) ;

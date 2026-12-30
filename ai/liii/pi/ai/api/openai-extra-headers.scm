@@ -1,5 +1,5 @@
 (define-library (liii pi ai api openai-extra-headers)
-  (export pi-openai-extra-headers)
+  (export pi-openai-extra-headers pi-openai-user-agent)
   (import (scheme base) (liii string) (liii uuid) (liii pi ai config runtime))
   (begin
     (define (opencode-headers provider url session-id)
@@ -19,6 +19,15 @@
         ) ;list
         '()
       ) ;if
+    ) ;define
+
+    (define (pi-openai-user-agent config)
+      (let ((version (pi-cfg-ref config 'gfcode-version #f)))
+        (if (and (string? version) (not (string-null? version)))
+          (string-append "gfcode/" version)
+          "gfcode"
+        ) ;if
+      ) ;let
     ) ;define
 
     (define* (pi-openai-extra-headers provider config settings (url #f) (session-id #f))

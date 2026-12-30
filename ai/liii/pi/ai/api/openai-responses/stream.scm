@@ -247,6 +247,7 @@
                                    (pi-cfg-ref config 'session-id)
                                    provider
                                    url
+                                   config
                                  ) ;responses-build-headers
                    ) ;base-headers
                    (headers (pi-apply-provider-headers provider model-id base-headers))

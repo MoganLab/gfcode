@@ -1,5 +1,5 @@
 ;; deepseek-catalog-cli
-;; 同步后在独立 CLI 进程验证原始 ID、本地协议与地址。
+;; 同步后在独立 CLI 进程验证原始 ID、本地协议、地址与 User-Agent。
 ;; 语法
 ;; ----
 ;; gf test code/tests/e2e/deepseek-catalog-cli-test.scm
@@ -8,13 +8,15 @@
 ;; 无；假 Key、隔离 HOME 和回环服务。
 ;; 返回值
 ;; ----
-;; 两次推理均应返回 PONG，失败时报告对应路由。
+;; 两次推理均应返回 PONG，且请求 User-Agent 为 gfcode 加仓库版本号，失败时报告对应路由。
 (import (scheme base)
   (liii check)
   (liii json)
   (liii path)
   (liii string)
   (liii subprocess)
+  (liii list)
+  (scheme process-context)
   (liii tempfile)
   (liii pi code config model-catalog-sync)
 ) ;import
@@ -37,17 +39,28 @@
         "/team/gfcode/v1"
       ) ;string-append
     ) ;define
+    (define overrides
+      `(("HOME" . ,dir)
+        ("USERPROFILE" . ,dir)
+        ("GF_CONFIG_DIR" . ,dir)
+        ("PI_CODING_AGENT_DIR" . ,dir)
+        ("DEEPSEEK_API_KEY" . "")
+        ("HTTPS_PROXY" . "http://127.0.0.1:1")
+        ("NO_PROXY" . "127.0.0.1"))
+    ) ;define
+    (define child-env
+      (append overrides
+        (filter
+          (lambda (kv) (not (member (car kv) (map car overrides))))
+          (get-environment-variables)
+        ) ;filter
+      ) ;append
+    ) ;define
     (define (run args)
       (let ((p
               (process-spawn (append (list (executable) "pi") args)
-                :cwd test-root
-                :env
-                `(("HOME" . ,dir)
-                  ("GF_CONFIG_DIR" . ,dir)
-                  ("PI_CODING_AGENT_DIR" . ,dir)
-                  ("DEEPSEEK_API_KEY" . "")
-                  ("HTTPS_PROXY" . "http://127.0.0.1:1")
-                  ("NO_PROXY" . "127.0.0.1"))
+                :cwd    test-root
+                :env    child-env
                 :stdout 'pipe
                 :stderr 'stdout
               ) ;process-spawn
@@ -55,11 +68,18 @@
            ) ;
         (dynamic-wind (lambda () #f)
           (lambda ()
-            (check (process-wait p 30000) => 0)
             (let loop
               ((s ""))
               (let ((v (process-read p)))
-                (if (eof-object? v) s (loop (string-append s v)))
+                (if (eof-object? v)
+                  (begin
+                    (let ((rc (process-wait p 30000)))
+                      (check rc => 0)
+                      s
+                    ) ;let
+                  ) ;begin
+                  (loop (string-append s v))
+                ) ;if
               ) ;let
             ) ;let
           ) ;lambda
@@ -77,6 +97,18 @@
       (let ((record (string->json (path-read-text log))))
         (check (json-ref record 0) => (string-append "/team/gfcode/v1/" endpoint))
         (check (json-ref record 1) => id)
+        (check (json-ref record 6)
+          =>
+          (string-append "gfcode/"
+            (json-ref-string
+              (json-ref (string->json (path-read-text (path-join test-root "gfproject.json")))
+                "package"
+              ) ;json-ref
+              "version"
+              ""
+            ) ;json-ref-string
+          ) ;string-append
+        ) ;check
       ) ;let
     ) ;define
     (define (fetch! body)
@@ -92,7 +124,6 @@
           "{\"deepseek\":{\"type\":\"api_key\",\"key\":\"fixture-access\"}}"
         ) ;path-write-text
         (path-write-text (path-join dir "models/providers.json") "[\"deepseek\"]")
-        ;; 模型同步会刷新路由。同步后再配置回环地址和测试协议。
         (path-write-text (path-join dir "models/deepseek/manual.json")
           "{\"id\":\"team/new\"}"
         ) ;path-write-text

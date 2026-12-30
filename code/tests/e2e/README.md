@@ -16,6 +16,8 @@
 - `pi-execute-tool-calls-test.scm` - 多次工具调用执行测试
 - `pi-import-leak-test.scm` - 导入泄漏检查
 - `run-agent-loop-injected-chan-e2e-test.scm` - 注入通道下的 agent 循环测试
+- `openai-site-endpoint-test.scm` - 回环站点验证 Completions 与 Responses 的端点、自定义头、User-Agent（注入版本号及回退 `gfcode`）与 503 重试请求头一致性
+- `deepseek-catalog-cli-test.scm` - 独立 CLI 进程（`--print`）验证模型目录同步、推理路由与实际 User-Agent（`gfcode/<版本号>`）
 
 ## 运行方式
 

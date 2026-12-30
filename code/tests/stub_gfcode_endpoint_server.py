@@ -45,13 +45,16 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(length) or b"{}")
         record = [self.path, payload.get('model'), bool(payload.get('stream')),
                   self.headers.get('authorization') == 'Bearer fixture-access',
-                  self.headers.get_all('model', []), self.headers.get('x-test')]
+                  self.headers.get_all('model', []), self.headers.get('x-test'),
+                  self.headers.get('user-agent'), self.headers.get_all('user-agent', [])]
         if query.get('lane') == ['test'] and not Handler.retried:
             Handler.retried = True
             with open(LOG + '.retry', 'w', encoding='utf-8') as out:
                 json.dump(record, out)
             self.send_error(503)
             return
+        with open(LOG + '.all', 'a', encoding='utf-8') as out:
+            out.write(json.dumps(record) + "\n")
         with open(LOG, "w", encoding="utf-8") as out:
             out.write(json.dumps(record) + "\n")
         model = payload.get('model')
