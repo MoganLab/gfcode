@@ -26,7 +26,8 @@
 (check-set-mode! 'report-failed)
 
 (define (drain chan)
-  (let loop ((acc '()))
+  (let loop
+    ((acc '()))
     (let ((ev (chan-try-recv! chan #f)))
       (if ev (loop (cons ev acc)) (reverse acc))
     ) ;let

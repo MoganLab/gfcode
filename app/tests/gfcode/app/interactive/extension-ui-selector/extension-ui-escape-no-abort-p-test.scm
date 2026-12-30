@@ -27,7 +27,8 @@
 (check-set-mode! 'report-failed)
 
 (let ((app (make-pi-app :terminal (make-virtual-terminal :width 80 :height 24)))
-      (answers (make-chan 1)))
+      (answers (make-chan 1))
+     ) ;
   (check (extension-ui-escape-no-abort? #f) => #f)
   (check (extension-ui-escape-no-abort? (pi-app-editor app)) => #f)
   (handle-extension-ui! app 'select "普通" '("a" "b") answers)
@@ -37,13 +38,17 @@
   (check (extension-ui-escape-no-abort? (pi-app-active-selector app)) => #f)
   (pi-app-handle-input! app 'ctrl-c)
   (handle-extension-ui! app
-    'select "选择如何处理审阅结果" '("不修复，结束审阅" "修复所有问题")
-    '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f)) answers)
+    'select
+    "选择如何处理审阅结果"
+    '("不修复，结束审阅" "修复所有问题")
+    '((escape-hint . "Esc back") (escape-no-abort . #t) (timeout . #f))
+    answers
+  ) ;handle-extension-ui!
   (let ((sel (pi-app-active-selector app)))
     (check-true (extension-ui-escape-no-abort? sel))
     (check-false (extension-ui-escape-disabled? sel))
-    (check-true
-      (any (lambda (l) (string-contains? l "Esc back")) (component-render sel 80)))
+    (check-true (any (lambda (l) (string-contains? l "Esc back")) (component-render sel 80))
+    ) ;check-true
     (pi-app-handle-input! app 'escape)
     (check (chan-try-recv! answers 'missing) => #f)
     (check (pi-app-active-selector app) => #f)
