@@ -195,14 +195,9 @@
                        (loop)
                       ) ;
                       ((and (eq? k 'escape)
-                         (extension-ui-escape-no-abort? (pi-app-active-selector app))
-                       ) ;and
-                       (pi-app-handle-input! app k)
-                       (pi-app-render! app)
-                       (loop)
-                      ) ;
-                      ((and (eq? k 'escape)
-                         (extension-ui-escape-disabled? (pi-app-active-selector app))
+                         (let ((sel (pi-app-active-selector app)))
+                           (or (extension-ui-escape-no-abort? sel) (extension-ui-escape-disabled? sel))
+                         ) ;let
                        ) ;and
                        (pi-app-handle-input! app k)
                        (pi-app-render! app)
