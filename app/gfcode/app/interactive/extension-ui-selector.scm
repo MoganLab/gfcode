@@ -97,6 +97,17 @@
       ) ;let
     ) ;define
 
+    (define (%escape-hint-value hint-entry)
+      (let ((raw (and hint-entry (cdr hint-entry))))
+        (cond ((and hint-entry (not (or (string? raw) (eq? raw #f))))
+               (error 'type-error "escape-hint must be a string or #f")
+              ) ;
+              ((string? raw) raw)
+              (else "Esc cancel")
+        ) ;cond
+      ) ;let
+    ) ;define
+
     (define (extension-ui-install-selector! app key title value answers options)
       (let* ((escape-enabled?
                (not
@@ -104,7 +115,8 @@
                ) ;not
              ) ;escape-enabled?
              (hint-entry (assq 'escape-hint options))
-             (escape-hint (if escape-enabled? (if hint-entry (cdr hint-entry) "Esc cancel") #f)
+             (validated-hint (%escape-hint-value hint-entry))
+             (escape-hint (if escape-enabled? validated-hint #f)
              ) ;escape-hint
              (escape-no-abort?
                (and (assq 'escape-no-abort options)

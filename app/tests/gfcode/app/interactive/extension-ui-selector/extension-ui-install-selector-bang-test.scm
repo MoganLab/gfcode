@@ -8,7 +8,8 @@
 ;; 参数
 ;; ----
 ;; app : 交互应用；key : select/editor/preview；title/value : 标题与内容；
-;; answers : 回答通道；options : 可选 alist，((escape . #f)) 禁用 Esc。
+;; answers : 回答通道；options : 可选 alist，((escape . #f)) 禁用 Esc，
+;; escape-hint 仅接受字符串或 #f，非法值在安装时抛出 type-error。
 ;;
 ;; 返回值
 ;; ----

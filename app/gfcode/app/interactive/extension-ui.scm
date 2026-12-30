@@ -207,7 +207,12 @@
          ) ;
          ((pi-app-active-selector app)
           (extension-ui-queue-install! app
-            (lambda () (extension-ui-install-selector! app key title value answers options))
+            (lambda ()
+              (catch #t
+                (lambda () (extension-ui-install-selector! app key title value answers options))
+                (lambda (tag . args) (chan-send! answers #f 1000))
+              ) ;catch
+            ) ;lambda
             answers
           ) ;extension-ui-queue-install!
          ) ;
