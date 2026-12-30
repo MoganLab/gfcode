@@ -1,7 +1,8 @@
 (define-library (gfcode app interactive extension-ui)
   (export make-extension-ui handle-extension-ui! handle-extension-custom!
-    register-extension-component-factory! extension-component->component
-    dismiss-extension-custom! dismiss-extension-ui-requests!
+    extension-ui-escape-disabled? register-extension-component-factory!
+    extension-component->component dismiss-extension-custom!
+    dismiss-extension-ui-requests!
   ) ;export
   (import (scheme base)
     (liii go)
@@ -10,8 +11,6 @@
     (liii string)
     (liii tui)
     (liii tui component)
-    (liii unicode)
-    (only (liii tui text-width) wrap-text)
     (liii pi code core extensions render)
     (gfcode view preview)
     (gfcode app interactive views theme)
@@ -21,6 +20,7 @@
     (gfcode app interactive state)
     (gfcode app interactive extension-ui-state)
     (gfcode app interactive extension-ui-queue)
+    (gfcode app interactive extension-ui-selector)
     (gfcode app interactive review-control)
     (gfcode app interactive plan-control)
   ) ;import
@@ -93,145 +93,23 @@
       ) ;list
     ) ;define*
 
-    (define (choice-lines title options index width)
-      (let* ((w (max 1 width))
-             (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
-             (start
-               (max 0 (min (- index 5) (- (length options) 10)))
-             ) ;start
-             (visible (min 10 (length options)))
-            ) ;
-        (define (styled color text)
-          (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
-        ) ;define
-        (define (row option i)
-          (if (= i index)
-            (styled %fg-accent (string-append " → " option))
-            (styled %fg-user (string-append "   " option))
-          ) ;if
-        ) ;define
-        (append (list border "")
-          (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
-          '("")
-          (apply append
-            (map row (take (drop options start) visible) (iota visible start))
-          ) ;apply
-          (if (> (length options) visible)
-            (styled %fg-dim (format #f "  (~D/~D)" (+ index 1) (length options)))
-            '()
-          ) ;if
-          '("")
-          (styled %fg-output " ↑↓ navigate  Enter select  Esc cancel")
-          (list "" border)
-        ) ;append
-      ) ;let*
-    ) ;define
-
-    (define (move-index key index size)
-      (case key
-       ((up) (max 0 (- index 1)))
-       ((down) (max 0 (min (- size 1) (+ index 1))))
-       (else index)
-      ) ;case
-    ) ;define
-
-    (define (make-selector key title value finish)
-      (let ((index 0)
-            (ed (and (not (eq? key 'select)) (make-text-input value :multiline #t :focused #t))
-            ) ;ed
-           ) ;
-        (define (render comp width)
-          (if ed
-            (cons title (component-render ed width))
-            (choice-lines title value index width)
-          ) ;if
-        ) ;define
-        (define (input comp k)
-          (case k
-           ((escape ctrl-c) (finish #f))
-           ((enter)
-            (finish (if ed (editor-text ed) (and (pair? value) (list-ref value index))))
-           ) ;
-           ((tab) #t)
-           (else
-             (if ed
-               (component-handle-input ed k)
-               (set! index (move-index k index (length value)))
-             ) ;if
-             #t
-           ) ;else
-          ) ;case
-        ) ;define
-        (make-component :render render :handle-input input)
-      ) ;let
-    ) ;define
-
-    (define (install-selector! app key title value answers)
-      (let ((done? #f))
-        (define (finish result)
-          (unless done?
-            (set! done? #t)
-            (%pi-app-active-selector-set! app #f)
-            (chan-send! answers result 1000)
-            (pi-app-restore-view! app)
-            (extension-ui-queue-drain! app)
-          ) ;unless
-          #t
-        ) ;define
-        (let ((comp
-                (catch #t
-                  (lambda ()
-                    (if (eq? key 'preview)
-                      (make-markdown-preview (pi-app-term app)
-                        title
-                        value
-                        finish
-                        :height (if (equal? title "plan.md") 'auto 'half)
-                        :cancellable?
-                        (not (or (equal? title "plan.md")
-                               (and (string? title) (string-contains? title "Code Review"))
-                             ) ;or
-                        ) ;not
-                      ) ;make-markdown-preview
-                      (make-selector key title value finish)
-                    ) ;if
-                  ) ;lambda
-                  (lambda (tag . args) #f)
-                ) ;catch
-              ) ;comp
-             ) ;
-          (if comp
-            (begin
-              (component-data-set! comp
-                (cons (cons 'extension-ui-request finish)
-                  (if (list? (component-data comp)) (component-data comp) '())
-                ) ;cons
-              ) ;component-data-set!
-              (%pi-app-active-selector-set! app comp)
-            ) ;begin
-            (begin
-              (%pi-app-active-selector-set! app #f)
-              (finish #f)
-            ) ;begin
-          ) ;if
-        ) ;let
-      ) ;let
-    ) ;define
-
     (define (handle-extension-ui! app key title value . rest)
       (let* ((state (%pi-app-extension-ui app))
-             (answers
-               (if (and (pair? rest) (chan? (car rest)))
-                 (car rest)
-                 (extension-ui-state-answers state)
-               ) ;if
-             ) ;answers
+             (reply
+               (let loop
+                 ((items rest))
+                 (and (pair? items) (if (chan? (car items)) (car items) (loop (cdr items))))
+               ) ;let
+             ) ;reply
+             (answers (or reply (extension-ui-state-answers state)))
              (options
-               (if
-                 (and (pair? rest) (not (chan? (car rest))) (pair? (car rest)))
-                 (car rest)
-                 '()
-               ) ;if
+               (let loop
+                 ((items rest))
+                 (cond ((not (pair? items)) '())
+                       ((chan? (car items)) (loop (cdr items)))
+                       (else (car items))
+                 ) ;cond
+               ) ;let
              ) ;options
             ) ;
         (cond
@@ -282,13 +160,16 @@
          ) ;
          ((pi-app-active-selector app)
           (extension-ui-queue-install! app
-            (lambda () (install-selector! app key title value answers))
+            (lambda () (extension-ui-install-selector! app key title value answers options))
             answers
           ) ;extension-ui-queue-install!
          ) ;
          (else
            (let ((ok (catch #t
-                       (lambda () (install-selector! app key title value answers) #t)
+                       (lambda ()
+                         (extension-ui-install-selector! app key title value answers options)
+                         #t
+                       ) ;lambda
                        (lambda (tag . args) #f)
                      ) ;catch
                  ) ;ok

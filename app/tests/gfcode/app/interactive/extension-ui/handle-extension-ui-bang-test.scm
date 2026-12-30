@@ -9,8 +9,9 @@
 ;; ----
 ;; app：交互应用；key：select/editor/status/widget；title 为标题或键；
 ;; value 为选项、文本或 #f；options 为可选 alist，widget 请求识别
-;; (placement . aboveEditor)/(placement . belowEditor)，缺省或未知归入旧式布局，
-;; 其余 key 忽略 options。
+;; (placement . aboveEditor)/(placement . belowEditor)，缺省或未知归入旧式布局。
+;; select 支持 ((escape . #f))：隐藏 Esc cancel 提示并忽略 Esc（Ctrl+C 仍可用）；
+;; 可与回答通道以任意顺序传入，普通 select 缺省保留 Esc cancel 提示与 Esc 取消。
 ;;
 ;; 返回值
 ;; ----
@@ -19,6 +20,7 @@
 (import (scheme base)
   (liii check)
   (liii go)
+  (liii string)
   (liii tui)
   (liii tui component)
   (gfcode app interactive views theme)
@@ -47,6 +49,43 @@
   (handle-extension-ui! app 'editor "edit" "")
   (pi-app-handle-input! app 'enter)
   (check (chan-try-recv! answers 'missing) => "")
+  (let* ((reply (make-chan 1)) (options '((escape . #f))))
+    (handle-extension-ui! app 'select "Review fix" '("one" "two") options reply)
+    (let ((rendered (component-render (pi-app-active-selector app) 80)))
+      (check-false (any (lambda (l) (string-contains? l "Esc cancel")) rendered))
+      (check-true (any (lambda (l) (string-contains? l "Enter select")) rendered))
+    ) ;let
+    (pi-app-handle-input! app 'down)
+    (pi-app-handle-input! app 'escape)
+    (pi-app-handle-input! app 'escape)
+    (check-true (component? (pi-app-active-selector app)))
+    (check (chan-try-recv! reply 'missing) => 'missing)
+    (check-true (extension-ui-escape-disabled? (pi-app-active-selector app)))
+    (pi-app-handle-input! app 'enter)
+    (check (chan-recv! reply 1000 'missing) => "two")
+    (check-false (extension-ui-escape-disabled? (pi-app-active-selector app)))
+  ) ;let*
+  (let ((reply (make-chan 1)))
+    (handle-extension-ui! app 'select "normal" '("one" "two") reply)
+    (check-true
+      (let ((rendered (component-render (pi-app-active-selector app) 80)))
+        (and (any (lambda (l) (string-contains? l "Esc cancel")) rendered) #t)
+      ) ;let
+    ) ;check-true
+    (pi-app-handle-input! app 'escape)
+    (check (chan-recv! reply 1000 'missing) => #f)
+  ) ;let
+  (let ((reply (make-chan 1)))
+    (handle-extension-ui! app
+      'select
+      "ctrl-c"
+      '("one" "two")
+      '((escape . #f))
+      reply
+    ) ;handle-extension-ui!
+    (pi-app-handle-input! app 'ctrl-c)
+    (check (chan-recv! reply 1000 'missing) => #f)
+  ) ;let
   (handle-extension-ui! app 'editor "edit" "text")
   (pi-app-handle-input! app 'escape)
   (check (chan-try-recv! answers 'missing) => #f)

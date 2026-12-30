@@ -7,27 +7,43 @@
     (gfcode code-review format)
   ) ;import
   (begin
+    (define (%scope items label levels)
+      (let ((matches
+              (filter
+                (lambda (item) (member (pi-review-finding-severity (cdr item)) levels))
+                items
+              ) ;filter
+            ) ;matches
+           ) ;
+        (and (pair? matches)
+          (cons (string-append label " (" (number->string (length matches)) ")") matches)
+        ) ;and
+      ) ;let
+    ) ;define
+
+    (define (%high-priority-options items)
+      (let* ((critical (%scope items "修复 Critical" '("CRITICAL")))
+             (high (%scope items "修复 High" '("HIGH")))
+             (both (%scope items "修复 Critical + High" '("CRITICAL" "HIGH")))
+            ) ;
+        (cond ((and critical high)
+               (list both (cons "不修复，结束审阅" 'skip) critical)
+              ) ;
+              (critical (list critical (cons "不修复，结束审阅" 'skip)))
+              (high (list high (cons "不修复，结束审阅" 'skip)))
+              (else (list (cons "不修复，结束审阅" 'skip)))
+        ) ;cond
+      ) ;let*
+    ) ;define
+
     (define (%options items)
-      (define (scope label levels)
-        (let ((matches
-                (filter
-                  (lambda (item) (member (pi-review-finding-severity (cdr item)) levels))
-                  items
-                ) ;filter
-              ) ;matches
-             ) ;
-          (and (pair? matches)
-            (cons (string-append label " (" (number->string (length matches)) ")") matches)
-          ) ;and
-        ) ;let
-      ) ;define
       (filter pair?
-        (list (scope "修复 Critical" '("CRITICAL"))
-          (scope "修复 Critical + High" '("CRITICAL" "HIGH"))
-          (scope "修复所有问题" PI_REVIEW_SEVERITIES)
-          (cons "自定义修复" 'custom)
-          (cons "切换到 /review --auto 自动修复高优问题" 'auto)
-        ) ;list
+        (append (%high-priority-options items)
+          (list (%scope items "修复所有问题" PI_REVIEW_SEVERITIES)
+            (cons "自定义修复" 'custom)
+            (cons "切换到 /review --auto 自动修复高优问题" 'auto)
+          ) ;list
+        ) ;append
       ) ;filter
     ) ;define
 
@@ -96,11 +112,14 @@
       (let ((options (%options items)))
         (let menu
           ()
-          (let* ((choice (ui 'select "选择需要修复的问题" (map car options)))
+          (let* ((choice (ui 'select "选择如何处理审阅结果" (map car options) '((escape
+                                                                                            . #f)))
+                 ) ;choice
                  (entry (and choice (assoc choice options)))
                 ) ;
             (cond ((not entry) #f)
                   ((eq? (cdr entry) 'auto) (list 'auto))
+                  ((eq? (cdr entry) 'skip) 'skip)
                   ((eq? (cdr entry) 'custom) (or (%custom items ui) (menu)))
                   (else (cdr entry))
             ) ;cond
@@ -125,7 +144,15 @@
             ) ;
         (let preview
           ()
-          (and (ui 'preview title lines) fixable? (or (%select items ui) (preview)))
+          (and (ui 'preview title lines)
+            fixable?
+            (let ((picked (%select items ui)))
+              (cond ((eq? picked 'skip) #f)
+                    (picked picked)
+                    (else (preview))
+              ) ;cond
+            ) ;let
+          ) ;and
         ) ;let
       ) ;let*
     ) ;define

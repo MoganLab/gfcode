@@ -195,6 +195,13 @@
                        (loop)
                       ) ;
                       ((and (eq? k 'escape)
+                         (extension-ui-escape-disabled? (pi-app-active-selector app))
+                       ) ;and
+                       (pi-app-handle-input! app k)
+                       (pi-app-render! app)
+                       (loop)
+                      ) ;
+                      ((and (eq? k 'escape)
                          (or (pi-queue-busy? q) (pi-app-bash-running? app))
                          (read-only-preview? (pi-app-active-selector app))
                        ) ;and

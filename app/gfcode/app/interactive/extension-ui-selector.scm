@@ -1,0 +1,164 @@
+(define-library (gfcode app interactive extension-ui-selector)
+  (export extension-ui-install-selector! extension-ui-escape-disabled?)
+  (import (scheme base)
+    (liii string)
+    (liii list)
+    (liii go)
+    (liii tui)
+    (liii tui component)
+    (liii unicode)
+    (only (liii tui text-width) wrap-text)
+    (gfcode view preview)
+    (gfcode app interactive views theme)
+    (gfcode app interactive state)
+    (gfcode app interactive app-view)
+    (gfcode app interactive extension-ui-queue)
+  ) ;import
+  (begin
+    (define (choice-lines title options index width escape-enabled?)
+      (let* ((w (max 1 width))
+             (border (string-append %fg-border (utf8-make-string w #\─) %ansi-reset))
+             (start
+               (max 0 (min (- index 5) (- (length options) 10)))
+             ) ;start
+             (visible (min 10 (length options)))
+            ) ;
+        (define (styled color text)
+          (map (lambda (part) (string-append color part %ansi-reset)) (wrap-text text w))
+        ) ;define
+        (define (row option i)
+          (if (= i index)
+            (styled %fg-accent (string-append " → " option))
+            (styled %fg-user (string-append "   " option))
+          ) ;if
+        ) ;define
+        (append (list border "")
+          (styled (string-append %fg-accent "\x1b;[1m") (string-append " " title))
+          '("")
+          (apply append
+            (map row (take (drop options start) visible) (iota visible start))
+          ) ;apply
+          (if (> (length options) visible)
+            (styled %fg-dim (format #f "  (~D/~D)" (+ index 1) (length options)))
+            '()
+          ) ;if
+          '("")
+          (styled %fg-output
+            (if escape-enabled?
+              " ↑↓ navigate  Enter select  Esc cancel"
+              " ↑↓ navigate  Enter select"
+            ) ;if
+          ) ;styled
+          (list "" border)
+        ) ;append
+      ) ;let*
+    ) ;define
+
+    (define (move-index key index size)
+      (case key
+       ((up) (max 0 (- index 1)))
+       ((down) (max 0 (min (- size 1) (+ index 1))))
+       (else index)
+      ) ;case
+    ) ;define
+
+    (define (make-selector key title value finish escape-enabled?)
+      (let ((index 0)
+            (ed (and (not (eq? key 'select)) (make-text-input value :multiline #t :focused #t))
+            ) ;ed
+           ) ;
+        (define (render comp width)
+          (if ed
+            (cons title (component-render ed width))
+            (choice-lines title value index width escape-enabled?)
+          ) ;if
+        ) ;define
+        (define (input comp k)
+          (case k
+           ((escape) (if escape-enabled? (finish #f) #t))
+           ((ctrl-c) (finish #f))
+           ((enter)
+            (finish (if ed (editor-text ed) (and (pair? value) (list-ref value index))))
+           ) ;
+           ((tab) #t)
+           (else
+             (if ed
+               (component-handle-input ed k)
+               (set! index (move-index k index (length value)))
+             ) ;if
+             #t
+           ) ;else
+          ) ;case
+        ) ;define
+        (make-component :render render :handle-input input)
+      ) ;let
+    ) ;define
+
+    (define (extension-ui-install-selector! app key title value answers options)
+      (let* ((escape-enabled?
+               (not
+                 (eq? (cdr (or (assq 'escape options) '(#f . #t))) #f)
+               ) ;not
+             ) ;escape-enabled?
+             (done? #f)
+            ) ;
+        (define (finish result)
+          (unless done?
+            (set! done? #t)
+            (%pi-app-active-selector-set! app #f)
+            (chan-send! answers result 1000)
+            (pi-app-restore-view! app)
+            (extension-ui-queue-drain! app)
+          ) ;unless
+          #t
+        ) ;define
+        (let ((comp
+                (catch #t
+                  (lambda ()
+                    (if (eq? key 'preview)
+                      (make-markdown-preview (pi-app-term app)
+                        title
+                        value
+                        finish
+                        :height (if (equal? title "plan.md") 'auto 'half)
+                        :cancellable?
+                        (not (or (equal? title "plan.md")
+                               (and (string? title) (string-contains? title "Code Review"))
+                             ) ;or
+                        ) ;not
+                      ) ;make-markdown-preview
+                      (make-selector key title value finish escape-enabled?)
+                    ) ;if
+                  ) ;lambda
+                  (lambda (tag . args) #f)
+                ) ;catch
+              ) ;comp
+             ) ;
+          (if comp
+            (begin
+              (component-data-set! comp
+                (cons (cons 'extension-ui-request finish)
+                  (cons (cons 'extension-ui-escape-enabled? escape-enabled?)
+                    (if (list? (component-data comp)) (component-data comp) '())
+                  ) ;cons
+                ) ;cons
+              ) ;component-data-set!
+              (%pi-app-active-selector-set! app comp)
+            ) ;begin
+            (begin
+              (%pi-app-active-selector-set! app #f)
+              (finish #f)
+            ) ;begin
+          ) ;if
+        ) ;let
+      ) ;let*
+    ) ;define
+
+    (define (extension-ui-escape-disabled? sel)
+      (let ((entry (and (component? sel)
+                     (assq 'extension-ui-escape-enabled?
+                       (let ((d (component-data sel))) (if (list? d) d '()))))))
+        (and (pair? entry) (not (cdr entry))))
+    ) ;define
+  ) ;begin
+) ;define-library

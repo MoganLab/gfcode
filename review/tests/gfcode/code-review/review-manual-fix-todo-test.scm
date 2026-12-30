@@ -112,7 +112,7 @@
          (ui-alist
            (list (cons 'notify notify)
              (cons 'preview (lambda (title lines) #t))
-             (cons 'select (lambda (title choices) "自定义修复"))
+             (cons 'select (lambda (title choices . opts) "自定义修复"))
              (cons 'editor (lambda (title text) editor-input))
              (cons 'widget (lambda (title value . opts) (apply ui 'widget title value opts)))
              (cons 'status (lambda (title value) (ui 'status title value)))

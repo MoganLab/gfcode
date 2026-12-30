@@ -17,6 +17,8 @@
 ;; 超时、通道关闭或前台取消均返回 #f，迟到回复不会进入后续请求。
 ;; widget 适配器接收 (title value [options])，旧调用发送 (extension_ui widget title value)，
 ;; 新调用追加 options 发送 (extension_ui widget title value options)。
+;; select 可选附加 options alist（如 ((escape . #f))）时，事件形如
+;; (extension_ui select title value options reply-chan)，末位仍是本次请求专用回答通道。
 (import (scheme base)
   (liii check)
   (liii go)
@@ -95,5 +97,27 @@
     (check (chan-recv! results 1000 'missing) => "fresh")
   ) ;let
 ) ;let*
+
+(define (request-select-options events answers results)
+  (let ((ui (make-extension-ui events answers 1000)))
+    (chan-send! results
+     ((cdr (assq 'select ui)) "choose" '("one") '((escape . #f)))
+     1000
+    ) ;chan-send!
+  ) ;let
+) ;define
+
+(let ((events (make-chan 2)) (answers (make-chan 1)) (results (make-chan 1)))
+  (go (request-select-options events answers results))
+  (let ((ev (chan-recv! events 1000 #f)))
+    (check (list (car ev) (cadr ev) (caddr ev) (cadddr ev) (list-ref ev 4))
+      =>
+      '(extension_ui select "choose" ("one") ((escape . #f)))
+    ) ;check
+    (check-true (chan? (list-ref ev 5)))
+    (chan-send! (list-ref ev 5) "one" 1000)
+    (check (chan-recv! results 1000 'missing) => "one")
+  ) ;let
+) ;let
 
 (check-report)
