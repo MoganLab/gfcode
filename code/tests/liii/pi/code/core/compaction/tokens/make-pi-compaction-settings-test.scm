@@ -10,7 +10,7 @@
 ;; enabled : boolean
 ;; 是否启用自动压缩。
 ;; reserve-tokens : integer
-;; 上下文窗口中预留的 token 数量。
+;; 上下文窗口中预留的 token 数量；通过本构造函数创建的设置视为显式配置，优先于 50% 默认水位。
 ;; keep-recent-tokens : integer
 ;; 压缩时保留的最近消息 token 数量。
 ;;
@@ -30,6 +30,7 @@
   (check-true (pi-compaction-settings-enabled settings))
   (check (pi-compaction-settings-reserve-tokens settings) => 16384)
   (check (pi-compaction-settings-keep-recent-tokens settings) => 20000)
+  (check-false (pi-should-compact? 136000 272000 settings))
 ) ;let
 
 (check-report)

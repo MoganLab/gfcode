@@ -13,7 +13,8 @@
 ;; 返回值
 ;; -----
 ;; boolean?
-;; U+0001（\$）或 U+0002（\~）返回 #t，其余字符返回 #f。
+;; U+0001（\$）、U+0002（\~）与 U+0003..U+0006（glob 元字符）
+;; 返回 #t，其余字符返回 #f。
 
 (import (scheme base) (liii check) (liii gfsh escape))
 
@@ -21,6 +22,10 @@
 
 (check (sentinel-char? #\x0001) => #t)
 (check (sentinel-char? #\x0002) => #t)
+(check (sentinel-char? #\x0003) => #t)
+(check (sentinel-char? #\x0004) => #t)
+(check (sentinel-char? #\x0005) => #t)
+(check (sentinel-char? #\x0006) => #t)
 (check (sentinel-char? #\$) => #f)
 (check (sentinel-char? #\~) => #f)
 (check (sentinel-char? #\a) => #f)

@@ -319,11 +319,35 @@ Bash 的子shell `( A; B )` 映射为 `(gf "sh" ...)`。
 | 重定向     | `sh-out`、`sh-append`、`sh-err`、`sh-in`、`sh-heredoc`                | 输入输出重定向与多行内容                          |
 | 后台运行   | `sh-bg`                                                               | 后台异步执行标记                                  |
 | 变量与替换 | `sh-set`、`sh-ref`、`sh-concat`、`sh-cmd`                             | 变量写入、引用、拼接与命令替换                    |
+| 活动模式   | `sh-glob`                                                             | 标记含未引用 glob 元字符的活动模式（见 2.10）     |
 | 循环控制   | `sh-for`、`sh-list`、`sh-while`                                       | 列表遍历与列表容器、while 循环（仅解析不执行）    |
 | 分支选择   | `sh-case`                                                             | case 分支（仅解析不执行，分支模式复用 `sh-list`） |
 | 占位符     | `noop`                                                                | 空操作占位（如 `sh-if` 缺少 else 分支时）         |
 | 子进程宿主 | `gf`                                                                  | 宿主命令入口（用于子shell 与脚本执行）            |
 | 引用标记   | `quote`                                                               | 引用 symbol（用于 `(quote stdout)`）              |
+
+### 2\.10 glob 模式标记（`sh-glob`）
+
+Bash 的 pathname expansion（globbing）把 `*` `?` `[...]` 展开为匹配的文件名。
+gfsh 执行层与 Guard 不执行该展开，为避免静默把活动模式当作字面路径审批，
+解析时把**未引用、未转义**的 glob 元字符所在的词标记为 `(sh-glob <pattern>)`：
+
+| Bash            | stem                          |
+| --------------- | ----------------------------- |
+| `rm *.log`      | `(rm (sh-glob "*.log"))`      |
+| `cat a*.txt`    | `(cat (sh-glob "a*.txt"))`    |
+| `ls ?`          | `(ls (sh-glob "?"))`          |
+| `cat [abc].scm` | `(cat (sh-glob "[abc].scm"))` |
+
+约定：
+
+- 引号内（`"*.log"`、`'*.log'`）与反斜杠转义（`\*.log`）的通配符是字面字符，
+  仍为普通字符串，不产生 `sh-glob`；
+- `sh-glob` 逆向生成不加引号，保持活动 glob 语义，往返保持一致；
+- `case` 分支模式中的 `*` `?` `[...]` 是模式匹配语义，不是 pathname
+  expansion，解析为普通字面字符串，不标记 `sh-glob`；
+- 残缺的 `[`（无匹配 `]`）按字面处理，不产生 `sh-glob`；
+- 路径形态与 glob 并存时（如 `/*.scm`），`sh-glob` 标记优先于 `sh-path`。
 
 ---
 

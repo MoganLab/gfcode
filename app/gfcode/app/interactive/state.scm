@@ -9,30 +9,31 @@
     %pi-app-doc %pi-app-chat %pi-app-pending-box pi-app-editor
     %pi-app-extension-ui %pi-app-editor-set! %pi-app-footer pi-app-queue
     %pi-app-handler pi-app-active-selector %pi-app-active-selector-set!
-    pi-app-slash-command-menu pi-app-completion-menu %pi-app-completion
-    %pi-app-completion-set! pi-app-completion-cwd pi-app-completion-query
-    %pi-app-completion-jobs pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan
-    pi-app-working pi-app-thinking-level %pi-app-thinking-level-set!
-    pi-app-supports-thinking? pi-app-available-thinking-levels
-    pi-app-default-thinking-level %pi-app-default-thinking-level-set!
-    %pi-app-on-save-thinking-level pi-app-model-thinking-levels
-    %pi-app-model-thinking-levels-set! pi-app-bash-mode? %pi-app-bash-mode?-set!
-    pi-app-tools-expanded? %pi-app-tools-expanded?-set! %pi-app-bash-cards
-    %pi-app-bash-cards-set! %pi-app-tool-cards %pi-app-tool-cards-set!
-    %pi-app-pending-bash-count %pi-app-pending-bash-count-set!
-    %pi-app-pending-bash-cards %pi-app-pending-bash-cards-set!
-    %pi-app-pending-bash-audit-set! %pi-app-pending-bash-audit
-    pi-app-thinking-card %pi-app-thinking-card-set! pi-app-assistant-card
-    %pi-app-assistant-card-set! pi-app-bash-jobs-chan pi-app-bash-abort-chan
-    %pi-app-bash-handler %pi-app-record-sink pi-app-session-name
-    %pi-app-session-name-set! %pi-editor-top-border pi-app-provider
-    %pi-app-provider-set! pi-app-model %pi-app-model-set! pi-app-models
-    %pi-app-models-set! %pi-app-default-model %pi-app-default-model-set!
-    %pi-app-on-save-model %pi-app-supports-thinking?-set!
-    %pi-app-available-thinking-levels-set! pi-app-resume-sessions
-    %pi-app-resume-sessions-set! pi-app-no-session? pi-app-scroll-view
-    pi-app-wheel-accelerator pi-app-steering-chan pi-app-follow-up-chan
-    %pi-app-steering-pending %pi-app-steering-pending-set!
+    register-extension-ui-slot-release-hook!
+    unregister-extension-ui-slot-release-hook! pi-app-slash-command-menu
+    pi-app-completion-menu %pi-app-completion %pi-app-completion-set!
+    pi-app-completion-cwd pi-app-completion-query %pi-app-completion-jobs
+    pi-app-jobs-chan pi-app-event-chan pi-app-abort-chan pi-app-working
+    pi-app-thinking-level %pi-app-thinking-level-set! pi-app-supports-thinking?
+    pi-app-available-thinking-levels pi-app-default-thinking-level
+    %pi-app-default-thinking-level-set! %pi-app-on-save-thinking-level
+    pi-app-model-thinking-levels %pi-app-model-thinking-levels-set!
+    pi-app-bash-mode? %pi-app-bash-mode?-set! pi-app-tools-expanded?
+    %pi-app-tools-expanded?-set! %pi-app-bash-cards %pi-app-bash-cards-set!
+    %pi-app-tool-cards %pi-app-tool-cards-set! %pi-app-pending-bash-count
+    %pi-app-pending-bash-count-set! %pi-app-pending-bash-cards
+    %pi-app-pending-bash-cards-set! %pi-app-pending-bash-audit-set!
+    %pi-app-pending-bash-audit pi-app-thinking-card %pi-app-thinking-card-set!
+    pi-app-assistant-card %pi-app-assistant-card-set! pi-app-bash-jobs-chan
+    pi-app-bash-abort-chan %pi-app-bash-handler %pi-app-record-sink
+    pi-app-session-name %pi-app-session-name-set! %pi-editor-top-border
+    pi-app-provider %pi-app-provider-set! pi-app-model %pi-app-model-set!
+    pi-app-models %pi-app-models-set! %pi-app-default-model
+    %pi-app-default-model-set! %pi-app-on-save-model
+    %pi-app-supports-thinking?-set! %pi-app-available-thinking-levels-set!
+    pi-app-resume-sessions %pi-app-resume-sessions-set! pi-app-no-session?
+    pi-app-scroll-view pi-app-wheel-accelerator pi-app-steering-chan
+    pi-app-follow-up-chan %pi-app-steering-pending %pi-app-steering-pending-set!
     %pi-app-follow-up-pending %pi-app-follow-up-pending-set!
     pi-app-hide-thinking? %pi-app-hide-thinking?-set!
     %pi-app-on-save-hide-thinking pi-app-selection %pi-app-selection-set!
@@ -64,6 +65,7 @@
     browser-login-state-on-url pi-completion-assoc-ref
   ) ;export
   (import (scheme base)
+    (only (liii list) remove)
     (liii tui component)
     (liii date-time)
     (gfcode app interactive selection)
@@ -78,25 +80,49 @@
       (on-url browser-login-state-on-url)
     ) ;define-record-type
 
-    (define (%pi-app-active-selector-set! app selector)
-      (let* ((old (pi-app-active-selector app))
-             (data (and (component? old) (component-data old)))
-            ) ;
-        (when (and (not (eq? old selector)) (headless-login? old))
-          (headless-login-close! old)
-        ) ;when
-        (when (and (not (eq? old selector))
-                (pair? data)
-                (eq? (car data) 'browser-login)
-                (browser-login-state? (cadr data))
-              ) ;and
-          ((browser-login-state-on-close (cadr data)))
-        ) ;when
-      ) ;let*
-      ((%pi-app-completion-jobs app) 'cancel)
-      (%pi-app-completion-set! app #f)
-      (set-selector! app selector)
+    (define %extension-ui-slot-release-hooks '())
+
+    (define (register-extension-ui-slot-release-hook! proc)
+      (unless (memq proc %extension-ui-slot-release-hooks)
+        (set! %extension-ui-slot-release-hooks
+          (append %extension-ui-slot-release-hooks (list proc))
+        ) ;set!
+      ) ;unless
+      #t
     ) ;define
+
+    (define (unregister-extension-ui-slot-release-hook! proc)
+      (set! %extension-ui-slot-release-hooks
+        (remove (lambda (h) (eq? h proc)) %extension-ui-slot-release-hooks)
+      ) ;set!
+      #t
+    ) ;define
+
+    (define* (%pi-app-active-selector-set! app selector (drain-queue? #t))
+      (let ((old (pi-app-active-selector app)))
+        (let ((data (and (component? old) (component-data old))))
+          (when (and (not (eq? old selector)) (headless-login? old))
+            (headless-login-close! old)
+          ) ;when
+          (when (and (not (eq? old selector))
+                  (pair? data)
+                  (eq? (car data) 'browser-login)
+                  (browser-login-state? (cadr data))
+                ) ;and
+            ((browser-login-state-on-close (cadr data)))
+          ) ;when
+        ) ;let
+        ((%pi-app-completion-jobs app) 'cancel)
+        (%pi-app-completion-set! app #f)
+        (set-selector! app selector)
+        (when (and drain-queue? old (not selector) (not (eq? old selector)))
+          (for-each
+            (lambda (hook) (catch #t (lambda () (hook app)) (lambda args #f)))
+            %extension-ui-slot-release-hooks
+          ) ;for-each
+        ) ;when
+      ) ;let
+    ) ;define*
 
     (define (pi-completion-assoc-ref s k)
       (let ((p (and (pair? s) (assoc k s))))

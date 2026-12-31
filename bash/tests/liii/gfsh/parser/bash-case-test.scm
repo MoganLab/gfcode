@@ -82,7 +82,15 @@
   =>
   '(sh-case (sh-ref "x") ((sh-list "a") (echo "A")))
 ) ;check
-;; 待匹配词可以是普通词或引号串
+;; 待匹配词可以是普通词或引号串；Bash 不对 case 主词做 pathname expansion
+(check (bash->sh-stem "case *.log in \"*.log\") echo hit ;; esac")
+  =>
+  '(sh-case "*.log" ((sh-list "*.log") (echo "hit")))
+) ;check
+(check (bash->sh-stem "case $f in a) echo A ;; esac")
+  =>
+  '(sh-case (sh-ref "f") ((sh-list "a") (echo "A")))
+) ;check
 (check (bash->sh-stem "case hello in hello) echo hi ;; esac")
   =>
   '(sh-case "hello" ((sh-list "hello") (echo "hi")))

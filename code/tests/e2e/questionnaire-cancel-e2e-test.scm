@@ -103,7 +103,7 @@
        (answers (extension-ui-state-answers (%pi-app-extension-ui app)))
        (finished (make-chan 1))
       ) ;
-  (go-call run-fake events answers finished)
+  (go (run-fake events answers finished))
   (let ((ev (chan-recv! events 15000 #f)))
     (check (and (pair? ev) (car ev)) => 'extension_custom)
     (when (and (pair? ev) (eq? (car ev) 'extension_custom))

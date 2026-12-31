@@ -12,6 +12,7 @@
     (liii os)
     (liii path)
     (liii string)
+    (liii gfsh glob)
     (gfcode guard types)
     (gfcode guard walk-ctx)
     (gfcode guard command sed)
@@ -22,7 +23,7 @@
     (gfcode guard command find)
     (gfcode guard command touch)
   ) ;import
-  (export sh-guard-walk)
+  (export sh-guard-walk sh-guard-has-glob?)
   (begin
 
     (define (analysis-error message)
@@ -40,7 +41,7 @@
       (cond ((or (string? word) (symbol? word)) #f)
             ((pair? word)
              (case (car word)
-                   ((sh-ref sh-tilde sh-cmd sh-proc-in) #t)
+                   ((sh-ref sh-tilde sh-cmd sh-proc-in sh-glob) #t)
                    ((sh-concat) (any dynamic-word? (cdr word)))
                    ((sh-path) #f)
                    (else #t)
@@ -54,7 +55,7 @@
       (cond ((or (string? word) (symbol? word)) '())
             ((pair? word)
              (case (car word)
-                   ((sh-ref sh-tilde sh-path) '())
+                   ((sh-ref sh-tilde sh-path sh-glob) '())
                    ((sh-cmd)
                     (unless (= (length word) 2)
                       (analysis-error "invalid sh-cmd node")
@@ -563,6 +564,41 @@
         ) ;lambda
         invs
       ) ;append-map
+    ) ;define
+
+    ;; 全树扫描是否含 sh-glob 活动模式节点：与 gfsh 执行层预检一致，
+    ;; 让 Guard 在审批阶段即明确拒绝 globbing，而非把它当作静态路径审批。
+    (define (sh-guard-has-glob? x)
+      (cond ((sh-glob? x) #t)
+            ((or (string? x) (symbol? x)) #f)
+            ((and (pair? x) (pair? (car x))) (any sh-guard-has-glob? x))
+            ((pair? x)
+             (let ((op (car x)))
+               (case op
+                ((sh-ref sh-tilde sh-path) #f)
+                ((sh-heredoc) (sh-guard-has-glob? (cadr x)))
+                ((sh-glob) #t)
+                ((sh-concat sh-list sh-and sh-or sh-seq sh-pipe sh-group gfsh sh-while sh-case)
+                 (any sh-guard-has-glob? (cdr x))
+                ) ;
+                ((sh-cmd sh-proc-in sh-not sh-bg) (sh-guard-has-glob? (cadr x)))
+                ((sh-set) (sh-guard-has-glob? (caddr x)))
+                ((sh-out sh-append sh-err sh-in)
+                 (or (sh-guard-has-glob? (cadr x)) (sh-guard-has-glob? (caddr x)))
+                ) ;
+                ((sh-if)
+                 (or (sh-guard-has-glob? (cadr x))
+                   (sh-guard-has-glob? (caddr x))
+                   (sh-guard-has-glob? (cadddr x))
+                 ) ;or
+                ) ;
+                ((sh-for) (or (sh-guard-has-glob? (caddr x)) (sh-guard-has-glob? (cadddr x))))
+                (else (any sh-guard-has-glob? (cdr x)))
+               ) ;case
+             ) ;let
+            ) ;
+            (else #f)
+      ) ;cond
     ) ;define
 
     (define* (sh-guard-walk ast (cwd "."))

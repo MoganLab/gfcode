@@ -33,6 +33,8 @@ gf doc liii/pi/ai/api/openai-completions/request "openai-request"
 
 - `openai-build-endpoint` - 构造发往 OpenAI Chat Completions 端点的完整 URL
 - `openai-build-headers` - 构造发往 OpenAI Chat Completions API 的 HTTP 请求头
+  - 默认 `User-Agent` 由 `pi-openai-user-agent` 根据可选 `config` 参数的 `gfcode-version` 生成（形如 `gfcode/2026.12.28`）；未传 `config` 或未注入有效版本号时回退为 `gfcode`。
+  - 非流式 `openai-request` 与流式 `openai-request-stream` 每次尝试（含重试与密钥轮换）都把当前 `config` 传给 `openai-build-headers`。
 - `openai-build-proxy-alist` - 根据代理 URL 构造 HTTP/HTTPS 代理配置表
 
 ### 工具声明

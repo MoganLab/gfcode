@@ -7,6 +7,7 @@
       "code/",
       ".gf/gfcode/",
       ".gf/tests/",
+      "orca/",
       "review/",
       "guard/",
       "app/",

@@ -1,13 +1,14 @@
 ;; extension-ui-queue-dismiss!
-;; 清空队列并向所有等待请求的通道发送 #f 取消通知，可重复安全调用。
+;; 清空队列并向所有等待请求的通道发送指定的取消通知，可重复安全调用。
 ;;
 ;; 语法
 ;; ----
-;; (extension-ui-queue-dismiss! app)
+;; (extension-ui-queue-dismiss! app [result])
 ;;
 ;; 参数
 ;; ----
 ;; app : pi-app 交互应用实例
+;; result : 默认 #f，退出时传入关闭标记以区别于普通取消。
 ;;
 ;; 返回值
 ;; ----
@@ -37,6 +38,9 @@
   (check (chan-recv! answers 1000 'missing) => #f)
   (extension-ui-queue-dismiss! app)
   (check (chan-try-recv! answers 'missing) => 'missing)
+  (extension-ui-queue-add! app (lambda () #t) answers)
+  (extension-ui-queue-dismiss! app 'extension-ui-shutdown-dismiss)
+  (check (chan-try-recv! answers 'missing) => 'extension-ui-shutdown-dismiss)
 ) ;let*
 
 (let* ((app (make-pi-app

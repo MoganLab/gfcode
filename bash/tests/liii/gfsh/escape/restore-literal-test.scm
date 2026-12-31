@@ -13,7 +13,8 @@
 ;; 返回值
 ;; -----
 ;; string?
-;; U+0001 → $、U+0002 → ~，其余字符原样；无哨兵时原串返回。
+;; U+0001 → $、U+0002 → ~；glob 哨兵由 restore-literal-all 恢复，
+;; 本函数保留其来源供 parser 判断活动 glob。
 
 (import (scheme base) (liii check) (liii gfsh escape))
 

@@ -28,6 +28,11 @@
 
 (check-set-mode! 'report-failed)
 
+(define (delay-abort ch seconds)
+  (sleep seconds)
+  (chan-send! ch 'abort 0)
+) ;define
+
 ;; 同步流式路径的尾部滚动窗口大小（对齐 bash.scm 的 %output-tail-chars）
 
 (define %tail-window-chars (* 100 1024))
@@ -335,9 +340,7 @@
 ;; :check-abort 中止：延迟信号保证 echo 先完成，中止后已产生的
 ;; 部分输出仍保留在结果里，并追加 "Command aborted" 错误状态
 ;; （对齐上游 signal.aborted → "Command aborted"）
-(let* ((sig (make-chan 1))
-       (t (go-call (lambda (ch) (sleep 0.5) (chan-send! ch 'abort 0)) sig))
-      ) ;
+(let* ((sig (make-chan 1)) (_ (go (delay-abort sig 0.5))))
   (let-values (((out is-err)
                 (pi-execute-bash '(("command" . "echo 'partial'; sleep 30"))
                   :check-abort (lambda () (chan-try-recv! sig #f))
@@ -352,10 +355,7 @@
 
 ;; :check-abort 后台延迟中止：短延迟后中止 sleep 长命令，
 ;; 总耗时不等自然退出（验证真的杀掉了进程树）
-(let* ((sig (make-chan 1))
-       (t (go-call (lambda (ch) (sleep 0.3) (chan-send! ch 'abort 0)) sig))
-       (start (current-jiffy))
-      ) ;
+(let* ((sig (make-chan 1)) (_ (go (delay-abort sig 0.3))) (start (current-jiffy)))
   (let-values (((out is-err)
                 (pi-execute-bash '(("command" . "sleep 30"))
                   :check-abort (lambda () (chan-try-recv! sig #f))

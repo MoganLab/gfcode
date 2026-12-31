@@ -286,11 +286,11 @@
 (check (tokenize-bash "!true") => '((WORD "!true")))
 (check (tokenize-bash "[ ! -z x ]")
   =>
-  '((WORD "[") (BANG "!") (WORD "-z") (WORD "x") (WORD "]"))
+  '((WORD "[" #t) (BANG "!") (WORD "-z") (WORD "x") (WORD "]"))
 ) ;check
 (check (tokenize-bash "[ a != b ]")
   =>
-  '((WORD "[") (WORD "a") (WORD "!=") (WORD "b") (WORD "]"))
+  '((WORD "[" #t) (WORD "a") (WORD "!=") (WORD "b") (WORD "]"))
 ) ;check
 (check (tokenize-bash "a!=b") => '((WORD "a!=b")))
 
@@ -307,15 +307,15 @@
     (DSEMI ";;")
     (ESAC "esac"))
 ) ;check
-;; glob 元字符留在词内，模式整体成单个 WORD
+;; glob 元字符留在词内，模式整体成单个 WORD；裸 glob 标 #t
 (check (tokenize-bash "case $f in *.scm|a?) echo x ;; esac")
   =>
   '((CASE "case")
     (WORD "$f")
     (IN "in")
-    (WORD "*.scm")
+    (WORD "*.scm" #t)
     (PIPE "|")
-    (WORD "a?")
+    (WORD "a?" #t)
     (RPAREN ")")
     (WORD "echo")
     (WORD "x")

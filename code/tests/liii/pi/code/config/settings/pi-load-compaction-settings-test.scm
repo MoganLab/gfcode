@@ -16,6 +16,7 @@
 ;; 压缩设置 record；文件或字段缺失时回退默认值。
 
 (import (liii check)
+  (liii path)
   (liii pi code config settings)
   (liii pi code core session-manager)
   (liii pi code core compaction)
@@ -48,6 +49,29 @@
 (let ((s (pi-load-compaction-settings "tools/pi/tests/fixtures/default")))
   (check (pi-compaction-settings-enabled s) => #t)
   (check (pi-compaction-settings-reserve-tokens s) => 16384)
+  (check-true (pi-should-compact? 136000 272000 s))
 ) ;let
+
+(let* ((dir (path-join (path-temp-dir) "pi-load-compaction-settings-explicit-test")))
+  (path-mkdir dir :parents #t :exist-ok #t)
+  (path-write-text (path-join dir (path "settings.json"))
+    "{\"compaction\":{\"enabled\":true,\"reserveTokens\":16384}}"
+  ) ;path-write-text
+  (check-false (pi-should-compact? 136000
+                 272000
+                 (pi-load-compaction-settings (path->string dir))
+               ) ;pi-should-compact?
+  ) ;check-false
+  (path-write-text (path-join dir (path "settings.json"))
+    "{\"compaction\":{\"enabled\":true}}"
+  ) ;path-write-text
+  (check-true (pi-should-compact? 136000
+                272000
+                (pi-load-compaction-settings (path->string dir))
+              ) ;pi-should-compact?
+  ) ;check-true
+  (path-unlink (path-join dir (path "settings.json")))
+  (path-rmdir (path dir))
+) ;let*
 
 (check-report)

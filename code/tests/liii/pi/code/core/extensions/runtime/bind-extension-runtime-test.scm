@@ -89,7 +89,8 @@
        ) ;call
       ) ;
   (check (call 'select "choose" '("one" "two")) => "one")
-  (check (call 'editor "edit" "") => "")
+  (check (call 'select "choose" '("one" "two") '((timeout . #f))) => "one")
+  (check (call 'editor "edit" "" '((timeout . #f))) => "")
   (check (call 'editor "edit" #f) => #f)
   (call 'status 'one "working")
   (check items => '(one "working"))

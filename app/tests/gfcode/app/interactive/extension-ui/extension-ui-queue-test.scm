@@ -25,6 +25,7 @@
   (gfcode app interactive extension-ui)
   (gfcode app interactive extension-ui-state)
   (gfcode app interactive extension-ui-queue)
+  (gfcode app interactive app-thinking)
   (gfcode app interactive state)
 ) ;import
 (check-set-mode! 'report-failed)
@@ -88,6 +89,30 @@
   (check-true (component? (pi-app-active-selector app)))
   (pi-app-handle-input! app 'enter)
   (check (chan-try-recv! answers 'missing) => #t)
+) ;let*
+
+(let* ((app (make-pi-app
+              :terminal (make-virtual-terminal :width 80 :height 24)
+              :handler  (lambda (app msg) #t)
+            ) ;make-pi-app
+       ) ;app
+       (model-reply (make-chan 1))
+       (preview-reply (make-chan 1))
+      ) ;
+  (handle-extension-ui! app 'select "模型" '("model-a" "model-b") model-reply)
+  (handle-extension-ui! app
+    'preview
+    "Code Review · Enter 选择修复"
+    '("问题详情")
+    preview-reply
+  ) ;handle-extension-ui!
+  (check (chan-try-recv! preview-reply 'missing) => 'missing)
+  (pi-app-close-selector! app)
+  (check-true (component? (pi-app-active-selector app)))
+  (check (chan-try-recv! preview-reply 'missing) => 'missing)
+  (pi-app-handle-input! app 'enter)
+  (check (chan-recv! preview-reply 1000 'missing) => #t)
+  (check (chan-try-recv! model-reply 'missing) => 'missing)
 ) ;let*
 
 (check-report)

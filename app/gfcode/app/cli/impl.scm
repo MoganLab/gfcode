@@ -25,6 +25,7 @@
     (liii pi code core session-name)
     (liii pi code core session-manager)
     (gfcode app cli help)
+    (gfcode app version)
     (liii pi ai models)
     (gfcode app interactive)
     (gfcode app interactive app-history)
@@ -126,9 +127,12 @@
     ) ;define
 
     (define (%resolved-cfg parsed)
-      (augment-pi-config (resolve-pi-config parsed (get-environment-variables))
-        parsed
-      ) ;augment-pi-config
+      (pi-cfg-set (augment-pi-config (resolve-pi-config parsed (get-environment-variables))
+                    parsed
+                  ) ;augment-pi-config
+        'gfcode-version
+        (pi-version)
+      ) ;pi-cfg-set
     ) ;define
 
     (define (%tui-session-name parsed)
@@ -298,7 +302,14 @@
                       (if (eq? mode 'interactive)
                         (%run-interactive parsed initial-msg rest-msgs on-first-frame)
                         (with-extension-registry reg
-                          (lambda () (dispatch-pi parsed mode initial-msg rest-msgs))
+                          (lambda ()
+                            (dispatch-pi-with-config parsed
+                              (%resolved-cfg parsed)
+                              mode
+                              initial-msg
+                              rest-msgs
+                            ) ;dispatch-pi-with-config
+                          ) ;lambda
                         ) ;with-extension-registry
                       ) ;if
                     ) ;let

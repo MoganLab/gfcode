@@ -107,7 +107,7 @@
   (define (ui key title . rest)
     (case key
      ((preview) confirm?)
-     ((select) (car (car rest)))
+     ((select) (if (eq? confirm? 'skip) "不修复，结束审阅" (car (car rest))))
      (else #t)
     ) ;case
   ) ;define
@@ -140,6 +140,7 @@
   sent
 ) ;define
 (check (exercise #f) => #f)
+(check (exercise 'skip) => #f)
 (let ((sent (exercise #t)))
   (check (cdr sent) => '(follow-up #t))
   (check-true (string-contains? (car sent) "included"))

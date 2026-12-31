@@ -46,31 +46,34 @@
 ) ;let
 
 ;; TUI worker 独立 s7 会话中扩展注册表可用
-(let* ((ch (go-result ()
-             (extension-registry-default-tool-names (default-extension-registry))
-           ) ;go-result
-       ) ;ch
-       (res (chan-recv! ch 10000))
-      ) ;
-  (check (car res) => 'ok)
-  (check (member "web_search" (cadr res)) => '("web_search"))
+(let* ((ch (make-chan 1)))
+  (spawn-task (lambda () (extension-registry-default-tool-names (default-extension-registry)))
+    '()
+    ch
+  ) ;spawn-task
+  (let ((res (chan-recv! ch 10000)))
+    (check (task-result-ok? res) => #t)
+    (check (member "web_search" (task-result-value res)) => '("web_search"))
+  ) ;let
 ) ;let*
 
 ;; worker 会话中 parse-pi-args + resolve-pi-config 保留扩展默认工具
-(let* ((_ (putenv "PI_CODING_AGENT_DIR" CONFIG_EMPTY_DIR))
-       (ch
-         (go-result ()
-           (let* ((parsed (parse-pi-args '()))
-                  (cfg (resolve-pi-config parsed (get-environment-variables)))
-                 ) ;
-             (pi-cfg-ref cfg 'tools)
-           ) ;let*
-         ) ;go-result
-       ) ;ch
-       (res (chan-recv! ch 30000))
-      ) ;
-  (check (car res) => 'ok)
-  (check (member "web_search" (cadr res)) => '("web_search"))
+(let* ((_ (putenv "PI_CODING_AGENT_DIR" CONFIG_EMPTY_DIR)) (ch (make-chan 1)))
+  (spawn-task
+    (lambda ()
+      (let* ((parsed (parse-pi-args '()))
+             (cfg (resolve-pi-config parsed (get-environment-variables)))
+            ) ;
+        (pi-cfg-ref cfg 'tools)
+      ) ;let*
+    ) ;lambda
+    '()
+    ch
+  ) ;spawn-task
+  (let ((res (chan-recv! ch 30000)))
+    (check (task-result-ok? res) => #t)
+    (check (member "web_search" (task-result-value res)) => '("web_search"))
+  ) ;let
   (unsetenv "PI_CODING_AGENT_DIR")
 ) ;let*
 

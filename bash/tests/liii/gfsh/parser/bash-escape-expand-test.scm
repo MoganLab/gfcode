@@ -39,6 +39,13 @@
 ;; 嵌套括号的 \$(...) 同样整体字面量化
 (check (bash->sh-stem "echo \\$(echo $(date))") => '(echo "$(echo $(date))"))
 
+(check (bash->sh-stem "echo \\*{x") => '(echo "*{x"))
+(check (bash->sh-stem "echo \\?{$USER}")
+  =>
+  '(echo (sh-concat "?" "{" (sh-ref "USER") "}"))
+) ;check
+(check (bash->sh-stem "echo \\[{x \\]{y") => '(echo "[{x" "]{y"))
+
 ;; \~ 不触发波浪号展开
 (check (bash->sh-stem "echo \\~") => '(echo "~"))
 (check (bash->sh-stem "cd \\~/git") => '(cd "~/git"))

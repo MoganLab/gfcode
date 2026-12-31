@@ -2,10 +2,10 @@
   "package": {
     "name": "pi",
     "organization": "liii",
-    "version": "2026.12.24",
+    "version": "2026.12.28",
     "description": "Pi coding agent for Goldfish Scheme"
   },
-  "goldfish-version": ">=18.11.84",
+  "goldfish-version": ">=18.11.87",
   "domains": {
     "ai": {
       "root": "ai/",
@@ -44,6 +44,13 @@
     },
     "extensions": {
       "root": ".gf/",
+      "depends-on": [
+        "agent", "code"
+      ],
+      "mode": "r7rs"
+    },
+    "orca": {
+      "root": "orca/",
       "depends-on": [
         "agent", "code"
       ],

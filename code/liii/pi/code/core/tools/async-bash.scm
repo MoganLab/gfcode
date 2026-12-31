@@ -6,6 +6,7 @@
 (define-library (liii pi code core tools async-bash)
   (import (scheme base)
     (scheme time)
+    (only (liii os) os-windows?)
     (liii string)
     (liii subprocess)
     (liii pi ai abort)
@@ -19,7 +20,9 @@
 
     (define %OUTPUT-CHUNKS-PER-POLL 16)
 
-    (define %default-budget (list 'default))
+    (define %DRAIN-MAX-CHUNKS 64)
+
+    (define %DRAIN-MAX-MS 1000.0)
 
     (define %OUTPUT-TAIL-CHARS (* 100 1024))
 
@@ -111,6 +114,17 @@
       ) ;let-values
     ) ;define
 
+    (define (%kill-writers! proc)
+      (let ((pgid (process-pid proc)))
+        (when (and (not (os-windows?)) (> pgid 1))
+          (run-either (list "/bin/sh" "-c" "kill -KILL \"-$1\"" "sh" (number->string pgid))
+            :timeout 1
+            :stderr  'discard
+          ) ;run-either
+        ) ;when
+      ) ;let
+    ) ;define
+
     (define (%kill! job)
       (let ((proc (pi-async-bash-proc job)))
         (when (process-alive? proc)
@@ -139,44 +153,51 @@
       ) ;let*
     ) ;define
 
-    (define (%read-output! job on-update . budget-arg)
-      (let ((budget (if (null? budget-arg) %OUTPUT-CHUNKS-PER-POLL (car budget-arg)))
-            (proc (pi-async-bash-proc job))
+    (define (%output-ready? proc)
+      (memq (process-poll-io proc 0) '(stdout both))
+    ) ;define
+
+    (define (%read-output! job on-update draining?)
+      (let ((proc (pi-async-bash-proc job))
+            (limit (and draining? (+ (%now-ms) %DRAIN-MAX-MS)))
            ) ;
         (let loop
-          ((remaining budget))
-          (when (or (not remaining) (> remaining 0))
-            (let ((event (process-poll-io proc 0)))
-              (when (memq event '(stdout both))
-                (let ((chunk (process-read proc)))
-                  (when (string? chunk)
-                    (%append-output! job chunk)
+          ((remaining (if draining? %DRAIN-MAX-CHUNKS %OUTPUT-CHUNKS-PER-POLL)))
+          (let ((chunk (and (%output-ready? proc) (process-read proc))))
+            (cond ((not (string? chunk)) #f)
+                  (else (%append-output! job chunk)
                     (%send-update job on-update)
-                    (loop (and remaining (- remaining 1)))
-                  ) ;when
-                ) ;let
-              ) ;when
-            ) ;let
-          ) ;when
+                    (if
+                      (or (= remaining 1) (and draining? (or (pi-aborted?) (>= (%now-ms) limit))))
+                      (and draining? (%output-ready? proc))
+                      (loop (- remaining 1))
+                    ) ;if
+                  ) ;else
+            ) ;cond
+          ) ;let
         ) ;let
       ) ;let
     ) ;define
 
     (define (pi-async-bash-poll job on-update)
-      (%read-output! job on-update)
-      (let ((code (process-poll (pi-async-bash-proc job))))
-        (cond ((number? code)
-               (%read-output! job on-update #f)
-               (%make-outcome job code on-update)
-              ) ;
-              ((pi-aborted?) (%kill! job) (%make-outcome job -2 on-update))
-              ((>= (current-jiffy) (async-bash-deadline job))
-               (%kill! job)
-               (%make-outcome job -1 on-update)
-              ) ;
-              (else 'running)
+      (%read-output! job on-update #f)
+      (let* ((proc (pi-async-bash-proc job))
+             (code (process-poll proc))
+             (exited? (number? code))
+            ) ;
+        (define (stop! reason)
+          (if exited? (%kill-writers! proc) (%kill! job))
+          (%make-outcome job reason on-update)
+        ) ;define
+        (cond
+         ((and exited? (not (%read-output! job on-update #t)))
+          (%make-outcome job code on-update)
+         ) ;
+         ((pi-aborted?) (stop! -2))
+         ((>= (current-jiffy) (async-bash-deadline job)) (stop! -1))
+         (else 'running)
         ) ;cond
-      ) ;let
+      ) ;let*
     ) ;define
 
     (define (%cleanup-safe! thunk)

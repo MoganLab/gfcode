@@ -233,7 +233,7 @@
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
             (let* ((extra-hdrs (pi-openai-extra-headers provider config settings url session-id))
-                   (base-headers (openai-build-headers api-key extra-hdrs))
+                   (base-headers (openai-build-headers api-key extra-hdrs config))
                    (headers (pi-apply-provider-headers provider model-id base-headers))
                    (stream-state (%init-openai-stream-state))
                    (idle-timed-out? #f)

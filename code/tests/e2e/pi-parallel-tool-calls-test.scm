@@ -15,7 +15,7 @@
 ;; ----
 ;; list?，toolResult 按 assistant 源顺序排列。abort 时全部调用有结果，
 ;; 已启动命令被及时清理，未启动调用不再执行。shell 已退出而后台
-;; 子孙仍持管道时，命令立即返回、后台子孙被清理（POSIX pgrep 断言）。
+;; 子孙仍持管道但没有可读输出时，保留退出结果。中止持续输出的命令时清理同组进程。
 ;; pi-make-base-config 产出的默认配置自带 parallel-runner。
 
 (set! *load-path*
@@ -111,33 +111,75 @@
   (pi-abort-reset!)
 ) ;let*
 
-;; 后台进程持管道：shell 已退出、后台 sleep 仍持 stdout，命令必须
-;; 立即返回不悬挂（上游 #5303/#11613 的 gfcode 变体）。POSIX-only；
-;; 后台子孙 PID 落盘后用 kill -0 断言确实已被 kill-tree 清理。
-(when (not (os-windows?))
-  (let* ((pid-file (path->string (path-join (path-temp-dir) (uuid4))))
-         (command (string-append "sh -c 'sleep 5 & printf '%s $! > \\\"" pid-file "\\\"; wait'")
-         ) ;command
-         (started (current-jiffy))
-         (messages (pi-execute-tool-calls (list (bash-call "bg" command)) #f 20 (make-cfg #t))
-         ) ;messages
+;; 用原生 bash 验证真实的管道继承。后台进程不输出时不应等待它关闭 stdout。
+(unless (os-windows?)
+  (let* ((started (current-jiffy))
+         (calls (list (bash-call "quiet" "sleep 4 & echo ready; exit 0")
+                  (bash-call "next" "echo next")
+                ) ;list
+         ) ;calls
+         (messages (pi-execute-tool-calls calls #f 10 (make-cfg #f)))
          (elapsed (/ (- (current-jiffy) started) (jiffies-per-second)))
         ) ;
-    (check (map pi-tool-result-message-is-error messages) => '(#f))
-    (check (msg-text (car messages)) => "")
+    (check (map pi-tool-result-message-is-error messages) => '(#f #f))
+    (check (map msg-text messages) => '("ready\n" "next\n"))
     (check-true (< elapsed 3))
-    (let ((pid (call-with-input-file pid-file (lambda (port) (read port)))))
-      (check-true (number? pid))
-      (when (number? pid)
-        (check-true
-          (either-left? (run-either (list "/bin/kill" "-0" (number->string pid)) :stderr 'capture)
-          ) ;either-left?
-        ) ;check-true
-      ) ;when
-    ) ;let
-    (delete-file pid-file)
   ) ;let*
-) ;when
+) ;unless
+
+;; 持续写入者通过就绪标记通知调度器中止。保留 PID 存活检查，避免只检查文案。
+(unless (os-windows?)
+  (let* ((pid-file (path->string (path-join (path-temp-dir) (uuid4))))
+         (command (string-append "python3 -c 'import os, signal\n"
+                    "signal.alarm(6)\n"
+                    "while True: os.write(1, b\"writer\\n\" * 1024)' & "
+                    "echo $! > \"" pid-file "\"; wait"
+                  ) ;string-append
+         ) ;command
+         (ch (make-chan 1))
+         (emit (lambda (kind . args)
+                 (when (eq? kind 'tool_execution_update)
+                   (chan-send! ch 'abort 0)
+                 ) ;when
+               ) ;lambda
+         ) ;emit
+        ) ;
+    (dynamic-wind (lambda () (pi-abort-arm-chan! ch))
+      (lambda ()
+        (let* ((calls (list (bash-call "writer" command)))
+               (messages (pi-execute-tool-calls calls emit 10 (make-cfg #f)))
+               (pid (call-with-input-file pid-file read))
+              ) ;
+          (check (map pi-tool-result-message-is-error messages) => '(#t))
+          (check-true (string-contains? (msg-text (car messages)) "Command aborted"))
+          (check-true (number? pid))
+          (let loop
+            ((left 50))
+            (let ((gone?
+                    (either-left? (run-either (list "/bin/kill" "-0" (number->string pid)) :stderr 'capture)
+                    ) ;either-left?
+                  ) ;gone?
+                 ) ;
+              (if (or gone? (zero? left))
+                (check-true gone?)
+                (begin
+                  (sleep 0.01)
+                  (loop (- left 1))
+                ) ;begin
+              ) ;if
+            ) ;let
+          ) ;let
+        ) ;let*
+      ) ;lambda
+      (lambda ()
+        (pi-abort-reset!)
+        (when (file-exists? pid-file)
+          (delete-file pid-file)
+        ) ;when
+      ) ;lambda
+    ) ;dynamic-wind
+  ) ;let*
+) ;unless
 
 ;; 默认配置注入：pi-make-base-config 产出的 cfg 自带 parallel-runner，
 ;; 两条 sleep 并发提速（功能开关真正生效）。

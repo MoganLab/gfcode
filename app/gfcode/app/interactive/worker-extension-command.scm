@@ -12,6 +12,7 @@
   ) ;export
   (import (scheme base)
     (scheme write)
+    (liii list)
     (liii path)
     (liii string)
     (liii pi ai config runtime)
@@ -43,23 +44,20 @@
         ) ;list
       ) ;pi-cfg-merge
     ) ;define
-
     (define (%drain-and-restorer-channel req-sel-chan provider model-id tl)
       (let ((dropped-select? #f))
+        (define (drain)
+          (let ((item (chan-try-recv! req-sel-chan #f)))
+            (when (pair? item)
+              (if (memq 'model_select item) (set! dropped-select? #t))
+              (drain)
+            ) ;when
+          ) ;let
+        ) ;define
         (let ((sent?
                 (catch #t
                   (lambda ()
-                    (let drain
-                      ()
-                      (let ((item (chan-try-recv! req-sel-chan #f)))
-                        (when (pair? item)
-                          (when (memq 'model_select item)
-                            (set! dropped-select? #t)
-                          ) ;when
-                          (drain)
-                        ) ;when
-                      ) ;let
-                    ) ;let
+                    (drain)
                     (chan-send! req-sel-chan (list provider model-id tl #f) 1000)
                   ) ;lambda
                   (lambda args #f)
@@ -70,19 +68,17 @@
         ) ;let
       ) ;let
     ) ;define
-
     (define (make-worker-model-restorer eff-box req-sel-chan parsed event-chan base-cfg)
       (lambda (provider model-id)
         (when eff-box
-          (let* ((base (pi-effective-cfg-ref eff-box))
-                 (next (if (equal? provider "all-in-one")
-                         (%aio-config base model-id)
-                         (pi-derive-request-model base provider model-id parsed)
-                       ) ;if
-                 ) ;next
-                ) ;
-            (pi-effective-cfg-set! eff-box next)
-          ) ;let*
+          (let ((base (pi-effective-cfg-ref eff-box)))
+            (pi-effective-cfg-set! eff-box
+              (if (equal? provider "all-in-one")
+                (%aio-config base model-id)
+                (pi-derive-request-model base provider model-id parsed)
+              ) ;if
+            ) ;pi-effective-cfg-set!
+          ) ;let
         ) ;when
         (let ((result (if req-sel-chan
                         (%drain-and-restorer-channel req-sel-chan
@@ -139,15 +135,10 @@
                      (cons 'session-timeout (pi-args-ref parsed 'session-timeout #f))
                      (cons 'max-turns (pi-args-ref parsed 'max-turns #f))
                      (cons 'run-isolated (lambda (thunk) (thunk)))
+                     (cons 'fallback-runner
+                       (lambda (prompt on-finish) (make-review-retry prompt on-finish))
+                     ) ;cons
                    ) ;list
-                 ) ;ctx
-                 (ctx
-                   (append ctx
-                     (list (cons 'fallback-runner
-                             (lambda (prompt on-finish) (make-review-retry prompt on-finish))
-                           ) ;cons
-                     ) ;list
-                   ) ;append
                  ) ;ctx
                  (result (handler args ctx))
                 ) ;
@@ -157,22 +148,13 @@
                      (list 'extension_command_error (review-error-message result))
                    ) ;pi-tui-send-event!
                   ) ;
-                  ((review-no-files? result)
-                   (pi-tui-send-event! event-chan
-                     (list 'extension_command_notice
-                       (or (and (string? (review-no-files-message result))
-                             (review-no-files-message result)
-                           ) ;and
-                         (and (string? (review-no-files-notice result)) (review-no-files-notice result))
-                         "No changed files found to review."
-                       ) ;or
-                     ) ;list
-                   ) ;pi-tui-send-event!
-                  ) ;
+                  ((review-no-files? result) (%run-manual-notice result event-chan))
                   ((review-session-request? result)
-                   (%run-extension-session result ctx sfile event-chan)
+                   (%run-review-session-loop result handler args ctx sfile event-chan)
                   ) ;
-                  ((review-auto-request? result) (%run-auto-review result cfg sfile event-chan))
+                  ((review-auto-request? result)
+                   (%run-auto-with-rerun result handler args ctx cfg sfile event-chan)
+                  ) ;
                   (else
                     (pi-tui-send-event! event-chan
                       (list 'extension_command_error
@@ -186,11 +168,13 @@
           ) ;let*
         ) ;lambda
         (lambda (tag . err)
-          (pi-tui-send-event! event-chan
-            (list 'extension_command_error
-              (string-append (object->string tag) ": " (object->string err))
-            ) ;list
-          ) ;pi-tui-send-event!
+          (unless (eq? tag 'extension-ui-cancelled)
+            (pi-tui-send-event! event-chan
+              (list 'extension_command_error
+                (string-append (object->string tag) ": " (object->string err))
+              ) ;list
+            ) ;pi-tui-send-event!
+          ) ;unless
         ) ;lambda
       ) ;catch
       (when
@@ -201,12 +185,71 @@
       ) ;when
     ) ;define*
 
-    (define (%run-extension-session result ctx sfile event-chan)
-      (let ((notice (review-session-request-notice result)))
-        (when notice
-          (pi-tui-send-event! event-chan (list 'tps_report notice))
+    (define (%run-manual-notice next event-chan)
+      (cond
+       ((review-error? next)
+        (pi-tui-send-event! event-chan
+          (list 'extension_command_error (review-error-message next))
+        ) ;pi-tui-send-event!
+       ) ;
+       ((review-no-files? next)
+        (let ((msg (or (review-no-files-message next)
+                     (review-no-files-notice next)
+                     "No changed files found to review."
+                   ) ;or
+              ) ;msg
+             ) ;
+          (pi-tui-send-event! event-chan (list 'extension_command_notice msg))
+        ) ;let
+       ) ;
+       (else (pi-tui-send-event! event-chan
+               (list 'extension_command_error "Review returned no session request.")
+             ) ;pi-tui-send-event!
+       ) ;else
+      ) ;cond
+    ) ;define
+
+    (define (%run-auto-with-rerun result handler args ctx cfg sfile event-chan)
+      (if (eq? (%run-auto-review result cfg sfile event-chan) 'rerun-review)
+        (let* ((tokens
+                 (filter (lambda (t) (not (string=? t "--auto"))) (string-tokenize args))
+               ) ;tokens
+               (margs (string-join tokens " "))
+               (next (handler margs ctx))
+              ) ;
+          (if (review-session-request? next)
+            (%run-review-session-loop next handler margs ctx sfile event-chan)
+            (%run-manual-notice next event-chan)
+          ) ;if
+        ) ;let*
+        #f
+      ) ;if
+    ) ;define
+    (define %max-review-reruns 50)
+    (define (%run-review-session-loop result handler args ctx sfile event-chan)
+      (let loop
+        ((current result) (cur-args args) (reruns 0))
+        (when (eq? (%run-extension-session current ctx sfile event-chan) 'rerun-review)
+          (if (>= reruns %max-review-reruns)
+            (pi-tui-send-event! event-chan
+              (list 'extension_command_error "Review exceeded maximum rerun limit.")
+            ) ;pi-tui-send-event!
+            (let ((next (handler cur-args ctx)))
+              (if (review-session-request? next)
+                (loop next cur-args (+ reruns 1))
+                (%run-manual-notice next event-chan)
+              ) ;if
+            ) ;let
+          ) ;if
         ) ;when
       ) ;let
+    ) ;define
+    (define (%run-extension-session result ctx sfile event-chan)
+      (when (review-session-request-notice result)
+        (pi-tui-send-event! event-chan
+          (list 'tps_report (review-session-request-notice result))
+        ) ;pi-tui-send-event!
+      ) ;when
       (let ((final
              ((%session-isolate result ctx)
               (lambda ()
@@ -241,11 +284,14 @@
                  (list 'extension_command_error (review-error-message final))
                ) ;pi-tui-send-event!
               ) ;
-              ((review-ok? final) (%deliver-review! final ctx sfile event-chan))
+              ((review-ok? final)
+               (and (eq? (%deliver-review! final ctx sfile event-chan) 'rerun-review)
+                 'rerun-review
+               ) ;and
+              ) ;
         ) ;cond
       ) ;let
     ) ;define
-
     (define (%persist-review-report! cfg sfile messages)
       (let ((write (pi-cfg-ref cfg 'extension-write #f)))
         (if (procedure? write)
@@ -254,7 +300,6 @@
         ) ;if
       ) ;let
     ) ;define
-
     (define (%run-auto-review result cfg sfile event-chan)
       (define (%report-error text)
         (pi-tui-send-event! event-chan (list 'extension_command_error text))
@@ -263,8 +308,8 @@
         (pi-tui-send-event! event-chan (list 'extension_command_notice text))
       ) ;define
       (define (emit-report kind payload)
-        (cond
-         ((eq? kind 'review)
+        (case kind
+         ((review)
           (if (string? payload)
             (begin
               (%persist-review-report! cfg
@@ -279,16 +324,16 @@
             ) ;%report-error
           ) ;if
          ) ;
-         ((eq? kind 'error)
-          (if (string? payload)
-            (pi-tui-send-event! event-chan (list 'extension_command_error payload))
-            (%report-error (string-append "Auto review reported a non-string error: "
+         ((error)
+          (%report-error (if (string? payload)
+                           payload
+                           (string-append "Auto review reported a non-string error: "
                              (object->string payload)
                            ) ;string-append
-            ) ;%report-error
-          ) ;if
+                         ) ;if
+          ) ;%report-error
          ) ;
-         ((eq? kind 'info)
+         ((info)
           (if (string? payload)
             (%report-notice payload)
             (%report-error (string-append "Auto review produced a non-string info message: "
@@ -302,54 +347,56 @@
                               ) ;string-append
                ) ;%report-error
          ) ;else
-        ) ;cond
+        ) ;case
       ) ;define
       (let ((runner (review-auto-request-runner result))
             (emit (make-tui-emit event-chan #f #t #t))
            ) ;
         (if (procedure? runner)
-          (runner sfile emit emit-report)
+          (let ((rc (runner sfile emit emit-report)))
+            (if (eq? rc 'rerun-review) 'rerun-review #f)
+          ) ;let
           (pi-tui-send-event! event-chan
             (list 'extension_command_error "Auto review runner is unavailable.")
           ) ;pi-tui-send-event!
         ) ;if
       ) ;let
     ) ;define
-
     (define (%deliver-review! result ctx sfile event-chan)
       (let ((cfg (cdr (or (assoc 'config ctx) '(#f . #f))))
             (present (review-ok-present result))
             (findings (review-ok-findings result))
             (report (review-ok-report result))
            ) ;
-        (cond (present (present (or findings report)))
-              (findings
-                (pi-tui-send-event! event-chan
-                  (list 'extension_command_notice
-                    (string-append "Review preview unavailable. Findings: "
-                      (number->string (length findings))
-                    ) ;string-append
-                  ) ;list
-                ) ;pi-tui-send-event!
-              ) ;findings
-              ((string? report)
-               (%persist-review-report! cfg
-                 sfile
-                 (list (pi-assistant-message (list (pi-text-block report))))
-               ) ;%persist-review-report!
-               (pi-tui-send-event! event-chan (list 'extension_command_report report))
-              ) ;
+        (cond
+          (present
+            (and (eq? (present (or findings report)) 'rerun-review) 'rerun-review)
+          ) ;present
+          (findings
+            (pi-tui-send-event! event-chan
+              (list 'extension_command_notice
+                (string-append "Review preview unavailable. Findings: "
+                  (number->string (length findings))
+                ) ;string-append
+              ) ;list
+            ) ;pi-tui-send-event!
+          ) ;findings
+          ((string? report)
+           (%persist-review-report! cfg
+             sfile
+             (list (pi-assistant-message (list (pi-text-block report))))
+           ) ;%persist-review-report!
+           (pi-tui-send-event! event-chan (list 'extension_command_report report))
+          ) ;
         ) ;cond
       ) ;let
     ) ;define
-
     (define (%session-isolate result ctx)
       (or (review-session-request-run-isolated result)
         (and (assoc 'run-isolated ctx) (cdr (assoc 'run-isolated ctx)))
         (lambda (thunk) (thunk))
       ) ;or
     ) ;define
-
     (define (%run-one-session result prompt on-finish event-chan)
       (run-session-flow (pi-args-set (review-session-request-parsed result) 'no-session #t)
         (pi-cfg-set (review-session-request-config result) 'extension-context #f)
@@ -361,7 +408,6 @@
         #f
       ) ;run-session-flow
     ) ;define
-
     (define (pi-worker-run-extension-command-job! job parsed cfg sfile-box
              event-chan ensure-session-file . opt-eff-req
             ) ;

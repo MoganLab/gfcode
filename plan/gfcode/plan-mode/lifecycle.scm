@@ -419,16 +419,21 @@
         ) ;when
       ) ;define
       (define (save-plan!)
-        (let ((markdown (plan-markdown state)) (cwd (extension-context-cwd ctx)))
-          (when (and (string? markdown) (not (string-null? markdown)))
-            (let ((result (ui 'custom "plan-save" (list markdown cwd))))
-              (when (and (string? result) (not (string-null? result)))
-                (ui 'notify (string-append "Plan saved to " result "."))
-                (exit-plan!)
+        (catch 'extension-ui-cancelled
+          (lambda ()
+            (let ((markdown (plan-markdown state)) (cwd (extension-context-cwd ctx)))
+              (when (and (string? markdown) (not (string-null? markdown)))
+                (let ((result (ui 'custom "plan-save" (list markdown cwd))))
+                  (when (and (string? result) (not (string-null? result)))
+                    (ui 'notify (string-append "Plan saved to " result "."))
+                    (exit-plan!)
+                  ) ;when
+                ) ;let
               ) ;when
             ) ;let
-          ) ;when
-        ) ;let
+          ) ;lambda
+          (lambda (tag . args) #f)
+        ) ;catch
       ) ;define
       (define (read-plan-file! markdown)
         (catch #t
@@ -476,27 +481,31 @@
                   ("allowOther" . #f))
         ) ;vector
       ) ;define
+      (define (%apply-decision! a)
+        (when (integer? a)
+          (case a
+           ((0) (execute-plan!))
+           ((1) (exit-plan!))
+           ((2) #t)
+           ((3) (save-plan!))
+          ) ;case
+        ) ;when
+      ) ;define
       (define (decide!)
-        (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
-          (when continue?
-            (let ((answers (ui 'custom "questionnaire" (list (vector->list (decide-question))))))
-              (when (and (vector? answers) (positive? (vector-length answers)))
-                (let ((a (vector-ref answers 0)))
-                  (cond
-                   ((integer? a)
-                    (case a
-                     ((0) (execute-plan!))
-                     ((1) (exit-plan!))
-                     ((2) #t)
-                     ((3) (save-plan!))
-                    ) ;case
-                   ) ;
-                  ) ;cond
+        (catch 'extension-ui-cancelled
+          (lambda ()
+            (let ((continue? (ui 'preview "plan.md" (preview-lines-from-file))))
+              (when continue?
+                (let ((answers (ui 'custom "questionnaire" (list (vector->list (decide-question))))))
+                  (when (and (vector? answers) (positive? (vector-length answers)))
+                    (%apply-decision! (vector-ref answers 0))
+                  ) ;when
                 ) ;let
               ) ;when
             ) ;let
-          ) ;when
-        ) ;let
+          ) ;lambda
+          (lambda (tag . args) #f)
+        ) ;catch
       ) ;define
       (define (progress! text final?)
         (let ((next (mark-progress state text final?)))

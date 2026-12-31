@@ -65,55 +65,6 @@ In `gf pi`, `/model` opens the model selector. To switch to the `all-in-one` cha
 
 Both reuse the same model switch path as `/model`, so the footer updates immediately and the next request uses the new model. If the target chain is not configured, gfcode shows a flash telling you to run `gf pi config` to configure it and keeps the current model. Set up the `all-in-one` provider and its `fast` / `best` chains there.
 
-## Plan templates
-
-Enter plan mode with `/plan` or `gf pi --plan`. By default `gf pi` starts in normal chat mode. People write plans in different languages and organize them differently, so gfcode has no built-in `plan.md` template. Write your own in Markdown, using the language, headings, and instructions you want the model to follow. [This repository’s Chinese template](.gf/agent/plan.md) applies only to this project.
-
-`/plan` only accepts the options `--auto`, `--quit`, and `--do`; any extra text after `/plan` is rejected with an error and changes nothing. Enter plan mode first, then type the task as a separate message. `gf pi --plan` enters plan mode at startup; positional arguments after `--plan` are handled by the normal CLI initial-message mechanism, not by `--plan` itself, so `gf pi --plan "design a login system"` still submits that text as the first message.
-
-`--plan` enters manual plan mode (preview and decision menu); `--plan --auto` enters autoplan (no questions, execute automatically). `--auto` requires `--plan`.
-
-When a valid plan is generated or you run `/plan` in plan mode, gfcode previews `plan.md` read-only first; press Enter to open the decision menu: Execute, Exit plan mode, Stay in plan mode, or Save plan.md as:. Choose Save plan.md as: to type a path and write the full plan to a `.md` file. On a successful save, plan mode exits without executing; Esc cancels and returns to the menu. Paths may be absolute, relative (resolved against the session working directory), or start with `~`; missing parent directories are created. If the file already exists, gfcode asks you to confirm the overwrite; a write failure only shows a message and lets you retry. Saving writes the previewed snapshot only — it does not remember the path, and later plans do not overwrite that file. During execution, `/plan` review offers the same Save plan.md as: option; saving returns to the conversation without interrupting the background task.
-
-During planning, `/plan` switches to regular plan mode and `/plan --auto` switches to autoplan; `/plan --quit` exits plan mode. Each of these is a standalone option — combining them or adding extra text is rejected. A repeat of the current mode keeps the existing plan and stays in plan mode. You can switch or quit while the model is still generating: the status bar (`📝 plan` / `📝 plan --auto`) updates immediately, while the underlying behavior (active tools and prompts) applies at the next checkpoint (between turns, or when the generated plan finishes) and never interrupts or auto-executes the in-flight generation. Switching keeps the existing plan, todo progress, and your manual model selection.
-
-While a plan is executing, `/plan` with no argument opens a read-only review of the full plan; the background task keeps running. Press Enter to choose between returning to the conversation and pausing to re-plan: both Return and Esc leave the task untouched. Choosing pause stops the current execution, returns to read-only plan mode, reviews the workspace changes and remaining steps, and asks via a questionnaire how to adjust the plan, then regenerates it from your answer.
-
-`/plan --do` manually opens the preview and decision menu for the saved plan, the same flow used when `/plan` is repeated in plan mode with a plan already generated: read the plan, then choose to execute, exit, stay, or save a copy. Use it when the preview did not appear after a plan was generated. If no plan has been saved yet, it only reports that no plan has been generated — it does not call the model or execute anything. During execution, use bare `/plan` to review the plan instead. `/plan --do` must be used while idle; if the model is still generating, it asks you to wait and does not queue anything.
-
-Planning starts with `all-in-one/best` if it has nodes, or your current model otherwise. Use `/model` during planning or execution to switch models. The footer updates immediately, and the next request, subsequent refinements, and automatic follow-ups use your selection; the stage's default chain no longer overrides it. The selection persists for the current stage and only resets when you exit or complete the plan. Execution and automatic follow-ups prefer `all-in-one/fast`; if it is missing or empty, they use the model selected **before** you entered plan mode. Exiting or completing the plan returns to your latest selection. Chain selection checks for configured nodes without probing them.
-
-In plan mode, gfcode uses the first readable, non-blank template in this order:
-
-1. `.gf/agent/plan.md` in the session’s working directory.
-2. `~/.gf/agent/plan.md` for your user account. `GF_CONFIG_DIR` or, if unset, `PI_CODING_AGENT_DIR` can override the directory containing `plan.md`.
-
-Templates are not merged. If neither is usable, planning works without a template. Here is a minimal template:
-
-```markdown
-## Goal
-Describe the behavior the user should see.
-
-## Verification
-Give the test command and the expected result.
-
-Plan:
-1. Describe the change and where to make it.
-2. Verify the result.
-```
-
-The preview shows the whole plan. To track execution, end the plan with `Plan:` on its own line, followed by one numbered step per line. Use `1.`, `2.`, and so on, with a space after the period. Keep `Plan:` in English even if the steps are in another language. The model is asked to fill in this list once or add it if your template omits it.
-
-## Code Review
-
-Use `/review` in interactive mode or `gf pi --review` from the command line (`--code-review` remains an alias). Without explicit file paths, review inspects the changes introduced by this diff (defaults to `git diff main`), reporting only issues introduced by these changes rather than pre-existing issues in unchanged code; when you name file paths explicitly, review inspects those files themselves. Choose the comparison range with `--ref main` (the default), `--ref HEAD`, or `--ref HEAD~3`; use `--staged` to review only staged changes. Interactive `/review` defaults to `all-in-one/best` when that chain is configured with nodes (otherwise it keeps your current model). You can switch models during review (including `/review --auto`) with `/model`; the footer updates immediately, and subsequent requests use your selection (even if you switch back to the entry model or issue switches in quick succession), without breaking review rounds' read-only guard or fix rounds' writable sessions. Your model is restored once when the review command finishes (or is aborted or fails). If a switch is confirmed at the very end of the last review request before it can take effect, review shows a notice that it restored your original model. The CLI `--review` flag keeps using the current model. The reviewer can use Bash to inspect changes and context. To edit, build, or run tests that may write files, use a temporary copy outside the original workspace that includes the changes under review. Do not copy changes back.
-
-The `write` and `edit` tools cannot target the original workspace during review. On Windows, both tools are disabled during review. Bash is not sandboxed: the instruction not to modify the original workspace is not a filesystem permission restriction.
-
-For a small diff, `/review` inlines the full unified diff in the prompt; when the diff is too large it instead lists every changed file with the exact comparison range and asks the model to read the remaining diff in chunks over Bash, covering every changed file before reporting rather than presenting a partial review as complete. When there are no changes, `/review` reports that and does not start a model review.
-
-Use `/review --auto` or `gf pi --review --auto` to fix review findings automatically. Only `CRITICAL` and `HIGH` findings are auto-fixed; `MEDIUM` and `INFO` findings are reported only. Each round runs a read-only review, then exits the read-only guard overlay and sends the selected findings to a normal writable session using the standard per-finding verify-and-commit fix prompt. After each fix round, code re-collects the latest diff for the same comparison range and starts the next review (auto re-review keeps the original review mode and does not fall back to file review). There are at most 5 fix rounds and 6 reviews in total: the fifth fix is always followed by a final review, and any remaining `CRITICAL`/`HIGH` findings at that point are reported without further fixes. The loop also stops early when no `CRITICAL`/`HIGH` findings remain, when a review or fix request fails, when review output is not structured JSON, or on user abort. Auto-fix also supports `--staged` and `--ref` (`/review --auto --ref HEAD~3`), which override the default `main` comparison.
-
 ## Configuration
 
 ### Diagnose slow TUI startup
@@ -244,8 +195,22 @@ gf pi --provider google --model deepseek-ai/deepseek-v4.1-flash-1017-maas
 
 For a completely new provider, create `models/<provider>.json` with `baseUrl` and `api`, then add its ID to `models/providers.json`. Supported protocols are `openai` (OpenAI-compatible), `anthropic`, and `google`. Each model is defined in its own JSON file under `models/<provider>/`; use subdirectories when the model ID contains `/`.
 
+### Automatic context compaction
+
+Configure auto-compaction under `compaction` in `~/.gf/agent/settings.json` (or pass `--no-auto-compact` to disable it). Unless `reserveTokens` is explicitly set, models with a context window of at least `260 × 1024` (266,240) tokens compact at **50%** context usage (for example, at 136,000 tokens for a 272k window). Smaller windows, including 256,000 and 262,144, keep the `contextWindow - 16384` reserve rule.
+
+An explicit `"compaction": {"reserveTokens": N}` always takes precedence, triggering when usage strictly exceeds `contextWindow - N` (for example, `16384` lets large windows fill close to capacity). `keepRecentTokens` defaults to `20000`.
+
 ### Model Whitelist
 
 `~/.gf/agent/models/providers.json` is the provider whitelist. If it exists and is non-empty, only listed providers are enabled. The `models` array in `models/<provider>.json` is the model whitelist for that provider; only listed models are enabled and shown in that order.
 
 Use `gf pi config` to enable or disable providers and models interactively, or edit these JSON files directly.
+
+## Plugins
+
+See [plan/README.md](plan/README.md) for plan mode usage.
+
+See [review/README.md](review/README.md) for code review usage.
+
+See [question/README.md](question/README.md) for how to answer interactive questionnaires.

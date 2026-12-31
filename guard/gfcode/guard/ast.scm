@@ -14,7 +14,12 @@
   (begin
 
     (define (sh-guard-check-ast ast cwd policy)
-      (sh-guard-decide-invocations (sh-guard-walk ast cwd) policy cwd)
+      (if (sh-guard-has-glob? ast)
+        (make-sh-guard-block "gfsh: pathname expansion (globbing) is not supported; quote or escape the pattern to pass it literally"
+          "block.globbing"
+        ) ;make-sh-guard-block
+        (sh-guard-decide-invocations (sh-guard-walk ast cwd) policy cwd)
+      ) ;if
     ) ;define
 
   ) ;begin

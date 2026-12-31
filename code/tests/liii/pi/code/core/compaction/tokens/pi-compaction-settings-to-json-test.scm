@@ -14,6 +14,7 @@
 ;; ----
 ;; alist
 ;; 可由 json->string 序列化的 JSON 对象，且可被 json->pi-compaction-settings 往返还原。
+;; 显式配置的 reserveTokens 会输出；未显式配置时省略 reserveTokens，以保持动态默认阈值语义。
 
 (import (scheme base)
   (liii check)
@@ -40,10 +41,22 @@
 
 (let* ((orig (pi-compaction-default-settings))
        (j (pi-compaction-settings->json orig))
+       (rt (json->pi-compaction-settings (string->json (json->string j))))
       ) ;
   (check (cdr (assoc "enabled" j)) => 'true)
-  (check (cdr (assoc "reserveTokens" j)) => 16384)
+  (check (assoc "reserveTokens" j) => #f)
   (check (cdr (assoc "keepRecentTokens" j)) => 20000)
+  (check-true (pi-should-compact? 136000 272000 rt))
+  (check-false (pi-should-compact? 135999 272000 rt))
+) ;let*
+
+(let* ((orig (json->pi-compaction-settings '(("reserveTokens" . 16384))))
+       (j (pi-compaction-settings->json orig))
+       (rt (json->pi-compaction-settings (string->json (json->string j))))
+      ) ;
+  (check (cdr (assoc "reserveTokens" j)) => 16384)
+  (check-false (pi-should-compact? 136000 272000 rt))
+  (check-true (pi-should-compact? 255617 272000 rt))
 ) ;let*
 
 (check-catch 'type-error (pi-compaction-settings->json '(("enabled" . true))))

@@ -18,6 +18,7 @@
     (liii pi agent queue)
     (gfcode app interactive state)
     (gfcode app interactive extension-ui)
+    (gfcode app interactive extension-ui-queue)
     (gfcode app interactive render)
     (gfcode app interactive views)
     (only (gfcode app interactive views assistant) %assistant-finalize!)
@@ -412,6 +413,9 @@
             ) ;when
           ) ;let
         ) ;let
+        (when (extension-ui-queue-prune! app)
+          (set! has-event #t)
+        ) ;when
         (%pi-app-pump-highlight! app)
         (when (or (%markdown-pump! app) has-event)
           (pi-app-render! app)

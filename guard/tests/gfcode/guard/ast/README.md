@@ -17,10 +17,15 @@
 处理过程：
 
 ```text
-ast -> sh-guard-walk -> invocation 列表
-    -> sh-guard-decide-invocations -> sh-guard-decision
+ast -> sh-guard-has-glob? --(含 sh-glob)--> block.globbing
+     -> sh-guard-walk -> invocation 列表
+     -> sh-guard-decide-invocations -> sh-guard-decision
 ```
 
 返回值由 `(gfcode guard types)` 定义。调用方可以用 `sh-guard-decision-effect` 判断 allow/block，用 `sh-guard-decision-violations` 获取全部命中项。
+
+含 `sh-glob` 活动模式节点（未引用的 `*` `?` `[...]`）时直接返回 block，
+rule-id 为 `block.globbing`，reason 提示 gfsh 不支持 pathname expansion，
+避免把活动模式当作字面路径审批。
 
 该函数不执行 AST、不展开变量、不读取配置。非法 AST 产生的分析异常由宿主适配层捕获并 fail-closed。

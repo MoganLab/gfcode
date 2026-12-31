@@ -14,6 +14,7 @@
     (liii pi code core extensions flag-def)
     (liii pi code core extensions command-def)
     (liii pi code core extensions flow-def)
+    (liii pi code core extensions cancel)
   ) ;import
   (export make-extension-registry
     extension-registry?
@@ -132,6 +133,9 @@
     extension-flow-def-handler
     extension-flow-def-local?
     extension-flow-def-priority
+
+    %extension-ui-cancelled-error-tag
+    extension-ui-cancelled-error?
   ) ;export
   (begin
   ) ;begin

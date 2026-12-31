@@ -1,5 +1,10 @@
 (define-library (liii gfsh stem)
-  (import (scheme base) (scheme char) (liii string) (liii gfsh path))
+  (import (scheme base)
+    (scheme char)
+    (liii string)
+    (liii gfsh path)
+    (liii gfsh glob)
+  ) ;import
   (export sh-stem->bash)
   (begin
 
@@ -52,14 +57,31 @@
     (define (format-arg-string arg)
       (cond ((string? arg) (if (needs-quote? arg) (quote-bash-string arg) arg))
             ((sh-path? arg) (format-arg-string (sh-path-value arg)))
+            ((sh-glob? arg) (format-glob-pattern (sh-glob-pattern arg)))
             ((pair? arg) (format-arg-node arg))
             (else (error 'value-error "gfsh: 未知参数类型" arg))
       ) ;cond
     ) ;define
 
-    ;; 拼接片段里的字面串必须逐字符转义元字符（不能用双引号包裹：
+    (define (escape-glob-literal str)
+      (let loop
+        ((i 0) (acc '()))
+        (if (= i (string-length str))
+          (apply string-append (reverse acc))
+          (let ((c (string-ref str i)))
+            (loop (+ i 1)
+              (cons (if (memv c '(#\* #\? #\[ #\])) (string-append "\\" (string c)) (string c))
+                acc
+              ) ;cons
+            ) ;loop
+          ) ;let
+        ) ;if
+      ) ;let
+    ) ;define
+
+    ;; 拼接片段里的字面串必须逐字符转义 Shell 控制字符（不能用双引号包裹：
     ;; 引号边界会丢失，往返时 \$A-$B 的片段边界不可恢复，issue #242）。
-    ;; 非元字符原样保留，不抑制 glob（* ? 等）语义。
+    ;; 字面 glob 元字符在 format-concat-literal 中另行转义。
     (define (escape-concat-literal str)
       (let loop
         ((i 0) (acc '()))
@@ -81,6 +103,14 @@
           ) ;let
         ) ;if
       ) ;let
+    ) ;define
+
+    (define (format-glob-pattern pattern)
+      (escape-concat-literal pattern)
+    ) ;define
+
+    (define (format-concat-literal str)
+      (escape-glob-literal (escape-concat-literal str))
     ) ;define
 
     (define (needs-brace? name)
@@ -107,6 +137,27 @@
       ) ;let*
     ) ;define
 
+    (define (format-concat args format-literal)
+      (let loop
+        ((rem args) (acc '()) (prev #f))
+        (if (null? rem)
+          (apply string-append (reverse acc))
+          (let* ((item (car rem))
+                 (rest (cdr rem))
+                 (next (and (pair? rest) (car rest)))
+                 (suffix (if (sh-glob? next) (sh-glob-pattern next) next))
+                 (part (cond ((string? item) (format-literal item))
+                             ((pair? item) (format-arg-node item prev suffix))
+                             (else (error 'value-error "gfsh: 未知拼接片段" item))
+                       ) ;cond
+                 ) ;part
+                ) ;
+            (loop rest (cons part acc) (if (string? item) item prev))
+          ) ;let*
+        ) ;if
+      ) ;let
+    ) ;define
+
     (define (format-arg-node node . ctx)
       (let ((op (car node)) (args (cdr node)))
         (case op
@@ -119,23 +170,7 @@
                 (eq? (caar args) 'sh-cmd)
               ) ;and
             (string-append "\"" (format-arg-node (car args)) "\"")
-            (let loop
-              ((rem args) (acc '()) (prev #f))
-              (if (null? rem)
-                (apply string-append (reverse acc))
-                (let* ((item (car rem))
-                       (rest (cdr rem))
-                       (next (and (pair? rest) (string? (car rest)) (car rest)))
-                       (part (cond ((string? item) (escape-concat-literal item))
-                                   ((pair? item) (format-arg-node item prev next))
-                                   (else (error 'value-error "gfsh: 未知拼接片段" item))
-                             ) ;cond
-                       ) ;part
-                      ) ;
-                  (loop rest (cons part acc) (if (string? item) item prev))
-                ) ;let*
-              ) ;if
-            ) ;let
+            (format-concat args format-concat-literal)
           ) ;if
          ) ;
          ((sh-cmd)
@@ -155,6 +190,7 @@
          ) ;
          ((sh-proc-in) (string-append "<( " (sh-stem->bash (car args)) " )"))
          ((sh-path) (format-arg-string (car args)))
+         ((sh-glob) (format-glob-pattern (car args)))
          (else (error 'value-error "gfsh: 未知参数节点" node))
         ) ;case
       ) ;let
@@ -299,6 +335,13 @@
       ) ;let*
     ) ;define
 
+    (define (format-command-head op)
+      (cond ((symbol? op) (symbol->string op))
+            ((pair? op) (format-arg-string op))
+            (else (error 'value-error "gfsh: 未知命令名" op))
+      ) ;cond
+    ) ;define
+
     (define (format-simple-command cmd-name args)
       (if (null? args)
         cmd-name
@@ -326,6 +369,9 @@
 
     (define (format-case-pattern pat)
       (cond ((string? pat) (quote-pattern-literal pat))
+            ((and (pair? pat) (eq? (car pat) 'sh-concat))
+             (format-concat (cdr pat) escape-concat-literal)
+            ) ;
             ((pair? pat) (format-arg-node pat))
             (else (error 'value-error "gfsh: 未知 case 模式" pat))
       ) ;cond
@@ -474,7 +520,7 @@
          ) ;
          ((gf) (format-simple-command "gf" args))
          ((env) (format-env-args args))
-         (else (format-simple-command (symbol->string op) args))
+         (else (format-simple-command (format-command-head op) args))
         ) ;case
       ) ;let
     ) ;define

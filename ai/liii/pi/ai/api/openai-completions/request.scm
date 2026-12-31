@@ -101,14 +101,14 @@
       ) ;let*
     ) ;define
 
-    (define* (openai-build-headers api-key (extra-headers '()))
+    (define* (openai-build-headers api-key (extra-headers '()) (config #f))
       (unless (or (string? api-key) (not api-key))
         (type-error "openai-build-headers: api-key must be a string or #f" api-key)
       ) ;unless
       (let ((base
               (list (cons "Content-Type" "application/json")
                 (cons "Authorization" (string-append "Bearer " (or api-key "")))
-                (cons "User-Agent" "Goldfish-Pi/1.0")
+                (cons "User-Agent" (pi-openai-user-agent config))
               ) ;list
             ) ;base
             (extras
@@ -292,7 +292,7 @@
           (let loop
             ((attempt 1) (api-key (pi-request-api-key config)) (refreshed-once? #f))
             (let* ((extra-hdrs (pi-openai-extra-headers provider config settings url session-id))
-                   (base-headers (openai-build-headers api-key extra-hdrs))
+                   (base-headers (openai-build-headers api-key extra-hdrs config))
                    (headers (pi-apply-provider-headers provider model-id base-headers))
                    (resp (%post-openai url req-json-str headers proxy-alist timeout))
                    (status (or (%resp-field resp 'status-code) 0))
