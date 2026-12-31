@@ -16,6 +16,7 @@ on:
       - 'code/**'
       - 'app/**'
       - 'highlight/**'
+      - 'orca/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -29,6 +30,7 @@ on:
       - 'code/**'
       - 'app/**'
       - 'highlight/**'
+      - 'orca/**'
       - 'bash/**'
       - 'gfsh/**'
       - 'tools/sh/**'
@@ -61,7 +63,7 @@ jobs:
           base='agent code app view'
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            base='ai bash gfsh tools/sh agent code app view'
+            base='ai bash gfsh tools/sh highlight orca agent code app view'
           else
             if [ "$EVENT_NAME" = "pull_request" ]; then
               base_sha="$BASE_SHA"
@@ -76,6 +78,8 @@ jobs:
             git diff --name-only "$base_sha" "$HEAD_SHA" -- bash/ | grep -q . && base="$base bash"
             git diff --name-only "$base_sha" "$HEAD_SHA" -- gfsh/ | grep -q . && base="$base gfsh"
             git diff --name-only "$base_sha" "$HEAD_SHA" -- tools/sh/ | grep -q . && base="$base tools/sh"
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- highlight/ .github/workflows/test-debian.yml | grep -q . && base="$base highlight"
+            git diff --name-only "$base_sha" "$HEAD_SHA" -- orca/ .github/workflows/test-debian.yml | grep -q . && base="$base orca"
           fi
 
           # 用 python 构造 JSON 数组，避免 sed 转义与 path 中的 / 冲突。
@@ -126,6 +130,8 @@ jobs:
         run: |
           if [ "${{ matrix.domain }}" = "app" ] || [ "${{ matrix.domain }}" = "view" ]; then
             gf test ${{ matrix.domain }}/tests/gfcode/${{ matrix.domain }}
+          elif [ "${{ matrix.domain }}" = "orca" ]; then
+            gf test orca/tests/gfcode
           else
             gf test ${{ matrix.domain }}/tests/liii
           fi
