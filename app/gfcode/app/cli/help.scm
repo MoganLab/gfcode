@@ -97,6 +97,7 @@
         "                                 Total session timeout in seconds (default: 0, unlimited)\n"
         "  -c, --continue                 Continue previous session\n"
         "  -r, --resume                   Select a session to resume\n"
+        "      --session <path|id>       Resume a specific session file or partial UUID\n"
         "  -n, --name <name>              Set session display name\n"
         "      --compact                  Compact latest session, then run the prompt (if any)\n"
         "      --no-auto-compact          Disable automatic context compaction\n"

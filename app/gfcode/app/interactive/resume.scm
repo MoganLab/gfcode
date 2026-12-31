@@ -20,16 +20,26 @@
     (define (pi-resolve-history-file parsed cfg cwd)
       (if (pi-args-ref parsed 'no-session)
         #f
-        (or (pi-args-ref parsed 'session-file)
-          (and (pi-args-ref parsed 'continue)
-            (catch #t
-              (lambda ()
-                (resolve-resume-session-file parsed (resolve-session-dir parsed cfg cwd))
-              ) ;lambda
-              (lambda args #f)
-            ) ;catch
-          ) ;and
-        ) ;or
+        (let ((explicit (pi-args-ref parsed 'session-file)))
+          (or
+            (and explicit
+              (catch #t
+                (lambda ()
+                  (resolve-resume-session-file parsed (resolve-session-dir parsed cfg cwd))
+                ) ;lambda
+                (lambda args #f)
+              ) ;catch
+            ) ;and
+            (and (pi-args-ref parsed 'continue)
+              (catch #t
+                (lambda ()
+                  (resolve-resume-session-file parsed (resolve-session-dir parsed cfg cwd))
+                ) ;lambda
+                (lambda args #f)
+              ) ;catch
+            ) ;and
+          ) ;or
+        ) ;let
       ) ;if
     ) ;define
 

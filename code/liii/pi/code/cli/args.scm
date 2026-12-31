@@ -185,6 +185,7 @@
              (values 'session-timeout (string->number next-arg) 2)
             ) ;
             ((and (string=? arg "--session-dir") next-arg) (values 'session-dir next-arg 2))
+            ((and (string=? arg "--session") next-arg) (values 'session-file next-arg 2))
             ((and (string=? arg "--system-prompt") next-arg)
              (values 'system-prompt next-arg 2)
             ) ;

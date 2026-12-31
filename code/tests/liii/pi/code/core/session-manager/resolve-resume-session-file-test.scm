@@ -46,6 +46,18 @@
     =>
     older
   ) ;check
+  ;; --session 传入存在的文件路径直接使用
+  (check
+    (resolve-resume-session-file `((session-file . ,latest)) sdir)
+    =>
+    latest
+  ) ;check
+  ;; --session 传入部分会话 id 时，在会话目录中按 id 前缀匹配
+  (check
+    (resolve-resume-session-file `((session-file . "latest")) sdir)
+    =>
+    latest
+  ) ;check
   ;; --continue 取目录内最新
   (check (resolve-resume-session-file '((continue . #t)) sdir) => latest)
   ;; 无恢复来源返回 #f
