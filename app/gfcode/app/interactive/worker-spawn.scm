@@ -4,14 +4,12 @@
 ;; Licensed under the MIT License
 ;;
 ;; worker 启动兼容层：
-;; - 新 Goldfish（go-result / go-apply/source 把前导 import 失败回传
-;;   (error tag args)，goldfish 分支 da/1415/go-prelude-error-result）：
-;;   用 go-apply/source 启动并经结果 channel 把前导失败写入 pi 日志。
+;; - 支持结果协议的 Goldfish：用 spawn-task/source 启动并经结果 channel 把前导失败写入 pi 日志。
 ;; - 旧 Goldfish（前导失败只写 stderr，结果 channel 永远收不到消息）：
-;;   回退普通 go，保持既有行为，不阻塞等待。
+;;   使用独立结果 channel，保持不阻塞等待。
 ;; 能力探测：注册临时库后删源并从活动库表摘除，使 worker 前导真的
 ;; 重放该 import 而失败（主会话已命中缓存不受影响）：
-;; 新实现回 (error ...)，旧实现只写 stderr、超时收不到 → 回退普通 go。
+;; 新实现回 (ok ...) 或 (error ...)，旧实现只写 stderr、超时收不到 → 不注册结果 channel。
 ;; 探测在首个 worker 启动前执行，此时尚未加载任何扩展，不污染真实 worker。
 (define-library (gfcode app interactive worker-spawn)
   (import (scheme base)
@@ -53,10 +51,14 @@
             (eval '(import (gfcode spawn-probe)) (rootlet))
             (rmtree (path->string base) #t)
             (hash-table-delete! *r7rs-libraries* '(gfcode spawn-probe))
-            (go-apply/source (procedure-source %spawn-probe-worker) (rootlet) '() probe-ch)
+            (spawn-task/source (procedure-source %spawn-probe-worker)
+              (rootlet)
+              '()
+              probe-ch
+            ) ;spawn-task/source
             (let ((result (chan-recv! probe-ch 5000 #f)))
               (set! *load-path* saved-load-path)
-              (if (and (pair? result) (eq? (car result) 'error)) #t 'legacy)
+              (if (pair? result) #t 'legacy)
             ) ;let
           ) ;let*
         ) ;lambda
@@ -77,9 +79,9 @@
           (set! *worker-spawn-results*
             (append *worker-spawn-results* (list (cons name result-ch)))
           ) ;set!
-          (go-apply/source (procedure-source fn) (rootlet) args result-ch)
+          (spawn-task/source (procedure-source fn) (rootlet) args result-ch)
         ) ;let
-        (apply go-call fn args)
+        (spawn-task/source (procedure-source fn) (rootlet) args (make-chan 1))
       ) ;if
     ) ;define
 

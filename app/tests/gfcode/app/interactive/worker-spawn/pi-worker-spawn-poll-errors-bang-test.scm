@@ -62,7 +62,7 @@
     (eval '(import (gfcode spawn-probe-test)) (rootlet))
     (rmtree (path->string root) #t)
     (hash-table-delete! *r7rs-libraries* '(gfcode spawn-probe-test))
-    (go-apply/source (procedure-source %probe-worker) (rootlet) '() probe-ch)
+    (spawn-task/source (procedure-source %probe-worker) (rootlet) '() probe-ch)
     (let ((result (chan-recv! probe-ch 5000 #f)))
       (set! *load-path* saved-load-path)
       (and (pair? result) (eq? (car result) 'error) #t)
