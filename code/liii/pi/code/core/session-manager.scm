@@ -61,7 +61,14 @@
       (cond ((not (string? value)) #f)
             ((path-file? value) value)
             ((or (string-contains? value "/") (string-contains? value "\\"))
-             (error 'value-error (string-append "--session: session file not found: " value))
+             (error 'value-error
+               (string-append (if (path-exists? value)
+                                "--session: not a session file: "
+                                "--session: session file not found: "
+                              ) ;if
+                 value
+               ) ;string-append
+             ) ;error
             ) ;
             (else (%resolve-session-by-id value sdir))
       ) ;cond

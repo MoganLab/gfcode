@@ -94,12 +94,23 @@
     (rmtree sdir)
   ) ;when
   (path-mkdir sdir :parents #t :exist-ok #t)
-  (check-catch 'value-error
-    (resolve-resume-session-file `((session-file . ,missing)) sdir)
-  ) ;check-catch
-  (check-catch 'value-error
-    (resolve-resume-session-file `((session-file . ,sdir)) sdir)
-  ) ;check-catch
+  (let ((msgs '()))
+    (for-each
+      (lambda (v)
+        (catch 'value-error
+          (lambda () (resolve-resume-session-file `((session-file . ,v)) sdir))
+          (lambda (tag . info) (set! msgs (cons (caar info) msgs)))
+        ) ;catch
+      ) ;lambda
+      (list missing sdir)
+    ) ;for-each
+    (check (reverse msgs)
+      =>
+      (list (string-append "--session: session file not found: " missing)
+        (string-append "--session: not a session file: " sdir)
+      ) ;list
+    ) ;check
+  ) ;let
   (check-false (file-exists? missing))
   (rmtree sdir)
 ) ;let*
