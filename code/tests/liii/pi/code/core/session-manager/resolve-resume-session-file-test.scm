@@ -65,6 +65,21 @@
   (rmtree sdir)
 ) ;let*
 
+;; --session 传入不存在的路径或目录时抛出 value-error，不创建新文件也不回退
+(let* ((sdir (path->string (path-join (path-temp-dir) "test-resolve-resume-missing-path")))
+       (missing (path->string (path-join sdir "missing.jsonl"))))
+  (when (file-exists? sdir)
+    (rmtree sdir)
+  ) ;when
+  (path-mkdir sdir :parents #t :exist-ok #t)
+  (check-catch 'value-error
+    (resolve-resume-session-file `((session-file . ,missing)) sdir))
+  (check-catch 'value-error
+    (resolve-resume-session-file `((session-file . ,sdir)) sdir))
+  (check-false (file-exists? missing))
+  (rmtree sdir)
+) ;let*
+
 ;; 目录不存在时 --continue 也返回 #f
 (check-false
   (resolve-resume-session-file '((continue . #t))

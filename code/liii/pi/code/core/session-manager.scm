@@ -50,8 +50,13 @@
 
     (define (resolve-explicit-session value sdir)
       (cond ((not (string? value)) #f)
-            ((file-exists? value) value)
-            ((string-contains? value "/") value)
+            ((path-file? value) value)
+            ((or (string-contains? value "/") (string-contains? value "\\"))
+             (error 'value-error
+               (string-append "--session: session file not found: " value)
+               value
+             ) ;error
+            ) ;
             (else (%resolve-session-by-id value sdir))
       ) ;cond
     ) ;define
