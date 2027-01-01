@@ -40,7 +40,9 @@
     (gfcode app cli startup-profile)
     (only (gfcode app interactive app-events) pi-app-add-status-message!)
   ) ;import
-  (export main display-pi-help read-all-stdin run-goldpi run-pi)
+  (export main display-pi-help read-all-stdin run-goldpi run-pi
+    resolve-interactive-session-file
+  ) ;export
   (begin
 
     (define (read-all-stdin)
@@ -157,6 +159,16 @@
       ) ;let
     ) ;define
 
+    (define (resolve-interactive-session-file parsed)
+      (and (pi-args-ref parsed 'session-file)
+        (let ((cwd (path->string (path-cwd))))
+          (resolve-resume-session-file parsed
+            (resolve-session-dir parsed (%resolved-cfg parsed) cwd)
+          ) ;resolve-resume-session-file
+        ) ;let
+      ) ;and
+    ) ;define
+
     (define (%make-resume-loader parsed)
       (let ((cfg #f) (cwd (path->string (path-cwd))))
         (lambda ()
@@ -199,7 +211,7 @@
                      :session-name    session-name
                      :models          (list-ref info 6)
                      :default-model   (list-ref info 7)
-                     :session-file    (pi-args-ref parsed 'session-file)
+                     :session-file    (resolve-interactive-session-file parsed)
                      :session-dir     (pi-prompt-history-session-dir parsed)
                      :resume-sessions (%make-resume-loader parsed)
                      :no-session?     (pi-args-ref parsed 'no-session)

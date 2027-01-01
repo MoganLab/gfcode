@@ -49,13 +49,24 @@
   #f
 ) ;check
 
-;; 2. 显式 --session：直接使用该路径
+;; 2. 显式 --session：解析已存在的路径；不存在的路径返回 #f（不伪造历史）
+(let ((existing (path->string (path-join %tmp-dir "2026-10-01T00-00-00.000_explicit.jsonl"))))
+  (save-session-header! existing "explicit-1" "2026-10-01T00:00:00.000Z" %tmp-dir)
+  (check
+    (pi-resolve-history-file `((session-file . ,existing))
+      '((agent-dir . "/unused"))
+      %tmp-dir
+    ) ;pi-resolve-history-file
+    =>
+    existing
+  ) ;check
+) ;let
 (check (pi-resolve-history-file '((session-file . "/tmp/explicit.jsonl"))
          '((agent-dir . "/unused"))
          %tmp-dir
        ) ;pi-resolve-history-file
   =>
-  "/tmp/explicit.jsonl"
+  #f
 ) ;check
 
 ;; 3. 既无 --session 也无 --continue：没有恢复来源
