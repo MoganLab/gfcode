@@ -21,6 +21,7 @@
 ;; 即使同时指定 --continue 也不会回退到 --continue 的最新会话。
 
 (import (scheme base)
+  (liii string)
   (liii check)
   (liii path)
   (liii shutil)
@@ -70,6 +71,13 @@
   (check-catch 'value-error
     (resolve-resume-session-file '((session-file . 123) (continue . #t)) sdir)
   ) ;check-catch
+  (let ((msg #f))
+    (catch 'value-error
+      (lambda () (resolve-resume-session-file '((session-file . 123)) sdir))
+      (lambda (tag . info) (set! msg (object->string info)))
+    ) ;catch
+    (check-true (string-contains? msg "123"))
+  ) ;let
   ;; --continue 取目录内最新
   (check (resolve-resume-session-file '((continue . #t)) sdir) => latest)
   ;; 无恢复来源返回 #f

@@ -46,9 +46,8 @@
           (explicit
             (or (resolve-explicit-session explicit sdir)
               (error 'value-error
-                (string-append "--session: no session matches "
-                  (if (string? explicit) explicit "<non-string>")
-                ) ;string-append
+                (string-append "--session: no session matches " (object->string explicit))
+                explicit
               ) ;error
             ) ;or
           ) ;explicit
@@ -62,10 +61,7 @@
       (cond ((not (string? value)) #f)
             ((path-file? value) value)
             ((or (string-contains? value "/") (string-contains? value "\\"))
-             (error 'value-error
-               (string-append "--session: session file not found: " value)
-               value
-             ) ;error
+             (error 'value-error (string-append "--session: session file not found: " value))
             ) ;
             (else (%resolve-session-by-id value sdir))
       ) ;cond
