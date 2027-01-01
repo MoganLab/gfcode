@@ -70,7 +70,7 @@
                                             (continue . #t))
         ) ;resolve-interactive-session-file
       ) ;check-catch
-      (check-false (file-exists? "abcd1234"))
+      (check (map path->string (path-glob sdir "*.jsonl")) => (list file))
     ) ;lambda
     (lambda ()
       (if saved-dir
