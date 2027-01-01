@@ -137,15 +137,18 @@
       ) ;pi-cfg-set
     ) ;define
 
-    (define (%tui-session-name parsed)
+    (define (%make-resolved-cfg parsed)
+      (let ((cfg #f))
+        (lambda () (if (not cfg) (set! cfg (%resolved-cfg parsed))) cfg)
+      ) ;let
+    ) ;define
+
+    (define (%tui-session-name parsed resolve-cfg)
       (or (pi-args-ref parsed 'name)
         (and (or (pi-args-ref parsed 'continue) (pi-args-ref parsed 'session-file))
           (catch #t
             (lambda ()
-              (resolve-initial-session-name parsed
-                (%resolved-cfg parsed)
-                (path->string (path-cwd))
-              ) ;resolve-initial-session-name
+              (resolve-initial-session-name parsed (resolve-cfg) (path->string (path-cwd)))
             ) ;lambda
             (lambda args #f)
           ) ;catch
@@ -153,40 +156,38 @@
       ) ;or
     ) ;define
 
-    (define (%tui-history-file parsed)
+    (define (%tui-history-file parsed resolve-cfg)
       (let ((cwd (path->string (path-cwd))))
-        (pi-resolve-history-file parsed (%resolved-cfg parsed) cwd)
+        (pi-resolve-history-file parsed (resolve-cfg) cwd)
       ) ;let
     ) ;define
 
-    (define (resolve-interactive-session-file parsed)
+    (define* (resolve-interactive-session-file parsed (resolve-cfg #f))
       (and (pi-args-ref parsed 'session-file)
         (let ((cwd (path->string (path-cwd))))
           (resolve-resume-session-file parsed
-            (resolve-session-dir parsed (%resolved-cfg parsed) cwd)
+            (resolve-session-dir parsed ((or resolve-cfg (%make-resolved-cfg parsed))) cwd)
           ) ;resolve-resume-session-file
         ) ;let
       ) ;and
-    ) ;define
+    ) ;define*
 
-    (define (%make-resume-loader parsed)
-      (let ((cfg #f) (cwd (path->string (path-cwd))))
-        (lambda ()
-          (if (not cfg) (set! cfg (%resolved-cfg parsed)))
-          (pi-load-resume-sessions parsed cfg cwd)
-        ) ;lambda
+    (define (%make-resume-loader parsed resolve-cfg)
+      (let ((cwd (path->string (path-cwd))))
+        (lambda () (pi-load-resume-sessions parsed (resolve-cfg) cwd))
       ) ;let
     ) ;define
 
     (define (%select-resume-session parsed)
-      (let-values (((current all) ((%make-resume-loader parsed))))
+      (let-values (((current all) ((%make-resume-loader parsed (%make-resolved-cfg parsed)))))
         (pi-run-session-selector current all)
       ) ;let-values
     ) ;define
 
     (define (%run-interactive parsed initial-msg rest-msgs on-first-frame)
-      (let* ((info (pi-tui-footer-info parsed))
-             (session-name (%tui-session-name parsed))
+      (let* ((resolve-cfg (%make-resolved-cfg parsed))
+             (info (pi-tui-footer-info parsed))
+             (session-name (%tui-session-name parsed resolve-cfg))
              (no-skills? (pi-args-ref parsed 'no-skills #f))
              (skill-paths (pi-args-ref parsed 'skill-paths '()))
              (skills
@@ -208,12 +209,13 @@
                      :model-thinking-levels     (list-ref info 9)
                      :on-save-thinking-level
                      (lambda (level) (pi-save-default-thinking-level! (list-ref info 5) level))
-                     :session-name    session-name
-                     :models          (list-ref info 6)
-                     :default-model   (list-ref info 7)
-                     :session-file    (resolve-interactive-session-file parsed)
+                     :session-name  session-name
+                     :models        (list-ref info 6)
+                     :default-model (list-ref info 7)
+                     :session-file
+                     (resolve-interactive-session-file parsed resolve-cfg)
                      :session-dir     (pi-prompt-history-session-dir parsed)
-                     :resume-sessions (%make-resume-loader parsed)
+                     :resume-sessions (%make-resume-loader parsed resolve-cfg)
                      :no-session?     (pi-args-ref parsed 'no-session)
                      :hide-thinking   (list-ref info 8)
                      :on-save-hide-thinking
@@ -234,7 +236,7 @@
             ) ;
         (when (and (pi-args-ref parsed 'continue) (not (pi-args-ref parsed 'session-file)))
           (pi-startup-phase "rebuild-history"
-            (lambda () (pi-app-rebuild-history! app (%tui-history-file parsed)))
+            (lambda () (pi-app-rebuild-history! app (%tui-history-file parsed resolve-cfg)))
           ) ;pi-startup-phase
         ) ;when
         (pi-app-run app
