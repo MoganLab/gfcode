@@ -32,14 +32,24 @@
 (let* ((dir (path->string (path-join (path-temp-dir) "test-cli-explicit-session")))
        (sdir (path-join dir "sessions"))
        (file (path->string (path-join sdir "2026-10-02T00-00-00-000Z_abcd1234.jsonl")))
+       (cfg-dir (path->string (path-join dir "config")))
+       (agent-dir (path->string (path-join dir "agent")))
        (saved-dir (get-environment-variable "PI_CODING_AGENT_SESSION_DIR"))
+       (saved-cfg-dir (get-environment-variable "GF_CONFIG_DIR"))
+       (saved-agent-dir (get-environment-variable "PI_CODING_AGENT_DIR"))
       ) ;
   (when (file-exists? dir)
     (rmtree dir)
   ) ;when
   (path-mkdir sdir :parents #t :exist-ok #t)
+  (path-mkdir cfg-dir :parents #t :exist-ok #t)
+  (path-mkdir agent-dir :parents #t :exist-ok #t)
   (save-session-header! file "abcd1234" "2026-10-02T00:00:00.000Z" dir)
-  (dynamic-wind (lambda () (putenv "PI_CODING_AGENT_SESSION_DIR" (path->string sdir)))
+  (dynamic-wind (lambda ()
+                  (putenv "PI_CODING_AGENT_SESSION_DIR" (path->string sdir))
+                  (putenv "GF_CONFIG_DIR" cfg-dir)
+                  (putenv "PI_CODING_AGENT_DIR" agent-dir)
+                ) ;lambda
     (lambda ()
       (check (resolve-interactive-session-file '((session-file . "abcd1234")))
         =>
@@ -66,6 +76,14 @@
       (if saved-dir
         (putenv "PI_CODING_AGENT_SESSION_DIR" saved-dir)
         (unsetenv "PI_CODING_AGENT_SESSION_DIR")
+      ) ;if
+      (if saved-cfg-dir
+        (putenv "GF_CONFIG_DIR" saved-cfg-dir)
+        (unsetenv "GF_CONFIG_DIR")
+      ) ;if
+      (if saved-agent-dir
+        (putenv "PI_CODING_AGENT_DIR" saved-agent-dir)
+        (unsetenv "PI_CODING_AGENT_DIR")
       ) ;if
 
       (rmtree dir)
