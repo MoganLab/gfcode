@@ -16,7 +16,9 @@
 ;; 返回值
 ;; ----
 ;; (or string #f)
-;; 需要恢复的会话文件路径，新会话时返回 #f。
+;; 需要恢复的会话文件路径；仅在未指定 --session（session-file）时返回 #f，新会话时亦如此。
+;; 显式 --session 无法解析（文件不存在、是目录或 id 无匹配）时抛出 value-error，
+;; 即使同时指定 --continue 也不会回退到 --continue 的最新会话。
 
 (import (scheme base)
   (liii check)
@@ -60,8 +62,8 @@
   ) ;check
   ;; 显式 --session 无法解析时抛出 value-error，不回退到 --continue 最新会话
   (check-catch 'value-error
-    (resolve-resume-session-file
-      `((session-file . "nonexistent-id") (continue . #t))
+    (resolve-resume-session-file `((session-file . "nonexistent-id")
+                                   (continue . #t))
       sdir
     ) ;resolve-resume-session-file
   ) ;check-catch
@@ -76,16 +78,20 @@
 ) ;let*
 
 ;; --session 传入不存在的路径或目录时抛出 value-error，不创建新文件也不回退
-(let* ((sdir (path->string (path-join (path-temp-dir) "test-resolve-resume-missing-path")))
-       (missing (path->string (path-join sdir "missing.jsonl"))))
+(let* ((sdir (path->string (path-join (path-temp-dir) "test-resolve-resume-missing-path"))
+       ) ;sdir
+       (missing (path->string (path-join sdir "missing.jsonl")))
+      ) ;
   (when (file-exists? sdir)
     (rmtree sdir)
   ) ;when
   (path-mkdir sdir :parents #t :exist-ok #t)
   (check-catch 'value-error
-    (resolve-resume-session-file `((session-file . ,missing)) sdir))
+    (resolve-resume-session-file `((session-file . ,missing)) sdir)
+  ) ;check-catch
   (check-catch 'value-error
-    (resolve-resume-session-file `((session-file . ,sdir)) sdir))
+    (resolve-resume-session-file `((session-file . ,sdir)) sdir)
+  ) ;check-catch
   (check-false (file-exists? missing))
   (rmtree sdir)
 ) ;let*
