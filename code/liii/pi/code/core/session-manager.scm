@@ -41,9 +41,41 @@
   (begin
 
     (define (resolve-resume-session-file parsed sdir)
-      (or (pi-args-ref parsed 'session-file)
-        (and (pi-args-ref parsed 'continue) sdir (find-latest-session-file sdir))
-      ) ;or
+      (let ((explicit (pi-args-ref parsed 'session-file)))
+        (or (and explicit (resolve-explicit-session explicit sdir))
+          (and (pi-args-ref parsed 'continue) sdir (find-latest-session-file sdir))
+        ) ;or
+      ) ;let
+    ) ;define
+
+    (define (resolve-explicit-session value sdir)
+      (cond ((not (string? value)) #f)
+            ((file-exists? value) value)
+            ((string-contains? value "/") value)
+            (else (%resolve-session-by-id value sdir))
+      ) ;cond
+    ) ;define
+
+    (define (%resolve-session-by-id value sdir)
+      (let* ((id (string-trim-both value))
+             (dir (if (and sdir (file-exists? sdir)) sdir #f))
+            ) ;
+        (if (or (string-null? id) (not dir)) #f (%glob-newest-session dir id))
+      ) ;let*
+    ) ;define
+
+    (define (%glob-newest-session dir id)
+      (let ((files (path-glob dir (string-append "*" id "*.jsonl"))))
+        (if (null? files)
+          #f
+          (let ((sorted
+                  (list-sort (lambda (a b) (string>? (path->string a) (path->string b))) files)
+                ) ;sorted
+               ) ;
+            (path->string (car sorted))
+          ) ;let
+        ) ;if
+      ) ;let
     ) ;define
 
     (define (%init-new-session-file sdir cwd)
