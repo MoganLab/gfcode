@@ -55,6 +55,12 @@
     =>
     latest
   ) ;check
+  ;; --session 传入 path-value 时归一化为字符串路径
+  (check
+    (resolve-resume-session-file `((session-file . ,(path latest))) sdir)
+    =>
+    latest
+  ) ;check
   ;; --session 传入部分会话 id 时，在会话目录中按 id 前缀匹配
   (check
     (resolve-resume-session-file `((session-file . "latest")) sdir)

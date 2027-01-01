@@ -58,20 +58,27 @@
     ) ;define
 
     (define (resolve-explicit-session value sdir)
-      (cond ((not (string? value)) #f)
-            ((path-file? value) value)
-            ((or (string-contains? value "/") (string-contains? value "\\"))
-             (error 'value-error
-               (string-append (if (path-exists? value)
-                                "--session: not a session file: "
-                                "--session: session file not found: "
-                              ) ;if
-                 value
-               ) ;string-append
-             ) ;error
-            ) ;
-            (else (%resolve-session-by-id value sdir))
-      ) ;cond
+      (let ((value (cond ((string? value) value)
+                         ((path? value) (path->string value))
+                         (else #f)
+                   ) ;cond
+            ) ;value
+           ) ;
+        (cond ((not value) #f)
+              ((path-file? value) value)
+              ((or (string-contains? value "/") (string-contains? value "\\"))
+               (error 'value-error
+                 (string-append (if (path-exists? value)
+                                  "--session: not a session file: "
+                                  "--session: session file not found: "
+                                ) ;if
+                   value
+                 ) ;string-append
+               ) ;error
+              ) ;
+              (else (%resolve-session-by-id value sdir))
+        ) ;cond
+      ) ;let
     ) ;define
 
     (define (%resolve-session-by-id value sdir)
