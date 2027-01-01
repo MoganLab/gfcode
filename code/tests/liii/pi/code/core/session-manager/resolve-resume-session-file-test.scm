@@ -58,6 +58,16 @@
     =>
     latest
   ) ;check
+  ;; 显式 --session 无法解析时抛出 value-error，不回退到 --continue 最新会话
+  (check-catch 'value-error
+    (resolve-resume-session-file
+      `((session-file . "nonexistent-id") (continue . #t))
+      sdir
+    ) ;resolve-resume-session-file
+  ) ;check-catch
+  (check-catch 'value-error
+    (resolve-resume-session-file '((session-file . 123) (continue . #t)) sdir)
+  ) ;check-catch
   ;; --continue 取目录内最新
   (check (resolve-resume-session-file '((continue . #t)) sdir) => latest)
   ;; 无恢复来源返回 #f

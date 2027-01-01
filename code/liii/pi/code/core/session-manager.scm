@@ -42,9 +42,19 @@
 
     (define (resolve-resume-session-file parsed sdir)
       (let ((explicit (pi-args-ref parsed 'session-file)))
-        (or (and explicit (resolve-explicit-session explicit sdir))
-          (and (pi-args-ref parsed 'continue) sdir (find-latest-session-file sdir))
-        ) ;or
+        (cond
+          (explicit
+            (or (resolve-explicit-session explicit sdir)
+              (error 'value-error
+                (string-append "--session: no session matches "
+                  (if (string? explicit) explicit "<non-string>")
+                ) ;string-append
+              ) ;error
+            ) ;or
+          ) ;explicit
+          ((and (pi-args-ref parsed 'continue) sdir) (find-latest-session-file sdir))
+          (else #f)
+        ) ;cond
       ) ;let
     ) ;define
 
