@@ -13,7 +13,8 @@
 ;; ----
 ;; 退出时返回 #t。忙时在可取消预览按 Esc 只关闭预览、不发 abort 信号；
 ;; 不可取消预览（Code Review）按 Esc 时预览保持打开、任务仍运行；
-;; Review 修复选择菜单禁用 Esc 后，主循环忽略 Esc 且不触发全局 abort，普通选择器不受影响。
+;; Review 修复选择菜单禁用 Esc 后，主循环忽略 Esc 且不触发全局 abort；
+;; model 选择器在忙时按 Esc 只关闭选择器、不触发全局 abort，其余普通选择器不受影响。
 
 (set! *load-path*
   (append '("../app" "../code" "../agent" "../ai" "../gfsh" "../bash"
@@ -32,6 +33,7 @@
   (gfcode app interactive extension-ui-state)
   (gfcode app interactive app-plan-review)
   (gfcode app interactive app-todos)
+  (gfcode app interactive model-selector)
   (gfcode app interactive run)
   (gfcode app interactive state)
 ) ;import
@@ -122,6 +124,39 @@
   (check (pi-app-active-selector app) => #f)
   ;; busy 时非预览选择器的 Esc 仍发送 abort 信号
   (check (chan-try-recv! (pi-app-abort-chan app) #f) => 'abort)
+) ;let*
+
+;; 忙时 /model 选择器按 Esc：只关闭选择器，不发 abort 信号、不撤回排队消息
+(let* ((vt (make-virtual-terminal :width 100 :height 40))
+       (app (make-pi-app :terminal vt :handler (lambda (a m) #t)))
+       (q (pi-app-queue app))
+       (ed (pi-app-editor app))
+      ) ;
+  (pi-app-submit! app "/model")
+  (check-true (model-selector? (pi-app-active-selector app)))
+  (pi-queue-enqueue! q "queued-1")
+  (pi-queue-set-busy! q)
+  (virtual-terminal-push-key! vt 'escape)
+  (virtual-terminal-push-key! vt 'ctrl-v)
+  (virtual-terminal-push-key! vt 'ctrl-d)
+  (check
+    (pi-app-run app
+      ""
+      '()
+      (lambda () #f)
+      (lambda ()
+        (check (pi-app-active-selector app) => #f)
+        (check (chan-try-recv! (pi-app-abort-chan app) #f) => #f)
+        (check-false (pi-queue-cancelling? q))
+        (check (pi-queue-length q) => 1)
+        (check (editor-text ed) => "")
+        (pi-queue-finish-task! q)
+        #f
+      ) ;lambda
+    ) ;pi-app-run
+    =>
+    #t
+  ) ;check
 ) ;let*
 
 ;; 忙时 /plan 回看预览忽略 Esc，Enter 进菜单，菜单 Esc 返回对话，全程不中止任务

@@ -30,6 +30,7 @@
     (gfcode app interactive app-events)
     (gfcode app interactive app-thinking)
     (gfcode app interactive plan-constants)
+    (gfcode app interactive model-selector)
     (gfcode app interactive session-selector)
     (gfcode app interactive app-completion)
     (gfcode app interactive common)
@@ -215,6 +216,11 @@
                          (or (pi-queue-busy? q) (pi-app-bash-running? app))
                          (pi-app-plan-review-active? app)
                        ) ;and
+                       (pi-app-handle-input! app k)
+                       (pi-app-render! app)
+                       (loop)
+                      ) ;
+                      ((and (eq? k 'escape) (model-selector? (pi-app-active-selector app)))
                        (pi-app-handle-input! app k)
                        (pi-app-render! app)
                        (loop)
